@@ -8,6 +8,7 @@ import {
   cartSummary,
   type CustomerCart,
   lineKey,
+  lineNote,
   minimumOrderLeft,
   type Product,
   unitPrice,
@@ -24,6 +25,10 @@ import { cartLines, carts } from './cart.schema.js';
 
 type CartRow = typeof carts.$inferSelect;
 type LineRow = typeof cartLines.$inferSelect;
+
+/** The line's unique key in its cart: the same product, choices and note make one line. */
+const keyOf = (productId: number, optionIds: number[], removedIds: number[], note: string) =>
+  createHash('sha256').update(lineKey(productId, optionIds, removedIds, note)).digest('hex');
 
 const missing = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Cart or item not found');
 const unavailable = () => new ApiException(HttpStatus.CONFLICT, 'CART_ITEM_UNAVAILABLE', 'An item or its choices are unavailable');
@@ -93,14 +98,15 @@ export class CartService {
         throw new BadRequestException('Invalid options or ingredients');
       }
       const cartId = await this.cartOf(tx, userId, row.storeId);
-      const selectionKey = createHash('sha256').update(lineKey(row.id, input.optionIds, input.removedIngredientIds)).digest('hex');
+      const note = lineNote(input.note);
+      const selectionKey = keyOf(row.id, input.optionIds, input.removedIngredientIds, note);
       const [line] = await tx.select().from(cartLines).where(and(eq(cartLines.cartId, cartId), eq(cartLines.selectionKey, selectionKey)));
       if (line) {
         await this.quantity(tx, line, line.quantity + input.quantity);
       } else {
         await tx.insert(cartLines).values({
           cartId, selectionKey, productId: row.id, quantity: input.quantity,
-          optionIds: input.optionIds, removedIngredientIds: input.removedIngredientIds,
+          optionIds: input.optionIds, removedIngredientIds: input.removedIngredientIds, note,
         });
       }
       return row.storeId;
@@ -128,14 +134,15 @@ export class CartService {
       if (!valid.length) throw unavailable();
       const cartId = await this.cartOf(tx, userId, storeId);
       for (const item of valid) {
-        const selectionKey = createHash('sha256').update(lineKey(item.productId, item.optionIds, item.removedIngredientIds)).digest('hex');
+        const note = lineNote(item.note);
+        const selectionKey = keyOf(item.productId, item.optionIds, item.removedIngredientIds, note);
         const [line] = await tx.select().from(cartLines).where(and(eq(cartLines.cartId, cartId), eq(cartLines.selectionKey, selectionKey)));
         const quantity = Math.min(CART_QUANTITY_LIMIT, (line?.quantity ?? 0) + item.quantity);
         if (line) await tx.update(cartLines).set({ quantity }).where(eq(cartLines.id, line.id));
         else {
           await tx.insert(cartLines).values({
             cartId, selectionKey, productId: item.productId, quantity,
-            optionIds: item.optionIds, removedIngredientIds: item.removedIngredientIds,
+            optionIds: item.optionIds, removedIngredientIds: item.removedIngredientIds, note,
           });
         }
       }
@@ -266,12 +273,13 @@ export class CartService {
       const product = toProduct(row, choices.get(row.id));
       return {
         id: line.id,
-        key: lineKey(product.id, line.optionIds, line.removedIngredientIds),
+        key: lineKey(product.id, line.optionIds, line.removedIngredientIds, line.note),
         product,
         optionIds: line.optionIds,
         removedIngredientIds: line.removedIngredientIds,
         quantity: line.quantity,
         unitPrice: unitPrice(product, line.optionIds),
+        note: line.note,
         available: product.active && validSelection(product, line.optionIds, line.removedIngredientIds),
       };
     });

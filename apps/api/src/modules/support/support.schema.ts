@@ -20,6 +20,9 @@ export const ratings = mysqlTable(
     stars: tinyint('stars', { unsigned: true }).notNull(),
     tags: json('tags').$type<RatingTag[]>().notNull(),
     text: varchar('text', { length: RATING_TEXT_LIMIT }).notNull().default(''),
+    /** The store's answer on its reviews (L2 #5 shows it; the partner writes it in L10 #23). */
+    reply: varchar('reply', { length: RATING_TEXT_LIMIT }),
+    repliedAt: timestamp('replied_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('ratings_store_idx').on(t.storeId), index('ratings_created_idx').on(t.createdAt)],

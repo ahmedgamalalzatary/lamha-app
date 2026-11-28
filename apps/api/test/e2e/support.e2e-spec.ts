@@ -86,6 +86,39 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     expect(await store1()).toMatchObject({ rating: 3.67, ratingCount: 3 });
   });
 
+  it('lists the store\'s reviews with words, newest first: first name, stars, text, date and the store\'s reply (L2 #5)', async () => {
+    const reviews = (q = '') => http().get(`/v1/catalog/stores/${store}/reviews${q}`).set(customer);
+    expect((await reviews().expect(200)).body).toEqual({ bars: [0, 0, 0, 0, 0], reviews: [], next: null });
+    await sql("UPDATE users SET first_name = 'منى', last_name = 'سعيد' WHERE id = ?", [customerId]);
+    await rate(await insertOrder('delivered'), { stars: 5, tags: [], text: '  أحلى شاورما ' }).expect(201);
+    await rate(await insertOrder('delivered'), { stars: 4, tags: [], text: '' }).expect(201);
+    await rate(await insertOrder('delivered'), { stars: 2, tags: ['not_hot'], text: 'وصلت باردة' }).expect(201);
+    await sql("UPDATE ratings SET reply = 'آسفين، هنعوضك المرة الجاية' WHERE text = 'وصلت باردة'");
+    const { body } = await reviews().expect(200);
+    expect(body.bars).toEqual([1, 1, 0, 1, 0]);
+    expect(body.reviews).toMatchObject([
+      { name: 'منى', stars: 2, text: 'وصلت باردة', reply: 'آسفين، هنعوضك المرة الجاية' },
+      { name: 'منى', stars: 5, text: 'أحلى شاورما', reply: null },
+    ]);
+    expect(body.reviews[0].createdAt).toEqual(expect.any(String));
+    expect(body.reviews[0]).not.toHaveProperty('phone');
+    expect(body.next).toBeNull();
+    await http().get('/v1/catalog/stores/999999/reviews').set(customer).expect(404);
+    await sql('UPDATE stores SET active = 0 WHERE id = ?', [store]);
+    await reviews().expect(404);
+  });
+
+  it('pages the reviews twenty at a time', async () => {
+    for (let i = 0; i < 21; i++) await rate(await insertOrder('delivered'), { stars: 5, tags: [], text: `رقم ${i}` }).expect(201);
+    const first = (await http().get(`/v1/catalog/stores/${store}/reviews`).set(customer).expect(200)).body;
+    expect(first.reviews).toHaveLength(20);
+    expect(first.reviews[0].text).toBe('رقم 20');
+    const second = (await http().get(`/v1/catalog/stores/${store}/reviews?before=${first.next}`).set(customer).expect(200)).body;
+    expect(second.reviews.map((r: { text: string }) => r.text)).toEqual(['رقم 0']);
+    expect(second.next).toBeNull();
+    await http().get(`/v1/catalog/stores/${store}/reviews?before=x`).set(customer).expect(400);
+  });
+
   it('asks once, when the app opens, for the latest delivered order not yet rated; ✕ stops it', async () => {
     expect(await prompt()).toBeNull();
     await insertOrder('delivered', customerId, new Date(Date.now() - 4 * 24 * 3600_000));

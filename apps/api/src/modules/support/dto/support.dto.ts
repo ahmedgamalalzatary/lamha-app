@@ -109,3 +109,13 @@ export class SupportPhonesDto {
   @Type(() => SupportPhoneDto)
   phones: SupportPhoneDto[];
 }
+
+/** GET /v1/catalog/stores/:id/reviews: `before` is the last page's `next`. */
+export class StoreReviewsQuery {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  before?: number;
+}

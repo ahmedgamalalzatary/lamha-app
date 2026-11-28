@@ -106,6 +106,29 @@ export interface AdminRating {
   createdAt: string;
 }
 
+/** A review on the store page (L2 #5): only ratings with words are listed; every rating counts in the bars. */
+export interface StoreReview {
+  id: number;
+  /** The customer's first name only; '' once the account is deleted. */
+  name: string;
+  stars: number;
+  text: string;
+  createdAt: string;
+  /** The store's answer (L10 #23); null until it replies. */
+  reply: string | null;
+}
+
+/** GET /v1/catalog/stores/:id/reviews */
+export interface StoreReviews {
+  /** How many ratings gave 5, 4, 3, 2 and 1 stars. */
+  bars: [number, number, number, number, number];
+  reviews: StoreReview[];
+  /** The `before` for the next page; null on the last one. */
+  next: number | null;
+}
+
+export const STORE_REVIEWS_PAGE = 20;
+
 /** "تواصل معنا": "هاتف 1" and its number; the admin keeps the list [Owner]. */
 export interface SupportPhone {
   label: string;

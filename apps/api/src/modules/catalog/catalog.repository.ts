@@ -79,6 +79,13 @@ export class CatalogRepository {
     return row;
   }
 
+  /** A zone's name, "الحادقة" on the store's info sheet (L2 #5). */
+  async zoneName(id: number | null): Promise<string | null> {
+    if (id === null) return null;
+    const [row] = await this.db.select({ name: zones.name }).from(zones).where(eq(zones.id, id));
+    return row?.name ?? null;
+  }
+
   /** Cuisine ids per store, for these stores. */
   async cuisineIdsOf(storeIds: number[]): Promise<Map<number, number[]>> {
     const map = new Map<number, number[]>(storeIds.map((id) => [id, []]));

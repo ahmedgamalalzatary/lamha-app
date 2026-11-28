@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ArrowRight, Heart, Search } from 'lucide-react-native';
+import { ChevronRight, Heart, Search, Share2 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,9 +7,9 @@ import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, sizes, spacing } from '@/core/theme';
+import { colors, fontSizes, shadows, spacing } from '@/core/theme';
 
-export const BAR_HEIGHT = 64;
+export const BAR_HEIGHT = 56;
 
 interface Props {
   title: string;
@@ -17,19 +17,20 @@ interface Props {
   solid: boolean;
   favorite?: { on: boolean; busy: boolean; onPress: () => void };
   onSearch?: () => void;
+  onShare?: () => void;
   /** Under the bar while it is solid: the restaurant layout's category tabs. */
   children?: ReactNode;
 }
 
-/** Over the store page's cover: back, search and the heart; solid with the store name after scrolling. */
-export function StoreTopBar({ title, solid, favorite, onSearch, children }: Props) {
+/** Over the store page's cover: back, search, share and the heart; solid with the store name after scrolling (lamha). */
+export function StoreTopBar({ title, solid, favorite, onSearch, onShare, children }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingTop: insets.top }, solid ? styles.solid : null]}>
       <View pointerEvents="box-none" style={styles.bar}>
         <Round label={t('common.back')} onPress={() => router.back()}>
-          <DirectionalIcon icon={ArrowRight} size={24} color={colors.ink} />
+          <DirectionalIcon icon={ChevronRight} size={24} color={colors.ink} />
         </Round>
         <View style={styles.title} accessibilityElementsHidden={!solid} importantForAccessibility={solid ? 'auto' : 'no-hide-descendants'}>
           {solid ? (
@@ -39,8 +40,13 @@ export function StoreTopBar({ title, solid, favorite, onSearch, children }: Prop
           ) : null}
         </View>
         {onSearch ? (
-          <Round label={t('store.search')} onPress={onSearch}>
+          <Round label={t('store.searchMenu')} onPress={onSearch}>
             <Search size={22} color={colors.ink} />
+          </Round>
+        ) : null}
+        {onShare ? (
+          <Round label={t('store.share')} onPress={onShare}>
+            <Share2 size={20} color={colors.ink} />
           </Round>
         ) : null}
         {favorite ? (
@@ -64,20 +70,16 @@ function Round({ label, onPress, disabled, children }: { label: string; onPress:
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', top: 0, start: 0, end: 0 },
-  solid: { backgroundColor: colors.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  bar: { height: BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md },
-  title: { flex: 1, alignItems: 'center' },
+  solid: { backgroundColor: colors.sheet, ...shadows.sheet },
+  bar: { height: BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm },
+  title: { flex: 1, alignItems: 'flex-start', paddingHorizontal: spacing.xs },
   round: {
-    width: sizes.touch,
-    height: sizes.touch,
-    borderRadius: sizes.touch / 2,
-    backgroundColor: colors.bg,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.sheet,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    ...shadows.sheet,
   },
 });

@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { LayoutGrid } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, StyleSheet, View } from 'react-native';
+import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -13,10 +13,13 @@ import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, radius, spacing } from '@/core/theme';
 import { useFavorites, useStorePage, useToggleFavorite } from '../api/store';
 import { CartBar } from '../components/CartBar';
 import { CategoriesSheet } from '../components/CategoriesSheet';
+import { InfoSheet } from '../components/InfoSheet';
+import { ReviewsSheet } from '../components/ReviewsSheet';
+import { storeLink } from '../store-info';
 import { CategoryTabs, TABS_HEIGHT } from '../components/CategoryTabs';
 import { NoProducts } from '../components/NoProducts';
 import { OfferCards } from '../components/OfferCards';
@@ -51,6 +54,8 @@ export function StoreScreen() {
   const { cart, actions, sheet, setSheet } = useProductTaps(storeId);
   const [solid, setSolid] = useState(false);
   const [vouchersOpen, setVouchersOpen] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
 
   const isFavorite = favorites.data?.some((s) => s.id === storeId) ?? false;
   const store = page.data;
@@ -99,18 +104,21 @@ export function StoreScreen() {
     setLinkOpen(false);
     setSheet(null);
   };
+  const header = <StoreHeader store={store} onReviews={() => setReviewsOpen(true)} onInfo={() => setInfoOpen(true)} />;
+  const share = () => void Share.share({ message: t('store.shareMessage', { name: store.name, link: storeLink(store.id) }) });
 
   return (
     <View style={styles.screen}>
       {store.layout === 'list' ? (
         <MenuList
           store={store}
+          header={header}
           actions={actions}
           solid={solid}
           onScrollY={trackCover}
           onVouchers={() => setVouchersOpen(true)}
           renderTopBar={(tabs) => (
-            <StoreTopBar title={store.name} solid={solid} favorite={favorite} onSearch={() => router.push(`/store/${storeId}/search` as Href)}>
+            <StoreTopBar title={store.name} solid={solid} favorite={favorite} onSearch={() => router.push(`/store/${storeId}/search` as Href)} onShare={share}>
               {tabs}
             </StoreTopBar>
           )}
@@ -118,17 +126,19 @@ export function StoreScreen() {
       ) : (
         <>
           <ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: BOTTOM_ROOM }}>
-            <StoreHeader store={store} />
+            {header}
             <OfferCards store={store} onVouchers={() => setVouchersOpen(true)} />
             <Deals store={store} actions={actions} />
             <CategoryGrid store={store} />
           </ScrollView>
-          <StoreTopBar title={store.name} solid={solid} favorite={favorite} onSearch={() => router.push(`/store/${storeId}/search` as Href)} />
+          <StoreTopBar title={store.name} solid={solid} favorite={favorite} onSearch={() => router.push(`/store/${storeId}/search` as Href)} onShare={share} />
         </>
       )}
-      <CartBar storeId={storeId} count={cart.count} total={cart.total} minimumOrder={store.minimumOrder} />
+      <CartBar store={store} count={cart.count} total={cart.total} />
       <ProductSheet product={shown} menu={menu} countOf={cart.countOf} onAdd={cart.add} onOpen={setSheet} onClose={closeSheet} />
       <VouchersSheet visible={vouchersOpen} vouchers={store.vouchers} onClose={() => setVouchersOpen(false)} />
+      <ReviewsSheet store={store} visible={reviewsOpen} onClose={() => setReviewsOpen(false)} />
+      <InfoSheet store={store} visible={infoOpen} onClose={() => setInfoOpen(false)} />
     </View>
   );
 }
@@ -139,6 +149,7 @@ export function StoreScreen() {
  */
 function MenuList({
   store,
+  header,
   actions,
   solid,
   onScrollY,
@@ -146,6 +157,8 @@ function MenuList({
   renderTopBar,
 }: {
   store: StorePage;
+  /** The cover and info card on top. */
+  header: ReactNode;
   actions: ProductActions;
   solid: boolean;
   /** Hands each scroll offset to the screen (the bar over the cover). */
@@ -185,7 +198,7 @@ function MenuList({
   return (
     <>
       <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: BOTTOM_ROOM }}>
-        <StoreHeader store={store} />
+        {header}
         <OfferCards store={store} onVouchers={onVouchers} />
         {sections.length ? (
           <View onLayout={(e) => (tabsY.current = e.nativeEvent.layout.y)}>{tabs}</View>
@@ -242,6 +255,8 @@ function Deals({ store, actions }: { store: StorePage; actions: ProductActions }
 }
 
 const DEAL_WIDTH = 150;
+/** lamha's "الأقسام": four pictures to a row. */
+const GRID = 4;
 
 /** The market layout's "الأقسام" (contract §8.4): main categories as pictures; each opens its page. */
 function CategoryGrid({ store }: { store: StorePage }) {
@@ -249,7 +264,7 @@ function CategoryGrid({ store }: { store: StorePage }) {
   const mains = store.categories.filter((c) => c.parentId === null);
   if (!mains.length) return <NoProducts />;
   const rows: Category[][] = [];
-  for (let i = 0; i < mains.length; i += 3) rows.push(mains.slice(i, i + 3));
+  for (let i = 0; i < mains.length; i += GRID) rows.push(mains.slice(i, i + GRID));
   return (
     <View>
       <SectionTitle title={t('store.categories')} bar={false} />
@@ -259,7 +274,7 @@ function CategoryGrid({ store }: { store: StorePage }) {
             {row.map((c) => (
               <CategoryTile key={c.id} storeId={store.id} category={c} />
             ))}
-            {Array.from({ length: 3 - row.length }, (_, i) => (
+            {Array.from({ length: GRID - row.length }, (_, i) => (
               <View key={`gap${i}`} style={styles.tile} />
             ))}
           </View>
@@ -280,7 +295,7 @@ function CategoryTile({ storeId, category }: { storeId: number; category: Catego
       style={styles.tile}
     >
       <View style={styles.tileImage}>{uri ? <Image source={{ uri }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <LayoutGrid size={32} color={colors.line} />}</View>
-      <AppText weight="semibold" size={fontSizes.body} numberOfLines={2} style={styles.center}>
+      <AppText weight="medium" size={12.5} numberOfLines={2} style={styles.center}>
         {category.name}
       </AppText>
     </PressableScale>
@@ -288,17 +303,19 @@ function CategoryTile({ storeId, category }: { storeId: number; category: Catego
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.paper },
   errorBox: { padding: spacing.lg, gap: spacing.md },
   skeletonRows: { padding: spacing.lg, gap: spacing.md },
-  grid: { gap: spacing.lg, paddingHorizontal: spacing.lg },
-  gridRow: { flexDirection: 'row', gap: spacing.lg },
-  tile: { flex: 1, gap: spacing.sm, alignItems: 'center' },
+  grid: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  gridRow: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, gap: 6, alignItems: 'center' },
   tileImage: {
     width: '100%',
     aspectRatio: 1,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.sheet,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

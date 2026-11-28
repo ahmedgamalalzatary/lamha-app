@@ -86,15 +86,25 @@ export function LineImage({ line }: { line: OrderLine }) {
   return <View style={styles.photo}>{uri ? <Image source={{ uri }} style={styles.photoImage} accessibilityIgnoresInvertColors /> : null}</View>;
 }
 
-/** The chosen options and "بدون: بصل" under a line. */
+/** The chosen options and "بدون: بصل" under a line, then the customer's note for the store (L2 #6). */
 export function LineChoices({ line }: { line: OrderLine }) {
   const t = useT();
   const parts = [...line.options, ...(line.removedIngredients.length ? [t('cart.without', { ingredients: line.removedIngredients.join('، ') })] : [])];
-  return parts.length ? (
-    <AppText size={fontSizes.caption} color={colors.ink2}>
-      {parts.join(' · ')}
-    </AppText>
-  ) : null;
+  if (!parts.length && !line.note) return null;
+  return (
+    <>
+      {parts.length ? (
+        <AppText size={fontSizes.caption} color={colors.ink2}>
+          {parts.join(' · ')}
+        </AppText>
+      ) : null}
+      {line.note ? (
+        <AppText size={fontSizes.caption} weight="semibold" color={colors.primary700}>
+          {t('cart.lineNote', { note: line.note })}
+        </AppText>
+      ) : null}
+    </>
+  );
 }
 
 /** The status tabs of طلباتى, in the admin orders page's order (§9). */

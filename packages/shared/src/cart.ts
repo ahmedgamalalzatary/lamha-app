@@ -40,4 +40,6 @@ export interface AddCartLine {
   quantity: number;
   optionIds: number[];
   removedIngredientIds: number[];
+  /** "ملاحظة للمحل" on this item (L2 #6); up to LINE_NOTE_LIMIT, '' or left out for none. */
+  note?: string;
 }

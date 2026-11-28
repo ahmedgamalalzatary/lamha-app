@@ -176,6 +176,13 @@
       "when": 1795865997860,
       "tag": "0024_search_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1795876288252,
+      "tag": "0025_store_page_extras",
+      "breakpoints": true
     }
   ]
 }

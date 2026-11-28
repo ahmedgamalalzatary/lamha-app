@@ -56,7 +56,7 @@ export function StoreProductsScreen() {
           <ScrollView contentContainerStyle={styles.content}>
             {shown.length ? <ProductGrid products={shown} actions={actions} columns={2} /> : <EmptyState icon={SearchX} title={t('store.empty')} />}
           </ScrollView>
-          <CartBar storeId={storeId} count={cart.count} total={cart.total} minimumOrder={store.minimumOrder} />
+          <CartBar store={store} count={cart.count} total={cart.total} />
           <ProductSheet product={sheet} menu={menu} countOf={cart.countOf} onAdd={cart.add} onOpen={setSheet} onClose={() => setSheet(null)} />
         </>
       )}

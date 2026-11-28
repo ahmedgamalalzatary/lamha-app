@@ -108,6 +108,8 @@ export const orderLines = mysqlTable(
     optionIds: json('option_ids').$type<number[]>(),
     removedIngredientIds: json('removed_ingredient_ids').$type<number[]>(),
     image: varchar('image', { length: 255 }),
+    /** The customer's note for the store on this item (L2 #6). */
+    note: varchar('note', { length: 120 }).notNull().default(''),
     unitPrice: money('unit_price').notNull(),
     quantity: int('quantity', { unsigned: true }).notNull(),
   },

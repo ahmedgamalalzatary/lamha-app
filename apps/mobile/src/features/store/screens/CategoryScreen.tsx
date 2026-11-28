@@ -114,7 +114,7 @@ export function CategoryScreen() {
 
       {store ? (
         <>
-          <CartBar storeId={storeId} count={cart.count} total={cart.total} minimumOrder={store.minimumOrder} />
+          <CartBar store={store} count={cart.count} total={cart.total} />
           <ProductSheet
             product={sheet}
            

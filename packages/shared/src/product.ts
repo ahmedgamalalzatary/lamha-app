@@ -92,7 +92,13 @@ export function orderedTogether<T extends { id: number }>(menu: T[], productId: 
   return [...menu.slice(at + 1), ...menu.slice(0, at)].slice(0, limit);
 }
 
-/** A line in the cart: one product with one set of choices. */
+/** "ملاحظة للمحل" on one item (L2 #6, the lamha demo's item sheet). */
+export const LINE_NOTE_LIMIT = 120;
+
+/** A note as kept: trimmed, one space between words, at most LINE_NOTE_LIMIT; '' for none. */
+export const lineNote = (note: string | undefined) => (note ?? '').trim().replace(/\s+/g, ' ').slice(0, LINE_NOTE_LIMIT);
+
+/** A line in the cart: one product with one set of choices and one note. */
 export interface CartLine<P extends SheetProduct = SheetProduct> {
   key: string;
   product: P;
@@ -101,6 +107,8 @@ export interface CartLine<P extends SheetProduct = SheetProduct> {
   removedIngredientIds: number[];
   quantity: number;
   unitPrice: number;
+  /** The customer's note for the store on this item; '' for none (L2 #6). */
+  note: string;
 }
 
 export interface CartItem<P extends SheetProduct = SheetProduct> {
@@ -108,17 +116,25 @@ export interface CartItem<P extends SheetProduct = SheetProduct> {
   optionIds: number[];
   removedIngredientIds: number[];
   quantity: number;
+  note?: string;
 }
 
 const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b);
 
-/** The same product with the same choices is the same line, whatever order they were picked in. */
-export const lineKey = (productId: number, optionIds: number[], removedIngredientIds: number[]) =>
-  `${productId}|${sorted(optionIds).join(',')}|${sorted(removedIngredientIds).join(',')}`;
+/**
+ * The same product with the same choices and note is the same line, whatever order they were picked in.
+ * A line without a note keeps the key it had before notes existed.
+ */
+export const lineKey = (productId: number, optionIds: number[], removedIngredientIds: number[], note = '') => {
+  const base = `${productId}|${sorted(optionIds).join(',')}|${sorted(removedIngredientIds).join(',')}`;
+  const kept = lineNote(note);
+  return kept ? `${base}|${kept}` : base;
+};
 
 /** The cart after adding: a matching line grows, otherwise a new line goes at the end. */
 export function addToCart<P extends SheetProduct>(lines: CartLine<P>[], item: CartItem<P>): CartLine<P>[] {
-  const key = lineKey(item.product.id, item.optionIds, item.removedIngredientIds);
+  const note = lineNote(item.note);
+  const key = lineKey(item.product.id, item.optionIds, item.removedIngredientIds, note);
   if (lines.some((l) => l.key === key)) {
     // The product as it is now: a price changed since the line was added applies to the whole line.
     return lines.map((l) =>
@@ -134,6 +150,7 @@ export function addToCart<P extends SheetProduct>(lines: CartLine<P>[], item: Ca
       removedIngredientIds: sorted(item.removedIngredientIds),
       quantity: item.quantity,
       unitPrice: unitPrice(item.product, item.optionIds),
+      note,
     },
   ];
 }

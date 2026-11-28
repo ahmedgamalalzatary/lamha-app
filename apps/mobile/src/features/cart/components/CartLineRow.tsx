@@ -30,6 +30,7 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
         <AppText weight="bold" size={fontSizes.listTitle}>{product.name}</AppText>
         {names.length ? <AppText color={colors.ink2}>{names.join(separator)}</AppText> : null}
         {removed.length ? <AppText color={colors.danger}>{t('cart.without', { ingredients: removed.join(separator) })}</AppText> : null}
+        {line.note ? <AppText weight="semibold" color={colors.primary700}>{t('cart.lineNote', { note: line.note })}</AppText> : null}
         {line.available ? null : <AppText color={colors.danger}>{t('errors.CART_ITEM_UNAVAILABLE')}</AppText>}
         <AppText weight="semibold" style={styles.price}>{formatMoney(line.unitPrice, locale)}</AppText>
       </View>

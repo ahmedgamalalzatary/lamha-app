@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AdminRating, AdminTicket, RatePrompt, SupportPhone } from '@tawsela/shared';
+import type { AdminRating, AdminTicket, RatePrompt, StoreReviews, SupportPhone } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
-import { RatingDto, SupportPhonesDto, TicketDto, TicketStatusDto, TicketsQuery } from './dto/support.dto.js';
+import { RatingDto, StoreReviewsQuery, SupportPhonesDto, TicketDto, TicketStatusDto, TicketsQuery } from './dto/support.dto.js';
 import { SupportService } from './support.service.js';
 
 /** قيّم طلبك, تقديم شكوى, تقديم مقترح and تواصل معنا (contract §8.8, §8.14). Customers only. */
@@ -44,6 +44,12 @@ export class SupportController {
   @Get('support/phones')
   phones(): Promise<SupportPhone[]> {
     return this.support.phones();
+  }
+
+  @Get('catalog/stores/:id/reviews')
+  @ApiOperation({ summary: "The store page's reviews (L2 #5): the stars per level, then the ones with words, newest first, 20 a page" })
+  reviews(@Param('id', ParseIntPipe) id: number, @Query() query: StoreReviewsQuery): Promise<StoreReviews> {
+    return this.support.storeReviews(id, query.before);
   }
 }
 

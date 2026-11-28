@@ -136,6 +136,18 @@ describe('customer cart (contract §8.6)', () => {
     expect((await get().expect(200)).body.cart.mode).toBe('delivery');
   });
 
+  it('keeps a note for the store on each item: its own line, the same note in other spacing joins it (L2 #6)', async () => {
+    await add(item(product)).expect(201);
+    await add({ ...item(product), note: 'من غير بصل' }).expect(201);
+    const { body: { cart } } = await add({ ...item(product), quantity: 2, note: '  من غير   بصل ' }).expect(201);
+    expect(cart.lines).toMatchObject([
+      { quantity: 1, note: '' },
+      { quantity: 3, note: 'من غير بصل' },
+    ]);
+    await add({ ...item(product), note: 'ب'.repeat(121) }).expect(400);
+    await add({ ...item(product), note: 5 }).expect(400);
+  });
+
   it('prices chosen options and preserves separate customizations', async () => {
     const categoryId = await insertCategory(store, 'حلويات');
     const { body: custom } = await http().post(`/v1/admin/stores/${store}/products`).auth(admin, { type: 'bearer' }).send({

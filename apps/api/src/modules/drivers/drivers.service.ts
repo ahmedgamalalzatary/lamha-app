@@ -335,6 +335,7 @@ export class DriversService {
         name: l.name,
         options: l.options,
         removedIngredients: l.removedIngredients,
+        note: l.note,
         image: l.image,
         unitPrice: l.unitPrice,
         quantity: l.quantity,

@@ -201,6 +201,20 @@ describe('the customer\'s orders: status, details and "اطلب تاني" (e2e, 
     expect(heard).toEqual([]);
   });
 
+  it('carries an item\'s note to the order, the store\'s screen and "اطلب تاني" (L2 #6)', async () => {
+    await http().post('/v1/me/cart/lines').set(customer).send({ productId: shawarma, quantity: 1, optionIds: [], removedIngredientIds: [], note: 'الصوص على جنب' }).expect(201);
+    await add(shawarma, 1);
+    const id = await place();
+    expect((await details(id).expect(200)).body.lines).toMatchObject([
+      { name: 'شاورما فراخ', note: 'الصوص على جنب', quantity: 1 },
+      { name: 'شاورما فراخ', note: '', quantity: 1 },
+    ]);
+    expect((await http().get(`/v1/partner/orders/${id}`).set(partner).expect(200)).body.lines.map((l: { note: string }) => l.note)).toEqual(['الصوص على جنب', '']);
+    await sql("UPDATE orders SET status = 'delivered' WHERE id = ?", [id]);
+    const { body } = await reorder(id).expect(200);
+    expect(body.cart.lines).toMatchObject([{ note: 'الصوص على جنب', quantity: 1 }, { note: '', quantity: 1 }]);
+  });
+
   it('"اطلب تاني" puts a finished order\'s items back in the cart, with their choices', async () => {
     const id = await deliveredOrder();
     const { body } = await reorder(id).expect(200);

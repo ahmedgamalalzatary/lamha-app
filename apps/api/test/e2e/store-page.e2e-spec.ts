@@ -40,6 +40,15 @@ describe('store page, product choices and favourites (e2e, contract §8.4, §8.5
     await app.close();
   });
 
+  it('sends the hours and the zone\'s name for the store\'s info sheet (L2 #5)', async () => {
+    const zone = await sql<{ insertId: number }>("INSERT INTO zones (name, polygon) VALUES ('الحادقة', '[]')");
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    await sql("UPDATE stores SET opens_at = '10:00', closes_at = '02:00', zone_id = ? WHERE id = ?", [zone.insertId, store]);
+    expect((await http().get(`/v1/catalog/stores/${store}`).set(as(customer)).expect(200)).body).toMatchObject({ hours: { opensAt: '10:00', closesAt: '02:00' }, area: 'الحادقة' });
+    await sql('UPDATE stores SET zone_id = NULL WHERE id = ?', [store]);
+    expect((await http().get(`/v1/catalog/stores/${store}`).set(as(customer)).expect(200)).body.area).toBeNull();
+  });
+
   it('the admin sets option groups and ingredients; the store page sends them in order; saving replaces them', async () => {
     const store = await insertStore({ name: 'توصيلة ماركت', vertical: 'market', layout: 'grid' });
     const sweets = await insertCategory(store, 'حلويات');
