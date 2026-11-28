@@ -174,7 +174,7 @@ export class NotificationsService {
   private async deliver(userIds: number[], build: NoticeFor, send: Send): Promise<void> {
     if (!userIds.length) return;
     const people = await this.db
-      .select({ id: users.id, locale: users.locale, enabled: users.notificationsEnabled })
+      .select({ id: users.id, locale: users.locale, enabled: users.notificationsEnabled, sound: users.notificationSound })
       .from(users)
       .where(and(inArray(users.id, [...new Set(userIds)]), isNull(users.deletedAt), isNull(users.disabledAt)));
     const told = people.flatMap((p) => {
@@ -198,10 +198,11 @@ export class NotificationsService {
           pushed.map((p) => p.id),
         ),
       );
-    const byUser = new Map(pushed.map((p) => [p.id, p.notice]));
+    const byUser = new Map(pushed.map((p) => [p.id, p]));
     const messages: PushMessage[] = tokens.map((t) => {
-      const n = byUser.get(t.userId)!;
-      return { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: 'default', channelId: 'default' };
+      const { notice: n, sound } = byUser.get(t.userId)!;
+      // "صوت الإشعار" off (L5 #20): no sound on iOS, and Android's channel without one.
+      return { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: sound ? 'default' : null, channelId: sound ? 'default' : 'silent' };
     });
     const tickets = await this.expo.send(messages);
     const gone = messages.filter((_, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((m) => m.to);

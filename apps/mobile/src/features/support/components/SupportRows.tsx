@@ -29,7 +29,7 @@ export function SupportRows() {
 
   return (
     <>
-      <AppText weight="semibold" color={colors.ink2} style={styles.group}>
+      <AppText weight="semibold" size={14} color={colors.ink3} style={styles.group}>
         {t('support.group')}
       </AppText>
       <AccountRow icon={Lightbulb} label={t('support.suggest')} onPress={() => router.push({ pathname: '/support/[type]', params: { type: 'suggestion' } })} />

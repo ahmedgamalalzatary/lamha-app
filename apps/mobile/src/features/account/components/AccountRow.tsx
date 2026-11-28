@@ -5,7 +5,7 @@ import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { colors, spacing } from '@/core/theme';
 
-/** A row of "حسابي": icon, bold label, grey chevron at the far end. Red for "حذف الحساب". */
+/** A row of "حسابي" (lamha, L5): grey icon, the label, a grey chevron, a hairline under it. Red for "حذف الحساب". */
 export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress }: {
   icon: LucideIcon;
   label: string;
@@ -16,6 +16,7 @@ export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress
   onPress: () => void;
 }) {
   const color = danger ? colors.danger : colors.ink;
+  const iconColor = danger ? colors.danger : colors.ink2;
   return (
     <PressableScale
       accessibilityRole="button"
@@ -25,21 +26,21 @@ export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress
       scaleTo={0.98}
       style={styles.row}
     >
-      <Icon size={24} color={color} strokeWidth={1.8} />
-      <AppText weight="semibold" size={17} color={color} style={styles.label}>
+      <Icon size={24} color={iconColor} strokeWidth={1.8} />
+      <AppText weight="medium" size={16} color={color} style={styles.label}>
         {label}
       </AppText>
       {value === undefined ? null : (
-        <AppText weight="bold" size={17} color={colors.primary}>
+        <AppText weight="bold" size={16} color={colors.primary}>
           {value}
         </AppText>
       )}
-      <DirectionalIcon icon={ChevronLeft} size={20} color={colors.ink2} />
+      <DirectionalIcon icon={ChevronLeft} size={20} color={colors.ink3} />
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg + 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   label: { flex: 1 },
 });

@@ -1,9 +1,8 @@
-import { type Address, addressLine } from '@tawsela/shared';
+import { type Address, type AddressType, addressLine } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { Check, ChevronLeft, MapPin, Pencil, Trash2, X } from 'lucide-react-native';
+import { Briefcase, Building2, Check, House, type LucideIcon, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -13,14 +12,17 @@ import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, radius, spacing } from '@/core/theme';
 import { useAddresses, useAddressActions } from '../api/addresses';
 import { useChosenAddress } from '../hooks/chosen-address';
 
+const TYPE_ICONS: Record<AddressType, LucideIcon> = { apartment: Building2, office: Briefcase, villa: House };
+
 /**
- * Tawsilty's "العناوين المحفوظة" sheet (saved-addresses-sheet-two-addresses.png): ✕, each address with
- * its landmark, "شارع، مبنى، شقه - المنطقة", "تعديل" and "حذف", the orange tick on the chosen one,
- * and "التوصيل إلى عنوان آخر — اختر موقع على الخريطة" at the foot. Tapping an address delivers there.
+ * The saved addresses (contract §8.10) in lamha's look (L5, c02b "نوصلك فين؟" and c13): each address on
+ * a card with its type's icon, its landmark, "شارع، مبنى، شقه - المنطقة", "تعديل" and "حذف"; the chosen
+ * one is pen-tinted with "الحالي" and a tick. "ضيف عنوان جديد من الخريطة" opens the map, and "تمام"
+ * closes. Tapping an address delivers there (Tawsilty's flow).
  */
 export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useT();
@@ -39,14 +41,8 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet visible={visible} title={t('address.saved')} onClose={onClose}>
       <View testID="addresses-sheet" style={styles.body}>
-        <PressableScale accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={styles.close} scaleTo={0.9}>
-          <X size={22} color={colors.ink2} />
-        </PressableScale>
-        <AppText weight="bold" size={fontSizes.screenTitle}>
-          {t('address.saved')}
-        </AppText>
         <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
           {addresses.isError ? (
             // [Open] Not captured: the failure and its retry (review F24).
@@ -59,10 +55,11 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
           ) : addresses.data.length === 0 ? (
             <AppText color={colors.ink2}>{t('address.none')}</AppText>
           ) : (
-            addresses.data.map((a, i) => {
+            addresses.data.map((a) => {
               const on = a.id === chosen?.id;
+              const Icon = TYPE_ICONS[a.type];
               return (
-                <View key={a.id} style={[styles.row, i > 0 && styles.divider]}>
+                <View key={a.id} style={[styles.card, on && styles.cardOn]}>
                   <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={a.landmark}
@@ -74,20 +71,27 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
                     scaleTo={0.98}
                     style={styles.pick}
                   >
-                    <MapPin size={26} color={on ? colors.primary : colors.ink2} />
+                    <View style={[styles.icon, on && styles.iconOn]}>
+                      <Icon size={20} color={on ? colors.sheet : colors.primary} />
+                    </View>
                     <View style={styles.text}>
-                      <AppText weight="bold" size={fontSizes.listTitle}>
-                        {a.landmark}
-                      </AppText>
-                      <AppText color={colors.ink2} size={fontSizes.body}>
+                      <View style={styles.titleRow}>
+                        <AppText weight="semibold" size={15.5} numberOfLines={1} style={styles.shrink}>
+                          {a.landmark}
+                        </AppText>
+                        {on ? (
+                          <View style={styles.current}>
+                            <AppText size={11.5} weight="medium" color={colors.primary}>
+                              {t('address.current')}
+                            </AppText>
+                          </View>
+                        ) : null}
+                      </View>
+                      <AppText color={colors.ink2} size={13}>
                         {addressLine(a)}
                       </AppText>
                     </View>
-                    {on ? (
-                      <View style={styles.tick}>
-                        <Check size={16} color={colors.bg} strokeWidth={3} />
-                      </View>
-                    ) : null}
+                    {on ? <Check size={20} color={colors.primary} strokeWidth={2.5} /> : null}
                   </PressableScale>
                   <View style={styles.actions}>
                     <Action icon={Pencil} label={t('address.edit')} color={colors.primary} onPress={() => go(`/address/${a.id}`)} />
@@ -99,17 +103,14 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
           )}
         </ScrollView>
         <PressableScale accessibilityRole="button" accessibilityLabel={t('address.other')} onPress={() => go('/address/map')} style={styles.other}>
-          <MapPin size={24} color={colors.primary} />
-          <View style={styles.text}>
-            <AppText weight="bold" size={fontSizes.listTitle}>
-              {t('address.other')}
-            </AppText>
-            <AppText color={colors.ink2} size={fontSizes.body}>
-              {t('address.otherText')}
-            </AppText>
+          <View style={styles.plus}>
+            <Plus size={20} color={colors.primary} />
           </View>
-          <DirectionalIcon icon={ChevronLeft} size={22} color={colors.ink2} />
+          <AppText weight="medium" size={15} color={colors.primary}>
+            {t('address.other')}
+          </AppText>
         </PressableScale>
+        <Button label={t('address.done')} size="lg" onPress={onClose} />
       </View>
       <ConfirmDialog
         visible={deleting !== null}
@@ -135,8 +136,8 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
 function Action({ icon: Icon, label, color, onPress }: { icon: typeof Pencil; label: string; color: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} scaleTo={0.92} style={styles.action}>
-      <Icon size={16} color={color} />
-      <AppText weight="semibold" color={color} size={fontSizes.body}>
+      <Icon size={15} color={color} />
+      <AppText weight="medium" color={color} size={13}>
         {label}
       </AppText>
     </PressableScale>
@@ -144,26 +145,22 @@ function Action({ icon: Icon, label, color, onPress }: { icon: typeof Pencil; la
 }
 
 const styles = StyleSheet.create({
-  body: { gap: spacing.lg, minHeight: 560 },
-  close: { width: sizes.iconLg, height: sizes.iconLg, borderRadius: sizes.iconLg / 2, backgroundColor: colors.input, alignItems: 'center', justifyContent: 'center' },
+  body: { gap: spacing.md, minHeight: 420 },
   list: { flexGrow: 1 },
   failed: { gap: spacing.md, alignItems: 'flex-start' },
   skeleton: { height: 72, borderRadius: radius.md },
-  listContent: { gap: spacing.md },
-  row: { gap: spacing.sm, paddingVertical: spacing.md },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  listContent: { gap: spacing.sm },
+  card: { gap: spacing.sm, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet },
+  cardOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  text: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
-  tick: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', gap: spacing.xl, paddingStart: 26 + spacing.md },
+  icon: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
+  iconOn: { backgroundColor: colors.primary },
+  text: { flex: 1, gap: 2, alignItems: 'flex-start' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flexShrink: 1 },
+  current: { backgroundColor: colors.sheet, borderRadius: 4, paddingHorizontal: 6 },
+  actions: { flexDirection: 'row', gap: spacing.xl, paddingStart: 44 + spacing.md },
   action: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  other: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-  },
+  other: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  plus: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,25 +1,34 @@
-import type { AppNotification } from '@tawsela/shared';
+import type { AppNotification, NoticeKind } from '@tawsela/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Bell } from 'lucide-react-native';
+import { Bell, type LucideIcon, Megaphone, ReceiptText, TriangleAlert } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, radius, shadows, spacing } from '@/core/theme';
 import { useAgo } from '@/features/partner/components/parts';
 import { notificationsApi, notificationsKey, useNotifications } from '../api/notifications';
 
+/** lamha's tile per kind: orders on pen, offers on the soft marker, a delivery man's warnings on void. */
+function look(kind: NoticeKind): { icon: LucideIcon; bg: string; fg: string } {
+  if (kind === 'offer' || kind === 'campaign') return { icon: Megaphone, bg: colors.markerSoft, fg: colors.ink };
+  if (kind === 'skip_warning' || kind === 'skip_block' || kind === 'driver_fine') return { icon: TriangleAlert, bg: colors.danger50, fg: colors.danger };
+  if (kind.startsWith('order_') || kind === 'new_order') return { icon: ReceiptText, bg: colors.primary50, fg: colors.primary };
+  return { icon: Bell, bg: colors.primary50, fg: colors.primary };
+}
+
 /**
- * الإشعارات (contract §8.14, customer/account/notifications-empty-state.png): the white header with
- * the title and the back chevron, a pale grey page, and "لا توجد إشعارات — ستظهر هنا إشعاراتك عند
- * وصولها". [Open] The list's rows are not captured. Opening the screen marks them read [Derived].
+ * الإشعارات (contract §8.14) in lamha's look (L5, c11): the top bar, then one white card of rows, each
+ * with its kind's tile, the title, the text and how long ago; an unread one is tinted with a pen dot.
+ * Empty: "مفيش إشعارات". Opening the screen marks them read [Derived].
  */
 export function NotificationsScreen() {
   const t = useT();
@@ -29,7 +38,7 @@ export function NotificationsScreen() {
 
   useEffect(() => {
     if (unread === 0) return;
-    // Shown once as unread, then read: the bell's dot goes.
+    // Shown once as unread, then read: the bell's count goes.
     const timer = setTimeout(() => {
       void notificationsApi
         .read()
@@ -41,91 +50,82 @@ export function NotificationsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 1}>
-          {t('notifications.title')}
-        </AppText>
-        <View style={styles.side} />
-      </View>
+      <TopBar title={t('notifications.title')} />
       {list.isPending ? (
-        <View style={styles.list}>
+        <View style={styles.content}>
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} style={styles.skeleton} />
           ))}
         </View>
       ) : list.isError ? (
-        <View style={styles.list}>
+        <View style={styles.content}>
           <AppText color={colors.danger}>{errorMessage(list.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void list.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void list.refetch()} />
         </View>
       ) : list.data.items.length === 0 ? (
         <View style={styles.empty}>
-          <View style={styles.emptyCircle}>
-            <Bell size={30} color={colors.violet} />
-          </View>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle}>
-            {t('notifications.empty')}
-          </AppText>
-          <AppText color={colors.ink2}>{t('notifications.emptyMessage')}</AppText>
+          <EmptyState icon={Bell} title={t('notifications.empty')} message={t('notifications.emptyMessage')} />
         </View>
       ) : (
-        <FlatList
-          data={list.data.items}
-          keyExtractor={(n) => String(n.id)}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
-          renderItem={({ item }) => <Row item={item} />}
-        />
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}>
+          <View style={styles.card}>
+            {list.data.items.map((n, i) => (
+              <Row key={n.id} item={n} first={i === 0} />
+            ))}
+          </View>
+        </ScrollView>
       )}
     </SafeAreaView>
   );
 }
 
-function Row({ item: n }: { item: AppNotification }) {
+function Row({ item: n, first }: { item: AppNotification; first: boolean }) {
   const t = useT();
   const ago = useAgo();
   const path = n.path;
+  const { icon: Icon, bg, fg } = look(n.kind);
   return (
     <PressableScale
       accessibilityRole={path ? 'button' : undefined}
       accessibilityLabel={`${n.read ? '' : `${t('notifications.unread')} `}${n.title}`}
       disabled={!path}
       onPress={() => path && router.push(path as never)}
-      style={styles.row}
+      scaleTo={0.99}
+      style={[styles.row, !first && styles.rule, !n.read && styles.unread]}
     >
-      <View style={styles.rowIcon}>
-        <Bell size={20} color={colors.primary700} />
+      <View style={[styles.tile, { backgroundColor: bg }]}>
+        <Icon size={20} color={fg} />
       </View>
       <View style={styles.grow}>
-        <AppText weight="bold">{n.title}</AppText>
-        <AppText color={colors.ink2}>{n.body}</AppText>
-        <AppText size={fontSizes.caption} color={colors.ink2}>
+        <View style={styles.titleRow}>
+          <AppText weight="semibold" size={15} style={styles.shrink}>
+            {n.title}
+          </AppText>
+          {n.read ? null : <View style={styles.dot} />}
+        </View>
+        <AppText size={14} color={colors.ink2}>
+          {n.body}
+        </AppText>
+        <AppText size={12} color={colors.ink3}>
           {ago(n.createdAt)}
         </AppText>
       </View>
-      {n.read ? null : <View style={styles.dot} />}
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.page },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.bg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  side: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
-  list: { padding: spacing.lg, gap: spacing.md },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: spacing.lg, gap: spacing.md },
   skeleton: { height: 84, borderRadius: radius.md },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
-  emptyCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.violet50, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  row: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.bg, borderRadius: radius.md, padding: spacing.lg },
-  rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: sizes.icon / 2, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-  grow: { flex: 1, gap: spacing.xs },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary, marginTop: spacing.xs },
+  empty: { flex: 1, justifyContent: 'center', padding: spacing.xl },
+  card: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.sheet, ...shadows.sheet },
+  row: { flexDirection: 'row', gap: spacing.md, padding: 14 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  unread: { backgroundColor: colors.primary50 },
+  tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  grow: { flex: 1, gap: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
 });

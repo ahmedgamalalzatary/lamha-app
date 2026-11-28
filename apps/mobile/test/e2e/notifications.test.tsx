@@ -107,17 +107,28 @@ describe('الإشعارات and push (contract §8.14; real API)', () => {
 
   it('says when there is nothing yet', async () => {
     await renderApp(ROUTES, { initialUrl: '/notifications' });
-    expect(await screen.findByText('لا توجد إشعارات')).toBeTruthy();
-    expect(screen.getByText('ستظهر هنا إشعاراتك عند وصولها')).toBeTruthy();
+    expect(await screen.findByText('مفيش إشعارات')).toBeTruthy();
+    expect(screen.getByText('هنبلغك هنا بحالة طلباتك والعروض.')).toBeTruthy();
   });
 
   it('"تفعيل الإشعار" turns the pushes off and on', async () => {
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
     fireEvent.press(await screen.findByRole('button', { name: 'إعدادات الإشعارات' }));
     const toggle = await screen.findByRole('switch', { name: 'تفعيل الإشعار' });
-    expect(toggle.props.value).toBe(true);
-    fireEvent(toggle, 'valueChange', false);
+    expect(toggle.props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(toggle);
     await waitFor(async () => expect(await sql('SELECT notifications_enabled AS on_ FROM users WHERE id = ?', [customer])).toEqual([{ on_: 0 }]));
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'تفعيل الإشعار' }).props.value).toBe(false));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'تفعيل الإشعار' }).props.accessibilityState).toMatchObject({ checked: false }));
+    // With the pushes off, their sound has nothing to change.
+    expect(screen.getByRole('switch', { name: 'صوت الإشعار' }).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('"صوت الإشعار" sends the pushes silent (L5 #20)', async () => {
+    await renderApp(ROUTES, { initialUrl: '/notification-settings' });
+    const sound = await screen.findByRole('switch', { name: 'صوت الإشعار' });
+    expect(sound.props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+    await fireEvent.press(sound);
+    await waitFor(async () => expect(await sql('SELECT notification_sound AS on_ FROM users WHERE id = ?', [customer])).toEqual([{ on_: 0 }]));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'صوت الإشعار' }).props.accessibilityState).toMatchObject({ checked: false }));
   });
 });

@@ -23,6 +23,7 @@ export function toMe(row: UserRow): Me {
     avatar: row.avatar,
     inviteCode: row.inviteCode,
     notificationsEnabled: row.notificationsEnabled,
+    notificationSound: row.notificationSound,
   };
 }
 
