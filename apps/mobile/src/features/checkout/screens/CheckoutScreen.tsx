@@ -1,4 +1,5 @@
 import {
+  addressLine,
   cashDue,
   type CheckoutQuote,
   type CustomerCart,
@@ -11,34 +12,39 @@ import {
   pointsToGo,
   pointsWorth,
   slotLabel,
+  TIP_MAX,
+  TIP_PRESETS,
   walletPays,
 } from '@tawsela/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Banknote, Info, Lock, MapPin, ShoppingCart, Star, TicketPercent, Wallet } from 'lucide-react-native';
+import { Banknote, CalendarClock, Check, ChevronLeft, Info, MapPin, ReceiptText, Sparkles, Store as StoreIcon, TicketPercent, Wallet } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { EmptyState } from '@/components/EmptyState';
+import { Marked } from '@/components/Marked';
 import { PressableScale } from '@/components/PressableScale';
+import { Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
 import { Skeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
 import { ApiRequestError } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fonts, fontSizes, radius, spacing } from '@/core/theme';
 import { useChosenAddress } from '@/features/addresses/hooks/chosen-address';
 import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { confirmOnMap, usePickedSpot } from '@/features/addresses/picked-spot';
 import { cartChanged, cartKeys, useCart } from '@/features/cart/api/cart';
+import { Block } from '@/features/cart/screens/CartScreen';
 import { useStorePage } from '@/features/store/api/store';
-import { FreeFee } from '@/features/stores/components/FreeFee';
 import { pointsKey } from '@/features/points/api/points';
 import { walletKey } from '@/features/wallet/api/wallet';
 import { checkoutApi, newRequestId, useCheckoutQuote } from '../api/checkout';
@@ -64,26 +70,18 @@ export function CheckoutScreen() {
   const { cart, query } = useCart(request ? 0 : storeId);
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton onPress={() => (router.canGoBack() ? router.back() : router.navigate(`/cart/${storeId}`))} />
-        <AppText accessibilityRole="header" size={fontSizes.sectionTitle} weight="bold">
-          {t('checkout.title')}
-        </AppText>
-      </View>
+      <TopBar title={t('checkout.title')} subtitle={cart?.store.name} onBack={() => (router.canGoBack() ? router.back() : router.navigate(`/cart/${storeId}`))} />
       {request ? (
         <CheckoutBody request={request} />
       ) : cart ? (
         <CheckoutBody key={cart.id} cart={cart} />
       ) : query.isPending ? (
-        <View style={styles.section}>
+        <View style={styles.padded}>
           <Skeleton style={styles.skeleton} />
           <Skeleton style={styles.skeleton} />
         </View>
       ) : (
-        <View style={styles.empty}>
-          <EmptyState icon={ShoppingCart} title={t('cart.empty')} message={t('cart.emptyMessage')} />
-          <Button label={t('cart.browse')} onPress={() => router.navigate('/customer')} />
-        </View>
+        <EmptyState icon={ReceiptText} title={t('cart.empty')} message={t('cart.emptyMessage')} action={{ label: t('cart.browse'), onPress: () => router.navigate('/customer') }} />
       )}
     </SafeAreaView>
   );
@@ -125,6 +123,9 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
   const [codeText, setCodeText] = useState('');
   const [couponCode, setCouponCode] = useState<string>();
   const [applying, setApplying] = useState(false);
+  /** "إكرامية للطيار" (L3 #8): 0 is "لأ شكراً"; "other" shows the box for any amount. */
+  const [tipChoice, setTipChoice] = useState<number | 'other'>(0);
+  const [tipText, setTipText] = useState('');
   const textAlign = useTextStart();
   const requestId = useRef(newRequestId());
   /** Stops listening for the map's "تأكيد الموقع", while the map is open. */
@@ -139,6 +140,9 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
     }
   });
   const bill = quote.data;
+  /** The tip on this bill: none when it cannot take one; a typed amount stops at the cap. */
+  const typedTip = Number(tipText);
+  const tip = !bill?.tipAllowed ? 0 : tipChoice === 'other' ? (Number.isInteger(typedTip) && typedTip > 0 ? Math.min(typedTip, TIP_MAX) : 0) : tipChoice;
 
   /** تطبيق: prices the bill with the code; a code that cannot be used says why and changes nothing. */
   const applyCode = async () => {
@@ -189,6 +193,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
         expectedWalletPaid: walletPaid,
         expectedPointsSpent: points.points,
         couponCode,
+        tip: current.tipAllowed && tip > 0 ? tip : undefined,
         requestId: requestId.current,
       });
     } catch (e) {
@@ -232,237 +237,240 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
   const minutes = page.data?.deliveryMinutes ?? DEFAULT_MINUTES;
   const slots = bill?.slots ?? [];
   const { walletPaid, points: pointsUsed } = bill ? paidFrom(bill, payWallet, payPoints) : { walletPaid: 0, points: { points: 0, value: 0 } };
-  const toPay = bill ? cashDue({ total: bill.total, walletPaid, pointsPaid: pointsUsed.value }) : 0;
+  const toPay = bill ? cashDue({ total: bill.total, walletPaid, pointsPaid: pointsUsed.value, tip }) : 0;
   const canSpendPoints = !!bill && bill.points.pointValue > 0 && bill.pointsBalance >= bill.points.minimum && bill.pointsBalance > 0;
 
   return (
     <>
-      <ScrollView style={styles.grow} contentContainerStyle={styles.body}>
-        <View style={styles.section}>
+      <ScrollView style={styles.grow} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Block title={t('checkout.deliveryBlock')}>
           {delivery ? (
-            <>
-              <AppText accessibilityRole="header" weight="bold" size={fontSizes.listTitle}>
-                {t('checkout.address')}
-              </AppText>
-              <View style={styles.card}>
-                <View style={styles.pin}>
-                  <MapPin size={20} color={colors.primary} />
-                </View>
-                <AppText weight="semibold" style={styles.grow} numberOfLines={1}>
-                  {address?.landmark ?? t('checkout.chooseAddress')}
-                </AppText>
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={t('checkout.change')}
-                  onPress={() => (address ? setAddressesOpen(true) : router.push('/address/map'))}
-                  hitSlop={8}
-                >
-                  <AppText weight="semibold" color={colors.primary}>
-                    {t('checkout.change')}
-                  </AppText>
-                </PressableScale>
-              </View>
-            </>
-          ) : (
-            <View style={styles.card}>
-              <View style={styles.pin}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={t('checkout.change')}
+              onPress={() => (address ? setAddressesOpen(true) : router.push('/address/map'))}
+              style={styles.optionRow}
+            >
+              <View style={styles.tile}>
                 <MapPin size={20} color={colors.primary} />
               </View>
-              <AppText weight="semibold" style={styles.grow}>
+              <View style={styles.grow}>
+                <AppText weight="medium" size={15} numberOfLines={1}>
+                  {address?.landmark ?? t('checkout.chooseAddress')}
+                </AppText>
+                {address ? (
+                  <AppText size={13} color={colors.ink2} numberOfLines={1}>
+                    {addressLine(address)}
+                  </AppText>
+                ) : null}
+              </View>
+              <AppText weight="medium" size={13.5} color={colors.primary}>
+                {t('checkout.change')}
+              </AppText>
+            </PressableScale>
+          ) : (
+            <View style={styles.optionRow}>
+              <View style={styles.tile}>
+                <StoreIcon size={20} color={colors.primary} />
+              </View>
+              <AppText weight="medium" size={15} style={styles.grow}>
                 {t('checkout.pickupFrom', { store: cart?.store.name ?? '' })}
               </AppText>
             </View>
           )}
-
           <View accessibilityRole="radiogroup" style={styles.choices}>
             <Choice
+              icon={<CalendarClock size={20} color={slot === null ? colors.sheet : colors.ink2} />}
               label={t(delivery ? 'checkout.now' : 'checkout.nowPickup', { minutes })}
               checked={slot === null}
               onPress={() => setSlot(null)}
             />
             <Choice
+              icon={<CalendarClock size={20} color={slot !== null ? colors.sheet : colors.ink2} />}
               label={slot === null ? t('checkout.later') : t('checkout.laterAt', { time: slotLabel(slot) })}
               checked={slot !== null}
+              chevron
               onPress={() => {
                 setPicking(slot);
                 setSlotsOpen(true);
               }}
             />
           </View>
-        </View>
+        </Block>
 
-        <View style={styles.section}>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.listTitle}>
-            {t('checkout.yourBalance')}
-          </AppText>
-          {/* customer/checkout/checkout-address-time-wallet-payment.png, without "شحن المحفظة" (top-up excluded). */}
-          <View style={styles.walletCard}>
-            <View style={styles.pin}>
+        <Block title={t('checkout.payment')}>
+          <View accessibilityRole="radiogroup">
+            <Choice icon={<Banknote size={20} color={colors.sheet} />} label={t('checkout.payCash')} sub={t('checkout.cashSub')} checked onPress={() => undefined} />
+          </View>
+          <View style={styles.paper}>
+            {/* customer/checkout/checkout-address-time-wallet-payment.png, without "شحن المحفظة" (top-up excluded). */}
+            <View style={styles.switchRow}>
               <Wallet size={20} color={colors.primary} />
-            </View>
-            <View style={styles.grow}>
-              <AppText weight="semibold">{t('wallet.balance')}</AppText>
-              {bill ? (
-                bill.walletBalance > 0 ? (
-                  <AppText color={colors.ink2} size={fontSizes.body}>
-                    {t('checkout.available', { amount: formatMoney(bill.walletBalance, locale) })}
-                  </AppText>
-                ) : (
-                  <AppText color={colors.danger} size={fontSizes.body}>
-                    {t('checkout.noBalance')}
-                  </AppText>
-                )
-              ) : null}
-            </View>
-            <Switch
-              accessibilityRole="switch"
-              accessibilityLabel={t('wallet.balance')}
-              accessibilityState={{ disabled: !bill || bill.walletBalance <= 0, checked: payWallet }}
-              value={payWallet && !!bill && bill.walletBalance > 0}
-              disabled={!bill || bill.walletBalance <= 0}
-              trackColor={{ true: colors.primary100, false: colors.line }}
-              thumbColor={payWallet ? colors.primary : colors.bg}
-              onValueChange={setPayWallet}
-            />
-          </View>
-          {/* [Open] Tawsilty's checkout has no points row in the captures; it follows the wallet's. */}
-          {request ? null : (
-          <View style={styles.walletCard}>
-            <View style={styles.pin}>
-              <Star size={20} color={colors.primary} />
-            </View>
-            <View style={styles.grow}>
-              <AppText weight="semibold">{t('points.title')}</AppText>
-              {bill ? (
-                canSpendPoints ? (
-                  <AppText color={colors.ink2} size={fontSizes.body}>
-                    {t('points.available', { count: bill.pointsBalance, amount: formatMoney(pointsWorth(bill.pointsBalance, bill.points.pointValue), locale) })}
-                  </AppText>
-                ) : (
-                  <AppText color={colors.danger} size={fontSizes.body}>
-                    {t('points.toGo', { count: pointsToGo(bill.pointsBalance, bill.points.minimum) })}
-                  </AppText>
-                )
-              ) : null}
-            </View>
-            <Switch
-              accessibilityRole="switch"
-              accessibilityLabel={t('points.title')}
-              accessibilityState={{ disabled: !canSpendPoints, checked: payPoints }}
-              value={payPoints && canSpendPoints}
-              disabled={!canSpendPoints}
-              trackColor={{ true: colors.primary100, false: colors.line }}
-              thumbColor={payPoints ? colors.primary : colors.bg}
-              onValueChange={setPayPoints}
-            />
-          </View>
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.listTitle}>
-            {t('checkout.payment')}
-          </AppText>
-          <View accessibilityRole="radiogroup" style={styles.payments}>
-            <View accessible accessibilityRole="radio" accessibilityLabel={t('checkout.cash')} accessibilityState={{ checked: true }} style={styles.payment}>
-              <Banknote size={22} color={colors.primary} />
-              <AppText weight="semibold" style={styles.grow}>
-                {t('checkout.cash')}
-              </AppText>
-              <View style={[styles.radio, styles.radioPayment]}>
-                <View style={[styles.radioDot, styles.radioDotPayment]} />
+              <View style={styles.grow}>
+                <AppText size={14.5}>{t('wallet.balance')}</AppText>
+                {bill ? (
+                  bill.walletBalance > 0 ? (
+                    <AppText color={colors.ink3} size={fontSizes.caption}>
+                      {t('checkout.available', { amount: formatMoney(bill.walletBalance, locale) })}
+                    </AppText>
+                  ) : (
+                    <AppText color={colors.danger} size={fontSizes.caption}>
+                      {t('checkout.noBalance')}
+                    </AppText>
+                  )
+                ) : null}
               </View>
+              <Switch
+                accessibilityRole="switch"
+                accessibilityLabel={t('wallet.balance')}
+                accessibilityState={{ disabled: !bill || bill.walletBalance <= 0, checked: payWallet }}
+                value={payWallet && !!bill && bill.walletBalance > 0}
+                disabled={!bill || bill.walletBalance <= 0}
+                trackColor={{ true: colors.success, false: colors.line }}
+                thumbColor={colors.sheet}
+                onValueChange={setPayWallet}
+              />
             </View>
+            {/* [Open] Tawsilty's checkout has no points row in the captures; it follows the wallet's. */}
+            {request ? null : (
+              <View style={styles.switchRow}>
+                <Sparkles size={20} color={colors.gold} />
+                <View style={styles.grow}>
+                  <AppText size={14.5}>{t('points.title')}</AppText>
+                  {bill ? (
+                    canSpendPoints ? (
+                      <AppText color={colors.ink3} size={fontSizes.caption}>
+                        {t('points.available', { count: bill.pointsBalance, amount: formatMoney(pointsWorth(bill.pointsBalance, bill.points.pointValue), locale) })}
+                      </AppText>
+                    ) : (
+                      <AppText color={colors.danger} size={fontSizes.caption}>
+                        {t('points.toGo', { count: pointsToGo(bill.pointsBalance, bill.points.minimum) })}
+                      </AppText>
+                    )
+                  ) : null}
+                </View>
+                <Switch
+                  accessibilityRole="switch"
+                  accessibilityLabel={t('points.title')}
+                  accessibilityState={{ disabled: !canSpendPoints, checked: payPoints }}
+                  value={payPoints && canSpendPoints}
+                  disabled={!canSpendPoints}
+                  trackColor={{ true: colors.success, false: colors.line }}
+                  thumbColor={colors.sheet}
+                  onValueChange={setPayPoints}
+                />
+              </View>
+            )}
           </View>
-          <View style={styles.secure}>
-            <Lock size={14} color={colors.ink2} />
-            <AppText color={colors.ink2} size={fontSizes.body}>
-              {t('checkout.secure')}
-            </AppText>
-          </View>
-        </View>
-
-        {request ? null : (
-        <View style={styles.section}>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.listTitle}>
-            {t('checkout.saveOnOrder')}
-          </AppText>
-          {/* customer/checkout/checkout-coupon-and-summary-fees.png; [Derived] an applied code reads "إزالة". */}
-          <View style={styles.coupon}>
-            <TicketPercent size={20} color={colors.ink2} />
-            <TextInput
-              value={couponCode ?? codeText}
-              onChangeText={setCodeText}
-              editable={!couponCode}
-              accessibilityLabel={t('checkout.couponPlaceholder')}
-              placeholder={t('checkout.couponPlaceholder')}
-              placeholderTextColor={colors.ink2}
-              autoCapitalize="none"
-              returnKeyType="done"
-              onSubmitEditing={() => void applyCode()}
-              style={[styles.couponInput, { textAlign }]}
-            />
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={couponCode ? t('checkout.removeCoupon') : t('checkout.apply')}
-              accessibilityState={{ disabled: applying, busy: applying }}
-              disabled={applying}
-              onPress={() => {
-                if (!couponCode) return void applyCode();
-                setCouponCode(undefined);
-                setCodeText('');
-              }}
-              style={styles.apply}
-            >
-              <AppText weight="bold" color={colors.primary}>
-                {couponCode ? t('checkout.removeCoupon') : t('checkout.apply')}
-              </AppText>
-            </PressableScale>
-          </View>
-        </View>
-        )}
-
-        <View style={styles.section}>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.listTitle}>
-            {t('checkout.summary')}
-          </AppText>
-          {request ? (
-            <View accessibilityRole="alert" style={styles.priceLater}>
-              <Info size={20} color={colors.danger} />
-              <AppText color={colors.danger} style={styles.grow}>{t('pharmacy.priceLater')}</AppText>
+          {request ? null : couponCode ? (
+            <View style={styles.couponOn}>
+              <TicketPercent size={20} color={colors.success} />
+              <AppText style={styles.grow}>{t('checkout.couponApplied', { code: couponCode })}</AppText>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={t('checkout.removeCoupon')}
+                onPress={() => {
+                  setCouponCode(undefined);
+                  setCodeText('');
+                }}
+                hitSlop={8}
+              >
+                <AppText size={13.5} color={colors.danger}>
+                  {t('checkout.removeCoupon')}
+                </AppText>
+              </PressableScale>
             </View>
-          ) : null}
-          {bill ? (
-            <Summary bill={bill} walletPaid={walletPaid} pointsPaid={pointsUsed.value} toPay={toPay} locale={locale} />
-          ) : quote.isError ? (
-            <View style={styles.failed}>
-              <AppText color={colors.danger}>{errorMessage(quote.error)}</AppText>
-              <Button label={t('common.retry')} variant="soft" onPress={() => void quote.refetch()} />
+          ) : (
+            /* customer/checkout/checkout-coupon-and-summary-fees.png */
+            <View style={styles.coupon}>
+              <TextInput
+                value={codeText}
+                onChangeText={setCodeText}
+                accessibilityLabel={t('checkout.couponPlaceholder')}
+                placeholder={t('checkout.couponPlaceholder')}
+                placeholderTextColor={colors.ink3}
+                autoCapitalize="none"
+                returnKeyType="done"
+                onSubmitEditing={() => void applyCode()}
+                style={[styles.couponInput, { textAlign }]}
+              />
+              <Button label={t('checkout.apply')} variant="secondary" loading={applying} onPress={() => void applyCode()} />
             </View>
-          ) : delivery && addressId === undefined ? null : (
-            <Skeleton style={styles.skeleton} />
           )}
+        </Block>
+
+        {bill?.tipAllowed ? (
+          <Block title={t('checkout.tip')} hint={t('checkout.tipHint')}>
+            <View accessibilityRole="radiogroup" style={styles.tips}>
+              {[0, ...TIP_PRESETS, 'other' as const].map((value) => {
+                const on = tipChoice === value;
+                const label = value === 0 ? t('checkout.noTip') : value === 'other' ? t('checkout.otherTip') : formatMoney(value, locale);
+                return (
+                  <PressableScale
+                    key={String(value)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={label}
+                    accessibilityState={{ checked: on }}
+                    onPress={() => setTipChoice(value)}
+                    scaleTo={0.96}
+                    style={[styles.tip, on ? styles.tipOn : null]}
+                  >
+                    <AppText weight="medium" size={13.5} color={on ? colors.sheet : colors.ink}>
+                      {label}
+                    </AppText>
+                  </PressableScale>
+                );
+              })}
+            </View>
+            {tipChoice === 'other' ? (
+              <TextInput
+                value={tipText}
+                onChangeText={(v) => setTipText(v.replace(/[^0-9]/g, ''))}
+                accessibilityLabel={t('checkout.tipAmount')}
+                placeholder={t('checkout.tipAmount')}
+                placeholderTextColor={colors.ink3}
+                keyboardType="number-pad"
+                maxLength={String(TIP_MAX).length}
+                autoFocus
+                style={[styles.couponInput, styles.tipInput, { textAlign }]}
+              />
+            ) : null}
+          </Block>
+        ) : null}
+
+        <View style={styles.padded}>
+          <Receipt top>
+            <AppText accessibilityRole="header" weight="semibold" size={16}>
+              {t('checkout.summary')}
+            </AppText>
+            {request ? (
+              <View accessibilityRole="alert" style={styles.priceLater}>
+                <Info size={20} color={colors.danger} />
+                <AppText color={colors.danger} style={styles.grow}>{t('pharmacy.priceLater')}</AppText>
+              </View>
+            ) : null}
+            {bill ? (
+              <Summary bill={bill} walletPaid={walletPaid} pointsPaid={pointsUsed.value} tip={tip} toPay={toPay} />
+            ) : quote.isError ? (
+              <View style={styles.failed}>
+                <AppText color={colors.danger}>{errorMessage(quote.error)}</AppText>
+                <Button label={t('common.retry')} variant="soft" onPress={() => void quote.refetch()} />
+              </View>
+            ) : delivery && addressId === undefined ? null : (
+              <Skeleton style={styles.skeleton} />
+            )}
+          </Receipt>
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={t('checkout.place')}
-          accessibilityState={{ disabled: !bill || submit.busy, busy: submit.busy }}
-          disabled={!bill || submit.busy}
+        <Button
+          label={bill ? t('checkout.placeWith', { amount: formatMoney(toPay, locale) }) : t('checkout.place')}
+          size="lg"
+          disabled={!bill}
+          loading={submit.busy}
           onPress={place}
-          style={[styles.placeButton, { opacity: !bill || submit.busy ? 0.5 : 1 }]}
-        >
-          <AppText weight="bold" color={colors.bg}>
-            {t('checkout.place')}
-          </AppText>
-          {bill ? (
-            <AppText weight="bold" color={colors.bg}>
-              {formatMoney(toPay, locale)}
-            </AppText>
-          ) : null}
-        </PressableScale>
+        />
       </View>
 
       <BottomSheet visible={slotsOpen} title={t('checkout.slotsTitle')} onClose={() => setSlotsOpen(false)} scroll>
@@ -510,53 +518,70 @@ function paidFrom(bill: CheckoutQuote, wallet: boolean, points: boolean) {
   };
 }
 
-function Choice({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
+/** A radio card: an icon tile, the label (and a grey line), and the dot; rust once chosen (lamha's PayOption). */
+function Choice({ icon, label, sub, checked, chevron, onPress }: { icon: ReactNode; label: string; sub?: string; checked: boolean; chevron?: boolean; onPress: () => void }) {
   return (
-    <PressableScale accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onPress} style={[styles.choice, checked && styles.choiceOn]}>
-      <AppText weight="semibold" style={styles.grow}>
-        {label}
-      </AppText>
-      <View style={styles.radio}>{checked ? <View style={styles.radioDot} /> : null}</View>
+    <PressableScale accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onPress} scaleTo={0.99} style={[styles.choice, checked && styles.choiceOn]}>
+      <View style={[styles.choiceTile, checked && styles.choiceTileOn]}>{icon}</View>
+      <View style={styles.grow}>
+        <AppText weight="medium" size={15}>
+          {label}
+        </AppText>
+        {sub ? (
+          <AppText size={12.5} color={colors.ink3}>
+            {sub}
+          </AppText>
+        ) : null}
+      </View>
+      {chevron && !checked ? <DirectionalIcon icon={ChevronLeft} size={18} color={colors.ink3} /> : null}
+      <View style={[styles.radio, checked && styles.radioOn]}>{checked ? <View style={styles.radioDot} /> : null}</View>
     </PressableScale>
   );
 }
 
-/** The wallet's part shows in red under the fee, and الإجمالي is what is left to pay in cash [Derived]. */
-function Summary({ bill, walletPaid, pointsPaid, toPay, locale }: { bill: CheckoutQuote; walletPaid: number; pointsPaid: number; toPay: number; locale: 'ar' | 'en' }) {
+/**
+ * الحساب on a receipt: the items, the fee (struck through beside "مجاني" when free), the code, the wallet
+ * and points (green, taken off), the tip (L3 #8), then الإجمالي: what is left to pay in cash.
+ */
+function Summary({ bill, walletPaid, pointsPaid, tip, toPay }: { bill: CheckoutQuote; walletPaid: number; pointsPaid: number; tip: number; toPay: number }) {
   const t = useT();
-  const row = (label: string, value: string, color?: string): ReactNode => (
-    <View style={styles.summaryRow}>
-      <AppText color={colors.ink2}>{label}</AppText>
-      <AppText color={color}>{value}</AppText>
-    </View>
-  );
+  const locale = useLocale();
   return (
-    <View style={styles.summary}>
-      {bill.cartId === null ? null : row(t('checkout.subtotal'), formatMoney(bill.itemsTotal, locale))}
+    <View>
+      {bill.cartId === null ? null : <ReceiptRow label={t('checkout.subtotal')} amount={bill.itemsTotal} />}
       {bill.mode === 'delivery' ? (
         bill.usualDeliveryFee > bill.deliveryFee ? (
-          <View style={styles.summaryRow}>
-            <AppText color={colors.ink2}>{t('checkout.deliveryFee')}</AppText>
-            <View style={styles.free}>
-              <AppText color={colors.ink2} style={styles.struck} accessibilityLabel={t('stores.usualFee', { amount: formatMoney(bill.usualDeliveryFee, locale) })}>
-                {formatMoney(bill.usualDeliveryFee, locale)}
-              </AppText>
-              {bill.deliveryFee === 0 ? <FreeFee /> : <AppText>{formatMoney(bill.deliveryFee, locale)}</AppText>}
-            </View>
-          </View>
+          bill.deliveryFee === 0 ? (
+            <ReceiptRow label={t('checkout.deliveryFee')} struck={bill.usualDeliveryFee} value={t('store.free')} tone="success" />
+          ) : (
+            <ReceiptRow label={t('checkout.deliveryFee')} struck={bill.usualDeliveryFee} amount={bill.deliveryFee} />
+          )
         ) : (
-          row(t('checkout.deliveryFee'), formatMoney(bill.deliveryFee, locale))
+          <ReceiptRow label={t('checkout.deliveryFee')} amount={bill.deliveryFee} />
         )
-      ) : null}
-      {bill.coupon ? row(t('checkout.couponDiscount'), `-${formatMoney(bill.coupon.discount, locale)}`, colors.danger) : null}
-      {walletPaid > 0 ? row(t('wallet.paid'), `-${formatMoney(walletPaid, locale)}`, colors.danger) : null}
-      {pointsPaid > 0 ? row(t('points.paid'), `-${formatMoney(pointsPaid, locale)}`, colors.danger) : null}
-      <View style={[styles.summaryRow, styles.total]}>
-        <AppText weight="bold" size={fontSizes.listTitle}>
-          {t('checkout.total')}
-        </AppText>
-        <AppText weight="bold" size={fontSizes.listTitle}>
+      ) : (
+        <ReceiptRow label={t('checkout.deliveryFee')} value={t('checkout.pickupFree')} tone="muted" note={t('checkout.pickupNote')} />
+      )}
+      {bill.coupon ? <ReceiptRow label={t('checkout.couponDiscount')} value={`-${formatMoney(bill.coupon.discount, locale)}`} tone="success" note={bill.coupon.code} /> : null}
+      {walletPaid > 0 ? <ReceiptRow label={t('wallet.paid')} value={`-${formatMoney(walletPaid, locale)}`} tone="success" /> : null}
+      {pointsPaid > 0 ? <ReceiptRow label={t('points.paid')} value={`-${formatMoney(pointsPaid, locale)}`} tone="success" /> : null}
+      {tip > 0 ? <ReceiptRow label={t('checkout.tipLine')} amount={tip} note={t('checkout.tipNote')} /> : null}
+      <Perforation />
+      <View style={styles.totalRow}>
+        <Marked>
+          <AppText weight="bold" size={19}>
+            {t('checkout.total')}
+          </AppText>
+        </Marked>
+        <View style={styles.grow} />
+        <AppText weight="bold" size={19}>
           {formatMoney(toPay, locale)}
+        </AppText>
+      </View>
+      <View style={styles.final}>
+        <Check size={16} color={colors.primary} />
+        <AppText size={12.5} color={colors.ink2} style={styles.grow}>
+          {t('checkout.final')}
         </AppText>
       </View>
     </View>
@@ -564,46 +589,34 @@ function Summary({ bill, walletPaid, pointsPaid, toPay, locale }: { bill: Checko
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.md },
-  empty: { flex: 1, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
-  body: { paddingBottom: spacing.xl, gap: spacing.xl },
-  section: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  body: { paddingBottom: spacing.xl, gap: spacing.lg, paddingTop: spacing.sm },
+  padded: { paddingHorizontal: spacing.lg },
   skeleton: { height: 64, borderRadius: radius.lg },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: spacing.md },
-  pin: { width: sizes.icon, height: sizes.icon, borderRadius: sizes.icon / 2, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-  choices: { gap: spacing.md },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingHorizontal: spacing.lg },
-  choiceOn: { borderWidth: 2, borderColor: colors.ink },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.ink2, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.ink },
-  radioPayment: { borderColor: colors.primary },
-  radioDotPayment: { backgroundColor: colors.primary },
-  walletCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: spacing.md },
-  payments: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: spacing.xs },
-  payment: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, borderRadius: radius.md, backgroundColor: colors.primary50, paddingHorizontal: spacing.md },
-  secure: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  tile: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
+  choices: { gap: spacing.sm },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
+  choiceOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
+  choiceTile: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  choiceTileOn: { backgroundColor: colors.primary },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: colors.primary },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  paper: { borderRadius: radius.lg, backgroundColor: colors.paper, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  coupon: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  couponInput: { flex: 1, height: 48, borderRadius: radius.lg, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, paddingHorizontal: spacing.lg, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  couponOn: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.success50 },
+  tips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tip: { flexGrow: 1, minWidth: 64, height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
+  tipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tipInput: { flex: 0 },
   failed: { gap: spacing.md },
-  priceLater: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.md, backgroundColor: colors.danger50, padding: spacing.md },
-  summary: { gap: spacing.md },
-  coupon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.lg,
-    paddingStart: spacing.md,
-    padding: spacing.xs,
-  },
-  couponInput: { flex: 1, fontFamily: fonts.regular, fontSize: fontSizes.body, color: colors.ink, minHeight: 48 },
-  apply: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: colors.primary50 },
-  free: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  struck: { textDecorationLine: 'line-through' },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  total: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingTop: spacing.md },
-  footer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, paddingTop: spacing.sm },
-  placeButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, borderRadius: radius.pill, backgroundColor: colors.primary, paddingHorizontal: spacing.xl },
+  priceLater: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.md, backgroundColor: colors.danger50, padding: spacing.md, marginTop: spacing.sm },
+  totalRow: { flexDirection: 'row', alignItems: 'baseline' },
+  final: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, padding: spacing.sm + 2, borderRadius: radius.md, backgroundColor: colors.primary50 },
+  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet },
   slot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
 });

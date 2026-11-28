@@ -2,13 +2,19 @@ import { CART_QUANTITY_LIMIT, type CustomerCart, formatMoney } from '@tawsela/sh
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
+import { Photo } from '@/components/Photo';
 import { PressableScale } from '@/components/PressableScale';
+import { Leader } from '@/components/Receipt';
+import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
-import { ProductPicture } from '@/features/store/components/ProductItems';
 
 type Line = CustomerCart['lines'][number];
 
+/**
+ * A line on the receipt (lamha's cart): photo, name, dotted leader and the line's money; the choices,
+ * "بدون: …", the item's note and "غير متاح" under it; then a small + count − pill (a bin at one).
+ */
 export function CartLineRow({ line, busy, onAdjust, onRemove }: {
   line: Line;
   busy: boolean;
@@ -26,35 +32,38 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
 
   return (
     <View style={styles.row}>
+      <Photo uri={mediaUrl(product.image)} grey={!line.available} style={styles.photo} />
       <View style={styles.details}>
-        <AppText weight="bold" size={fontSizes.listTitle}>{product.name}</AppText>
-        {names.length ? <AppText color={colors.ink2}>{names.join(separator)}</AppText> : null}
-        {removed.length ? <AppText color={colors.danger}>{t('cart.without', { ingredients: removed.join(separator) })}</AppText> : null}
-        {line.note ? <AppText weight="semibold" color={colors.primary700}>{t('cart.lineNote', { note: line.note })}</AppText> : null}
-        {line.available ? null : <AppText color={colors.danger}>{t('errors.CART_ITEM_UNAVAILABLE')}</AppText>}
-        <AppText weight="semibold" style={styles.price}>{formatMoney(line.unitPrice, locale)}</AppText>
-      </View>
-      <View>
-        <ProductPicture product={product} size={132} />
+        <View style={styles.titleLine}>
+          <AppText weight="medium" size={15} numberOfLines={2} style={styles.name}>{product.name}</AppText>
+          <Leader />
+          <AppText weight="semibold" size={15}>{formatMoney(line.unitPrice * quantity, locale)}</AppText>
+        </View>
+        {names.length ? <AppText size={fontSizes.caption} color={colors.ink3}>{names.join(separator)}</AppText> : null}
+        {removed.length ? <AppText size={fontSizes.caption} color={colors.danger}>{t('cart.without', { ingredients: removed.join(separator) })}</AppText> : null}
+        {line.note ? <AppText size={fontSizes.caption} color={colors.ink2}>{t('cart.lineNote', { note: line.note })}</AppText> : null}
+        {line.available ? null : <AppText size={fontSizes.caption} color={colors.danger}>{t('errors.CART_ITEM_UNAVAILABLE')}</AppText>}
         <View style={styles.stepper}>
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel={t('cart.increase', { name: product.name })}
             disabled={busy || !canAdd}
             onPress={() => onAdjust(1)}
-            style={styles.step}
+            scaleTo={0.9}
+            style={[styles.step, { opacity: canAdd ? 1 : 0.4 }]}
           >
-            <Plus size={21} color={canAdd ? colors.primary700 : colors.ink2} />
+            <Plus size={16} color={colors.primary} />
           </PressableScale>
-          <AppText weight="bold">{quantity}</AppText>
+          <AppText weight="semibold" style={styles.qty}>{quantity}</AppText>
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel={t(quantity === 1 ? 'cart.removeItem' : 'cart.decrease', { name: product.name })}
             disabled={busy}
             onPress={quantity === 1 ? onRemove : () => onAdjust(-1)}
+            scaleTo={0.9}
             style={styles.step}
           >
-            {quantity === 1 ? <Trash2 size={19} color={colors.primary700} /> : <Minus size={21} color={colors.primary700} />}
+            {quantity === 1 ? <Trash2 size={15} color={colors.danger} /> : <Minus size={16} color={colors.primary} />}
           </PressableScale>
         </View>
       </View>
@@ -63,13 +72,21 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.lg },
-  details: { flex: 1, gap: spacing.xs },
-  price: { marginTop: 'auto', paddingTop: spacing.sm },
+  row: { flexDirection: 'row', gap: spacing.md },
+  photo: { width: 56, height: 56, borderRadius: radius.md },
+  details: { flex: 1, gap: 2, alignItems: 'flex-start' },
+  titleLine: { flexDirection: 'row', alignItems: 'baseline', alignSelf: 'stretch' },
+  name: { flexShrink: 1 },
   stepper: {
-    position: 'absolute', start: 5, end: 5, bottom: 5, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', borderRadius: radius.pill, backgroundColor: colors.bg,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    height: 32,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.sheet,
   },
-  step: { minHeight: 44, minWidth: 40, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  qty: { minWidth: 22, textAlign: 'center' },
 });

@@ -31,6 +31,7 @@ import {
   pointsEarned,
   earnBase,
   deliveryDiscount,
+  tipAllowed,
   productSaving,
   storeItemsBase,
   type OrderRequest,
@@ -218,6 +219,7 @@ export class OrdersService {
           couponPaidBy: coupon?.paidBy ?? null,
           appProductSaving: cents(appProductSaving),
           total: bill.total,
+          tip: bill.tip,
           walletPaid,
           invitePaid: cents((plan?.credits ?? []).reduce((n, c) => n + c.amount, 0)),
           pointsSpent: spent.points,
@@ -525,8 +527,15 @@ export class OrdersService {
     const applied = input.couponCode ? await this.offers.apply(tx, userId, store.id, itemsTotal, input.couponCode, lock) : null;
     const couponOff = applied?.discount ?? 0;
     const coupon = applied ? { code: applied.row.code, title: applied.row.title, discount: couponOff } : null;
+    // "إكرامية للطيار" (L3 #8): only a delivery by the app's riders takes one.
+    const canTip = tipAllowed(mode, store.deliveredBy);
+    const tip = input.tip ?? 0;
+    if (tip > 0 && !canTip) {
+      throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'CHECKOUT_TIP', "A tip goes only with a delivery by the app's riders");
+    }
     const base = {
       cartId: cart?.id ?? null, mode, count: cart?.count ?? 0, itemsTotal, slots, walletBalance, pointsBalance, points, cart, request, store, applied, coupon,
+      tip, tipAllowed: canTip,
     };
     if (mode === 'pickup') {
       return { ...base, deliveryFee: 0, usualDeliveryFee: 0, total: cents(itemsTotal - couponOff), distanceKm: null, address: null, spot: null };
@@ -646,6 +655,7 @@ function toCustomerOrder(row: OrderRow, store: CustomerOrder['store'], count: nu
     invitePaid: row.invitePaid,
     pointsSpent: row.pointsSpent,
     pointsPaid: row.pointsPaid,
+    tip: row.tip,
     createdAt: row.createdAt.toISOString(),
     request: requestOf(row),
   };

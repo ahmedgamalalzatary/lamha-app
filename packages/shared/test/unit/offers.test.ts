@@ -4,6 +4,7 @@ import {
   couponInputProblem,
   couponProblem,
   deliveryDiscount,
+  freeDeliveryLeft,
   discountRange,
   hasOffer,
   normalizeCode,
@@ -146,5 +147,16 @@ describe('the offers screen tabs (contract §8.10)', () => {
     expect(hasOffer(offers, 'discounts')).toBe(true);
     expect(hasOffer(offers, 'delivery')).toBe(true);
     expect(hasOffer(offers, 'coupons')).toBe(false);
+  });
+});
+
+describe('"ضيف X والتوصيل يبقى مجاني" in the cart (L3 #7)', () => {
+  it('says what is left to free delivery, 0 once reached, null without the offer', () => {
+    expect(freeDeliveryLeft(170, 250)).toBe(80);
+    expect(freeDeliveryLeft(249.5, 250)).toBe(0.5);
+    expect(freeDeliveryLeft(250, 250)).toBe(0);
+    expect(freeDeliveryLeft(300, 250)).toBe(0);
+    expect(freeDeliveryLeft(10, 0)).toBe(0);
+    expect(freeDeliveryLeft(170, null)).toBeNull();
   });
 });

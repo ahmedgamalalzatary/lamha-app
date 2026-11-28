@@ -125,6 +125,12 @@ export function deliveryDiscount(from: number | null, itemsTotal: number, fee: n
   return from !== null && itemsTotal >= from ? fee : 0;
 }
 
+/** What the cart still needs for a free delivery (L3 #7): 0 once reached, null when the store has no such offer. */
+export function freeDeliveryLeft(itemsTotal: number, from: number | null): number | null {
+  if (from === null) return null;
+  return Math.max(0, cents(from - itemsTotal));
+}
+
 /** "وفر 5.0 ج.م": a product's old price less its price. */
 export const productSaving = (p: { price: number; oldPrice: number | null }) => (p.oldPrice !== null && p.oldPrice > p.price ? cents(p.oldPrice - p.price) : 0);
 

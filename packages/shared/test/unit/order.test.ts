@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFeeFor, deliverySlots, nextStatus, PARTNER_ACTIONS, payout, slotLabel } from '../../src/order.js';
+import { deliveryFeeFor, deliverySlots, nextStatus, PARTNER_ACTIONS, payout, slotLabel, TIP_MAX, TIP_PRESETS, tipAllowed, tipProblem } from '../../src/order.js';
 
 const rule = { baseFee: 20, baseKm: 2, perKm: 10 };
 
@@ -111,5 +111,27 @@ describe('nextStatus (the store\'s steps, contract §9)', () => {
     for (const status of ['delivered', 'rejected', 'cancelled'] as const) {
       for (const action of PARTNER_ACTIONS) expect(nextStatus(status, action, 'delivery', 'store')).toBeNull();
     }
+  });
+});
+
+describe('the rider tip at checkout (L3 #8)', () => {
+  it('offers 5, 10 and 20 ج.م', () => {
+    expect(TIP_PRESETS).toEqual([5, 10, 20]);
+  });
+
+  it('takes 0 or a whole amount up to the cap', () => {
+    expect(tipProblem(0)).toBe(false);
+    expect(tipProblem(15)).toBe(false);
+    expect(tipProblem(TIP_MAX)).toBe(false);
+    expect(tipProblem(TIP_MAX + 1)).toBe(true);
+    expect(tipProblem(-5)).toBe(true);
+    expect(tipProblem(7.5)).toBe(true);
+    expect(tipProblem(Number.NaN)).toBe(true);
+  });
+
+  it('goes only with a delivery by the app’s riders', () => {
+    expect(tipAllowed('delivery', 'platform')).toBe(true);
+    expect(tipAllowed('pickup', 'platform')).toBe(false);
+    expect(tipAllowed('delivery', 'store')).toBe(false);
   });
 });

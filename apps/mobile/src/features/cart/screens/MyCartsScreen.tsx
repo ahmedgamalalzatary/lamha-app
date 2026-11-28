@@ -1,8 +1,7 @@
 import type { CartSummary } from '@tawsela/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { ChevronLeft, ShoppingBag, ShoppingCart, Store, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, ReceiptText, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,18 +12,19 @@ import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { StoreLogo } from '@/components/StoreLogo';
 import { toast } from '@/components/Toast';
-import { mediaUrl } from '@/core/api/client';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, radius, shadows, spacing } from '@/core/theme';
 import { cartApi, cartKeys, useCarts } from '../api/cart';
 
 /**
- * "سلاتي" (contract §8.6): a card per store's cart, which opens it, and a trash icon that asks
- * "حذف كل السلات؟". Empty: "سلتك فارغة" with "تصفح المنتجات".
+ * "سلاتي" (contract §8.6) in the lamha look (L3): a white card per store's cart, which opens it, with its own
+ * bin; the top bar's bin asks "حذف كل السلات؟". Empty: lamha's empty bill with "اتفرج على المحلات".
  */
 export function MyCartsScreen() {
   const t = useT();
@@ -54,20 +54,24 @@ export function MyCartsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <AppText accessibilityRole="header" size={fontSizes.screenTitle} weight="bold" style={styles.grow}>{t('cart.mine')}</AppText>
-        {carts.length ? (
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={t('cart.deleteAll')}
-            disabled={clearAll.busy}
-            onPress={() => setConfirming(true)}
-            style={styles.trash}
-          >
-            <Trash2 size={24} color={colors.ink} />
-          </PressableScale>
-        ) : null}
-      </View>
+      <TopBar
+        title={t('cart.mine')}
+        back={false}
+        actions={
+          carts.length ? (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={t('cart.deleteAll')}
+              disabled={clearAll.busy}
+              onPress={() => setConfirming(true)}
+              style={styles.trash}
+            >
+              <Trash2 size={16} color={colors.danger} />
+              <AppText size={13.5} color={colors.danger}>{t('cart.deleteAllShort')}</AppText>
+            </PressableScale>
+          ) : null
+        }
+      />
       {carts.length ? (
         <ScrollView
           contentContainerStyle={styles.list}
@@ -86,10 +90,7 @@ export function MyCartsScreen() {
           <Button label={t('common.retry')} variant="soft" onPress={() => void query.refetch()} />
         </View>
       ) : (
-        <View style={styles.empty}>
-          <EmptyState icon={ShoppingCart} title={t('cart.empty')} message={t('cart.emptyMessage')} />
-          <Button label={t('cart.browse')} onPress={() => router.navigate('/customer')} />
-        </View>
+        <EmptyState icon={ReceiptText} title={t('cart.empty')} message={t('cart.emptyMessage')} action={{ label: t('cart.browse'), onPress: () => router.navigate('/customer') }} />
       )}
       <ConfirmDialog
         visible={confirming}
@@ -119,7 +120,6 @@ export function MyCartsScreen() {
 
 function CartCard({ cart, busy, onDelete }: { cart: CartSummary; busy: boolean; onDelete: () => void }) {
   const t = useT();
-  const logo = mediaUrl(cart.store.logo);
   return (
     <PressableScale
       accessibilityRole="button"
@@ -128,14 +128,12 @@ function CartCard({ cart, busy, onDelete }: { cart: CartSummary; busy: boolean; 
       scaleTo={0.98}
       style={styles.card}
     >
-      <View style={styles.logo}>
-        {logo ? <Image source={{ uri: logo }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <Store size={32} color={colors.primary} />}
-      </View>
+      <StoreLogo name={cart.store.name} logo={cart.store.logo} size={52} />
       <View style={styles.grow}>
-        <AppText weight="bold" size={fontSizes.listTitle} numberOfLines={1}>{cart.store.name}</AppText>
+        <AppText weight="semibold" size={16} numberOfLines={1}>{cart.store.name}</AppText>
         <View style={styles.items}>
-          <ShoppingBag size={16} color={colors.primary} />
-          <AppText color={colors.ink2}>{t('cart.items', { count: cart.items })}</AppText>
+          <ShoppingBag size={14} color={colors.ink3} />
+          <AppText size={13} color={colors.ink3}>{t('cart.items', { count: cart.items })}</AppText>
         </View>
       </View>
       <PressableScale
@@ -147,29 +145,21 @@ function CartCard({ cart, busy, onDelete }: { cart: CartSummary; busy: boolean; 
         scaleTo={0.9}
         style={styles.remove}
       >
-        <Trash2 size={20} color={colors.danger} />
+        <Trash2 size={18} color={colors.danger} />
       </PressableScale>
-      <View style={styles.open}>
-        <DirectionalIcon icon={ChevronLeft} size={20} color={colors.primary} />
-      </View>
+      <DirectionalIcon icon={ChevronLeft} size={20} color={colors.ink3} />
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md, minHeight: 64 },
-  trash: { width: sizes.iconLg, height: sizes.iconLg, alignItems: 'center', justifyContent: 'center' },
+  trash: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 36, paddingHorizontal: spacing.md, borderRadius: radius.md },
   list: { padding: spacing.lg, gap: spacing.md },
   center: { flex: 1, padding: spacing.xl, justifyContent: 'center', gap: spacing.lg },
-  empty: { flex: 1, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
-  cardSkeleton: { height: 112, borderRadius: radius.lg },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg },
-  logo: { width: 80, height: 80, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.primary50,
-    alignItems: 'center', justifyContent: 'center' },
-  items: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
-  remove: { width: sizes.iconLg, height: sizes.iconLg, borderRadius: radius.md, backgroundColor: colors.danger50, alignItems: 'center', justifyContent: 'center' },
-  open: { width: sizes.iconLg, height: sizes.iconLg, borderRadius: radius.md, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
+  cardSkeleton: { height: 84, borderRadius: 18 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
+  items: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
+  remove: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.danger50, alignItems: 'center', justifyContent: 'center' },
 });

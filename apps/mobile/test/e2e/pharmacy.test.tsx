@@ -120,20 +120,20 @@ describe('pharmacy requests (contract §8.11; real API)', () => {
 
     await fireEvent.changeText(screen.getByPlaceholderText('مثال: علبة بنادول'), 'علبة بنادول');
     await press('التالي');
-    expect(await screen.findByText('إتمام الدفع')).toBeTruthy();
+    expect(await screen.findByText('أكّد طلبك')).toBeTruthy();
     expect(await screen.findByText('سيتم إعلامك بسعر الطلب من قبل الصيدلية')).toBeTruthy();
     // No code and no points on a request [Owner, 2026-11-26]; the wallet stays.
     expect(screen.queryByText('وفر على طلبك')).toBeNull();
     expect(screen.queryByRole('switch', { name: 'نقاطي' })).toBeNull();
     expect(screen.getByRole('switch', { name: 'رصيد المحفظة' })).toBeTruthy();
     expect(screen.queryByText('مجموع المنتجات')).toBeNull();
-    expect(await screen.findByText('رسوم التوصيل')).toBeTruthy();
-    expect(screen.getAllByText('30.00 ج.م').length).toBeGreaterThan(0);
+    expect(await screen.findAllByText('التوصيل')).not.toHaveLength(0);
+    expect((await screen.findAllByText('30.00 ج.م')).length).toBeGreaterThan(0);
 
-    await press('تنفيذ الطلب');
+    await fireEvent.press(screen.getByRole('button', { name: /^أكّد الطلب/ }));
     expect(await screen.findByText('موقع التوصيل')).toBeTruthy();
     await press('تأكيد الموقع');
-    expect(await screen.findByText('تم إرسال طلبك')).toBeTruthy();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
     const [order] = await sql<{ id: number; request_kind: string; request_text: string; items_total: string; total: string }[]>(
       'SELECT id, request_kind, request_text, items_total, total FROM orders',
     );

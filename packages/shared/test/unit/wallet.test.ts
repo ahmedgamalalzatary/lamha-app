@@ -23,6 +23,11 @@ describe('paying with the wallet (contract §8.15)', () => {
     expect(cashDue({ total: 120, walletPaid: 120 })).toBe(0);
     expect(cashDue({ total: 70.3, walletPaid: 0.1 })).toBe(70.2);
   });
+
+  it('adds the rider’s tip to the cash: the wallet and points never pay it (L3 #8)', () => {
+    expect(cashDue({ total: 120, walletPaid: 120, tip: 10 })).toBe(10);
+    expect(cashDue({ total: 120, walletPaid: 50, pointsPaid: 20, tip: 5 })).toBe(55);
+  });
 });
 
 describe('the admin adding or deducting (contract §11 A5)', () => {

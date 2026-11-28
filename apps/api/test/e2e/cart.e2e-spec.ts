@@ -43,7 +43,7 @@ describe('customer cart (contract §8.6)', () => {
     await Promise.all([add(item(product)).expect(201), add(item(product)).expect(201)]);
     await sql('UPDATE products SET price = 93.25 WHERE id = ?', [product]);
     const { cart } = (await get().expect(200)).body;
-    expect(cart).toMatchObject({ store: { id: store }, count: 2, total: 186.5 });
+    expect(cart).toMatchObject({ store: { id: store, logo: null, freeDeliveryFrom: null }, count: 2, total: 186.5 });
     expect(cart.lines).toMatchObject([{ product: { id: product }, quantity: 2, unitPrice: 93.25 }]);
     const line = cart.lines[0].id;
     await http().patch(`${path}/lines/${line}`).auth(otherCustomer, { type: 'bearer' }).send({ delta: -1 }).expect(404);

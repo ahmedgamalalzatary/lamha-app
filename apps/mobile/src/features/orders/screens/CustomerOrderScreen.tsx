@@ -177,6 +177,7 @@ function Details({ order: o }: { order: CustomerOrderDetails }) {
         {o.walletPaid - o.invitePaid > 0 ? <Row label={t('wallet.paid')} value={`-${money(o.walletPaid - o.invitePaid)}`} /> : null}
         {o.invitePaid > 0 ? <Row label={t('wallet.invitePaid')} value={`-${money(o.invitePaid)}`} /> : null}
         {o.pointsPaid > 0 ? <Row label={`${t('points.paid')} (${t('points.count', { count: o.pointsSpent })})`} value={`-${money(o.pointsPaid)}`} /> : null}
+        {o.tip > 0 ? <Row label={t('checkout.tipLine')} value={money(o.tip)} /> : null}
       </Section>
 
       <Section last>

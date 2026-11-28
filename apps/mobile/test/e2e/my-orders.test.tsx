@@ -133,7 +133,7 @@ describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
     await screen.findByText('قيمة الطلب');
     press('اطلب تاني');
 
-    expect(await screen.findByText('سلة المشتريات')).toBeTruthy();
+    expect(await screen.findByText('الفاتورة')).toBeTruthy();
     expect(await screen.findByText('لم نضف 1 منتج لم يعد متاحاً')).toBeTruthy();
     const { cart } = await cartApi.get(store);
     expect(cart?.lines.map((l) => [l.product.id, l.quantity])).toEqual([[shawarma, 2]]);
@@ -147,7 +147,7 @@ describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
     await screen.findByText('قيمة الطلب');
     press('اطلب تاني');
 
-    expect(await screen.findByText('سلة المشتريات')).toBeTruthy();
+    expect(await screen.findByText('الفاتورة')).toBeTruthy();
     expect(screen).toHavePathname(`/cart/${store}`);
     expect((await cartApi.get(store)).cart?.count).toBe(3);
     expect((await cartApi.get(other)).cart?.count).toBe(2);

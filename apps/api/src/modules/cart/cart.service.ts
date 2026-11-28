@@ -288,7 +288,9 @@ export class CartService {
       store: {
         id: store.id,
         name: store.name,
+        logo: store.logo,
         minimumOrder: store.minimumOrder,
+        freeDeliveryFrom: store.freeDeliveryFrom,
         pickupAllowed: store.pickupAllowed,
         isOpen: store.active && storeIsOpen(store, new Date()),
       },

@@ -58,7 +58,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     const increase = await screen.findByRole('button', { name: 'زيادة كمية برجر' });
     await cartApi.remove(cart!.lines[0]!.id);
     await fireEvent.press(increase);
-    expect(await screen.findByText('سلتك فارغة')).toBeTruthy();
+    expect(await screen.findByText('فاتورتك لسه فاضية')).toBeTruthy();
   });
 
   it("a closed store's item goes in its own cart beside another store's; add failures show inside the sheet (§8.6)", async () => {
@@ -99,7 +99,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     const cards = await screen.findAllByRole('button', { name: /أصناف$/ });
     expect(cards.map((c) => c.props.accessibilityLabel)).toEqual(['الساقية, 1 أصناف', 'ماكي, 1 أصناف']);
     await fireEvent.press(cards[1]!);
-    expect(await screen.findByText('سلة المشتريات')).toBeTruthy();
+    expect(await screen.findByText('الفاتورة')).toBeTruthy();
     expect(screen).toHavePathname(`/cart/${first}`);
     await act(async () => router.back());
 
@@ -109,7 +109,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(screen.getAllByRole('button', { name: /أصناف$/ })).toHaveLength(2);
     await fireEvent.press(screen.getByRole('button', { name: 'حذف كل السلات' }));
     await fireEvent.press(screen.getByRole('button', { name: 'حذف' }));
-    expect(await screen.findByText('سلتك فارغة')).toBeTruthy();
+    expect(await screen.findByText('فاتورتك لسه فاضية')).toBeTruthy();
     expect((await cartApi.list()).carts).toEqual([]);
   });
 
@@ -141,19 +141,19 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
 
     await fireEvent.press(await screen.findByRole('button', { name: 'أضف برجر' }));
     await fireEvent.press(await screen.findByRole('button', { name: /شوف الفاتورة/ }));
-    expect(await screen.findByText('سلة المشتريات')).toBeTruthy();
+    expect(await screen.findByText('الفاتورة')).toBeTruthy();
     expect(screen.getByText('بطاطس')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'زيادة كمية برجر' }));
-    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(2);
-    await fireEvent.press(screen.getByRole('radio', { name: 'استلام من المحل' }));
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'استلام من المحل' })).toBeChecked());
-    await fireEvent.press(screen.getByRole('button', { name: 'دوّن ملاحظة' }));
-    await fireEvent.changeText(screen.getByPlaceholderText('دوّن ملاحظة'), 'اتصل قبل الوصول');
+    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(3);
+    await fireEvent.press(screen.getByRole('tab', { name: 'استلام من المحل' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'استلام من المحل' }).props.accessibilityState).toMatchObject({ selected: true }));
+    await fireEvent.press(screen.getByRole('button', { name: 'ملاحظة للمحل أو الطيار' }));
+    await fireEvent.changeText(screen.getByPlaceholderText('مثلاً: رن الجرس مرة واحدة، الشقة على الشمال'), 'اتصل قبل الوصول');
     await fireEvent.press(screen.getByRole('button', { name: 'تم' }));
     expect(await screen.findByText('اتصل قبل الوصول')).toBeTruthy();
 
     await sql('UPDATE stores SET closed_now = true WHERE id = ?', [store]);
-    await fireEvent.press(screen.getByRole('button', { name: 'تابع للدفع' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'كمّل للدفع' }));
     expect(await screen.findByText('عذراً الخدمة مغلقة الآن')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'تقليل كمية برجر' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'حذف برجر' }));
@@ -161,7 +161,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(screen.getByRole('button', { name: 'حذف برجر' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'حذف برجر' }));
     await fireEvent.press(screen.getByRole('button', { name: 'حذف' }));
-    expect(await screen.findByText('سلتك فارغة')).toBeTruthy();
+    expect(await screen.findByText('فاتورتك لسه فاضية')).toBeTruthy();
   });
 
   it('"قد تعجبك أيضًا" also offers what is already in the cart, with its "+" (capture 2026-11-26)', async () => {
@@ -174,7 +174,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
 
     expect(await screen.findByRole('button', { name: 'أضف بطاطس' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'أضف برجر' }));
-    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(2);
+    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(3);
   });
 
   it('a slow note save does not close a newer note being written', async () => {
@@ -190,12 +190,12 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     });
     try {
       await renderApp(ROUTES, { initialUrl: `/cart/${store}` });
-      await fireEvent.press(await screen.findByRole('button', { name: 'دوّن ملاحظة' }));
-      await fireEvent.changeText(screen.getByPlaceholderText('دوّن ملاحظة'), 'أ');
+      await fireEvent.press(await screen.findByRole('button', { name: 'ملاحظة للمحل أو الطيار' }));
+      await fireEvent.changeText(screen.getByPlaceholderText('مثلاً: رن الجرس مرة واحدة، الشقة على الشمال'), 'أ');
       await fireEvent.press(screen.getByRole('button', { name: 'تم' }));
       await fireEvent.press(screen.getAllByRole('button', { name: 'إغلاق' })[0]!);
-      await fireEvent.press(screen.getByRole('button', { name: 'دوّن ملاحظة' }));
-      await fireEvent.changeText(screen.getByPlaceholderText('دوّن ملاحظة'), 'ب');
+      await fireEvent.press(screen.getByRole('button', { name: 'ملاحظة للمحل أو الطيار' }));
+      await fireEvent.changeText(screen.getByPlaceholderText('مثلاً: رن الجرس مرة واحدة، الشقة على الشمال'), 'ب');
       release();
       await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
       await waitFor(async () => expect((await cartApi.get(store)).cart?.note).toBe('أ'));
@@ -238,9 +238,9 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(await screen.findByText('Added to the cart')).toBeTruthy();
     expect((await cartApi.get(first)).cart?.total).toBe(85);
     await fireEvent.press(await screen.findByRole('button', { name: /View cart/ }));
-    expect(await screen.findByText('Shopping cart')).toBeTruthy();
-    expect(screen.getByText('Second store')).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: 'Store pickup' })).toBeNull();
+    expect(await screen.findByText('Your bill')).toBeTruthy();
+    expect(screen.getAllByText('Second store').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('tab', { name: 'Store pickup' })).toBeNull();
   });
 
   it('restaurant: info row, menu list, categories sheet, quick add, the sheet with a required choice and ingredients; the bar follows the cart', async () => {
