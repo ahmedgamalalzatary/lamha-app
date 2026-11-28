@@ -3,21 +3,22 @@ import { Camera, Lock, type LucideIcon, Mail, MapPin, Phone, User, Users } from 
 import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackButton } from '@/components/BackButton';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
 import { session, useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, sizes, spacing } from '@/core/theme';
+import { colors, fonts, shadows, sizes, spacing } from '@/core/theme';
 import { meApi } from '../api/me';
 import { EmailCodeSheet } from '../components/EmailCodeSheet';
 import { PhoneChangeSheet } from '../components/PhoneChangeSheet';
 import { PhotoSheet } from '../components/PhotoSheet';
 
 /**
+ * [L5: lamha's top bar, paper page, white card and paper fields (c16 "بياناتي"); fields and flow stay.]
  * "الملف الشخصي" (customer/account/profile-edit.png): full name and region locked, email and gender
  * editable; the phone's "تغيير" opens its sheet and the avatar's camera the "اختر صورة" sheet.
  */
@@ -54,17 +55,11 @@ export function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={19} style={styles.headerTitle}>
-          {t('profile.title')}
-        </AppText>
-        <View style={styles.headerSide} />
-      </View>
+      <TopBar title={t('profile.title')} />
       <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
         <View style={styles.avatar}>
           <View>
-            <Avatar size={140} photo={user.avatar} />
+            <Avatar size={104} photo={user.avatar} />
             <Pressable accessibilityRole="button" accessibilityLabel={t('profile.changePhoto')} hitSlop={8} onPress={() => setSheet('photo')} style={styles.camera}>
               <Camera size={22} color={colors.bg} />
             </Pressable>
@@ -81,7 +76,7 @@ export function ProfileScreen() {
               <View style={styles.phoneRow}>
                 <AppText size={16}>{user.phone}</AppText>
                 <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setSheet('phone')} style={styles.change}>
-                  <AppText weight="bold" color={colors.primary}>
+                  <AppText weight="semibold" color={colors.primary}>
                     {t('profile.change')}
                   </AppText>
                 </Pressable>
@@ -121,7 +116,7 @@ export function ProfileScreen() {
                     onPress={() => setGender(g)}
                     style={[styles.gender, on && styles.genderOn]}
                   >
-                    <AppText weight="bold" color={on ? colors.primary : colors.ink3}>
+                    <AppText weight="medium" color={on ? colors.sheet : colors.ink}>
                       {label}
                     </AppText>
                   </Pressable>
@@ -172,60 +167,44 @@ function Box({ locked, children }: { locked?: boolean; children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  headerTitle: { flex: 1, textAlign: 'center' },
-  headerSide: { width: 28 },
-  body: { flex: 1, backgroundColor: colors.page },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  body: { flex: 1 },
   bodyContent: { paddingBottom: spacing.xl },
-  avatar: { alignItems: 'center', paddingVertical: spacing.xl },
+  avatar: { alignItems: 'center', paddingVertical: spacing.lg },
   camera: {
     position: 'absolute',
-    bottom: 4,
-    end: 4,
+    bottom: 2,
+    end: 2,
     width: sizes.iconLg,
     height: sizes.iconLg,
     borderRadius: sizes.iconLg / 2,
     borderWidth: 3,
-    borderColor: colors.bg,
+    borderColor: colors.sheet,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   phoneRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  change: { backgroundColor: colors.primary50, borderRadius: radius.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
-  card: {
-    marginHorizontal: spacing.md,
-    backgroundColor: colors.bg,
-    borderRadius: radius.lg + 12,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.sm,
-  },
-  section: { paddingVertical: spacing.lg + 2, gap: spacing.md },
+  change: { backgroundColor: colors.primary50, borderRadius: 10, paddingHorizontal: spacing.lg, paddingVertical: 6 },
+  card: { marginHorizontal: spacing.lg, backgroundColor: colors.sheet, borderRadius: 18, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, ...shadows.sheet },
+  section: { paddingVertical: spacing.md, gap: spacing.sm },
   sectionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   box: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 56,
-    borderRadius: radius.md + 2,
-    backgroundColor: colors.input,
-    paddingHorizontal: spacing.lg,
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+    paddingHorizontal: spacing.md,
     gap: spacing.sm,
   },
   boxValue: { flex: 1 },
-  input: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink, paddingVertical: spacing.md },
-  genders: { flexDirection: 'row', gap: spacing.lg },
-  gender: {
-    flex: 1,
-    minHeight: 60,
-    borderRadius: radius.md + 2,
-    backgroundColor: colors.input,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  genderOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
-  footer: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
+  input: { fontFamily: fonts.regular, fontSize: 15, color: colors.ink, paddingVertical: spacing.sm },
+  genders: { flexDirection: 'row', gap: spacing.sm },
+  gender: { flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center' },
+  genderOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  footer: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
 });

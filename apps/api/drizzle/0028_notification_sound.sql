@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `notification_sound` boolean DEFAULT true NOT NULL;

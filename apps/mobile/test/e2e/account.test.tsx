@@ -49,9 +49,9 @@ describe('حسابي (contract §8.14; real API)', () => {
     const { user } = await signedInCustomer();
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
     jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('Device storage unavailable'));
-    await press('اللغة');
+    await fireEvent.press(await screen.findByRole('tab', { name: 'English' }));
     await press('English');
-    expect(await screen.findByRole('button', { name: 'Language' })).toBeTruthy();
+    expect(await screen.findByText('Language')).toBeTruthy();
     const [profile] = await sql<{ locale: string }[]>('SELECT locale FROM users WHERE id = ?', [user.id]);
     expect(profile?.locale).toBe('en');
   });
@@ -60,16 +60,19 @@ describe('حسابي (contract §8.14; real API)', () => {
     const { user } = await signedInCustomer();
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
 
-    await press('اللغة');
+    // اللغة is two tabs (L5); the switch still asks first.
+    expect(screen.getByRole('tab', { name: 'العربية', selected: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'English' }));
     expect(screen.getByText('سيُعاد تشغيل التطبيق لتغيير اللغة.')).toBeTruthy();
     await press('English');
-    expect(await screen.findByRole('button', { name: 'Language' })).toBeTruthy();
+    expect(await screen.findByText('Language')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'English', selected: true })).toBeTruthy();
     expect(screen.getByText('احمد الزعتري')).toBeTruthy();
     const [english] = await sql<{ locale: string }[]>('SELECT locale FROM users WHERE id = ?', [user.id]);
     expect(english?.locale).toBe('en');
     expect(await AsyncStorage.getItem('tawsela.locale')).toBe('en');
 
-    await press('Language');
+    await fireEvent.press(screen.getByRole('tab', { name: 'العربية' }));
     await press('العربية');
     expect(await screen.findByText('حسابي')).toBeTruthy();
     const [arabic] = await sql<{ locale: string }[]>('SELECT locale FROM users WHERE id = ?', [user.id]);

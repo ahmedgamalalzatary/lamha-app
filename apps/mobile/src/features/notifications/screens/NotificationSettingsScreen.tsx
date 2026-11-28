@@ -1,31 +1,32 @@
-import { Bell } from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
+import { Switch } from '@/components/Switch';
 import { toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { session, useSession } from '@/core/auth/session';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, shadows, spacing } from '@/core/theme';
 import { meApi } from '@/features/account/api/me';
 
 /**
- * إعدادات الإشعارات (contract §8.14, customer/account/notification-settings-push-sms.png): the arrow,
- * "حسابي  اعدادات الخدمات والإشعارات", the orange bell tile and "تفعيل الإشعار" with its line. The SMS
- * switch is left out: Tawsela sends no SMS.
+ * إعدادات الإشعارات (contract §8.14) in lamha's look (L5, c16's الإشعارات card): a white card with
+ * "تفعيل الإشعار" (off: no push reaches the phone; الإشعارات still fills) and [Demo, L5 #20] "صوت
+ * الإشعار" (off: pushes arrive silent). The SMS switch is left out: Tawsela sends no SMS.
  */
 export function NotificationSettingsScreen() {
   const t = useT();
   const enabled = useSession((s) => s.user?.notificationsEnabled ?? true);
+  const sound = useSession((s) => s.user?.notificationSound ?? true);
   const [busy, setBusy] = useState(false);
 
-  async function change(on: boolean) {
+  async function change(patch: { notificationsEnabled?: boolean; notificationSound?: boolean }) {
     const generation = session.generation();
     setBusy(true);
     try {
-      const updated = await meApi.update({ notificationsEnabled: on });
+      const updated = await meApi.update(patch);
       if (generation === session.generation()) session.setUser(updated);
     } catch (e) {
       toast.show(errorMessage(e), 'error');
@@ -36,56 +37,40 @@ export function NotificationSettingsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.back}>
-        <BackButton />
-      </View>
-      <View style={styles.crumbs}>
-        <AppText weight="semibold" size={fontSizes.listTitle + 1}>
-          {t('account.title')}
+      <TopBar title={t('notifications.settingsTitle')} />
+      <View style={styles.card}>
+        <AppText weight="semibold" size={16}>
+          {t('notifications.title')}
         </AppText>
-        <AppText accessibilityRole="header" weight="semibold" size={fontSizes.listTitle + 1}>
-          {t('notifications.settingsTitle')}
-        </AppText>
-      </View>
-      <View style={styles.tile}>
-        <Bell size={64} color={colors.bg} fill={colors.bg} />
-      </View>
-      <View style={styles.row}>
-        <View style={styles.grow}>
-          <AppText weight="bold" size={fontSizes.sectionTitle + 1}>
-            {t('notifications.enable')}
-          </AppText>
-          <AppText color={colors.ink2}>{t('notifications.enableHint')}</AppText>
-        </View>
-        <Switch
-          accessibilityRole="switch"
-          accessibilityLabel={t('notifications.enable')}
-          value={enabled}
-          disabled={busy}
-          trackColor={{ true: colors.primary100, false: colors.line }}
-          thumbColor={enabled ? colors.primary : colors.bg}
-          onValueChange={(on) => void change(on)}
-        />
+        <Row label={t('notifications.enable')} hint={t('notifications.enableHint')}>
+          <Switch label={t('notifications.enable')} value={enabled} disabled={busy} onChange={(on) => void change({ notificationsEnabled: on })} />
+        </Row>
+        <Row label={t('notifications.sound')} hint={t('notifications.soundHint')} last>
+          <Switch label={t('notifications.sound')} value={sound} disabled={busy || !enabled} onChange={(on) => void change({ notificationSound: on })} />
+        </Row>
       </View>
     </SafeAreaView>
   );
 }
 
+function Row({ label, hint, last, children }: { label: string; hint: string; last?: boolean; children: ReactNode }) {
+  return (
+    <View style={[styles.row, !last && styles.rule]}>
+      <View style={styles.grow}>
+        <AppText size={15}>{label}</AppText>
+        <AppText size={12.5} color={colors.ink3}>
+          {hint}
+        </AppText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: spacing.xl },
-  // The arrow on the reading start, as in the photo (right in Arabic).
-  back: { alignItems: 'flex-start', marginTop: spacing.md },
-  crumbs: { flexDirection: 'row', gap: spacing.xl, marginTop: spacing.sm },
-  tile: {
-    alignSelf: 'center',
-    width: 136,
-    height: 136,
-    borderRadius: radius.lg + 4,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: spacing.xxl,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  grow: { flex: 1, gap: spacing.xs },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  card: { marginHorizontal: spacing.lg, padding: spacing.lg, paddingBottom: spacing.sm, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  rule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  grow: { flex: 1, gap: 2 },
 });

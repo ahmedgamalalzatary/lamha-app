@@ -9,14 +9,22 @@ import { session, useSession } from '@/core/auth/session';
 import { rememberPushToken, trackRegistration } from '@/core/push/device-token';
 import { notificationsApi, notificationsKey } from '../api/notifications';
 
-// A push that arrives while the app is open still shows on top.
+// A push that arrives while the app is open still shows on top; it rings unless the account turned
+// "صوت الإشعار" off (L5 #20).
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: useSession.getState().user?.notificationSound ?? true,
+    shouldSetBadge: false,
+  }),
 });
 
 async function phoneToken(): Promise<string | null> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', { name: 'default', importance: AndroidImportance.HIGH });
+    // The API sends here when "صوت الإشعار" is off (L5 #20): Android takes the sound from the channel.
+    await Notifications.setNotificationChannelAsync('silent', { name: 'silent', importance: AndroidImportance.HIGH, sound: null, enableVibrate: false });
   }
   let permission = await Notifications.getPermissionsAsync();
   if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();

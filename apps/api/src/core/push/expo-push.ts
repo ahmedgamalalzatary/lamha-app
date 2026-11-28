@@ -8,9 +8,10 @@ export interface PushMessage {
   title: string;
   body: string;
   data: { path: string | null };
-  sound: 'default';
-  /** The Android channel the app creates (high importance, so it shows on top). */
-  channelId: 'default';
+  /** null when the account turned "صوت الإشعار" off (L5 #20). */
+  sound: 'default' | null;
+  /** The Android channels the app creates (high importance, so they show on top); "silent" has no sound. */
+  channelId: 'default' | 'silent';
 }
 
 /** Expo's answer for one message: "error" with DeviceNotRegistered means the app was removed or signed out. */

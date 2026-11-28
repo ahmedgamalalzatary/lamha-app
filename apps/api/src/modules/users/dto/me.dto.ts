@@ -21,6 +21,11 @@ export class UpdateMeDto {
   @IsOptional()
   @IsBoolean()
   notificationsEnabled?: boolean;
+
+  @ApiPropertyOptional({ description: '"صوت الإشعار" (L5 #20): false sends pushes silent' })
+  @IsOptional()
+  @IsBoolean()
+  notificationSound?: boolean;
 }
 
 /** DELETE /v1/me: the password confirms it is really the owner. */

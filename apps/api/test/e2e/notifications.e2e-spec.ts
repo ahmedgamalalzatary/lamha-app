@@ -139,6 +139,22 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
     expect(pushedTo('ExponentPushToken[customer]')[0]!.title).toBe('Your order was accepted');
   });
 
+  it('"صوت الإشعار" off sends the pushes silent, on the Android channel without sound (L5 #20)', async () => {
+    await register('ExponentPushToken[customer]', customer).expect(204);
+    expect((await http().get('/v1/me').set(customer).expect(200)).body.notificationSound).toBe(true);
+    const first = await placeOrder();
+    await http().post(`/v1/partner/orders/${first}/accept`).set(partner).expect(200);
+    await expect.poll(() => pushedTo('ExponentPushToken[customer]')).toHaveLength(1);
+    expect(pushedTo('ExponentPushToken[customer]')[0]).toMatchObject({ sound: 'default', channelId: 'default' });
+
+    expect((await http().patch('/v1/me').set(customer).send({ notificationSound: false }).expect(200)).body.notificationSound).toBe(false);
+    await http().patch('/v1/me').set(customer).send({ notificationSound: 'no' }).expect(400);
+    const second = await placeOrder();
+    await http().post(`/v1/partner/orders/${second}/accept`).set(partner).expect(200);
+    await expect.poll(() => pushedTo('ExponentPushToken[customer]')).toHaveLength(2);
+    expect(pushedTo('ExponentPushToken[customer]')[1]).toMatchObject({ sound: null, channelId: 'silent' });
+  });
+
   it('a new offer pushes every working delivery man (not kept); his order ready is pushed and kept', async () => {
     const a = await driverOnShift('01011111111');
     const b = await driverOnShift('01022222222');

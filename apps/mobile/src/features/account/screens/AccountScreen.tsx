@@ -1,6 +1,6 @@
 import { formatMoney } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { Bell, BellRing, ChevronLeft, Clock, Heart, Languages, Lightbulb, LogOut, MapPin, ReceiptText, Share2, Star, TriangleAlert, Trash2, User, Wallet } from 'lucide-react-native';
+import { Bell, BellRing, ChevronLeft, Clock, Heart, Languages, Lightbulb, LogOut, MapPin, ReceiptText, Settings, Share2, Star, Ticket, TriangleAlert, Trash2, Wallet } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,12 +11,13 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
+import { Segmented } from '@/components/Segmented';
 import { TextField } from '@/components/TextField';
 import { session, useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT } from '@/core/i18n';
 import { localePreference } from '@/core/i18n/locale';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, spacing } from '@/core/theme';
 import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { meApi } from '../api/me';
 import { AccountRow } from '../components/AccountRow';
@@ -54,12 +55,10 @@ function MoneyTiles() {
   return (
     <View style={styles.tiles}>
       <Tile label={t('wallet.tile')} value={wallet.data ? formatMoney(wallet.data.balance, locale) : ''} onPress={() => router.push('/wallet')}>
-        <Wallet size={22} color={colors.blue} />
+        <Wallet size={20} color={colors.primary} />
       </Tile>
       <Tile label={t('points.title')} value={points.data ? String(points.data.balance) : ''} onPress={() => router.push('/points')}>
-        <View style={styles.starCircle}>
-          <Star size={13} color={colors.bg} fill={colors.bg} />
-        </View>
+        <Star size={20} color={colors.star} fill={colors.star} />
       </Tile>
     </View>
   );
@@ -79,12 +78,10 @@ function DriverTiles() {
         valueColor={colors.success}
         onPress={() => router.push('/driver-money')}
       >
-        <Wallet size={22} color={colors.blue} />
+        <Wallet size={20} color={colors.primary} />
       </Tile>
       <Tile label={t('points.title')} value={points.data ? String(points.data.balance) : ''} onPress={() => router.push('/driver-points')}>
-        <View style={styles.starCircle}>
-          <Star size={13} color={colors.bg} fill={colors.bg} />
-        </View>
+        <Star size={20} color={colors.star} fill={colors.star} />
       </Tile>
     </View>
   );
@@ -104,14 +101,10 @@ function DriverRows() {
   };
   return (
     <>
-      <AppText weight="semibold" color={colors.ink2} style={styles.group}>
-        {t('driver.groupWork')}
-      </AppText>
+      <GroupTitle label={t('driver.groupWork')} />
       <AccountRow icon={Clock} label={t('driver.myShifts')} onPress={() => router.push('/driver-shifts')} />
       <AccountRow icon={ReceiptText} label={t('driver.historyRow')} onPress={() => router.push('/driver-history')} />
-      <AppText weight="semibold" color={colors.ink2} style={styles.group}>
-        {t('support.group')}
-      </AppText>
+      <GroupTitle label={t('support.group')} />
       <AccountRow icon={Lightbulb} label={t('support.suggest')} onPress={() => ticket('suggestion')} />
       <AccountRow icon={TriangleAlert} label={t('support.complain')} onPress={() => setMenu(true)} />
       <ComplaintTypeMenu
@@ -124,16 +117,25 @@ function DriverRows() {
   );
 }
 
+/** A group's grey title over its rows (lamha's "الدعم والمساعدة", "الحساب"). */
+function GroupTitle({ label }: { label: string }) {
+  return (
+    <AppText weight="semibold" size={14} color={colors.ink3} style={styles.group}>
+      {label}
+    </AppText>
+  );
+}
+
 function Tile({ label, value, valueColor, onPress, children }: { label: string; value: string; valueColor?: string; onPress: () => void; children: ReactNode }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={`${label} ${value}`.trim()} onPress={onPress} scaleTo={0.98} style={styles.tile}>
       <View style={styles.tileTop}>
         {children}
-        <AppText weight="semibold" size={fontSizes.listTitle + 1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.tileLabel}>
+        <AppText weight="semibold" size={15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.tileLabel}>
           {label}
         </AppText>
       </View>
-      <AppText weight="bold" size={fontSizes.listTitle + 3} color={valueColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+      <AppText weight="bold" size={22} color={valueColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
         {value}
       </AppText>
     </PressableScale>
@@ -141,13 +143,15 @@ function Tile({ label, value, valueColor, onPress, children }: { label: string; 
 }
 
 /**
- * "حسابي" (customer/account/account-top-wallet-points-invite.png and account-app-group-logout-footer.png).
- * Phase 1 has the header, إعدادات حسابي, حذف الحساب (customers) and تسجيل الخروج; the wallet,
- * points, invite card and the other rows arrive with their phases.
+ * "حسابي" (contract §8.14) in lamha's look (L5, c12): the title with the bell and its count, the profile
+ * row, محفظتي and نقاطي, the invite card, اللغة as two tabs (the switch still asks first, the app
+ * restarts), then the groups of plain rows, and تسجيل الخروج in red at the end. The rows and flows stay
+ * Tawsilty's; drivers and partners share the screen.
  */
 export function AccountScreen() {
   const t = useT();
-  const nextLocale = useLocale() === 'ar' ? 'en' : 'ar';
+  const locale = useLocale();
+  const nextLocale = locale === 'ar' ? 'en' : 'ar';
   const user = useSession((s) => s.user);
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState('');
@@ -183,7 +187,7 @@ export function AccountScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle + 4}>
+          <AppText accessibilityRole="header" weight="bold" size={28}>
             {t('account.title')}
           </AppText>
           <PressableScale
@@ -193,20 +197,28 @@ export function AccountScreen() {
             scaleTo={0.9}
             style={styles.bell}
           >
-            <Bell size={22} color={colors.ink} />
-            {unread ? <View style={styles.bellDot} /> : null}
+            <Bell size={24} color={colors.ink} />
+            {unread ? (
+              <View style={styles.bellCount}>
+                <AppText weight="bold" size={11.5} color={colors.sheet}>
+                  {String(unread)}
+                </AppText>
+              </View>
+            ) : null}
           </PressableScale>
         </View>
 
         <PressableScale accessibilityRole="button" onPress={() => router.push('/profile')} scaleTo={0.98} style={styles.profile}>
-          <Avatar photo={user.avatar} />
+          <Avatar size={64} photo={user.avatar} />
           <View style={styles.profileText}>
-            <AppText weight="bold" size={20}>
+            <AppText weight="bold" size={20} numberOfLines={1}>
               {name}
             </AppText>
-            <AppText color={colors.ink2}>{t('account.viewProfile')}</AppText>
+            <AppText size={14} color={colors.ink3}>
+              {t('account.viewProfile')}
+            </AppText>
           </View>
-          <DirectionalIcon icon={ChevronLeft} size={22} color={colors.ink2} />
+          <DirectionalIcon icon={ChevronLeft} size={20} color={colors.ink3} />
         </PressableScale>
 
         {user.role === 'customer' ? (
@@ -215,6 +227,25 @@ export function AccountScreen() {
             <AccountInviteCard />
           </>
         ) : null}
+
+        <View style={styles.language}>
+          <View style={styles.languageHead}>
+            <Languages size={18} color={colors.ink3} />
+            <AppText weight="semibold" size={14} color={colors.ink3}>
+              {t('account.language')}
+            </AppText>
+          </View>
+          <Segmented
+            value={locale}
+            onChange={(v) => {
+              if (v !== locale && !changeLanguage.busy) setConfirmLanguage(true);
+            }}
+            options={[
+              { value: 'ar', label: 'العربية' },
+              { value: 'en', label: 'English' },
+            ]}
+          />
+        </View>
 
         {user.role === 'customer' ? <SupportRows /> : null}
 
@@ -226,27 +257,23 @@ export function AccountScreen() {
           </>
         ) : null}
 
-        <AppText weight="semibold" color={colors.ink2} style={styles.group}>
-          {t('account.groupAccount')}
-        </AppText>
-        <AccountRow icon={User} label={t('account.settings')} onPress={() => router.push('/profile')} />
-        <AccountRow icon={BellRing} label={t('notifications.settingsRow')} onPress={() => router.push('/notification-settings')} />
-        <AccountRow icon={Languages} label={t('account.language')} disabled={changeLanguage.busy} onPress={() => setConfirmLanguage(true)} />
+        <GroupTitle label={t('account.groupAccount')} />
+        <AccountRow icon={Settings} label={t('account.settings')} onPress={() => router.push('/profile')} />
         {user.role === 'customer' ? (
           <>
-            <AccountRow icon={Heart} label={t('account.favorites')} onPress={() => router.push('/favorites')} />
             <AccountRow icon={MapPin} label={t('account.addresses')} onPress={() => setAddressesOpen(true)} />
+            <AccountRow icon={Heart} label={t('account.favorites')} onPress={() => router.push('/favorites')} />
+            <AccountRow icon={Ticket} label={t('account.offers')} onPress={() => router.push('/offers')} />
             <AddressesSheet visible={addressesOpen} onClose={() => setAddressesOpen(false)} />
           </>
         ) : null}
+        <AccountRow icon={BellRing} label={t('notifications.settingsRow')} onPress={() => router.push('/notification-settings')} />
 
         {user.role === 'partner' ? <OrdersMadeRow /> : null}
 
         {user.role === 'customer' ? (
           <>
-            <AppText weight="semibold" color={colors.ink2} style={styles.group}>
-              {t('account.groupApp')}
-            </AppText>
+            <GroupTitle label={t('account.groupApp')} />
             {/* customer/account/account-app-group-share-app.png. [Open] Tawsilty's shared text is not captured. */}
             <AccountRow icon={Share2} label={t('account.shareApp')} onPress={() => void Share.share({ message: t('account.shareAppMessage') })} />
             <AccountRow icon={Trash2} label={t('account.delete')} danger onPress={() => setDeleting(true)} />
@@ -260,8 +287,8 @@ export function AccountScreen() {
           onPress={() => setConfirmOut(true)}
           style={styles.signOut}
         >
-          <DirectionalIcon icon={LogOut} size={20} color={colors.danger} />
-          <AppText weight="bold" size={17} color={colors.danger}>
+          <DirectionalIcon icon={LogOut} size={24} color={colors.danger} />
+          <AppText weight="medium" size={16} color={colors.danger}>
             {t('account.signOut')}
           </AppText>
         </PressableScale>
@@ -304,28 +331,31 @@ export function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.sheet },
   content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg },
-  bell: { width: sizes.touch, height: sizes.touch, borderRadius: sizes.touch / 2, backgroundColor: colors.iconCircle, alignItems: 'center', justifyContent: 'center' },
-  bellDot: { position: 'absolute', top: 10, end: 12, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.lg },
-  profileText: { flex: 1, gap: spacing.xs },
-  group: { marginTop: spacing.xl, marginBottom: spacing.xs },
-  signOut: {
-    flexDirection: 'row',
+  bell: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  bellCount: {
+    position: 'absolute',
+    top: -2,
+    end: -2,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 4,
+    borderRadius: 10,
+    backgroundColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xxl,
-    paddingVertical: spacing.lg + 2,
-    borderRadius: radius.lg,
-    backgroundColor: colors.danger50,
   },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.lg },
+  profileText: { flex: 1, gap: 2 },
+  language: { marginTop: spacing.xl, gap: spacing.sm },
+  languageHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  group: { marginTop: spacing.xl, marginBottom: spacing.xs },
+  signOut: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.lg, paddingVertical: spacing.lg },
   sheet: { gap: spacing.lg, paddingTop: spacing.sm },
-  tiles: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.sm },
-  tile: { flex: 1, gap: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, padding: spacing.lg },
-  starCircle: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  tiles: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
+  tile: { flex: 1, gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.sheet, padding: spacing.lg },
   tileTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   tileLabel: { flexShrink: 1 },
 });

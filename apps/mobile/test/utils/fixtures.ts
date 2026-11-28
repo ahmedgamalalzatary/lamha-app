@@ -15,6 +15,7 @@ export function me(over: Partial<Me> = {}): Me {
     avatar: null,
     inviteCode: '3JXDEB',
     notificationsEnabled: true,
+    notificationSound: true,
     ...over,
   };
 }

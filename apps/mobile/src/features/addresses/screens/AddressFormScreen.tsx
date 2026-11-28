@@ -2,18 +2,19 @@ import { ADDRESS_TYPES, type AddressError, type AddressType, addressErrors, isEg
 import { router, useLocalSearchParams } from 'expo-router';
 import { BadgeCheck, Briefcase, Building2, CircleCheck, CircleX, House, type LucideIcon, MapPin } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
+import { Switch } from '@/components/Switch';
 import { TextField } from '@/components/TextField';
+import { TopBar } from '@/components/TopBar';
 import { session, useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { type TranslationKey, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, shadows, spacing } from '@/core/theme';
 import { useAddresses, useAddressActions, useZoneCheck } from '../api/addresses';
 import { chooseAddress } from '../hooks/chosen-address';
 import { mapAvailable, mapProvider } from '../map-available';
@@ -22,6 +23,7 @@ import { usePickedSpot } from '../picked-spot';
 const TYPE_ICONS: Record<AddressType, LucideIcon> = { apartment: Building2, office: Briefcase, villa: House };
 
 /**
+ * [L5: lamha's top bar, paper page, white cards, pen type chips and switch; the fields and flow stay.]
  * Tawsilty's "عنوان جديد" / "تعديل العنوان" (new-address-form-filled.png, edit-address-form-top.png): the
  * small map, "الموقع" with "تعديل" and "التوصيل متاح لهذا الموقع", the type chips شقة · مكتب · فيلا, the
  * fields, the default switch (set by itself on the first address) and "حفظ العنوان". The landmark is
@@ -37,13 +39,8 @@ export function AddressFormScreen() {
   // Editing fills the fields from the saved address: wait for it, and say so when it fails or is gone (review F24).
   if (addresses.data?.some((a) => a.id === editId)) return <AddressForm editId={editId} />;
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText weight="bold" size={fontSizes.sectionTitle + 1}>
-          {t('address.editTitle')}
-        </AppText>
-      </View>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <TopBar title={t('address.editTitle')} />
       <View style={styles.content}>
         {addresses.isError ? (
           <>
@@ -121,12 +118,7 @@ function AddressForm({ editId }: { editId: number | undefined }) {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <BackButton />
-        <AppText weight="bold" size={fontSizes.sectionTitle + 1}>
-          {editId === undefined ? t('address.new') : t('address.editTitle')}
-        </AppText>
-      </View>
+      <TopBar title={editId === undefined ? t('address.new') : t('address.editTitle')} style={{ paddingTop: insets.top }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} keyboardShouldPersistTaps="handled">
         <View style={styles.miniMap}>
           {spot && mapAvailable() ? (
@@ -200,8 +192,8 @@ function AddressForm({ editId }: { editId: number | undefined }) {
                 onPress={() => setType(v)}
                 style={[styles.chip, on && styles.chipOn]}
               >
-                <Icon size={18} color={on ? colors.bg : colors.ink} />
-                <AppText weight="semibold" color={on ? colors.bg : colors.ink}>
+                <Icon size={18} color={on ? colors.sheet : colors.ink} />
+                <AppText weight="medium" color={on ? colors.sheet : colors.ink}>
                   {t(`address.type.${v}`)}
                 </AppText>
               </PressableScale>
@@ -242,7 +234,7 @@ function AddressForm({ editId }: { editId: number | undefined }) {
 
         <View style={styles.defaultRow}>
           <View style={styles.flex}>
-            <AppText weight="bold" size={fontSizes.listTitle}>
+            <AppText weight="medium" size={15}>
               {t('address.default')}
             </AppText>
             {firstAddress ? (
@@ -251,14 +243,7 @@ function AddressForm({ editId }: { editId: number | undefined }) {
               </AppText>
             ) : null}
           </View>
-          <Switch
-            accessibilityLabel={t('address.default')}
-            value={firstAddress ? false : isDefault}
-            disabled={firstAddress}
-            onValueChange={setIsDefault}
-            trackColor={{ true: colors.primary100, false: colors.line }}
-            thumbColor={isDefault && !firstAddress ? colors.primary : colors.ink2}
-          />
+          <Switch label={t('address.default')} value={firstAddress ? false : isDefault} disabled={firstAddress} onChange={setIsDefault} />
         </View>
 
         <Button label={t('address.save')} loading={submit.busy} disabled={!spot || deliverable !== true} onPress={() => submit.run()} />
@@ -268,8 +253,7 @@ function AddressForm({ editId }: { editId: number | undefined }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  screen: { flex: 1, backgroundColor: colors.paper },
   content: { gap: spacing.lg, paddingHorizontal: spacing.lg },
   flex: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
   miniMap: {
@@ -280,29 +264,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  spotCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.lg,
-  },
+  spotCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
   zoneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   chips: { flexDirection: 'row', gap: spacing.md },
   chip: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.sm,
-    height: 52,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
+    height: 44,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.line,
+    backgroundColor: colors.sheet,
   },
-  chipOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   pair: { flexDirection: 'row', gap: spacing.md },
   country: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'center' },
-  defaultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  defaultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 18, backgroundColor: colors.sheet },
 });

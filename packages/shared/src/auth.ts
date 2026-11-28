@@ -45,6 +45,8 @@ export interface Me {
   inviteCode: string | null;
   /** "تفعيل الإشعار" (§8.14): off, no push reaches this account; الإشعارات still fills. */
   notificationsEnabled: boolean;
+  /** "صوت الإشعار" (L5 #20): off, pushes arrive silent. */
+  notificationSound: boolean;
 }
 
 export interface AuthResponse {

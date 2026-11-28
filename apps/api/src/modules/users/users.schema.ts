@@ -24,6 +24,8 @@ export const users = mysqlTable('users', {
   locale: mysqlEnum('locale', ['ar', 'en']).notNull().default('ar'),
   /** "تفعيل الإشعار" (§8.14). */
   notificationsEnabled: boolean('notifications_enabled').notNull().default(true),
+  /** "صوت الإشعار" (L5 #20): off, pushes go silent on the "silent" Android channel. */
+  notificationSound: boolean('notification_sound').notNull().default(true),
   /** رصيد المحفظة (§8.15): the sum of wallet_transactions, never below 0. */
   walletBalance: decimal('wallet_balance', { precision: 10, scale: 2, mode: 'number' }).notNull().default(0),
   /** رصيد النقاط (§8.16): the sum of points_transactions, never below 0. */

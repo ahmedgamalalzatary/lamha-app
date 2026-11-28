@@ -455,7 +455,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await fireEvent.press(await screen.findByRole('button', { name: 'شيل من المفضلة' }));
     await screen.findByRole('button', { name: 'ضيف للمفضلة' });
     await act(async () => router.push('/favorites'));
-    expect(await screen.findByText('لا توجد خدمات مفضلة')).toBeTruthy();
+    expect(await screen.findByText('مفيش محلات في المفضلة')).toBeTruthy();
   });
 });
 

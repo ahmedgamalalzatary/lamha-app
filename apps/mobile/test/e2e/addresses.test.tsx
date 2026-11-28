@@ -165,7 +165,8 @@ describe('addresses (contract §8.9; real API)', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'التوصيل إلى علامه' }));
     const sheet = await screen.findByTestId('addresses-sheet');
-    expect(within(sheet).getByText('العناوين المحفوظة')).toBeTruthy();
+    expect(screen.getByText('نوصلك فين؟')).toBeTruthy();
+    expect(within(sheet).getByText('الحالي')).toBeTruthy();
     expect(within(sheet).getByText('شارع، مبنى، شقه - الفيوم')).toBeTruthy();
     expect(within(sheet).getByText('شارع 2، مبنى 2، شقه 2 - الفيوم')).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'علامه', selected: true })).toBeTruthy();
