@@ -638,6 +638,13 @@ Orange balance card ("0.0 ج.م"), "شحن المحفظة"; tabs الإضافا�
 - **The delivery man:** he collects only the cash part; the app owes him the wallet part, settled outside the app for now.
 - **The admin:** adds or deducts with a reason (العملاء, §11 A5); a deduction never takes the balance below 0.
 
+Rebuilt in L6 in the lamha look and words (2026-11-28), together with §8.16, §8.17, §8.10's offers screen and §8.14's forms. The flows stay Tawsilty's.
+- **محفظتي** (c18): the pen card with "رصيدك", the balance and "تقدر تدفع بيه في الفاتورة • الاستردادات بتنزل هنا على طول"; then "الحركات" with الإضافات / الخصومات as lamha's tabs and the rows on one white card (green ↙ and "+", grey ↗ and "−", the day). Still no top-up.
+- **نقاطي** (c15): an ink card with رصيد النقاط, the balance, a marker bar to the minimum with "باقي <n> نقطة للاستبدال", قيمة نقاطك and الحد الأدنى للاستبدال; then "إزاي تجمع نقط" on a receipt from the admin's settings ("كل <earnEvery> في طلب" +1 نقطة, "النقطة الواحدة بتساوي" <value>); then المكتسبة / المنفقة as tabs over the rows. No tiers (lamha's are demo-only).
+- **ادعُ أصدقاءك** and حسابي's invite card: lamha's pen gradient card; the page gets the top bar and white cards. Content unchanged.
+- **العروض** (c08): "العروض والكوبونات" in the top bar, the kinds خصومات · كوبونات · عروض التوصيل and the scopes الكل · مطاعم · متاجر أخرى as lamha's tabs, the kind's title and line between them, then lamha's store rows.
+- **قدّم شكوى / قدّم اقتراح**: the top bar, a white card with the kind's icon, "احكيلنا حصل إيه" ("احكيلنا حصل إيه في طلب #<code>" about a past order) or "اقتراحك إيه؟", a line on what happens next, the text box on paper and "ابعت". Sent: "الشكوى اتسجلت وهنتواصل معاك" / "شكراً على اقتراحك!". Delivery men share the form. "اختر الطلب" lists the orders like طلباتي's past rows. The help hub with the live chat and FAQ comes in L12 (#15).
+
 ### 8.16 Points (نقاطي) [Tawsilty]
 
 Orange card: balance, progress bar, "باقي <n> نقطة للاستبدال", قيمة نقاطك (EGP value) and الحد الأدنى للاستبدال (240 نقطة). Tabs المكتسبة / المنفقة. Points are earned per order.
@@ -946,6 +953,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-28 | L6: محفظتي, نقاطي (with "إزاي تجمع نقط" from the settings), the invite card and page, العروض and the complaint and suggestion forms in the lamha look and words (§8.10, §8.14–§8.17). No API change. |
 | 2026-11-28 | L5: حسابي, the saved addresses, الملف الشخصي, المفضلة, الإشعارات and their settings in the lamha look and words (§8.14). Built: "صوت الإشعار" (#20), silent pushes on Android's "silent" channel; migration 0028 adds `users.notification_sound`. |
 | 2026-11-28 | L4: طلباتي, the order and the rating screen in the lamha look and words (§8.8). Built: "في مشكلة؟" with the problem items and up to 3 photos (#13), shown in the dashboard's الشكاوى والاقتراحات. Migration 0027 adds `tickets.items` and `tickets.photos`. The live support chat (#15) moves to its own phase, L12; the final pass becomes L13. |
 | 2026-11-28 | L3: the cart, سلاتي and checkout in the lamha look and words (§8.6, §8.7). Built: the free-delivery and minimum-order bars in the cart (#7), and the rider tip at checkout (#8: 5 / 10 / 20 / any amount up to 500, delivery by the app's riders only, cash on top of the total, all to the rider). Migration 0026 adds `orders.tip`. |

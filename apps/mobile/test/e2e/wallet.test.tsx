@@ -44,7 +44,7 @@ afterEach(async () => {
 describe('the wallet (contract §8.15; real API)', () => {
   it('starts empty on both tabs, with no top-up button [Owner: top-up excluded]', async () => {
     await renderApp(ROUTES, { initialUrl: '/wallet' });
-    expect(await screen.findByText('حركة المحفظة')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'محفظتي' })).toBeTruthy();
     expect(await screen.findByText('0.00 ج.م')).toBeTruthy();
     expect(screen.queryByText('شحن المحفظة')).toBeNull();
     expect(screen.getByRole('tab', { name: 'الإضافات' }).props.accessibilityState).toMatchObject({ selected: true });
@@ -73,11 +73,11 @@ describe('the wallet (contract §8.15; real API)', () => {
     expect(screen.queryByText('هدية')).toBeNull();
   });
 
-  it('حسابي shows محفظتي with the balance and opens حركة المحفظة', async () => {
+  it('حسابي shows محفظتي with the balance and opens the wallet', async () => {
     await move('add', 40, 'هدية');
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
     const tile = await screen.findByRole('button', { name: 'محفظتي 40.00 ج.م' });
     fireEvent.press(tile);
-    expect(await screen.findByText('حركة المحفظة')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'محفظتي' })).toBeTruthy();
   });
 });

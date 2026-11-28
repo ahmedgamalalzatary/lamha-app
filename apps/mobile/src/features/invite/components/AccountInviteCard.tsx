@@ -1,4 +1,5 @@
 import { formatAmount } from '@tawsela/shared';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { ChevronLeft, Copy, Gift, Share2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
@@ -6,13 +7,14 @@ import { AppText } from '@/components/AppText';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { inviteActions, useInvite } from '../api/invite';
 
 
 /**
- * حسابي's invite card (customer/account/account-top-wallet-points-invite-50.jpg): "اربح <n> عن كل
- * صديق", the friend's reward, رمزك with copy, and مشاركة; the top opens ادعُ أصدقاءك.
+ * حسابي's invite card (customer/account/account-top-wallet-points-invite-50.jpg) in lamha's look (L6):
+ * a pen gradient with two soft circles, "اربح <n> عن كل صديق", the friend's reward, رمزك with copy, and
+ * a white مشاركة; the top opens ادعُ أصدقاءك.
  */
 export function AccountInviteCard() {
   const t = useT();
@@ -21,7 +23,9 @@ export function AccountInviteCard() {
   if (!invite.data) return null;
   const { code, settings } = invite.data;
   return (
-    <View style={styles.card}>
+    <LinearGradient colors={[colors.primary, colors.primary900]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.card}>
+      <View style={[styles.circle, styles.circleTop]} />
+      <View style={[styles.circle, styles.circleBottom]} />
       <PressableScale accessibilityRole="button" accessibilityLabel={t('invite.title')} onPress={() => router.push('/invite')} scaleTo={0.98} style={styles.top}>
         <View style={styles.gift}>
           <Gift size={24} color={colors.bg} />
@@ -58,13 +62,16 @@ export function AccountInviteCard() {
           </AppText>
         </PressableScale>
       </View>
-    </View>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  card: { borderRadius: radius.xl, backgroundColor: colors.primary700, padding: spacing.lg, gap: spacing.lg, marginTop: spacing.md },
+  card: { borderRadius: 22, padding: spacing.lg, gap: spacing.lg, marginTop: spacing.md, overflow: 'hidden', ...shadows.lift },
+  circle: { position: 'absolute', borderRadius: 999, backgroundColor: colors.glass, opacity: 0.4 },
+  circleTop: { width: 144, height: 144, top: -40, start: -40 },
+  circleBottom: { width: 128, height: 128, bottom: -48, end: 64 },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   gift: { width: 52, height: 52, borderRadius: radius.lg, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
   bottom: { flexDirection: 'row', gap: spacing.md },

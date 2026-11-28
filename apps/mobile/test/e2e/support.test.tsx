@@ -125,12 +125,12 @@ describe('الدعم والمساعدة (contract §8.14; real API)', () => {
     expect(await screen.findByText('نوع الشكوى')).toBeTruthy();
     press('عامة');
 
-    expect(await screen.findByText('ما هو شكواك')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'ارسال' }).props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent.changeText(screen.getByLabelText('الشكوي'), 'التطبيق بطيء');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'ارسال' }).props.accessibilityState).toMatchObject({ disabled: false }));
-    press('ارسال');
-    expect(await screen.findByText('تم إرسال شكواك')).toBeTruthy();
+    expect(await screen.findByText('احكيلنا حصل إيه')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'ابعت' }).props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.changeText(screen.getByLabelText('الشكوى'), 'التطبيق بطيء');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ابعت' }).props.accessibilityState).toMatchObject({ disabled: false }));
+    press('ابعت');
+    expect(await screen.findByText('الشكوى اتسجلت وهنتواصل معاك')).toBeTruthy();
     expect(await sql('SELECT type, order_id, text FROM tickets')).toEqual([{ type: 'complaint', order_id: null, text: 'التطبيق بطيء' }]);
   });
 
@@ -141,11 +141,11 @@ describe('الدعم والمساعدة (contract §8.14; real API)', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'طلب سابق' }));
     fireEvent.press(await screen.findByRole('button', { name: `طلب رقم #${100000 + id}` }));
 
-    expect(await screen.findByText(`ما هو شكواك لطلب رقم ${100000 + id}#`)).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('الشكوي'), 'وصل بارد');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'ارسال' }).props.accessibilityState).toMatchObject({ disabled: false }));
-    press('ارسال');
-    expect(await screen.findByText('تم إرسال شكواك')).toBeTruthy();
+    expect(await screen.findByText(`احكيلنا حصل إيه في طلب #${100000 + id}`)).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('الشكوى'), 'وصل بارد');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ابعت' }).props.accessibilityState).toMatchObject({ disabled: false }));
+    press('ابعت');
+    expect(await screen.findByText('الشكوى اتسجلت وهنتواصل معاك')).toBeTruthy();
     expect(await sql('SELECT type, order_id FROM tickets')).toEqual([{ type: 'complaint', order_id: id }]);
   });
 
@@ -181,11 +181,11 @@ describe('الدعم والمساعدة (contract §8.14; real API)', () => {
   it('a suggestion: تقديم مقترح, then the form', async () => {
     await renderApp(routes(), { initialUrl: '/customer/account' });
     fireEvent.press(await screen.findByRole('button', { name: 'تقديم مقترح' }));
-    expect(await screen.findByText('ما هو اقتراحك')).toBeTruthy();
+    expect(await screen.findByText('اقتراحك إيه؟')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('الاقتراح'), 'ضيفوا الدفع بالفيزا');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'ارسال' }).props.accessibilityState).toMatchObject({ disabled: false }));
-    press('ارسال');
-    expect(await screen.findByText('تم إرسال اقتراحك')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ابعت' }).props.accessibilityState).toMatchObject({ disabled: false }));
+    press('ابعت');
+    expect(await screen.findByText('شكراً على اقتراحك!')).toBeTruthy();
     expect(await sql('SELECT type, text FROM tickets')).toEqual([{ type: 'suggestion', text: 'ضيفوا الدفع بالفيزا' }]);
   });
 

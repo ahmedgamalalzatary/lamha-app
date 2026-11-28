@@ -72,6 +72,10 @@ describe('نقاطي (contract §8.16; real API)', () => {
     expect(screen.getByText('40.00 ج.م')).toBeTruthy();
     expect(screen.getByText('يمكنك استبدال نقاطك الآن')).toBeTruthy();
     expect(screen.queryByText(/^باقي/)).toBeNull();
+    // "إزاي تجمع نقط" (L6) follows the admin's settings.
+    expect(screen.getByText('إزاي تجمع نقط')).toBeTruthy();
+    expect(screen.getByText('كل 10 ج.م في طلب')).toBeTruthy();
+    expect(screen.getByText('0.25 ج.م')).toBeTruthy();
 
     const row = await screen.findByLabelText('تعويض، +200 نقطة');
     expect(within(row).getByText('+200 نقطة')).toBeTruthy();

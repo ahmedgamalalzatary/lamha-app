@@ -1,21 +1,23 @@
 import { formatAmount, type InvitedFriend, type InviteOverview } from '@tawsela/shared';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { ChevronLeft, Copy, Gift, MessageSquareText, Share2, UserPlus } from 'lucide-react-native';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { inviteActions, useInvite } from '../api/invite';
 
 
 /**
+ * [L6: lamha's top bar, paper page, pen gradient card and white cards; the content stays Tawsilty's.]
  * ادعُ أصدقاءك (contract §8.17; customer/account/invite-friends-code-share.png and
  * invite-friends-how-it-works-rules.png): the orange card with the reward, رمز دعوتك with نسخ, واتساب
  * and مشاركة; ربحت and رصيدك المتاح; "كيف تعمل الدعوة؟" with the admin's rules; and the friends who joined.
@@ -26,13 +28,7 @@ export function InviteScreen() {
   const invite = useInvite();
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 1}>
-          {t('invite.title')}
-        </AppText>
-        <View style={styles.side} />
-      </View>
+      <TopBar title={t('invite.title')} />
       {invite.data ? (
         <ScrollView
           contentContainerStyle={styles.content}
@@ -63,7 +59,7 @@ function Body({ data }: { data: InviteOverview }) {
   const money = (n: number) => formatAmount(n, locale);
   return (
     <>
-      <View style={styles.card}>
+      <LinearGradient colors={[colors.primary, colors.primary900]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.card}>
         <View style={styles.cardTop}>
           <View style={styles.giftTile}>
             <Gift size={28} color={colors.bg} />
@@ -113,7 +109,7 @@ function Body({ data }: { data: InviteOverview }) {
             </AppText>
           </PressableScale>
         </View>
-      </View>
+      </LinearGradient>
 
       <View style={[styles.panel, styles.stats]}>
         <View accessible accessibilityLabel={`${t('invite.earned')} ${money(data.earned)}`} style={styles.stat}>
@@ -230,15 +226,13 @@ function Friend({ friend: f }: { friend: InvitedFriend }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.page },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   centred: { textAlign: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  side: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing.lg, gap: spacing.lg },
   cardSkeleton: { height: 320, borderRadius: radius.xl },
   rowSkeleton: { height: 100, borderRadius: radius.lg },
-  card: { borderRadius: radius.xl, backgroundColor: colors.primary, padding: spacing.xl, gap: spacing.lg },
+  card: { borderRadius: 22, padding: spacing.xl, gap: spacing.lg, overflow: 'hidden', ...shadows.lift },
   cardTop: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   giftTile: { width: 64, height: 64, borderRadius: radius.lg, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
   codeBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: radius.lg, paddingHorizontal: spacing.lg, minHeight: 64 },
@@ -248,7 +242,7 @@ const styles = StyleSheet.create({
   action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, borderRadius: radius.lg },
   actionWhite: { backgroundColor: colors.bg },
   actionGlass: { backgroundColor: colors.glass },
-  panel: { backgroundColor: colors.bg, borderRadius: 20, borderWidth: 1, borderColor: colors.line, padding: spacing.xl, gap: spacing.lg },
+  panel: { backgroundColor: colors.sheet, borderRadius: 18, padding: spacing.xl, gap: spacing.lg, ...shadows.sheet },
   stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.lg },
   stat: { flex: 1, alignItems: 'center', gap: spacing.xs },
   statLink: { flexDirection: 'row' },
