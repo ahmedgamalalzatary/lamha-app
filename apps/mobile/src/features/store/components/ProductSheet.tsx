@@ -4,6 +4,7 @@ import {
   formatMoney,
   type Ingredient,
   isCustomizable,
+  LINE_NOTE_LIMIT,
   type OptionGroup,
   orderedTogether,
   type Product,
@@ -11,21 +12,25 @@ import {
   unitPrice,
 } from '@tawsela/shared';
 import { Image } from 'expo-image';
-import { Check, Minus, Plus, X } from 'lucide-react-native';
+import { Check, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
+import { Stepper } from '@/components/Stepper';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useReduceMotion } from '@/core/hooks/useReduceMotion';
-import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { useLocale, useT, useTextStart } from '@/core/i18n';
+import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { AddButton } from './AddButton';
 import { ProductPicture } from './ProductItems';
 import { ProductPrice } from './ProductPrice';
+
+type Item = { product: Product; optionIds: number[]; removedIngredientIds: number[]; quantity: number; note?: string };
 
 interface Props {
   product: Product | null;
@@ -33,24 +38,24 @@ interface Props {
   menu: Product[];
   countOf: (productId: number) => number;
   /** closeOnSuccess: false for a "تُطلب معًا" add, which leaves the sheet open. */
-  onAdd: (item: { product: Product; optionIds: number[]; removedIngredientIds: number[]; quantity: number }, closeOnSuccess?: boolean) => Promise<boolean>;
+  onAdd: (item: Item, closeOnSuccess?: boolean) => Promise<boolean>;
   /** Another product from "تُطلب معًا" that has choices: the sheet shows it instead. */
   onOpen: (product: Product) => void;
   onClose: () => void;
 }
 
 /**
- * The product sheet (contract §8.5): picture, ✕, name, description, option groups, base ingredients,
- * "تُطلب معًا", the stepper and "أضف للسلة <price>". Grey with "أكمل الاختيارات للإضافة للسلة"
- * until every required group has a choice.
+ * The item sheet (contract §8.5, lamha's item sheet): the picture, name, description and price; each option
+ * group with "مطلوب" / "تمام" / "اختياري"; the base ingredients; "تُطلب معًا"; "ملاحظة للمحل" (L2 #6); then the
+ * stepper and "ضيف للفاتورة • <total>". Adding with a required group still empty marks it "لازم تختار هنا الأول".
  */
 export function ProductSheet({ product, ...rest }: Props) {
   const reduceMotion = useReduceMotion();
   return (
     <Modal visible={product !== null} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={rest.onClose}>
-      <View style={styles.fill}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         {product ? <SheetBody key={product.id} product={product} {...rest} /> : null}
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -59,47 +64,58 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
   const locale = useLocale();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const textAlign = useTextStart();
   const [chosen, setChosen] = useState<number[]>([]);
   const [removed, setRemoved] = useState<number[]>([]);
   const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const complete = choicesComplete(product, chosen);
   const total = unitPrice(product, chosen) * quantity;
   // "غير متوفر" items are never offered with this one.
   const together = orderedTogether(menu.filter((p) => p.active || p.id === product.id), product.id);
   const image = mediaUrl(product.image);
-  const addLabel = complete ? `${t('product.add')} ${formatMoney(total, locale)}` : t('product.add');
-  const submit = useSubmit(async (item: Parameters<Props['onAdd']>[0], closeOnSuccess: boolean) => {
+  const submit = useSubmit(async (item: Item, closeOnSuccess: boolean) => {
     setAddError(null);
     try {
-      if (await onAdd(item, closeOnSuccess) && closeOnSuccess) onClose();
+      if ((await onAdd(item, closeOnSuccess)) && closeOnSuccess) onClose();
     } catch (e) {
       setAddError(errorMessage(e));
     }
   });
 
+  const add = () => {
+    if (!complete) {
+      setTried(true);
+      return;
+    }
+    void submit.run({ product, optionIds: chosen, removedIngredientIds: removed, quantity, note }, true);
+  };
   const toggleIngredient = (i: Ingredient) => setRemoved((r) => (r.includes(i.id) ? r.filter((id) => id !== i.id) : [...r, i.id]));
 
   return (
     <View style={styles.fill} testID="product-sheet">
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheet, { marginTop: insets.top + 40 }]}>
-        <ScrollView contentContainerStyle={styles.content}>
-          {image ? <Image source={{ uri: image }} contentFit="cover" style={styles.image} /> : <View style={styles.noImage} />}
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.grabber} />
+          {image ? <Image source={{ uri: image }} contentFit="cover" style={styles.image} /> : null}
           <View style={styles.head}>
-            <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle}>
+            <AppText accessibilityRole="header" weight="bold" size={22}>
               {product.name}
             </AppText>
             {product.description ? <AppText color={colors.ink2}>{product.description}</AppText> : null}
+            <ProductPrice product={product} />
           </View>
 
           {product.optionGroups.map((g) => (
-            <Group key={g.id} group={g} chosen={chosen} onPick={(optionId) => setChosen((c) => toggleChoice(product, c, g.id, optionId))} />
+            <Group key={g.id} group={g} chosen={chosen} tried={tried} onPick={(optionId) => setChosen((c) => toggleChoice(product, c, g.id, optionId))} />
           ))}
 
           {product.ingredients.length ? (
             <View style={styles.section}>
-              <AppText weight="bold" size={fontSizes.listTitle}>
+              <AppText weight="semibold" size={fontSizes.listTitle}>
                 {t('product.ingredients')}
               </AppText>
               <View style={styles.chips}>
@@ -114,8 +130,8 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
                       onPress={() => toggleIngredient(i)}
                       style={[styles.chip, kept ? styles.chipKept : styles.chipRemoved]}
                     >
-                      {kept ? <Check size={16} color={colors.primary700} /> : <X size={16} color={colors.ink2} />}
-                      <AppText weight="medium" color={kept ? colors.ink : colors.ink2} style={kept ? null : styles.struck}>
+                      {kept ? <Check size={16} color={colors.primary} /> : <X size={16} color={colors.ink3} />}
+                      <AppText weight="medium" color={kept ? colors.ink : colors.ink3} style={kept ? null : styles.struck}>
                         {i.name}
                       </AppText>
                     </PressableScale>
@@ -126,11 +142,13 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
           ) : null}
 
           {together.length ? (
-            <View testID="ordered-together" style={[styles.section, styles.together]}>
-              <AppText weight="bold" size={fontSizes.sectionTitle}>
+            <View testID="ordered-together" style={styles.section}>
+              <AppText weight="semibold" size={fontSizes.listTitle}>
                 {t('product.together')}
               </AppText>
-              <AppText color={colors.ink2}>{t('product.togetherText')}</AppText>
+              <AppText size={fontSizes.caption} color={colors.ink3}>
+                {t('product.togetherText')}
+              </AppText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
                 {together.map((p) => (
                   <View key={p.id} style={styles.railItem}>
@@ -153,61 +171,40 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
               </ScrollView>
             </View>
           ) : null}
+
+          <View style={styles.section}>
+            <AppText weight="semibold" size={fontSizes.listTitle}>
+              {t('product.note')}
+            </AppText>
+            <TextInput
+              accessibilityLabel={t('product.note')}
+              value={note}
+              onChangeText={setNote}
+              maxLength={LINE_NOTE_LIMIT}
+              multiline
+              placeholder={t('product.notePlaceholder')}
+              placeholderTextColor={colors.ink3}
+              style={[styles.note, { textAlign }]}
+            />
+            <AppText size={12} color={colors.ink3}>
+              {t('product.noteCount', { n: note.length, max: LINE_NOTE_LIMIT })}
+            </AppText>
+          </View>
         </ScrollView>
 
         <PressableScale accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} scaleTo={0.9} style={styles.close}>
-          <X size={24} color={colors.ink} />
+          <X size={20} color={colors.ink} />
         </PressableScale>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
-          {addError ? <AppText accessibilityRole="alert" color={colors.danger}>{addError}</AppText> : null}
-          {complete ? null : (
-            <AppText color={colors.ink2} style={styles.center}>
-              {t('product.incomplete')}
+          {addError ? (
+            <AppText accessibilityRole="alert" color={colors.danger}>
+              {addError}
             </AppText>
-          )}
+          ) : null}
           <View style={styles.footerRow}>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={addLabel}
-              accessibilityState={{ disabled: !complete || submit.busy, busy: submit.busy }}
-              disabled={!complete || submit.busy}
-              onPress={() => void submit.run({ product, optionIds: chosen, removedIngredientIds: removed, quantity }, true)}
-              style={[styles.add, complete ? null : styles.addOff]}
-            >
-              <AppText weight="bold" color={complete ? colors.bg : colors.ink2}>
-                {t('product.add')}
-              </AppText>
-              {complete ? (
-                <AppText weight="semibold" color={colors.bg}>
-                  {formatMoney(total, locale)}
-                </AppText>
-              ) : null}
-            </PressableScale>
-            <View style={styles.stepper}>
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={t('product.more')}
-                disabled={quantity >= CART_QUANTITY_LIMIT}
-                onPress={() => setQuantity((q) => Math.min(q + 1, CART_QUANTITY_LIMIT))}
-                hitSlop={8}
-              >
-                <Plus size={22} color={colors.primary} />
-              </PressableScale>
-              <AppText weight="bold" size={fontSizes.listTitle}>
-                {quantity}
-              </AppText>
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={t('product.less')}
-                accessibilityState={{ disabled: quantity === 1 }}
-                disabled={quantity === 1}
-                onPress={() => setQuantity((q) => q - 1)}
-                hitSlop={8}
-              >
-                <Minus size={22} color={quantity === 1 ? colors.line : colors.primary} />
-              </PressableScale>
-            </View>
+            <Stepper qty={quantity} onChange={(n) => setQuantity(Math.max(1, Math.min(n, CART_QUANTITY_LIMIT)))} min={1} max={CART_QUANTITY_LIMIT} label={product.name} />
+            <Button label={t('product.addWith', { total: formatMoney(total, locale) })} size="lg" loading={submit.busy} onPress={add} style={styles.add} />
           </View>
         </View>
       </View>
@@ -215,120 +212,118 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
   );
 }
 
-/** An option group: title, "مطلوب", "اختر 1", and its rows with the price change. */
-function Group({ group, chosen, onPick }: { group: OptionGroup; chosen: number[]; onPick: (optionId: number) => void }) {
+/** An option group: its title, "اختار 1", the مطلوب / تمام / اختياري tag, and its rows with the price change. */
+function Group({ group, chosen, tried, onPick }: { group: OptionGroup; chosen: number[]; tried: boolean; onPick: (optionId: number) => void }) {
   const locale = useLocale();
   const t = useT();
   const single = group.maxChoices === 1;
+  const picked = group.options.some((o) => chosen.includes(o.id));
+  const missing = group.required && !picked;
+  const flagged = tried && missing;
   return (
     <View style={styles.section}>
       <View style={styles.groupHead}>
-        <AppText weight="bold" size={fontSizes.listTitle}>
-          {group.title}
-        </AppText>
-        {group.required ? (
-          <View style={styles.requiredTag}>
-            <AppText weight="semibold" size={fontSizes.caption} color={colors.bg}>
-              {t('product.required')}
-            </AppText>
-          </View>
-        ) : null}
+        <View style={styles.groupTitles}>
+          <AppText weight="semibold" size={fontSizes.listTitle}>
+            {group.title}
+          </AppText>
+          <AppText size={fontSizes.caption} weight={flagged ? 'medium' : 'regular'} color={flagged ? colors.danger : colors.ink3}>
+            {flagged ? t('product.incomplete') : single ? t('product.chooseOne') : t('product.chooseUpTo', { n: group.maxChoices })}
+          </AppText>
+        </View>
+        <View style={[styles.tag, group.required ? (missing ? (flagged ? styles.tagVoid : styles.tagInk) : styles.tagDone) : styles.tagOptional]}>
+          <AppText weight="medium" size={11.5} color={group.required ? (missing ? colors.sheet : colors.success) : colors.ink3}>
+            {group.required ? (missing ? t('product.required') : t('product.done')) : t('product.optional')}
+          </AppText>
+        </View>
       </View>
-      <AppText color={colors.ink2} size={fontSizes.caption}>
-        {single ? t('product.chooseOne') : t('product.chooseUpTo', { n: group.maxChoices })}
-      </AppText>
-      {group.options.map((o) => {
-        const on = chosen.includes(o.id);
-        const label = o.priceDelta ? `${o.name} (+${formatMoney(o.priceDelta, locale)})` : o.name;
-        return (
-          <PressableScale
-            key={o.id}
-            accessibilityRole={single ? 'radio' : 'checkbox'}
-            accessibilityLabel={label}
-            accessibilityState={single ? { selected: on } : { checked: on }}
-            onPress={() => onPick(o.id)}
-            scaleTo={0.99}
-            style={styles.option}
-          >
-            <AppText weight="medium" style={styles.optionName}>
-              {o.name}
-            </AppText>
-            {o.priceDelta ? <AppText color={colors.ink2}>{`(+${formatMoney(o.priceDelta, locale)})`}</AppText> : null}
-            <View style={[single ? styles.radio : styles.box, on ? styles.markOn : null]}>{on ? <Check size={14} color={colors.bg} /> : null}</View>
-          </PressableScale>
-        );
-      })}
+      <View>
+        {group.options.map((o, i) => {
+          const on = chosen.includes(o.id);
+          const label = o.priceDelta ? `${o.name} (+${formatMoney(o.priceDelta, locale)})` : o.name;
+          return (
+            <PressableScale
+              key={o.id}
+              accessibilityRole={single ? 'radio' : 'checkbox'}
+              accessibilityLabel={label}
+              accessibilityState={single ? { selected: on } : { checked: on }}
+              onPress={() => onPick(o.id)}
+              scaleTo={0.99}
+              style={[styles.option, i === group.options.length - 1 ? styles.optionLast : null]}
+            >
+              <View style={[single ? styles.radio : styles.box, on ? styles.markOn : null]}>
+                {on ? single ? <View style={styles.dot} /> : <Check size={15} color={colors.sheet} strokeWidth={3} /> : null}
+              </View>
+              <AppText size={15} style={styles.optionName}>
+                {o.name}
+              </AppText>
+              {o.priceDelta ? <AppText color={colors.ink2}>{`+${formatMoney(o.priceDelta, locale)}`}</AppText> : null}
+            </PressableScale>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-const RAIL = 140;
+const RAIL = 132;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.backdrop },
-  sheet: { flex: 1, backgroundColor: colors.bg, borderTopLeftRadius: radius.lg + 8, borderTopRightRadius: radius.lg + 8, overflow: 'hidden' },
+  sheet: { flex: 1, backgroundColor: colors.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: 'hidden' },
   content: { paddingBottom: spacing.xl },
-  image: { width: '100%', height: 300 },
-  noImage: { height: 72 },
+  grabber: { alignSelf: 'center', width: 40, height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 10, marginBottom: spacing.sm },
+  image: { marginHorizontal: spacing.lg, marginTop: spacing.sm, aspectRatio: 16 / 10, borderRadius: 18 },
   close: {
     position: 'absolute',
-    top: spacing.md,
-    start: spacing.md,
-    width: sizes.touch,
-    height: sizes.touch,
-    borderRadius: sizes.touch / 2,
-    backgroundColor: colors.bg,
+    top: spacing.xl,
+    start: spacing.xl,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.sheet,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.sheet,
   },
-  head: { padding: spacing.lg, gap: spacing.sm, alignItems: 'flex-start', borderBottomWidth: 8, borderBottomColor: colors.input },
-  section: { padding: spacing.lg, gap: spacing.md, alignItems: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  head: { paddingHorizontal: spacing.xl - 4, paddingTop: spacing.lg, gap: spacing.xs + 2, alignItems: 'flex-start' },
+  section: { marginTop: spacing.xl - 4, paddingHorizontal: spacing.xl - 4, paddingTop: spacing.lg, gap: spacing.sm, borderTopWidth: 6, borderTopColor: colors.paper },
   groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  requiredTag: { backgroundColor: colors.black, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
+  groupTitles: { flex: 1, alignItems: 'flex-start' },
+  tag: { borderRadius: 6, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  tagInk: { backgroundColor: colors.ink },
+  tagVoid: { backgroundColor: colors.danger },
+  tagDone: { backgroundColor: colors.success50 },
+  tagOptional: { backgroundColor: colors.paper },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  optionLast: { borderBottomWidth: 0 },
   optionName: { flex: 1 },
-  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
   markOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: 1.5 },
-  chipKept: { borderColor: colors.primary400, backgroundColor: colors.bg },
-  chipRemoved: { borderColor: colors.line, backgroundColor: colors.input },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.sheet },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1.5 },
+  chipKept: { borderColor: colors.primary100, backgroundColor: colors.primary50 },
+  chipRemoved: { borderColor: colors.line, backgroundColor: colors.paper },
   struck: { textDecorationLine: 'line-through' },
-  together: { backgroundColor: colors.bgWarm },
-  rail: { gap: spacing.md },
+  rail: { gap: spacing.md, paddingTop: spacing.xs },
   railItem: { width: RAIL, gap: spacing.xs, alignItems: 'flex-start' },
   railAdd: { position: 'absolute', bottom: spacing.sm, end: spacing.sm },
-  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.bg },
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  add: {
-    flex: 1,
-    height: 56,
+  note: {
+    minHeight: 72,
     borderRadius: radius.lg,
-    backgroundColor: colors.primary700,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-  },
-  addOff: { backgroundColor: colors.input, justifyContent: 'center' },
-  stepper: {
-    width: 140,
-    height: 56,
-    borderRadius: radius.lg,
+    backgroundColor: colors.paper,
     borderWidth: 1,
     borderColor: colors.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
+    padding: spacing.md,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    color: colors.ink,
+    textAlignVertical: 'top',
   },
-  center: { textAlign: 'center' },
+  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  add: { flex: 1 },
 });

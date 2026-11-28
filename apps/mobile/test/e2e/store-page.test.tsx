@@ -1,5 +1,7 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
+import type { ResultSetHeader } from 'mysql2/promise';
+import { Share } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import MyCarts from '@/app/customer/cart';
 import { ToastHost } from '@/components/Toast';
@@ -72,8 +74,8 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await sql('UPDATE stores SET closed_now = true WHERE id = ?', [second]);
     await renderApp(ROUTES, { initialUrl: `/store/${second}?product=${custom}` });
     await fireEvent.press(await screen.findByRole('radio', { name: 'كبير (+20.00 ج.م)' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'أضف للسلة 120.00 ج.م' }));
-    expect(await screen.findByText('تمت الاضافة الى السلة')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'ضيف للفاتورة • 120.00 ج.م' }));
+    expect(await screen.findByText('اتضاف للفاتورة')).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId('product-sheet')).toBeNull());
     expect((await cartApi.get(second)).cart).toMatchObject({ total: 120, store: { isOpen: false } });
     expect((await cartApi.get(first)).cart?.total).toBe(85);
@@ -81,7 +83,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await fireEvent.press(screen.getByRole('button', { name: 'كفتة' }));
     await fireEvent.press(await screen.findByRole('radio', { name: 'كبير (+20.00 ج.م)' }));
     await sql('UPDATE products SET active = false WHERE id = ?', [gone]);
-    await fireEvent.press(screen.getByRole('button', { name: 'أضف للسلة 110.00 ج.م' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'ضيف للفاتورة • 110.00 ج.م' }));
     const alert = await within(screen.getByTestId('product-sheet')).findByText('هذا المنتج أو اختياراته غير متاحة الآن');
     expect(alert).toHaveProp('accessibilityRole', 'alert');
   });
@@ -138,7 +140,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await renderApp(ROUTES, { initialUrl: `/store/${store}` });
 
     await fireEvent.press(await screen.findByRole('button', { name: 'أضف برجر' }));
-    await fireEvent.press(await screen.findByRole('button', { name: /عرض السلة/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: /شوف الفاتورة/ }));
     expect(await screen.findByText('سلة المشتريات')).toBeTruthy();
     expect(screen.getByText('بطاطس')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'زيادة كمية برجر' }));
@@ -261,12 +263,13 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(screen.getByText('25 دقيقة')).toBeTruthy();
     expect(screen.getByText('20 ج.م')).toBeTruthy();
     expect(screen.getByText('وصّل')).toBeTruthy();
+    expect(screen.getByText('كاش')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'السوشي', selected: true })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'صوصات' })).toBeTruthy();
-    expect(screen.getAllByText('قابل للتخصيص')).toHaveLength(2); // the combo and the toffee
+    expect(screen.getAllByText('فيه اختيارات')).toHaveLength(2); // the combo and the toffee
     expect(screen.getByText('السعر حسب الاختيار')).toBeTruthy();
-    // A switched-off product is greyed with "غير متوفر": no add button, no sheet.
-    expect(screen.getByText('غير متوفر')).toBeTruthy();
+    // A switched-off product is greyed with "خلص النهارده": no add button, no sheet.
+    expect(screen.getByText('خلص النهارده')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'اوشي' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'أضف اوشي' })).toBeNull();
     expect(within(bar()).getByText('تسوّق الآن وأضف 60.00 ج.م أو أكثر إلى طلبك!')).toBeTruthy();
@@ -280,20 +283,19 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
 
     // "+" adds a simple item at once; the bar turns into the cart.
     await fireEvent.press(screen.getByRole('button', { name: 'أضف جولدن(8)' }));
-    expect(await within(await barShown()).findByText('عرض السلة')).toBeTruthy();
+    expect(await within(await barShown()).findByText('شوف الفاتورة')).toBeTruthy();
     expect(within(bar()).getByText('160.00 ج.م')).toBeTruthy();
 
     // "‹" opens the sheet: the button waits for the required choice.
     await fireEvent.press(screen.getByRole('button', { name: 'اختر بونبوني' }));
     expect(await screen.findByText('مطلوب')).toBeTruthy();
-    expect(screen.getByText('اختر 1')).toBeTruthy();
-    expect(screen.getByText('أكمل الاختيارات للإضافة للسلة')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /أضف للسلة/ })).toBeDisabled();
+    expect(screen.getByText('اختار 1')).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'ربع كيلو (+58.75 ج.م)' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'زيادة الكمية' }));
+    expect(screen.getByText('تمام')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'زوّد' }));
     expect(screen.getByText('2')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'أضف للسلة 117.50 ج.م' }));
-    await waitFor(() => expect(screen.queryByText('مطلوب')).toBeNull());
+    await fireEvent.press(screen.getByRole('button', { name: 'ضيف للفاتورة • 117.50 ج.م' }));
+    await waitFor(() => expect(screen.queryByTestId('product-sheet')).toBeNull());
     expect(within(bar()).getByText('277.50 ج.م')).toBeTruthy();
     expect(within(bar()).getByText('3')).toBeTruthy();
 
@@ -306,7 +308,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(screen.getByText('تُطلب معًا')).toBeTruthy();
     expect(within(screen.getByTestId('ordered-together')).getByText('جولدن(8)')).toBeTruthy();
     expect(within(screen.getByTestId('ordered-together')).queryByText('اوشي')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'أضف للسلة 350.00 ج.م' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'ضيف للفاتورة • 350.00 ج.م' }));
     await waitFor(() => expect(within(bar()).getByText('627.50 ج.م')).toBeTruthy());
 
     await fireEvent.press(within(bar()).getByRole('button'));
@@ -345,11 +347,11 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(screen.queryByText('بصل ابيض')).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'أضف طماطم فرز أول' }));
-    expect(await within(await barShown()).findByText('عرض السلة')).toBeTruthy();
+    expect(await within(await barShown()).findByText('شوف الفاتورة')).toBeTruthy();
     expect(within(bar()).getByText('20.00 ج.م')).toBeTruthy();
   });
 
-  it('a store closed by its hours says when it opens: "يفتح الساعة" (capture 2026-11-26)', async () => {
+  it('a store closed by its hours says when it opens (capture 2026-11-26, lamha wording)', async () => {
     const later = await insertStore('Maky');
     // Opens two hours from now in Cairo, for one minute.
     const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -358,15 +360,14 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await sql('UPDATE stores SET opens_at = ?, closes_at = ? WHERE id = ?', [`${opens}:${m}`, `${opens}:${(m + 1) % 60}`, later]);
     await renderApp(ROUTES, { initialUrl: `/store/${later}` });
     const clock = `${opens % 12 || 12}:${String(m).padStart(2, '0')} ${opens < 12 ? 'ص' : 'م'}`;
-    expect(await screen.findByText(`يفتح الساعة ${clock}`)).toBeTruthy();
-    expect(screen.getByText('مغلق')).toBeTruthy();
+    expect(await screen.findByText(`المحل مقفول دلوقتي وبيفتح الساعة ${clock}.`)).toBeTruthy();
   });
 
-  it('a store closed by its switch reads "مغلق" without an opening time', async () => {
+  it('a store closed by its switch says it is closed, without an opening time', async () => {
     const switched = await insertStore('ماكي', 'restaurant', { closedNow: true });
     await renderApp(ROUTES, { initialUrl: `/store/${switched}` });
-    expect(await screen.findByText('مغلق')).toBeTruthy();
-    expect(screen.queryByText(/يفتح الساعة/)).toBeNull();
+    expect(await screen.findByText('المحل مقفول دلوقتي.')).toBeTruthy();
+    expect(screen.queryByText(/بيفتح الساعة/)).toBeNull();
   });
 
   it('an item in the cart shows its count, and tapping the count does nothing (capture 2026-11-26)', async () => {
@@ -391,7 +392,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await insertMenuItem(maky, sandwiches, 'تويستر', 90, 2);
     await renderApp(ROUTES, { initialUrl: `/store/${maky}` });
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'ابحث عن منتج' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'دوّر في المنيو' }));
     await waitFor(() => expect(screen).toHavePathname(`/store/${maky}/search`));
     expect(await screen.findByRole('header', { name: 'البحث' })).toBeTruthy();
     const box = screen.getByPlaceholderText('ابحث عن كل ما تريد عند Maky');
@@ -422,14 +423,14 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await insertMenuItem(maky, category, 'تشيز برجر', 90);
     const burger = await insertMenuItem(maky, category, 'ماكي برجر', 120, 1);
     await renderApp(ROUTES, { initialUrl: `/store/${maky}?product=${burger}` });
-    expect(await screen.findByRole('button', { name: 'أضف للسلة 120.00 ج.م' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'ضيف للفاتورة • 120.00 ج.م' })).toBeTruthy();
   });
 
   it('says so when the heart cannot be saved (review F44)', async () => {
     const maky = await insertStore('Maky');
     await insertMenuItem(maky, await insertCategory(maky, 'برجر'), 'ماكي برجر', 120);
     await renderApp(ROUTES, { initialUrl: `/store/${maky}` });
-    const heart = await screen.findByRole('button', { name: 'أضف إلى المفضلة' });
+    const heart = await screen.findByRole('button', { name: 'ضيف للمفضلة' });
     await sql('RENAME TABLE favorite_stores TO favorite_stores_away');
     try {
       await fireEvent.press(heart);
@@ -437,7 +438,7 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     } finally {
       await sql('RENAME TABLE favorite_stores_away TO favorite_stores');
     }
-    expect(screen.getByRole('button', { name: 'أضف إلى المفضلة' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'ضيف للمفضلة' })).toBeEnabled();
   });
 
   it('the heart saves the store in المفضلة; the list is empty again once removed', async () => {
@@ -445,15 +446,109 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     await insertMenuItem(maky, await insertCategory(maky, 'برجر'), 'ماكي برجر', 120);
     await renderApp(ROUTES, { initialUrl: `/store/${maky}` });
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'أضف إلى المفضلة' }));
-    expect(await screen.findByRole('button', { name: 'إزالة من المفضلة' })).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: 'ضيف للمفضلة' }));
+    expect(await screen.findByRole('button', { name: 'شيل من المفضلة' })).toBeTruthy();
 
     await act(async () => router.push('/favorites'));
     expect(await screen.findByRole('button', { name: 'Maky' })).toBeTruthy();
     await act(async () => router.back());
-    await fireEvent.press(await screen.findByRole('button', { name: 'إزالة من المفضلة' }));
-    await screen.findByRole('button', { name: 'أضف إلى المفضلة' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'شيل من المفضلة' }));
+    await screen.findByRole('button', { name: 'ضيف للمفضلة' });
     await act(async () => router.push('/favorites'));
     expect(await screen.findByText('لا توجد خدمات مفضلة')).toBeTruthy();
+  });
+});
+
+/** A delivered order of this store with a rating, straight in the tables. */
+async function insertRating(storeId: number, customerId: number, stars: number, text: string, reply: string | null = null): Promise<void> {
+  const order = await sql<ResultSetHeader>(
+    `INSERT INTO orders (customer_id, store_id, request_id, status, mode, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
+     VALUES (?, ?, UUID(), 'delivered', 'delivery', '', 100, 20, 120, 'app_share', 10, 10, 90, 90)`,
+    [customerId, storeId],
+  );
+  await sql("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text, reply) VALUES (?, ?, ?, ?, '[]', ?, ?)", [order.insertId, customerId, storeId, stars, text, reply]);
+  await sql('UPDATE stores SET rating_sum = rating_sum + ?, rating_count = rating_count + 1 WHERE id = ?', [stars, storeId]);
+}
+
+describe('store page extras: reviews, info, share and a note per item (L2 #5, #6; real API)', () => {
+  it('the rating opens the reviews: the bars, then each review with its first name, stars, words and the store\'s reply', async () => {
+    const store = await insertStore('شاورما الساقية');
+    await insertMenuItem(store, await insertCategory(store, 'سندوتشات'), 'شاورما فراخ', 85);
+    const [{ id: customer }] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");
+    await sql("UPDATE users SET first_name = 'منى' WHERE id = ?", [customer!]);
+    await insertRating(store, customer!, 5, 'وصلت سخنة وفي ميعادها');
+    await insertRating(store, customer!, 2, 'الكمية قليلة', 'آسفين، هنزود الكمية');
+    await insertRating(store, customer!, 4, '');
+    await renderApp(ROUTES, { initialUrl: `/store/${store}` });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'شوف التقييمات' }));
+    expect(await screen.findByText('تقييمات شاورما الساقية')).toBeTruthy();
+    expect(screen.getByText('3 تقييم')).toBeTruthy();
+    expect(screen.getByText('التقييمات من ناس طلبت فعلاً من المحل ده بس.')).toBeTruthy();
+    expect(await screen.findByText('الكمية قليلة')).toBeTruthy();
+    expect(screen.getByText('وصلت سخنة وفي ميعادها')).toBeTruthy();
+    expect(screen.getAllByText('منى')).toHaveLength(2);
+    expect(screen.getByLabelText('2 نجوم')).toBeTruthy();
+    expect(screen.getByText('رد المحل')).toBeTruthy();
+    expect(screen.getByText('آسفين، هنزود الكمية')).toBeTruthy();
+    expect(screen.getAllByText('النهارده')).toHaveLength(2);
+  });
+
+  it('a store without written reviews says so', async () => {
+    const store = await insertStore('ماكي');
+    const [{ id: customer }] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");
+    await insertRating(store, customer!, 5, '');
+    await renderApp(ROUTES, { initialUrl: `/store/${store}` });
+    await fireEvent.press(await screen.findByRole('button', { name: 'شوف التقييمات' }));
+    expect(await screen.findByText('لسه مفيش تقييمات مكتوبة.')).toBeTruthy();
+  });
+
+  it('ⓘ opens the store\'s info: area, hours, who delivers, payment and the minimum', async () => {
+    const zone = await sql<ResultSetHeader>("INSERT INTO zones (name, polygon) VALUES ('الحادقة', '[]')");
+    const store = await insertStore('شاورما الساقية', 'restaurant', { pickupAllowed: true });
+    await sql("UPDATE stores SET zone_id = ?, opens_at = '00:00', closes_at = '00:00' WHERE id = ?", [zone.insertId, store]);
+    await renderApp(ROUTES, { initialUrl: `/store/${store}` });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'معلومات المحل' }));
+    expect(await screen.findByText('الحادقة، الفيوم')).toBeTruthy();
+    expect(screen.getByText('مفتوح طول اليوم')).toBeTruthy();
+    expect(screen.getByText('طيارين وصّل')).toBeTruthy();
+    expect(screen.getByText('كاش عند الاستلام')).toBeTruthy();
+    expect(screen.getByText('60.00 ج.م')).toBeTruthy();
+    expect(screen.getByText('تقدر تستلم من المحل')).toBeTruthy();
+  });
+
+  it('shares the store\'s name and its link in the app', async () => {
+    const store = await insertStore('شاورما الساقية');
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    try {
+      await renderApp(ROUTES, { initialUrl: `/store/${store}` });
+      await fireEvent.press(await screen.findByRole('button', { name: 'شارك' }));
+      expect(share).toHaveBeenCalledWith({ message: `شاورما الساقية على وصّل\nwassal://store/${store}` });
+    } finally {
+      share.mockRestore();
+    }
+  });
+
+  it('the sheet takes a note for the store with the item, and asks for a missing choice instead of adding', async () => {
+    const store = await insertStore('شاورما الساقية');
+    const shawarma = await insertMenuItem(store, await insertCategory(store, 'سندوتشات'), 'شاورما فراخ', 85);
+    await insertOptionGroup(shawarma, 'الحجم', true, 1, [['كبير', 20]]);
+    await renderApp(ROUTES, { initialUrl: `/store/${store}?product=${shawarma}` });
+
+    const add = await screen.findByRole('button', { name: 'ضيف للفاتورة • 85.00 ج.م' });
+    await fireEvent.press(add);
+    expect(await screen.findByText('لازم تختار هنا الأول')).toBeTruthy();
+    expect((await cartApi.get(store)).cart).toBeNull();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'كبير (+20.00 ج.م)' }));
+    expect(screen.queryByText('لازم تختار هنا الأول')).toBeNull();
+    expect(screen.getByText('تمام')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('ملاحظة للمحل'), 'من غير بصل');
+    expect(screen.getByText('10/120')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'ضيف للفاتورة • 105.00 ج.م' }));
+    await waitFor(async () => expect((await cartApi.get(store)).cart?.lines).toMatchObject([{ note: 'من غير بصل', quantity: 1 }]));
+    expect(await within(await barShown()).findByText('شوف الفاتورة')).toBeTruthy();
+    expect(within(bar()).getByText('من شاورما الساقية • التوصيل 20 ج.م')).toBeTruthy();
   });
 });

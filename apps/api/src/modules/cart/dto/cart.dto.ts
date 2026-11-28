@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CART_MODES, CART_NOTE_LIMIT, CART_QUANTITY_LIMIT, PRODUCT_OPTIONS, type AddCartLine, type CartMode } from '@tawsela/shared';
+import { CART_MODES, CART_NOTE_LIMIT, CART_QUANTITY_LIMIT, LINE_NOTE_LIMIT, PRODUCT_OPTIONS, type AddCartLine, type CartMode } from '@tawsela/shared';
 import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsInt, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 export class AddCartLineDto implements AddCartLine {
@@ -29,6 +29,12 @@ export class AddCartLineDto implements AddCartLine {
   @IsInt({ each: true })
   @Min(1, { each: true })
   removedIngredientIds!: number[];
+
+  @ApiPropertyOptional({ maxLength: LINE_NOTE_LIMIT, description: '"ملاحظة للمحل" on this item (L2 #6)' })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @MaxLength(LINE_NOTE_LIMIT)
+  note?: string;
 }
 
 export class CartQuantityDto {

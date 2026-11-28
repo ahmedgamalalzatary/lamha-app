@@ -129,7 +129,7 @@ export class CatalogService {
     const row = await this.catalog.findStore(id);
     if (!row?.active) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
     const { from } = userId === undefined ? {} : await this.deliverTo(userId, addressId);
-    const [cuisineIds, categories, rows, rule, offers, vouchers] = await Promise.all([
+    const [cuisineIds, categories, rows, rule, offers, vouchers, area] = await Promise.all([
       this.catalog.cuisineIdsOf([id]),
       this.catalog.listCategories(id),
       // Switched-off products come too: the app greys them with "غير متوفر", as Tawsilty does.
@@ -137,6 +137,7 @@ export class CatalogService {
       this.settings.delivery(),
       this.offers.storeOffers([row]),
       this.offers.vouchersFor(id),
+      this.catalog.zoneName(row.zoneId),
     ]);
     const products = await this.catalog.withChoices(rows);
     const all = categories.map((c) => {
@@ -148,6 +149,8 @@ export class CatalogService {
       ...toCatalogStore(row, cuisineIds.get(id) ?? [], new Date(), feeFrom(row, from, rule), offers.get(id)!),
       categories: all.filter((c) => filled.has(c.id)),
       vouchers,
+      hours: { opensAt: row.opensAt.slice(0, 5), closesAt: row.closesAt.slice(0, 5) },
+      area,
     };
   }
 

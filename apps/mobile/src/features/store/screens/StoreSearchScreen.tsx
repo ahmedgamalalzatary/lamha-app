@@ -70,7 +70,7 @@ export function StoreSearchScreen() {
 
       {store ? (
         <>
-          <CartBar storeId={storeId} count={cart.count} total={cart.total} minimumOrder={cart.count ? store.minimumOrder : 0} />
+          <CartBar store={store} count={cart.count} total={cart.total} minimumOrder={cart.count ? store.minimumOrder : 0} />
           <ProductSheet product={sheet} menu={menu} countOf={cart.countOf} onAdd={cart.add} onOpen={setSheet} onClose={() => setSheet(null)} />
         </>
       ) : null}

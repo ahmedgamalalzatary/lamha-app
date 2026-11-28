@@ -1,4 +1,4 @@
-import { CART_MODES, CART_NOTE_LIMIT } from '@tawsela/shared';
+import { CART_MODES, CART_NOTE_LIMIT, LINE_NOTE_LIMIT } from '@tawsela/shared';
 import { char, index, int, json, mysqlEnum, mysqlTable, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
 import { products, stores } from '../catalog/catalog.schema.js';
 import { users } from '../users/users.schema.js';
@@ -21,4 +21,6 @@ export const cartLines = mysqlTable('cart_lines', {
   optionIds: json('option_ids').$type<number[]>().notNull(),
   removedIngredientIds: json('removed_ingredient_ids').$type<number[]>().notNull(),
   quantity: int('quantity', { unsigned: true }).notNull(),
+  /** "ملاحظة للمحل" on this item (L2 #6); part of the selection key. */
+  note: varchar('note', { length: LINE_NOTE_LIMIT }).notNull().default(''),
 }, (t) => [uniqueIndex('cart_lines_selection_idx').on(t.cartId, t.selectionKey), index('cart_lines_product_idx').on(t.productId)]);

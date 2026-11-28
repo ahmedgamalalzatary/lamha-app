@@ -415,6 +415,12 @@ Built in Phase 7: the store page at `/store/<id>` with both layouts, the categor
 - Phase 20 adds the voucher, free-delivery and discount cards, the قسائمي sheet and the market's "العروض" rail. [Open] The market's themed rails are not built.
 - [Tawsilty, capture 2026-11-26, `customer/store/store-page-closed-greyscale-opens-at.png`] A closed store's cover is greyscale, with a dark pill "يفتح الساعة <time>" (clock icon) over it and "مغلق" on the logo. Its products can still be added to the cart (§8.6).
 
+Rebuilt in L2 in the lamha look and words (2026-11-28): the cover fades to dark under the logo, name and stars; ⓘ sits beside them. Under it, on the paper sheet, a white card holds مدة التوصيل · رسوم التوصيل · التوصيل بواسطة ("وصّل" or "المحل"), then chips: "التوصيل مجاني لو الطلب فوق <amount>" and "كاش". A closed store keeps its grey cover and shows a red notice instead of the pill: "المحل مقفول دلوقتي وبيفتح الساعة <time>." or "المحل مقفول دلوقتي.". The top bar has back, "دوّر في المنيو", "شارك" and the heart ("ضيف للمفضلة" / "شيل من المفضلة"). Category tabs underline the active one in rust. A product row shows "فيه اختيارات" beside the price; a switched-off one reads "خلص النهارده" in red over a grey picture. The market's "الأقسام" shows four pictures to a row. The bottom bar reads "شوف الفاتورة" with the count on a bag, "من <store> • التوصيل <fee>" (or "ناقص <amount> للحد الأدنى") and the total.
+
+- [Demo, L2 #5] **Reviews**: the stars open "تقييمات <store>": the average, "<n> تقييم", a bar per number of stars, "التقييمات من ناس طلبت فعلاً من المحل ده بس.", then each rating that has words, newest first: the customer's first name, stars, words, "النهارده" or "من <n> يوم", and "رد المحل" with the store's reply. Twenty at a time ("شوف تقييمات أكتر"); none written reads "لسه مفيش تقييمات مكتوبة.". `GET /v1/catalog/stores/:id/reviews?before=` gives `bars` (5 to 1 stars), `reviews` and `next`. The reply is kept on the rating (`reply`, `replied_at`); the partner writes it in L10 (#23). A store with no ratings shows "جديد" and nothing to open.
+- [Demo, L2 #5] **Info sheet** (ⓘ): the store's name with "<zone>، الفيوم", then المواعيد ("مفتوح طول اليوم", "مفتوح دلوقتي • لحد <time>", "بيفتح <time>" or "مقفول دلوقتي"), التوصيل ("طيارين وصّل" or "المحل بيوصل بنفسه"), الدفع ("كاش عند الاستلام"), الحد الأدنى when there is one, and الاستلام ("تقدر تستلم من المحل") when pickup is on. The store page sends `hours` and `area` (the zone's name) for it.
+- [Demo, L2 #5] **شارك** shares "<store> على وصّل" with the link `wassal://store/<id>`, which opens the store in the app. [Open] A web link that opens the app or the store's page once the app has a domain.
+
 ### 8.5 Product sheet [Tawsilty]
 
 Full-width image, ✕ close, name, optional description, quantity stepper (− 1 +), "أضف للسلة <price>".
@@ -429,6 +435,10 @@ Built in Phase 7: the admin sets each product's option groups (title, required, 
 - [Open] "السعر حسب الاختيار" shows when the product's own price is 0 and a required group sets it.
 - [Open] "تُطلب معًا" shows the next 10 products of the store's menu after this one, wrapping round to the start. Tawsilty does not say how it picks them.
 - [Open] The admin's product form for choices is not captured; its fields follow what the sheet shows.
+
+Rebuilt in L2 in the lamha look and words (2026-11-28): the picture sits inside the sheet with rounded corners, then the name, description and price. Each group shows "اختار 1" or "اختار لحد <n>" and a tag: "مطلوب" (black) while a required group is empty, "تمام" (green) once chosen, "اختياري" (grey). The button stays on: "ضيف للفاتورة • <total>"; tapping it with a required group empty marks that group red with "لازم تختار هنا الأول" and adds nothing. The stepper is lamha's pill. Adding a first item to a store's cart says "اتضاف للفاتورة".
+
+- [Demo, L2 #6] **ملاحظة للمحل**: a box under the choices ("مثلاً: من غير بصل، الصوص على جنب", up to 120 characters, with a count). The note goes with that item: the same product with another note is its own cart line, the same note in other spacing joins it. The cart, the customer's order, the store's order screens (app and dashboard) and the delivery man's order show it as "ملاحظة: <note>" under the item; "اطلب تاني" keeps it. Kept on `cart_lines.note` and `order_lines.note`.
 
 ### 8.6 Cart (السلة) [Tawsilty]
 
@@ -904,6 +914,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-28 | L2: the store page and item sheet in the lamha look and words (§8.4, §8.5). Built: the reviews sheet with the store's reply, the info sheet, "شارك", and a note for the store on each item, carried to the order. Migration 0025 adds `cart_lines.note`, `order_lines.note`, `ratings.reply` and `ratings.replied_at`. |
 | 2026-11-28 | L1: home, store lists and search in the lamha look and words (§8.2, §8.3, §8.13). Built: the balance on the نقاطي and المحفظة shortcuts, the coloured store sections with their admin page (out of §18), the order on its way on home, recent and trending searches with "ابعت طيار يجيبها", and "اطلب من جديد" on the restaurants list; a heart on store cards. |
 
 ---

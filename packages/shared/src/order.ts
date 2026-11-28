@@ -249,6 +249,8 @@ export interface OrderLine {
   name: string;
   options: string[];
   removedIngredients: string[];
+  /** The customer's note for the store on this item; '' for none (L2 #6). */
+  note: string;
   image: string | null;
   unitPrice: number;
   quantity: number;

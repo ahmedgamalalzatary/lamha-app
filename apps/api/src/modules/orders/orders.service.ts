@@ -246,6 +246,7 @@ export class OrdersService {
             optionIds: line.optionIds,
             removedIngredientIds: line.removedIngredientIds,
             image: line.product.image,
+            note: line.note,
             unitPrice: line.unitPrice,
             quantity: line.quantity,
           };
@@ -466,7 +467,7 @@ export class OrdersService {
     const items = lines.flatMap((l) =>
       l.productId === null || lostChoices(l)
         ? []
-        : [{ productId: l.productId, quantity: l.quantity, optionIds: l.optionIds ?? [], removedIngredientIds: l.removedIngredientIds ?? [] }],
+        : [{ productId: l.productId, quantity: l.quantity, optionIds: l.optionIds ?? [], removedIngredientIds: l.removedIngredientIds ?? [], note: l.note }],
     );
     if (!items.length) throw new ApiException(HttpStatus.CONFLICT, 'CART_ITEM_UNAVAILABLE', 'An item or its choices are unavailable');
     const { cart, skipped } = await this.carts.reorder(userId, order.storeId, items);
@@ -598,6 +599,7 @@ const toOrderLine = (l: OrderLineRow): OrderLine => ({
   name: l.name,
   options: l.options,
   removedIngredients: l.removedIngredients,
+  note: l.note,
   image: l.image,
   unitPrice: l.unitPrice,
   quantity: l.quantity,

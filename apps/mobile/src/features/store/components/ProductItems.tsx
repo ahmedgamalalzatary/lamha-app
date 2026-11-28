@@ -6,7 +6,7 @@ import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { AddButton } from './AddButton';
 import { ProductPrice } from './ProductPrice';
 
@@ -22,7 +22,7 @@ export interface ProductActions {
  * A product's picture, or a soft placeholder when it has none. A switched-off product is grey with a
  * white "غير متوفر" pill on it, as in Tawsilty; a discounted one has the lime "وفر 5.00 ج.م" tag (§8.4).
  */
-export function ProductPicture({ product, size }: { product: Product; size?: number }) {
+export function ProductPicture({ product, size, pill = true }: { product: Product; size?: number; pill?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const uri = mediaUrl(product.image);
@@ -41,7 +41,7 @@ export function ProductPicture({ product, size }: { product: Product; size?: num
           </AppText>
         </View>
       ) : null}
-      {product.active ? null : (
+      {product.active || !pill ? null : (
         <View style={styles.offPill}>
           <AppText weight="semibold" size={fontSizes.body}>
             {t('store.unavailable')}
@@ -52,7 +52,7 @@ export function ProductPicture({ product, size }: { product: Product; size?: num
   );
 }
 
-const ROW_IMAGE = 150;
+const ROW_IMAGE = 104;
 
 // The add button sits on the picture but is not inside the item's pressable: a screen reader then
 // reaches both the item (opens the sheet) and the button.
@@ -64,7 +64,7 @@ const ROW_IMAGE = 150;
 export function ProductRow({ product, actions }: { product: Product; actions: ProductActions }) {
   const t = useT();
   return (
-    <View>
+    <View style={styles.rowWrap}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={product.name}
@@ -75,24 +75,24 @@ export function ProductRow({ product, actions }: { product: Product; actions: Pr
         style={styles.row}
       >
         <View style={styles.rowText}>
-          <AppText weight="semibold" size={fontSizes.listTitle}>
+          <AppText weight="semibold" size={15.5} color={product.active ? colors.ink : colors.ink3}>
             {product.name}
           </AppText>
           {product.description ? (
-            <AppText color={colors.ink2} size={fontSizes.caption} numberOfLines={2}>
+            <AppText color={colors.ink2} size={13.5} numberOfLines={2}>
               {product.description}
             </AppText>
           ) : null}
-          <ProductPrice product={product} />
+          <View style={styles.priceRow}>
+            {product.active ? <ProductPrice product={product} /> : <AppText weight="medium" color={colors.danger}>{t('store.unavailable')}</AppText>}
+            {product.active && isCustomizable(product) ? (
+              <AppText color={colors.ink3} size={12}>
+                {t('store.customizable')}
+              </AppText>
+            ) : null}
+          </View>
         </View>
-        <View style={styles.rowSide}>
-          <ProductPicture product={product} size={ROW_IMAGE} />
-          {isCustomizable(product) ? (
-            <AppText color={colors.ink2} size={fontSizes.caption}>
-              {t('store.customizable')}
-            </AppText>
-          ) : null}
-        </View>
+        <ProductPicture product={product} size={ROW_IMAGE} pill={false} />
       </PressableScale>
       {product.active ? (
         <View pointerEvents="box-none" style={styles.rowPictureBox}>
@@ -153,16 +153,14 @@ export function ProductGrid({ products, actions, columns = 3 }: { products: Prod
 
 const styles = StyleSheet.create({
   picture: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    backgroundColor: colors.primary50,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   square: { width: '100%', aspectRatio: 1 },
-  grey: { filter: [{ grayscale: 1 }] },
+  grey: { filter: [{ grayscale: 1 }], opacity: 0.6 },
   saveTag: {
     position: 'absolute',
     top: spacing.sm,
@@ -178,35 +176,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  row: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  rowText: { flex: 1, gap: spacing.lg, alignItems: 'flex-start' },
-  rowSide: { alignItems: 'center', gap: spacing.sm },
-  // Over the row's picture: same place and size, the button in its bottom corner.
+  rowWrap: { marginHorizontal: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  row: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.lg },
+  rowText: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs, flexWrap: 'wrap' },
+  // Under the row's picture, centred and half over its bottom edge (lamha).
   rowPictureBox: {
     position: 'absolute',
     top: spacing.lg,
-    end: spacing.lg,
+    end: 0,
     width: ROW_IMAGE,
-    height: ROW_IMAGE,
+    height: ROW_IMAGE + 8,
     justifyContent: 'flex-end',
-    alignItems: 'flex-end',
-    padding: spacing.sm,
+    alignItems: 'center',
   },
   cell: { flex: 1 },
-  card: { gap: spacing.xs, alignItems: 'flex-start' },
+  card: { gap: spacing.xs, alignItems: 'flex-start', padding: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.sheet, ...shadows.sheet },
   // Over the card's square picture.
   cardPictureBox: {
     position: 'absolute',
-    top: 0,
-    start: 0,
-    end: 0,
+    top: spacing.sm,
+    start: spacing.sm,
+    end: spacing.sm,
     aspectRatio: 1,
     justifyContent: 'flex-end',
     alignItems: 'flex-end',

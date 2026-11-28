@@ -110,6 +110,7 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
   it('the details show what the store collects; تم التجهيز, then a pickup is handed over; print opens the browser\'s print', async () => {
     const delivery = await insertOrder('preparing');
     const pickup = await insertOrder('ready', 'pickup');
+    await sql("UPDATE order_lines SET note = 'من غير بصل' WHERE order_id = ?", [delivery]);
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     renderWith(<PartnerOrdersPage />);
     const user = userEvent.setup();
@@ -123,6 +124,8 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
     expect(within(details).getByText('شارع 2، مبنى 2')).toBeInTheDocument();
     expect(within(details).getByText('الآن')).toBeInTheDocument();
     expect(within(details).getByText('2 × شاورما فراخ')).toBeInTheDocument();
+    // The customer's note on the item (L2 #6).
+    expect(within(details).getByText('ملاحظة: من غير بصل')).toBeInTheDocument();
     expect(within(details).getByText('30.00 ج.م')).toBeInTheDocument();
     expect(within(details).getByText('استلم من المندوب')).toBeInTheDocument();
     expect(within(details).getByText('153.00 ج.م')).toBeInTheDocument();

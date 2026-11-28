@@ -6,12 +6,14 @@ import {
   type RatingInput,
   ratingProblem,
   type Role,
+  STORE_REVIEWS_PAGE,
+  type StoreReviews,
   type SupportPhone,
   type TicketInput,
   type TicketStatus,
   type TicketType,
 } from '@tawsela/shared';
-import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull, lt, ne, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
@@ -56,6 +58,37 @@ export class SupportService {
         .set({ ratingSum: sql`${stores.ratingSum} + ${input.stars}`, ratingCount: sql`${stores.ratingCount} + 1` })
         .where(eq(stores.id, order.storeId));
     });
+  }
+
+  /**
+   * The store page's reviews (L2 #5): how many ratings gave each number of stars, then the ones with words,
+   * newest first, with the customer's first name only and the store's reply.
+   */
+  async storeReviews(storeId: number, before?: number): Promise<StoreReviews> {
+    const [store] = await this.db.select({ active: stores.active }).from(stores).where(eq(stores.id, storeId));
+    if (!store?.active) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
+    const levels = await this.db.select({ stars: ratings.stars, n: count() }).from(ratings).where(eq(ratings.storeId, storeId)).groupBy(ratings.stars);
+    const bars = [5, 4, 3, 2, 1].map((stars) => levels.find((l) => l.stars === stars)?.n ?? 0) as StoreReviews['bars'];
+    const rows = await this.db
+      .select({ rating: ratings, name: users.firstName })
+      .from(ratings)
+      .innerJoin(users, eq(users.id, ratings.customerId))
+      .where(and(eq(ratings.storeId, storeId), ne(ratings.text, ''), before === undefined ? undefined : lt(ratings.id, before)))
+      .orderBy(desc(ratings.id))
+      .limit(STORE_REVIEWS_PAGE + 1);
+    const page = rows.slice(0, STORE_REVIEWS_PAGE);
+    return {
+      bars,
+      reviews: page.map(({ rating, name }) => ({
+        id: rating.id,
+        name,
+        stars: rating.stars,
+        text: rating.text,
+        createdAt: rating.createdAt.toISOString(),
+        reply: rating.reply,
+      })),
+      next: rows.length > STORE_REVIEWS_PAGE ? page[page.length - 1]!.rating.id : null,
+    };
   }
 
   /** The popup when the app opens: the newest delivered order of the last days, not rated or closed. */

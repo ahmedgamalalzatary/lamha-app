@@ -79,10 +79,13 @@ describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
   it('a delivered order opens the plain details view: store, address, captain, lines and totals', async () => {
     const driver = await insertUser('driver', '01011111111', { firstName: 'محمود', lastName: 'صبري احمد محمد' });
     const id = await insertOrder('delivered', driver);
+    await sql("UPDATE order_lines SET note = 'الصوص على جنب' WHERE order_id = ? AND name = 'بطاطس'", [id]);
     await renderApp(ROUTES, { initialUrl: '/customer/orders' });
     fireEvent.press(await screen.findByRole('button', { name: `طلب رقم #${100000 + id}` }));
 
     expect(await screen.findByText('محمود صبري احمد محمد')).toBeTruthy();
+    // The item's note for the store (L2 #6).
+    expect(screen.getByText('ملاحظة: الصوص على جنب')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'تفاصيل الطلب' })).toBeTruthy();
     expect(screen.getByText('تم التوصيل')).toBeTruthy();
     expect(screen.getByText('بطاطس & دوريتوس')).toBeTruthy();

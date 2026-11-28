@@ -4,6 +4,9 @@ import {
   cartSummary,
   choicesComplete,
   isCustomizable,
+  LINE_NOTE_LIMIT,
+  lineKey,
+  lineNote,
   minimumOrderLeft,
   orderedTogether,
   priceByChoice,
@@ -135,6 +138,24 @@ describe('cart on the store page (contract §8.4 bottom bar)', () => {
     lines = addToCart(lines, { product: combo, optionIds: [], removedIngredientIds: [30], quantity: 1 });
     expect(lines).toHaveLength(2);
     expect(quantityOf(lines, combo.id)).toBe(2);
+  });
+
+  it('keeps a line with a note for the store apart, and the same note in other spacing together (L2 #6)', () => {
+    let lines = addToCart([], { product: plain, optionIds: [], removedIngredientIds: [], quantity: 1 });
+    lines = addToCart(lines, { product: plain, optionIds: [], removedIngredientIds: [], quantity: 1, note: 'من غير بصل' });
+    lines = addToCart(lines, { product: plain, optionIds: [], removedIngredientIds: [], quantity: 2, note: '  من غير   بصل ' });
+    expect(lines.map((l) => [l.quantity, l.note])).toEqual([[1, ''], [3, 'من غير بصل']]);
+    // A line without a note keeps the key it had before notes existed.
+    expect(lineKey(5, [2, 1], [])).toBe('5|1,2|');
+    expect(lineKey(5, [2, 1], [], '')).toBe('5|1,2|');
+    expect(lineKey(5, [], [], 'x')).not.toBe(lineKey(5, [], []));
+  });
+
+  it('trims a note, folds its spaces and cuts it at the limit', () => {
+    expect(lineNote('  الصوص   على\nجنب ')).toBe('الصوص على جنب');
+    expect(lineNote('   ')).toBe('');
+    expect(lineNote(undefined)).toBe('');
+    expect(lineNote('ب'.repeat(LINE_NOTE_LIMIT + 9))).toHaveLength(LINE_NOTE_LIMIT);
   });
 
   it('sums items and money for "عرض السلة · <count> · <total>"', () => {

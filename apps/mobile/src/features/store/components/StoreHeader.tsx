@@ -1,29 +1,30 @@
-import { type CatalogStore, formatAmount, formatClock, formatMinutes } from '@tawsela/shared';
+import { type CatalogStore, formatAmount, formatClock, formatMinutes, formatMoney } from '@tawsela/shared';
 import { Image } from 'expo-image';
-import { Bike, Clock, Star, Store as StoreIcon } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Bike, Clock, Info as InfoIcon, Star, Store as StoreIcon } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
+import { PressableScale } from '@/components/PressableScale';
+import { StoreLogo } from '@/components/StoreLogo';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { closedLook, GREYSCALE } from '@/features/stores/components/closed-look';
-import { FreeFee } from '@/features/stores/components/FreeFee';
 
-export const COVER_HEIGHT = 300;
+export const COVER_HEIGHT = 270;
 
 /**
- * The top of a store page (contract §8.4): the cover with the "مغلق" pill, the logo, name and rating,
- * then the info row مدة التوصيل · رسوم التوصيل · التوصيل بواسطة.
- * Closed (customer/store/store-page-closed-greyscale-opens-at.png): the cover in greyscale, "مغلق" on the
- * logo, and "يفتح الساعة 11:00 ص" when its hours closed it.
+ * The top of a store page in the lamha look (contract §8.4, L2): the cover with the logo, name and stars
+ * (they open the reviews) and ⓘ (the info sheet); then a white card with مدة التوصيل · رسوم التوصيل ·
+ * التوصيل بواسطة, the free-delivery and payment chips, and the closed notice. A closed store's cover is grey.
  */
-export function StoreHeader({ store }: { store: CatalogStore }) {
+export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore; onReviews: () => void; onInfo: () => void }) {
   const locale = useLocale();
   const t = useT();
   const cover = mediaUrl(store.cover);
-  const logo = mediaUrl(store.logo);
+  const free = store.offers.freeDeliveryFrom;
   return (
     <View>
       <View style={styles.cover}>
@@ -32,78 +33,91 @@ export function StoreHeader({ store }: { store: CatalogStore }) {
             <Image source={{ uri: cover }} contentFit="cover" style={StyleSheet.absoluteFill} />
           </View>
         ) : null}
-        <View style={[StyleSheet.absoluteFill, store.isOpen || GREYSCALE ? styles.shade : closedLook.shade]} />
-        {store.opensAt ? (
-          <View style={styles.closedPill}>
-            <Clock size={16} color={colors.bg} />
-            <AppText weight="semibold" color={colors.bg}>
-              {t('store.opensAt', { time: formatClock(store.opensAt, locale) })}
-            </AppText>
-          </View>
-        ) : null}
+        <LinearGradient colors={[colors.coverFade, colors.coverShade, colors.pillDark]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
         <View style={styles.identity}>
-          <View style={styles.logo}>
-            {logo ? <Image source={{ uri: logo }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <StoreIcon size={32} color={colors.primary} />}
-            {store.isOpen ? null : (
-              <View style={[StyleSheet.absoluteFill, closedLook.shade, styles.logoClosed]}>
-                <AppText weight="semibold" color={colors.bg}>
-                  {t('stores.closed')}
-                </AppText>
-              </View>
-            )}
+          <View style={styles.logoRing}>
+            <StoreLogo name={store.name} logo={store.logo} size={64} />
           </View>
           <View style={styles.names}>
-            <AppText accessibilityRole="header" weight="bold" size={22} color={colors.bg} numberOfLines={2}>
+            <AppText accessibilityRole="header" weight="bold" size={23} color={colors.sheet} numberOfLines={2}>
               {store.name}
             </AppText>
-            <View style={styles.rating}>
-              <Star size={15} color={colors.star} fill={colors.star} />
-              <AppText weight="semibold" color={colors.bg}>
-                {store.rating === null ? t('stores.new') : `${store.rating.toFixed(2)} (${store.ratingCount})`}
+            {store.rating === null ? (
+              <AppText weight="semibold" color={colors.sheet}>
+                {t('stores.new')}
               </AppText>
-            </View>
+            ) : (
+              <PressableScale accessibilityRole="button" accessibilityLabel={t('reviews.open')} onPress={onReviews} hitSlop={8} style={styles.rating}>
+                <Star size={16} color={colors.star} fill={colors.star} />
+                <AppText weight="bold" color={colors.sheet}>
+                  {store.rating.toFixed(1)}
+                </AppText>
+                <AppText color={colors.glassRing}>{`(${store.ratingCount})`}</AppText>
+              </PressableScale>
+            )}
           </View>
+          <PressableScale accessibilityRole="button" accessibilityLabel={t('store.info')} onPress={onInfo} hitSlop={6} scaleTo={0.9} style={styles.infoButton}>
+            <InfoIcon size={18} color={colors.sheet} />
+          </PressableScale>
         </View>
       </View>
-      <View style={styles.info}>
-        <Info icon={Clock} label={t('store.deliveryTime')} value={formatMinutes(store.deliveryMinutes, locale)} color={colors.info} />
-        <View style={styles.divider} />
-        <Info
-          icon={Bike}
-          label={t('store.deliveryFee')}
-          value={
-            store.deliveryFee === 0 ? (
-              <FreeFee size={16} />
-            ) : store.offers.freeDeliveryFrom === 0 ? (
-              <View style={styles.freeRow}>
-                <AppText color={colors.danger} style={styles.struck} accessibilityLabel={t('stores.usualFee', { amount: formatAmount(store.deliveryFee, locale) })}>
-                  {formatAmount(store.deliveryFee, locale)}
-                </AppText>
-                <FreeFee size={16} />
-              </View>
-            ) : (
-              formatAmount(store.deliveryFee, locale)
-            )
-          }
-        />
-        <View style={styles.divider} />
-        <Info icon={StoreIcon} label={t('store.deliveredBy')} value={t(`store.deliveredBy.${store.deliveredBy}`)} color={colors.info} />
+
+      <View style={styles.sheet}>
+        <View style={styles.card}>
+          <Info icon={Clock} label={t('store.deliveryTime')} value={formatMinutes(store.deliveryMinutes, locale)} color={colors.primary} />
+          <View style={styles.divider} />
+          <Info
+            icon={Bike}
+            label={t('store.deliveryFee')}
+            value={
+              store.deliveryFee === 0 ? (
+                t('store.free')
+              ) : free === 0 ? (
+                <View style={styles.freeRow}>
+                  <AppText color={colors.ink3} style={styles.struck} accessibilityLabel={t('stores.usualFee', { amount: formatAmount(store.deliveryFee, locale) })}>
+                    {formatAmount(store.deliveryFee, locale)}
+                  </AppText>
+                  <AppText weight="bold" color={colors.success}>
+                    {t('store.free')}
+                  </AppText>
+                </View>
+              ) : (
+                formatAmount(store.deliveryFee, locale)
+              )
+            }
+            color={store.deliveryFee === 0 ? colors.success : colors.ink}
+          />
+          <View style={styles.divider} />
+          <Info icon={StoreIcon} label={t('store.deliveredBy')} value={t(`store.deliveredBy.${store.deliveredBy}`)} color={colors.primary} />
+        </View>
+        <View style={styles.chips}>
+          {free !== null && free > 0 ? <Chip label={t('store.freeOver', { amount: formatMoney(free, locale) })} tone="free" /> : null}
+          <Chip label={t('store.payCash')} />
+        </View>
+        {store.isOpen ? null : (
+          <View style={styles.closed}>
+            <Clock size={20} color={colors.danger} />
+            <AppText style={styles.flex}>
+              {store.opensAt ? t('store.closedUntil', { time: formatClock(store.opensAt, locale) }) : t('store.closedNow')}
+            </AppText>
+          </View>
+        )}
       </View>
     </View>
   );
 }
 
-function Info({ icon: Icon, label, value, color = colors.ink }: { icon: LucideIcon; label: string; value: ReactNode; color?: string }) {
+function Info({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: ReactNode; color: string }) {
   return (
     <View style={styles.infoItem}>
       <View style={styles.infoLabel}>
-        <Icon size={15} color={colors.ink2} />
-        <AppText color={colors.ink2} size={fontSizes.caption}>
+        <Icon size={14} color={colors.ink3} />
+        <AppText color={colors.ink3} size={12}>
           {label}
         </AppText>
       </View>
       {typeof value === 'string' ? (
-        <AppText weight="bold" color={color}>
+        <AppText weight="bold" size={15} color={color}>
           {value}
         </AppText>
       ) : (
@@ -113,50 +127,41 @@ function Info({ icon: Icon, label, value, color = colors.ink }: { icon: LucideIc
   );
 }
 
+function Chip({ label, tone }: { label: string; tone?: 'free' }) {
+  return (
+    <View style={[styles.chip, tone === 'free' ? styles.chipFree : null]}>
+      <AppText weight={tone ? 'medium' : 'regular'} size={fontSizes.caption} color={tone ? colors.success : colors.ink2}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   cover: { height: COVER_HEIGHT, backgroundColor: colors.ink, justifyContent: 'flex-end' },
-  shade: { backgroundColor: colors.coverShade },
-  closedPill: {
-    position: 'absolute',
-    top: 140,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  identity: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: 48 },
+  logoRing: { borderRadius: 18, ...shadows.lift },
+  names: { flex: 1, gap: 2, alignItems: 'flex-start', paddingBottom: spacing.xs },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  infoButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
+  sheet: {
+    marginTop: -32,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pillDark,
+    paddingTop: spacing.lg,
+    gap: spacing.md,
+    backgroundColor: colors.paper,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
   },
-  logoClosed: { alignItems: 'center', justifyContent: 'center' },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl + spacing.lg },
-  logo: {
-    width: 88,
-    height: 88,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: colors.bg,
-    backgroundColor: colors.bg,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  names: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
-  rating: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  info: {
-    flexDirection: 'row',
-    marginTop: -spacing.xl,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
-    borderTopLeftRadius: radius.lg + 8,
-    borderTopRightRadius: radius.lg + 8,
-    backgroundColor: colors.bg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  infoItem: { flex: 1, alignItems: 'center', gap: spacing.sm },
+  card: { flexDirection: 'row', paddingVertical: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
+  infoItem: { flex: 1, alignItems: 'center', gap: 2 },
   infoLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   freeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   struck: { textDecorationLine: 'line-through' },
   divider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.line },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: { borderRadius: 6, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
+  chipFree: { backgroundColor: colors.success50, borderColor: colors.success50 },
+  closed: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.danger50 },
+  flex: { flex: 1 },
 });

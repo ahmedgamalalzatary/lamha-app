@@ -169,9 +169,15 @@ function LineImage({ line }: { line: OrderLine }) {
   );
 }
 
+/** The chosen options and "بدون: بصل", then the customer's note on the item (L2 #6). */
 function LineChoices({ line }: { line: OrderLine }) {
   const parts = [...line.options, ...(line.removedIngredients.length ? [`بدون: ${line.removedIngredients.join('، ')}`] : [])];
-  return parts.length ? <p className="text-xs text-tw-ink-2">{parts.join(' · ')}</p> : null;
+  return (
+    <>
+      {parts.length ? <p className="text-xs text-tw-ink-2">{parts.join(' · ')}</p> : null}
+      {line.note ? <p className="text-xs font-semibold text-tw">ملاحظة: {line.note}</p> : null}
+    </>
+  );
 }
 
 function OrderDetailsDialog({ id, onClose }: { id: number; onClose: () => void }) {

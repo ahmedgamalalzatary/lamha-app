@@ -208,6 +208,10 @@ export interface AdminProduct extends Product {
 /** GET /v1/catalog/stores/:id: the store with its categories and their active products. */
 export interface StorePage extends CatalogStore {
   categories: (Category & { products: Product[] })[];
+  /** "المواعيد" on the info sheet (L2 #5): "HH:MM" in Cairo; closing before opening runs past midnight. */
+  hours: { opensAt: string; closesAt: string };
+  /** The store's zone, "الحادقة" on the info sheet; null without one. */
+  area: string | null;
   /** قسائمي (§8.4): the codes that work here now, the store's own and the app's. */
   vouchers: Voucher[];
 }

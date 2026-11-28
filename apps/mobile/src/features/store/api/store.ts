@@ -1,5 +1,5 @@
-import type { CatalogStore, StorePage } from '@tawsela/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CatalogStore, StorePage, StoreReviews } from '@tawsela/shared';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
 import { useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
 
@@ -14,6 +14,17 @@ export function useStorePage(id: number) {
     queryKey: ['store', id, addressId ?? null],
     queryFn: () => api<StorePage>(addressId === undefined ? `/catalog/stores/${id}` : `/catalog/stores/${id}?addressId=${addressId}`),
     enabled: Number.isInteger(id) && (scope.ready || scope.failed),
+  });
+}
+
+/** The store's reviews (L2 #5), loaded when the sheet opens, twenty at a time. */
+export function useStoreReviews(id: number, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ['store-reviews', id],
+    queryFn: ({ pageParam }) => api<StoreReviews>(`/catalog/stores/${id}/reviews${pageParam ? `?before=${pageParam}` : ''}`),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+    enabled,
   });
 }
 

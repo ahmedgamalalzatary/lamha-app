@@ -116,6 +116,8 @@ export const colors = {
   pin: '#8F3A0B',
   /** The dark wash over a store's cover. */
   coverShade: 'rgba(0,0,0,0.25)',
+  /** The top of the store cover's fade (lamha's from-black/10). */
+  coverFade: 'rgba(0,0,0,0.1)',
   /** An unselected rating star. */
   starEmpty: '#D6D6D6',
   /** The skeleton's moving highlight. */
