@@ -167,6 +167,9 @@ describe('the customer\'s orders: status, details and "اطلب تاني" (e2e, 
       ],
     });
     expect(first.addressText).toContain('شارع 2');
+    // طلباتي's rows name the items (L4); each line carries its id for "في مشكلة؟" (L4 #13).
+    expect(first.lines.every((l) => Number.isInteger(l.id))).toBe(true);
+    expect((await http().get('/v1/me/orders').set(customer).expect(200)).body).toMatchObject([{ id, names: ['شاورما فراخ', 'بونبوني'] }]);
     expect(first.total).toBe(first.itemsTotal + first.deliveryFee);
 
     await details(id, other).expect(404);

@@ -167,6 +167,31 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     expect(log[0]).toMatchObject({ action: 'ticket.done', target: { type: 'ticket', id: all[2].id } });
   });
 
+  it('a complaint about an order names its problem items and up to 3 photos (L4 #13); the admin sees both', async () => {
+    const id = await insertOrder('delivered');
+    await sql("INSERT INTO order_lines (order_id, product_id, name, options, removed_ingredients, unit_price, quantity) VALUES (?, ?, 'بطاطس', '[]', '[]', 25, 1)", [id, product]);
+    const lines = (await http().get(`/v1/me/orders/${id}`).set(customer).expect(200)).body.lines as { id: number; name: string }[];
+    expect(lines.map((l) => l.name)).toEqual(['شاورما فراخ', 'بطاطس']);
+    const fries = lines[1]!.id;
+    const otherOrder = await insertOrder('delivered');
+    const [foreignLine] = (await http().get(`/v1/me/orders/${otherOrder}`).set(customer).expect(200)).body.lines as { id: number }[];
+    const photo = '/uploads/requests/0b6f7f2e-1c1d-4c55-9a31-2b8f0d9c7e11.jpg';
+    const send = (body: object) => http().post('/v1/me/tickets').set(customer).send({ type: 'complaint', text: 'البطاطس ناقصة', ...body });
+
+    // Items only with an order, and only that order's own lines; photos only from POST /me/uploads, at most 3.
+    await send({ lineIds: [fries] }).expect(400);
+    await send({ orderId: id, lineIds: [foreignLine!.id] }).expect(400);
+    await send({ orderId: id, photos: ['/uploads/catalog/x.jpg'] }).expect(400);
+    await send({ orderId: id, photos: [photo, photo, photo, photo] }).expect(400);
+    await send({ orderId: id, lineIds: [fries, fries] }).expect(400);
+    await send({ orderId: id, lineIds: [fries], photos: [photo] }).expect(201);
+    await send({ text: 'التطبيق بطيء', photos: [photo] }).expect(201);
+
+    const [general, aboutOrder] = (await http().get('/v1/admin/tickets').set(admin).expect(200)).body;
+    expect(aboutOrder).toMatchObject({ text: 'البطاطس ناقصة', items: ['1 × بطاطس'], photos: [photo], order: { id } });
+    expect(general).toMatchObject({ order: null, items: [], photos: [photo] });
+  });
+
   it('the admin lists ratings, newest first, with the order, store and customer', async () => {
     const id = await insertOrder('delivered');
     await rate(id, { stars: 1, tags: ['wrong_order'], text: 'طلب حد تاني' }).expect(201);

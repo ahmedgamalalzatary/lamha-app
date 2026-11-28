@@ -187,6 +187,11 @@ export interface CustomerOrder {
   request: OrderRequest | null;
 }
 
+/** A row of طلباتي (L4): the order and its items' names. */
+export interface MyOrder extends CustomerOrder {
+  names: string[];
+}
+
 export interface PlacedOrder {
   order: CustomerOrder;
 }
@@ -265,6 +270,8 @@ export interface PartnerOrder {
 
 /** A product line as it was ordered. */
 export interface OrderLine {
+  /** The line's own id: a complaint names its problem items by it (L4 #13). */
+  id: number;
   name: string;
   options: string[];
   removedIngredients: string[];

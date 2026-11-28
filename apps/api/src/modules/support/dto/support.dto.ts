@@ -3,6 +3,8 @@ import {
   RATING_TAGS,
   RATING_TEXT_LIMIT,
   type RatingTag,
+  REQUEST_IMAGE_PATTERN,
+  TICKET_PHOTOS_MAX,
   TICKET_STATUSES,
   TICKET_TEXT_LIMIT,
   TICKET_TYPES,
@@ -12,6 +14,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayUnique,
   IsArray,
   IsIn,
   IsInt,
@@ -64,6 +67,21 @@ export class TicketDto {
   @MinLength(1)
   @MaxLength(TICKET_TEXT_LIMIT)
   text: string;
+
+  @ApiPropertyOptional({ type: [Number], description: "The order's problem items (L4 #13): its line ids; only with orderId" })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  lineIds?: number[];
+
+  @ApiPropertyOptional({ type: [String], description: `Up to ${TICKET_PHOTOS_MAX} photo paths from POST /v1/me/uploads (L4 #13)` })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(TICKET_PHOTOS_MAX)
+  @Matches(REQUEST_IMAGE_PATTERN, { each: true })
+  photos?: string[];
 }
 
 /** GET /v1/admin/tickets */

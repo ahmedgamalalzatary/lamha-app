@@ -102,7 +102,7 @@ describe('الإشعارات and push (contract §8.14; real API)', () => {
 
     // Read now: the row no longer says "جديد".
     fireEvent.press(await screen.findByRole('button', { name: 'تم قبول طلبك' }));
-    expect(await screen.findByText('قيمة الطلب')).toBeTruthy();
+    expect(await screen.findByText('الإجمالي')).toBeTruthy();
   });
 
   it('says when there is nothing yet', async () => {

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
-import { fireEvent, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { ToastHost, toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
@@ -75,6 +75,43 @@ afterEach(async () => {
   await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
 });
 
+describe('طلباتي: the list (contract §8.8, L4; real API)', () => {
+  it('splits the orders into "شغالة دلوقتي" and "اللي فات", with the items\' names and "ملغي"', async () => {
+    const running = await insertOrder('preparing');
+    const done = await insertOrder('delivered');
+    const cancelled = await insertOrder('cancelled');
+    await renderApp(ROUTES, { initialUrl: '/customer/orders' });
+
+    expect(await screen.findByText('شغالة دلوقتي')).toBeTruthy();
+    expect(screen.getByText('اللي فات')).toBeTruthy();
+    const live = screen.getByRole('button', { name: `طلب رقم #${100000 + running}` });
+    expect(within(live).getByText('قيد التجهيز')).toBeTruthy();
+    expect(within(live).getByLabelText('بيتجهز')).toBeTruthy();
+    const past = screen.getByRole('button', { name: `طلب رقم #${100000 + done}` });
+    expect(within(past).getByText(/• شاورما فراخ، بطاطس$/)).toBeTruthy();
+    expect(within(past).queryByText('ملغي')).toBeNull();
+    expect(within(screen.getByRole('button', { name: `طلب رقم #${100000 + cancelled}` })).getByText('ملغي')).toBeTruthy();
+    // ↻ on each finished order; none on the one still running.
+    expect(screen.getAllByRole('button', { name: 'اطلب بطاطس & دوريتوس تاني' })).toHaveLength(2);
+  });
+
+  it('↻ puts a finished order back in its cart and opens it', async () => {
+    await insertOrder('delivered');
+    await renderApp(ROUTES, { initialUrl: '/customer/orders' });
+    fireEvent.press(await screen.findByRole('button', { name: 'اطلب بطاطس & دوريتوس تاني' }));
+
+    expect(await screen.findByText('الفاتورة')).toBeTruthy();
+    expect(screen).toHavePathname(`/cart/${store}`);
+    expect((await cartApi.get(store)).cart?.count).toBe(3);
+  });
+
+  it('says "لسه مطلبتش حاجة" with no orders', async () => {
+    await renderApp(ROUTES, { initialUrl: '/customer/orders' });
+    expect(await screen.findByText('لسه مطلبتش حاجة')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'اطلب دلوقتي' })).toBeTruthy();
+  });
+});
+
 describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
   it('a delivered order opens the plain details view: store, address, captain, lines and totals', async () => {
     const driver = await insertUser('driver', '01011111111', { firstName: 'محمود', lastName: 'صبري احمد محمد' });
@@ -105,33 +142,35 @@ describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
     // No service fee (owner, 2026-11-25), and no steps once it is delivered.
     expect(screen.queryByText('رسوم الخدمة')).toBeNull();
     expect(screen.queryByText('حالة الطلب')).toBeNull();
-    expect(screen.getByRole('button', { name: 'اطلب تاني' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'اطلبه تاني' })).toBeTruthy();
   });
 
-  it('an active order shows where it is, moves on live when the store accepts, and has no "اطلب تاني"', async () => {
+  it('an active order shows where it is, moves on live when the store accepts, and has no "اطلبه تاني"', async () => {
     const partner = await insertUser('partner', '01000000002');
     await linkPartner(partner, store);
     const id = await insertOrder('pending_review');
     await renderApp(ROUTES, { initialUrl: `/order/${id}` });
 
-    expect(await screen.findByText('حالة الطلب')).toBeTruthy();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
+    expect(screen.getByLabelText('اتبعت')).toBeTruthy();
     expect(screen.getByLabelText('قيد المراجعة').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByLabelText('قيد التجهيز').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.queryByText('معلومات المندوب')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'اطلب تاني' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'اطلبه تاني' })).toBeNull();
 
     const { accessToken } = await signInAs('01000000002');
     const res = await fetch(`${API_URL}/partner/orders/${id}/accept`, { method: 'POST', headers: { authorization: `Bearer ${accessToken}` } });
     expect(res.status).toBe(200);
     await waitFor(() => expect(screen.getByLabelText('قيد التجهيز').props.accessibilityState).toMatchObject({ selected: true }));
+    expect(screen.getByText('طلبك بيتجهز')).toBeTruthy();
   });
 
-  it('"اطلب تاني" puts the order back in the cart and opens it, saying what was left out', async () => {
+  it('"اطلبه تاني" puts the order back in the cart and opens it, saying what was left out', async () => {
     const id = await insertOrder('delivered');
     await sql('UPDATE products SET active = 0 WHERE id = ?', [fries]);
     await renderApp(ROUTES, { initialUrl: `/order/${id}` });
     await screen.findByText('قيمة الطلب');
-    press('اطلب تاني');
+    press('اطلبه تاني');
 
     expect(await screen.findByText('الفاتورة')).toBeTruthy();
     expect(await screen.findByText('لم نضف 1 منتج لم يعد متاحاً')).toBeTruthy();
@@ -145,7 +184,7 @@ describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
     const id = await insertOrder('delivered');
     await renderApp(ROUTES, { initialUrl: `/order/${id}` });
     await screen.findByText('قيمة الطلب');
-    press('اطلب تاني');
+    press('اطلبه تاني');
 
     expect(await screen.findByText('الفاتورة')).toBeTruthy();
     expect(screen).toHavePathname(`/cart/${store}`);

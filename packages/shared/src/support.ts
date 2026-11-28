@@ -3,7 +3,7 @@ import type { Locale } from './format.js';
 
 /** Tawsilty's problem chips for a low rating (customer/orders/rating-one-star-problem-chips-tell-more.jpg). */
 export const BAD_TAGS = ['missing_item', 'wrong_order', 'not_hot', 'bad_taste', 'small_quantity', 'bad_packaging'] as const;
-/** [Open] The good chips are not captured; the client asked for them (§8.8). */
+/** The good chips (§8.8): Tawsilty's are not captured; the words are lamha's (L4). */
 export const GOOD_TAGS = ['great_taste', 'hot_food', 'fast_delivery', 'good_packaging', 'good_quantity', 'polite_driver'] as const;
 export type RatingTag = (typeof BAD_TAGS)[number] | (typeof GOOD_TAGS)[number];
 export const RATING_TAGS: readonly RatingTag[] = [...BAD_TAGS, ...GOOD_TAGS];
@@ -15,12 +15,12 @@ const TAG_LABELS: Record<RatingTag, Record<Locale, string>> = {
   bad_taste: { ar: 'المذاق غير جيد', en: 'Taste not good' },
   small_quantity: { ar: 'الكمية غير كافية', en: 'Not enough' },
   bad_packaging: { ar: 'التغليف غير مناسب', en: 'Poor packaging' },
-  great_taste: { ar: 'المذاق رائع', en: 'Great taste' },
-  hot_food: { ar: 'الطعام ساخن', en: 'Food was hot' },
-  fast_delivery: { ar: 'توصيل سريع', en: 'Fast delivery' },
-  good_packaging: { ar: 'تغليف ممتاز', en: 'Great packaging' },
-  good_quantity: { ar: 'كمية مناسبة', en: 'Good portion' },
-  polite_driver: { ar: 'مندوب محترم', en: 'Polite delivery man' },
+  great_taste: { ar: 'طعمه حلو', en: 'Great taste' },
+  hot_food: { ar: 'سخن', en: 'Food was hot' },
+  fast_delivery: { ar: 'في ميعاده', en: 'On time' },
+  good_packaging: { ar: 'مغلف كويس', en: 'Great packaging' },
+  good_quantity: { ar: 'الكمية كفاية', en: 'Good portion' },
+  polite_driver: { ar: 'الطيار محترم', en: 'Polite rider' },
 };
 export const ratingTagLabel = (tag: RatingTag, locale: Locale = 'ar') => TAG_LABELS[tag][locale];
 
@@ -79,7 +79,14 @@ export interface TicketInput {
   /** A past order of the customer's (or the delivery man's), for a complaint about it. */
   orderId?: number;
   text: string;
+  /** The order's problem items (L4 #13): ids of its lines; only with orderId. */
+  lineIds?: number[];
+  /** Up to TICKET_PHOTOS_MAX photo paths from POST /v1/me/uploads (L4 #13). */
+  photos?: string[];
 }
+
+/** Photos a complaint may carry (L4 #13) [Derived]. */
+export const TICKET_PHOTOS_MAX = 3;
 
 /** A row of الشكاوى والاقتراحات: the admin reads it, calls or WhatsApps, and marks it done [Owner]. */
 export interface AdminTicket {
@@ -90,6 +97,9 @@ export interface AdminTicket {
   /** Who sent it: a customer, or a delivery man about one of his orders (§10). */
   customer: { id: number; name: string; phone: string; role: 'customer' | 'driver' };
   order: { id: number; code: string; store: string } | null;
+  /** The problem items as "1 × بطاطس", kept as they were on the order (L4 #13). */
+  items: string[];
+  photos: string[];
   createdAt: string;
   doneAt: string | null;
 }

@@ -17,7 +17,7 @@ import { useMyOrders } from '@/features/checkout/api/checkout';
 export const LIVE_STEPS = ['pending_review', 'preparing', 'ready', 'out_for_delivery'] as const satisfies readonly OrderStatus[];
 type LiveStatus = (typeof LIVE_STEPS)[number];
 
-const isLive = (s: OrderStatus): s is LiveStatus => (LIVE_STEPS as readonly OrderStatus[]).includes(s);
+export const isLive = (s: OrderStatus): s is LiveStatus => (LIVE_STEPS as readonly OrderStatus[]).includes(s);
 
 /** The newest order still on its way, if any (the list comes newest first). */
 export const liveOrder = (orders: CustomerOrder[] | undefined): CustomerOrder | undefined => orders?.find((o) => isLive(o.status));
@@ -25,7 +25,8 @@ export const liveOrder = (orders: CustomerOrder[] | undefined): CustomerOrder | 
 /** How far along it is, 0–1: a quarter for each step reached. */
 export const liveProgress = (status: OrderStatus): number => (isLive(status) ? (LIVE_STEPS.indexOf(status) + 1) / LIVE_STEPS.length : 1);
 
-function words(o: CustomerOrder): { title: TranslationKey; stamp: TranslationKey } {
+/** The title and stamp words of an order on its way (also طلباتي's live rows and the order, L4). */
+export function liveWords(o: Pick<CustomerOrder, 'status' | 'mode'>): { title: TranslationKey; stamp: TranslationKey } {
   const status = o.status as LiveStatus;
   if (status === 'ready' && o.mode === 'pickup') return { title: 'live.title.readyPickup', stamp: 'live.stamp.ready' };
   return { title: `live.title.${status}`, stamp: `live.stamp.${status}` };
@@ -40,7 +41,7 @@ export function LiveOrderStrip() {
   const orders = useMyOrders();
   const order = liveOrder(orders.data);
   if (!order) return null;
-  const { title, stamp } = words(order);
+  const { title, stamp } = liveWords(order);
   const progress = liveProgress(order.status);
   return (
     <PressableScale
