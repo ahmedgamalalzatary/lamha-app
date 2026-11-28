@@ -1,121 +1,94 @@
 import { formatMoney, type WalletEntry, type WalletKind } from '@tawsela/shared';
-import { ArrowDownLeft, ArrowUpRight, type LucideIcon } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { PressableScale } from '@/components/PressableScale';
+import { EmptyState } from '@/components/EmptyState';
+import { Segmented } from '@/components/Segmented';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
-import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
-import { useAgo } from '@/features/partner/components/parts';
+import { useLocale, useT } from '@/core/i18n';
+import { colors, radius, shadows, spacing } from '@/core/theme';
+import { orderDate } from '@/features/partner/components/parts';
 import { useWallet } from '../api/wallet';
 
-
 /**
- * حركة المحفظة (contract §8.15; customer/account/wallet-balance-card.png, wallet-additions-empty.png,
- * wallet-deductions-empty.png): the white header, the orange "رصيد المحفظة" card, and the tabs
- * الإضافات / الخصومات with their empty states. "شحن المحفظة" is not shown: top-up is excluded for now
- * [Owner, 2026-11-23]. [Open] The rows are not captured: the reason, when, and the amount in green or red.
+ * محفظتي (contract §8.15) in lamha's look (L6, c18): the pen card with "رصيدك", the balance and how it
+ * is used, then "الحركات" with Tawsilty's two tabs الإضافات / الخصومات and the rows on one white card:
+ * a green ↙ tile and "+amount" for an addition, a grey ↗ tile and "−amount" for a deduction. No top-up
+ * (excluded for now [Owner, 2026-11-23]).
  */
 export function WalletScreen() {
   const t = useT();
   const locale = useLocale();
-  const textStart = useTextStart();
   const wallet = useWallet();
   const [tab, setTab] = useState<WalletKind>('add');
   const entries = wallet.data?.entries.filter((e) => e.kind === tab) ?? [];
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 1}>
-          {t('wallet.title')}
-        </AppText>
-        <View style={styles.side} />
-      </View>
-
-      <View style={styles.card}>
-        <AppText color={colors.bg} style={{ textAlign: textStart }}>
-          {t('wallet.balance')}
-        </AppText>
-        {wallet.data ? (
-          <AppText weight="bold" size={36} color={colors.bg} style={{ textAlign: textStart }}>
-            {formatMoney(wallet.data.balance, locale)}
+      <TopBar title={t('wallet.title')} />
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={wallet.isRefetching} onRefresh={() => void wallet.refetch()} />}>
+        <View style={styles.card}>
+          <AppText size={13.5} color={colors.sheet}>
+            {t('wallet.yourBalance')}
           </AppText>
-        ) : (
-          <Skeleton style={styles.balanceSkeleton} />
-        )}
-      </View>
-
-      <View accessibilityRole="tablist" style={styles.tabs}>
-        <Tab label={t('wallet.additions')} selected={tab === 'add'} onPress={() => setTab('add')} />
-        <Tab label={t('wallet.deductions')} selected={tab === 'deduct'} onPress={() => setTab('deduct')} />
-      </View>
-
-      {wallet.isPending ? (
-        <View style={styles.list}>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} style={styles.skeleton} />
-          ))}
+          {wallet.data ? (
+            <AppText weight="bold" size={40} color={colors.sheet}>
+              {formatMoney(wallet.data.balance, locale)}
+            </AppText>
+          ) : (
+            <Skeleton style={styles.balanceSkeleton} />
+          )}
+          <AppText size={12.5} color={colors.markerSoft}>
+            {t('wallet.how')}
+          </AppText>
         </View>
-      ) : wallet.isError ? (
-        <View style={styles.list}>
-          <AppText color={colors.danger}>{errorMessage(wallet.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void wallet.refetch()} />
-        </View>
-      ) : entries.length === 0 ? (
-        tab === 'add' ? (
-          <Empty icon={ArrowDownLeft} color={colors.success} tile={colors.success50} title={t('wallet.noAdditions')} message={t('wallet.noAdditionsBody')} />
-        ) : (
-          <Empty icon={ArrowUpRight} color={colors.danger} tile={colors.danger50} title={t('wallet.noDeductions')} message={t('wallet.noDeductionsBody')} />
-        )
-      ) : (
-        <FlatList
-          data={entries}
-          keyExtractor={(e) => String(e.id)}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={wallet.isRefetching} onRefresh={() => void wallet.refetch()} />}
-          renderItem={({ item }) => <Row entry={item} />}
+
+        <AppText weight="semibold" size={16}>
+          {t('wallet.moves')}
+        </AppText>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'add', label: t('wallet.additions') },
+            { value: 'deduct', label: t('wallet.deductions') },
+          ]}
         />
-      )}
+
+        {wallet.isPending ? (
+          [0, 1, 2].map((i) => <Skeleton key={i} style={styles.skeleton} />)
+        ) : wallet.isError ? (
+          <>
+            <AppText color={colors.danger}>{errorMessage(wallet.error)}</AppText>
+            <Button label={t('common.retry')} variant="secondary" onPress={() => void wallet.refetch()} />
+          </>
+        ) : entries.length === 0 ? (
+          tab === 'add' ? (
+            <EmptyState icon={ArrowDownLeft} title={t('wallet.noAdditions')} message={t('wallet.noAdditionsBody')} />
+          ) : (
+            <EmptyState icon={ArrowUpRight} title={t('wallet.noDeductions')} message={t('wallet.noDeductionsBody')} />
+          )
+        ) : (
+          <View style={styles.list}>
+            {entries.map((e, i) => (
+              <Row key={e.id} entry={e} first={i === 0} />
+            ))}
+          </View>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Tab({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <PressableScale accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} scaleTo={1} style={[styles.tab, selected && styles.tabOn]}>
-      <AppText weight={selected ? 'bold' : 'regular'} color={selected ? colors.primary : colors.ink2}>
-        {label}
-      </AppText>
-    </PressableScale>
-  );
-}
-
-function Empty({ icon: Icon, color, tile, title, message }: { icon: LucideIcon; color: string; tile: string; title: string; message: string }) {
-  return (
-    <View style={styles.empty}>
-      <View style={[styles.emptyTile, { backgroundColor: tile }]}>
-        <Icon size={30} color={color} />
-      </View>
-      <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle}>
-        {title}
-      </AppText>
-      <AppText color={colors.ink2}>{message}</AppText>
-    </View>
-  );
-}
-
-/** The reason, how long ago, and the amount: green "+" for an addition, red "-" for a deduction [Open]. */
-function Row({ entry: e }: { entry: WalletEntry }) {
+/** The reason, the day, and the amount: green "+" for an addition, "−" for a deduction. */
+function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
   const t = useT();
   const locale = useLocale();
-  const ago = useAgo();
   const add = e.kind === 'add';
   const titles: Partial<Record<WalletEntry['reason'], string>> = {
     invite_reward: t('wallet.inviteReward'),
@@ -131,17 +104,17 @@ function Row({ entry: e }: { entry: WalletEntry }) {
   const amount = `${add ? '+' : '-'}${formatMoney(e.amount, locale)}`;
   const Icon = add ? ArrowDownLeft : ArrowUpRight;
   return (
-    <View accessible accessibilityLabel={`${title}، ${amount}`} style={styles.row}>
-      <View style={[styles.rowIcon, { backgroundColor: add ? colors.success50 : colors.danger50 }]}>
-        <Icon size={20} color={add ? colors.success : colors.danger} />
+    <View accessible accessibilityLabel={`${title}، ${amount}`} style={[styles.row, !first && styles.rule]}>
+      <View style={[styles.rowIcon, { backgroundColor: add ? colors.success50 : colors.paper }]}>
+        <Icon size={18} color={add ? colors.success : colors.ink2} />
       </View>
       <View style={styles.grow}>
-        <AppText weight="semibold">{title}</AppText>
-        <AppText size={fontSizes.caption} color={colors.ink2}>
-          {ago(e.createdAt)}
+        <AppText size={15}>{title}</AppText>
+        <AppText size={12.5} color={colors.ink3}>
+          {orderDate(e.createdAt)}
         </AppText>
       </View>
-      <AppText weight="bold" color={add ? colors.success : colors.danger}>
+      <AppText weight="bold" size={15} color={add ? colors.success : colors.ink}>
         {amount}
       </AppText>
     </View>
@@ -149,33 +122,14 @@ function Row({ entry: e }: { entry: WalletEntry }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.page },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   grow: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.bg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  side: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
-  card: {
-    margin: spacing.lg,
-    borderRadius: radius.xl,
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xxl,
-    gap: spacing.lg,
-  },
-  balanceSkeleton: { height: 40, width: 140, borderRadius: radius.md },
-  tabs: { flexDirection: 'row', backgroundColor: colors.bg },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: spacing.lg, borderBottomWidth: 3, borderColor: 'transparent' },
-  tabOn: { borderColor: colors.primary },
-  list: { padding: spacing.lg, gap: spacing.md },
+  card: { borderRadius: 22, backgroundColor: colors.primary, padding: spacing.xl, gap: spacing.xs, marginBottom: spacing.md, ...shadows.lift },
+  balanceSkeleton: { height: 44, width: 140, borderRadius: radius.md },
   skeleton: { height: 64, borderRadius: radius.lg },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
-  emptyTile: { width: 72, height: 72, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.bg, borderRadius: radius.lg, padding: spacing.md },
-  rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  list: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.sheet, ...shadows.sheet },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 14 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  rowIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

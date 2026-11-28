@@ -1,24 +1,26 @@
-import { formatMoney, type MyPoints, type PointsEntry, pointsToGo, type WalletKind } from '@tawsela/shared';
-import { ArrowDownLeft, ArrowUpRight, Gift, LockKeyhole, ShoppingBag, Star, Wallet } from 'lucide-react-native';
+import { formatAmount, formatMoney, type MyPoints, type PointsEntry, pointsToGo, type WalletKind } from '@tawsela/shared';
+import { ArrowDownLeft, ArrowUpRight, ShoppingBag, Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { PressableScale } from '@/components/PressableScale';
+import { EmptyState } from '@/components/EmptyState';
+import { Receipt, ReceiptRow } from '@/components/Receipt';
+import { Segmented } from '@/components/Segmented';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
-import { useAgo } from '@/features/partner/components/parts';
+import { colors, radius, shadows, spacing } from '@/core/theme';
+import { orderDate } from '@/features/partner/components/parts';
 import { usePoints } from '../api/points';
 
-
 /**
- * نقاطي (contract §8.16, customer/account/points-balance-progress.png): the orange card with رصيد
- * النقاط, the bar to the minimum and "باقي <n> نقطة للاستبدال", قيمة نقاطك and الحد الأدنى للاستبدال;
- * the tabs المكتسبة / المنفقة. [Open] المنفقة's empty state and the rows are not captured.
+ * نقاطي (contract §8.16) in lamha's look (L6, c15): the ink card with رصيد النقاط, the balance, the
+ * marker bar to the minimum and "باقي <n> نقطة للاستبدال", قيمة نقاطك and الحد الأدنى للاستبدال; then
+ * "إزاي تجمع نقط" on a receipt (from the admin's settings); then Tawsilty's tabs المكتسبة / المنفقة with
+ * the rows on one white card. No tiers: Tawsela has none.
  */
 export function PointsScreen() {
   const t = useT();
@@ -28,51 +30,41 @@ export function PointsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 1}>
-          {t('points.title')}
-        </AppText>
-        <View style={styles.side} />
-      </View>
+      <TopBar title={t('points.title')} />
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={points.isRefetching} onRefresh={() => void points.refetch()} />}>
+        {points.data ? <Card data={points.data} /> : <Skeleton style={styles.cardSkeleton} />}
+        {points.data ? <HowToEarn data={points.data} /> : null}
 
-      {points.data ? <Card data={points.data} /> : <Skeleton style={styles.cardSkeleton} />}
-
-      <View accessibilityRole="tablist" style={styles.tabs}>
-        <Tab label={t('points.earned')} selected={tab === 'add'} onPress={() => setTab('add')} />
-        <Tab label={t('points.spent')} selected={tab === 'deduct'} onPress={() => setTab('deduct')} />
-      </View>
-
-      {points.isPending ? (
-        <View style={styles.list}>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} style={styles.skeleton} />
-          ))}
-        </View>
-      ) : points.isError ? (
-        <View style={styles.list}>
-          <AppText color={colors.danger}>{errorMessage(points.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void points.refetch()} />
-        </View>
-      ) : entries.length === 0 ? (
-        <View style={styles.empty}>
-          <View style={styles.emptyCircle}>
-            <ShoppingBag size={30} color={colors.primary} />
-          </View>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle}>
-            {t(tab === 'add' ? 'points.noEarned' : 'points.noSpent')}
-          </AppText>
-          <AppText color={colors.ink2}>{t(tab === 'add' ? 'points.noEarnedBody' : 'points.noSpentBody')}</AppText>
-        </View>
-      ) : (
-        <FlatList
-          data={entries}
-          keyExtractor={(e) => String(e.id)}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={points.isRefetching} onRefresh={() => void points.refetch()} />}
-          renderItem={({ item }) => <Row entry={item} />}
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'add', label: t('points.earned') },
+            { value: 'deduct', label: t('points.spent') },
+          ]}
         />
-      )}
+
+        {points.isPending ? (
+          [0, 1, 2].map((i) => <Skeleton key={i} style={styles.skeleton} />)
+        ) : points.isError ? (
+          <>
+            <AppText color={colors.danger}>{errorMessage(points.error)}</AppText>
+            <Button label={t('common.retry')} variant="secondary" onPress={() => void points.refetch()} />
+          </>
+        ) : entries.length === 0 ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title={t(tab === 'add' ? 'points.noEarned' : 'points.noSpent')}
+            message={t(tab === 'add' ? 'points.noEarnedBody' : 'points.noSpentBody')}
+          />
+        ) : (
+          <View style={styles.list}>
+            {entries.map((e, i) => (
+              <Row key={e.id} entry={e} first={i === 0} />
+            ))}
+          </View>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -85,45 +77,40 @@ function Card({ data }: { data: MyPoints }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
-        <View style={styles.starCircle}>
-          <Star size={20} color={colors.bg} fill={colors.bg} />
-        </View>
-        <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.bg}>
+        <Sparkles size={20} color={colors.marker} />
+        <AppText weight="medium" size={14} color={colors.sheet}>
           {t('points.balance')}
         </AppText>
       </View>
       <View accessible accessibilityLabel={t('points.count', { count: data.balance })} style={styles.balance}>
-        <AppText weight="bold" size={44} color={colors.bg}>
+        <AppText weight="bold" size={40} color={colors.sheet}>
           {data.balance}
         </AppText>
-        <AppText size={fontSizes.listTitle + 1} color={colors.bg}>
+        <AppText size={15} color={colors.sheet}>
           {t('points.unit')}
         </AppText>
       </View>
       <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: data.minimum, now: Math.min(data.balance, data.minimum) }} style={styles.track}>
         <View style={[styles.fill, { width: `${filled * 100}%` }]} />
       </View>
-      <View style={styles.cardTop}>
-        <LockKeyhole size={16} color={colors.bg} />
-        <AppText color={colors.bg}>{toGo > 0 ? t('points.toGo', { count: toGo }) : t('points.ready')}</AppText>
-      </View>
+      <AppText size={13} color={colors.sheet}>
+        {toGo > 0 ? t('points.toGo', { count: toGo }) : t('points.ready')}
+      </AppText>
       <View style={styles.inner}>
         <View style={styles.half}>
-          <View style={styles.cardTop}>
-            <Wallet size={16} color={colors.bg} />
-            <AppText color={colors.bg}>{t('points.worth')}</AppText>
-          </View>
-          <AppText weight="bold" size={fontSizes.listTitle + 2} color={colors.bg}>
+          <AppText size={12.5} color={colors.leader}>
+            {t('points.worth')}
+          </AppText>
+          <AppText weight="bold" size={17} color={colors.sheet}>
             {formatMoney(data.worth, locale)}
           </AppText>
         </View>
         <View style={styles.divider} />
         <View style={styles.half}>
-          <View style={styles.cardTop}>
-            <Gift size={16} color={colors.bg} />
-            <AppText color={colors.bg}>{t('points.minimum')}</AppText>
-          </View>
-          <AppText weight="bold" size={fontSizes.listTitle + 2} color={colors.bg}>
+          <AppText size={12.5} color={colors.leader}>
+            {t('points.minimum')}
+          </AppText>
+          <AppText weight="bold" size={17} color={colors.sheet}>
             {t('points.count', { count: data.minimum })}
           </AppText>
         </View>
@@ -132,21 +119,24 @@ function Card({ data }: { data: MyPoints }) {
   );
 }
 
-function Tab({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+/** lamha's "إزاي تجمع نقط", from the admin's settings: one point per earnEvery ج.م, and what a point pays. */
+function HowToEarn({ data }: { data: MyPoints }) {
+  const t = useT();
+  const locale = useLocale();
   return (
-    <PressableScale accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} scaleTo={1} style={styles.tab}>
-      <AppText weight={selected ? 'bold' : 'regular'} size={fontSizes.listTitle + 1} color={selected ? colors.ink : colors.ink2}>
-        {label}
+    <Receipt>
+      <AppText weight="semibold" size={16}>
+        {t('points.howTitle')}
       </AppText>
-      <View style={[styles.tabLine, selected && styles.tabLineOn]} />
-    </PressableScale>
+      <ReceiptRow label={t('points.howOrder', { amount: formatAmount(data.earnEvery, locale) })} value={t('points.howOne')} tone="success" bold />
+      <ReceiptRow label={t('points.howValue')} value={formatMoney(data.pointValue, locale)} />
+    </Receipt>
   );
 }
 
-/** The reason, how long ago, and the points: green "+" earned, red "-" spent [Open]. */
-function Row({ entry: e }: { entry: PointsEntry }) {
+/** The reason, the day, and the points: green "+" earned, "−" spent. */
+function Row({ entry: e, first }: { entry: PointsEntry; first: boolean }) {
   const t = useT();
-  const ago = useAgo();
   const add = e.kind === 'add';
   const code = e.orderCode;
   const title =
@@ -158,17 +148,17 @@ function Row({ entry: e }: { entry: PointsEntry }) {
   const amount = `${add ? '+' : '-'}${t('points.count', { count: e.points })}`;
   const Icon = add ? ArrowDownLeft : ArrowUpRight;
   return (
-    <View accessible accessibilityLabel={`${title}، ${amount}`} style={styles.row}>
-      <View style={[styles.rowIcon, { backgroundColor: add ? colors.success50 : colors.danger50 }]}>
-        <Icon size={20} color={add ? colors.success : colors.danger} />
+    <View accessible accessibilityLabel={`${title}، ${amount}`} style={[styles.row, !first && styles.rule]}>
+      <View style={[styles.rowIcon, { backgroundColor: add ? colors.success50 : colors.paper }]}>
+        <Icon size={18} color={add ? colors.success : colors.ink2} />
       </View>
       <View style={styles.grow}>
-        <AppText weight="semibold">{title}</AppText>
-        <AppText size={fontSizes.caption} color={colors.ink2}>
-          {ago(e.createdAt)}
+        <AppText size={15}>{title}</AppText>
+        <AppText size={12.5} color={colors.ink3}>
+          {orderDate(e.createdAt)}
         </AppText>
       </View>
-      <AppText weight="bold" color={add ? colors.success : colors.danger}>
+      <AppText weight="bold" size={15} color={add ? colors.success : colors.ink}>
         {amount}
       </AppText>
     </View>
@@ -176,28 +166,21 @@ function Row({ entry: e }: { entry: PointsEntry }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   grow: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  side: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
-  cardSkeleton: { height: 300, margin: spacing.lg, borderRadius: radius.xl },
-  card: { margin: spacing.lg, borderRadius: radius.xl, backgroundColor: colors.primary, padding: spacing.xl, gap: spacing.lg },
+  cardSkeleton: { height: 260, borderRadius: 22 },
+  card: { borderRadius: 22, backgroundColor: colors.ink, padding: spacing.xl, gap: spacing.md, ...shadows.lift },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  starCircle: { width: sizes.iconLg, height: sizes.iconLg, borderRadius: sizes.iconLg / 2, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
   balance: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  track: { height: 10, borderRadius: 5, backgroundColor: colors.glass, overflow: 'hidden' },
-  fill: { height: 10, borderRadius: 5, backgroundColor: colors.bg },
-  inner: { flexDirection: 'row', borderRadius: radius.lg, backgroundColor: colors.glass, padding: spacing.lg },
-  half: { flex: 1, alignItems: 'center', gap: spacing.sm },
-  divider: { width: 1, backgroundColor: colors.glass },
-  tabs: { flexDirection: 'row', paddingHorizontal: spacing.lg },
-  tab: { flex: 1, alignItems: 'center', paddingTop: spacing.md, gap: spacing.md },
-  tabLine: { height: 3, width: '60%', borderRadius: 2, backgroundColor: 'transparent' },
-  tabLineOn: { backgroundColor: colors.primary },
-  list: { padding: spacing.lg, gap: spacing.md },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.ink2, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4, backgroundColor: colors.marker },
+  inner: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.ink2, paddingTop: spacing.md },
+  half: { flex: 1, alignItems: 'center', gap: 2 },
+  divider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.ink2 },
   skeleton: { height: 64, borderRadius: radius.lg },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
-  emptyCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md },
-  rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  list: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.sheet, ...shadows.sheet },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 14 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  rowIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

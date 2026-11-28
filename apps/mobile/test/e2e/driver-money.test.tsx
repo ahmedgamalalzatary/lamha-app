@@ -102,7 +102,7 @@ describe("the delivery man's money (contract §10; real API)", () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'تقديم شكوى' }));
     expect(await screen.findByText('نوع الشكوى')).toBeTruthy();
     await press('عامة');
-    expect(await screen.findByText('ما هو شكواك')).toBeTruthy();
+    expect(await screen.findByText('احكيلنا حصل إيه')).toBeTruthy();
 
     await renderApp(ROUTES, { initialUrl: '/driver/account' });
     await fireEvent.press(await screen.findByRole('button', { name: 'تقديم شكوى' }));
@@ -197,16 +197,16 @@ describe("the delivery man's money (contract §10; real API)", () => {
     const delivered = await insertOrder('delivered');
     await renderApp(ROUTES, { initialUrl: '/driver-history' });
     await fireEvent.press(await screen.findByRole('button', { name: `تقديم شكوى عن الطلب #${code(delivered)}` }));
-    expect(await screen.findByText(`ما هو شكواك لطلب رقم ${code(delivered)}#`)).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('الشكوي'), 'المحل اتأخر ساعة في التجهيز');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'ارسال' }).props.accessibilityState).toMatchObject({ disabled: false }));
-    await press('ارسال');
+    expect(await screen.findByText(`احكيلنا حصل إيه في طلب #${code(delivered)}`)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('الشكوى'), 'المحل اتأخر ساعة في التجهيز');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ابعت' }).props.accessibilityState).toMatchObject({ disabled: false }));
+    await press('ابعت');
     await waitFor(async () => {
       expect(await sql('SELECT type, order_id, text FROM tickets WHERE customer_id = ?', [driver])).toEqual([
         { type: 'complaint', order_id: delivered, text: 'المحل اتأخر ساعة في التجهيز' },
       ]);
     });
     expect(await screen.findByText(`الطلب #${code(delivered)}`)).toBeTruthy();
-    expect(await screen.findByText('تم إرسال شكواك')).toBeTruthy();
+    expect(await screen.findByText('الشكوى اتسجلت وهنتواصل معاك')).toBeTruthy();
   });
 });
