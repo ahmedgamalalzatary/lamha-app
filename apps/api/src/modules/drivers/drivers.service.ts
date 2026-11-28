@@ -346,6 +346,7 @@ export class DriversService {
       storeFromDriver: order.storeFromDriver,
       walletPaid: order.walletPaid,
       pointsPaid: order.pointsPaid,
+      tip: order.tip,
     };
   }
 

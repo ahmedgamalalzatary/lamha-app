@@ -220,9 +220,11 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     const id = await acceptedOrder();
     expect(await heardA).toEqual({ id });
     await heardB;
+    // The customer's tip (L3 #8) is in the cash he collects.
+    await sql('UPDATE orders SET tip = 15 WHERE id = ?', [id]);
     const [offer] = await offers(a.auth);
     expect(offer).toMatchObject({ id, code: String(100000 + id), store: { name: 'شاورما الساقية', area: 'الفيوم' }, area: 'الفيوم', count: 2, itemsTotal: 170, storeFromDriver: 153 });
-    expect(offer!.total).toBe(170 + offer!.deliveryFee);
+    expect(offer!.total).toBe(170 + offer!.deliveryFee + 15);
     expect(JSON.stringify(offer)).not.toContain('01554459196');
     expect(await offers(off.auth)).toEqual([]);
     await http().post(`/v1/driver/offers/${id}/accept`).set(off.auth).expect(409, /NOT_ON_SHIFT/);
@@ -232,6 +234,7 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     const winner = results[0]!.status === 200 ? a : b;
     expect(results.find((r) => r.status === 409)!.body.code).toBe('OFFER_TAKEN');
+    expect(results.find((r) => r.status === 200)!.body).toMatchObject({ tip: 15, total: 170 + offer!.deliveryFee + 15 });
     expect(await gone).toEqual({ id });
     expect(await offers(a.auth)).toEqual([]);
     await expect.poll(() => shopperHeard).toContain(ORDER_SOCKET_EVENTS.status);

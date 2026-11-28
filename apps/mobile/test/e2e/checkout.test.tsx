@@ -66,6 +66,8 @@ const ROUTES = {
 
 const FAYOUM = '[{"lat":29.25,"lng":30.78},{"lat":29.36,"lng":30.78},{"lat":29.36,"lng":30.9},{"lat":29.25,"lng":30.9}]';
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+/** "أكّد الطلب • <amount>" at the bottom. */
+const placeOrder = () => fireEvent.press(screen.getByRole('button', { name: /^أكّد الطلب/ }));
 let store: number;
 let shawarma: number;
 
@@ -105,19 +107,18 @@ afterEach(async () => {
 async function openCheckout() {
   await renderApp(ROUTES, { initialUrl: `/cart/${store}` });
   await screen.findByRole('button', { name: 'زيادة كمية شاورما فراخ' });
-  await press('تابع للدفع');
-  expect(await screen.findByText('إتمام الدفع')).toBeTruthy();
+  await press('كمّل للدفع');
+  expect(await screen.findByText('أكّد طلبك')).toBeTruthy();
 }
 
 describe('checkout (contract §8.7; real API)', () => {
   it('shows the bill with the distance fee, confirms the spot on the map and places the order', async () => {
     await openCheckout();
     expect(screen.getByText('temp')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'سيصل خلال 25 دقيقة' }).props.accessibilityState).toMatchObject({ checked: true });
-    expect(screen.getByRole('radio', { name: 'الدفع عند الاستلام' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'دلوقتي، يوصل خلال 25 دقيقة' }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole('radio', { name: 'كاش عند الاستلام' })).toBeTruthy();
     // An empty wallet cannot be switched on; no top-up (excluded), no coupon yet (Phase 20), and
     // no service fee (owner, 2026-11-25).
-    expect(screen.getByText('رصيدك')).toBeTruthy();
     expect(await screen.findByText('لا يوجد رصيد متاح')).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'رصيد المحفظة' }).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByText('شحن المحفظة')).toBeNull();
@@ -125,12 +126,12 @@ describe('checkout (contract §8.7; real API)', () => {
     expect(await screen.findByText('30.00 ج.م')).toBeTruthy();
     expect(screen.getByText('170.00 ج.م')).toBeTruthy();
 
-    await press('تنفيذ الطلب');
+    await placeOrder();
     // The map opens on the address's spot, close enough to confirm.
     expect(await screen.findByText('موقع التوصيل')).toBeTruthy();
     await press('تأكيد الموقع');
 
-    expect(await screen.findByText('تم إرسال طلبك')).toBeTruthy();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
     const [order] = await sql<{ id: number; total: string; delivery_fee: string; lat: string; scheduled_for: Date | null }[]>(
       'SELECT id, total, delivery_fee, lat, scheduled_for FROM orders',
     );
@@ -144,7 +145,7 @@ describe('checkout (contract §8.7; real API)', () => {
   it('a spot moved out of the store\'s zone is refused and nothing is ordered', async () => {
     await openCheckout();
     await screen.findByText('30.00 ج.م');
-    await press('تنفيذ الطلب');
+    await placeOrder();
     await screen.findByText('موقع التوصيل');
     await press('test: pan to Alexandria');
     await press('تأكيد الموقع');
@@ -156,16 +157,16 @@ describe('checkout (contract §8.7; real API)', () => {
     await openCheckout();
     await screen.findByText('30.00 ج.م');
     await sql('INSERT INTO delivery_settings (id, base_fee) VALUES (1, 25) ON DUPLICATE KEY UPDATE base_fee = 25');
-    await press('تنفيذ الطلب');
+    await placeOrder();
     await screen.findByText('موقع التوصيل');
     await press('تأكيد الموقع');
-    expect(await screen.findByText('تغيّر إجمالي الطلب، راجع الملخص ثم اضغط تنفيذ الطلب')).toBeTruthy();
+    expect(await screen.findByText('الحساب اتغير، راجعه وبعدين اضغط أكّد الطلب')).toBeTruthy();
     expect(await screen.findByText('35.00 ج.م')).toBeTruthy();
     expect(await sql<unknown[]>('SELECT id FROM orders')).toHaveLength(0);
 
     // The spot is confirmed already: this tap places the order.
-    await press('تنفيذ الطلب');
-    expect(await screen.findByText('تم إرسال طلبك')).toBeTruthy();
+    await placeOrder();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
     expect(await sql<{ total: string }[]>('SELECT total FROM orders')).toEqual([{ total: '205.00' }]);
   });
 
@@ -183,11 +184,12 @@ describe('checkout (contract §8.7; real API)', () => {
     await fireEvent(wallet, 'valueChange', true);
     expect(await screen.findByText('المدفوع من المحفظة')).toBeTruthy();
     expect(screen.getByText('-50.00 ج.م')).toBeTruthy();
-    // The total and "تنفيذ الطلب 120.00 ج.م": what is left to pay in cash.
-    expect(screen.getAllByText('120.00 ج.م')).toHaveLength(2);
+    // The total and "أكّد الطلب • 120.00 ج.م": what is left to pay in cash.
+    expect(screen.getAllByText('120.00 ج.م')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'أكّد الطلب • 120.00 ج.م' })).toBeTruthy();
 
-    await press('تنفيذ الطلب');
-    expect(await screen.findByText('تم إرسال طلبك')).toBeTruthy();
+    await placeOrder();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
     expect(await sql('SELECT total, wallet_paid FROM orders')).toEqual([{ total: '170.00', wallet_paid: '50.00' }]);
     expect(await sql('SELECT wallet_balance FROM users WHERE id = ?', [me])).toEqual([{ wallet_balance: '0.00' }]);
   });
@@ -212,10 +214,11 @@ describe('checkout (contract §8.7; real API)', () => {
     await fireEvent(screen.getByRole('switch', { name: 'نقاطي' }), 'valueChange', true);
     expect(await screen.findByText('المدفوع بالنقاط')).toBeTruthy();
     expect(screen.getByText('-100.00 ج.م')).toBeTruthy();
-    expect(screen.getAllByText('20.00 ج.م')).toHaveLength(2);
+    expect(screen.getAllByText('20.00 ج.م')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'أكّد الطلب • 20.00 ج.م' })).toBeTruthy();
 
-    await press('تنفيذ الطلب');
-    expect(await screen.findByText('تم إرسال طلبك')).toBeTruthy();
+    await placeOrder();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
     expect(await sql('SELECT wallet_paid, points_spent, points_paid FROM orders')).toEqual([{ wallet_paid: '50.00', points_spent: 1000, points_paid: '100.00' }]);
     expect(await sql('SELECT wallet_balance, points_balance FROM users WHERE id = ?', [me])).toEqual([{ wallet_balance: '0.00', points_balance: 0 }]);
   });
@@ -225,26 +228,28 @@ describe('checkout (contract §8.7; real API)', () => {
     await cartApi.edit({ cartId: cart!.id, mode: 'pickup' });
     await openCheckout();
     expect(await screen.findByText('الاستلام من شاورما الساقية')).toBeTruthy();
-    expect(screen.queryByText('رسوم التوصيل')).toBeNull();
-    // The items total, the total and "تنفيذ الطلب 170.00 ج.م".
-    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(3);
+    expect(screen.getByText('هتستلم بنفسك من المحل')).toBeTruthy();
+    // No tip on a pickup (L3 #8).
+    expect(screen.queryByText('إكرامية للطيار')).toBeNull();
+    // The items total and the total; the button reads "أكّد الطلب • 170.00 ج.م".
+    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(2);
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'اختر وقتاً لاحقاً' }));
-    expect(await screen.findByText('اختر وقت التوصيل')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'جدول لوقت تاني' }));
+    expect(await screen.findByText('عايزه امتى؟')).toBeTruthy();
     const slots = deliverySlots(cairoMinute(), { opensAt: '00:00', closesAt: '00:00', closedNow: false });
     if (slots.length === 0) {
       // Too close to midnight for a later slot today.
-      expect(screen.getByText('لا توجد أوقات متاحة اليوم')).toBeTruthy();
+      expect(screen.getByText('مفيش مواعيد تانية النهارده')).toBeTruthy();
       return;
     }
-    expect(screen.getByRole('button', { name: 'اختر وقتاً' }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole('button', { name: 'تمام' }).props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(await screen.findByRole('radio', { name: slotLabel(slots[0]!) }));
-    await press('اختر وقتاً');
-    expect(await screen.findByRole('radio', { name: `موعد التوصيل ${slotLabel(slots[0]!)}` })).toBeTruthy();
+    await press('تمام');
+    expect(await screen.findByRole('radio', { name: `مجدول ${slotLabel(slots[0]!)}` })).toBeTruthy();
 
     // No map for a pickup: the order goes at once.
-    await press('تنفيذ الطلب');
-    expect(await screen.findByText('تم إرسال طلبك')).toBeTruthy();
+    await placeOrder();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
     const [order] = await sql<{ mode: string; delivery_fee: string; scheduled_for: Date | null }[]>('SELECT mode, delivery_fee, scheduled_for FROM orders');
     expect(order).toMatchObject({ mode: 'pickup', delivery_fee: '0.00' });
     expect(order!.scheduled_for).not.toBeNull();
@@ -258,22 +263,23 @@ describe('checkout (contract §8.7; real API)', () => {
     const { cart } = await cartApi.get(store);
     await cartApi.edit({ cartId: cart!.id, mode: 'pickup' });
     await openCheckout();
-    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(3);
+    expect(await screen.findAllByText('170.00 ج.م')).toHaveLength(2);
 
-    await press('تطبيق');
-    expect(await screen.findByText('من فضلك أدخل الكوبون أولا')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('أدخل كود الخصم'), 'NOPE');
-    await press('تطبيق');
+    await press('طبّق');
+    expect(await screen.findByText('اكتب الكود الأول')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('عندك كود خصم؟'), 'NOPE');
+    await press('طبّق');
     expect(await screen.findByText('الكود الذى أدخلته غير صحيح')).toBeTruthy();
 
-    await fireEvent.changeText(screen.getByLabelText('أدخل كود الخصم'), 'black friday');
-    await press('تطبيق');
-    expect(await screen.findByText('خصم الكوبون')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('عندك كود خصم؟'), 'black friday');
+    await press('طبّق');
+    expect(await screen.findByText('خصم الكود')).toBeTruthy();
     expect(screen.getByText('-6.00 ج.م')).toBeTruthy();
-    expect(screen.getAllByText('164.00 ج.م')).toHaveLength(2);
+    expect(screen.getByText('black friday اتطبق')).toBeTruthy();
+    expect(screen.getAllByText('164.00 ج.م')).toHaveLength(1);
 
-    await press('تنفيذ الطلب');
-    expect(await screen.findByText('تم إرسال طلبك')).toBeTruthy();
+    await placeOrder();
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
     expect(await sql('SELECT total, coupon_code, coupon_discount FROM orders')).toEqual([{ total: '164.00', coupon_code: 'Black Friday', coupon_discount: '6.00' }]);
   });
 
@@ -282,7 +288,60 @@ describe('checkout (contract §8.7; real API)', () => {
     await openCheckout();
     expect(await screen.findByText('30.00 ج.م')).toBeTruthy();
     expect(screen.getByText('مجاني')).toBeTruthy();
-    expect(screen.getAllByText('170.00 ج.م')).toHaveLength(3);
+    expect(screen.getAllByText('170.00 ج.م')).toHaveLength(2);
+  });
+});
+
+describe('the rider tip (L3 #8)', () => {
+  it('takes a button or any amount; it adds to the cash, not the total', async () => {
+    await openCheckout();
+    await screen.findByText('30.00 ج.م');
+    expect(screen.getByText('إكرامية للطيار')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'لأ شكراً' }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole('button', { name: 'أكّد الطلب • 200.00 ج.م' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('radio', { name: '10.00 ج.م' }));
+    expect(screen.getByText('إكرامية الطيار')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'أكّد الطلب • 210.00 ج.م' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'مبلغ تاني' }));
+    await fireEvent.changeText(screen.getByLabelText('اكتب الإكرامية بالجنيه'), '15');
+    expect(screen.getByRole('button', { name: 'أكّد الطلب • 215.00 ج.م' })).toBeTruthy();
+
+    await placeOrder();
+    await screen.findByText('موقع التوصيل');
+    await press('تأكيد الموقع');
+    expect(await screen.findByText('طلبك اتبعت للمحل')).toBeTruthy();
+    expect(await sql('SELECT total, tip FROM orders')).toEqual([{ total: '200.00', tip: '15.00' }]);
+  });
+
+  it('a store delivering itself takes no tip', async () => {
+    await sql("UPDATE stores SET delivered_by = 'store' WHERE id = ?", [store]);
+    await openCheckout();
+    await screen.findByText('30.00 ج.م');
+    expect(screen.queryByText('إكرامية للطيار')).toBeNull();
+  });
+});
+
+describe('the cart\'s bars (L3 #7)', () => {
+  it('says what is left to free delivery, then that it is free', async () => {
+    await sql('UPDATE stores SET free_delivery_from = 250 WHERE id = ?', [store]);
+    await renderApp(ROUTES, { initialUrl: `/cart/${store}` });
+    expect(await screen.findByText('ضيف 80.00 ج.م والتوصيل يبقى مجاني')).toBeTruthy();
+    await press('زيادة كمية شاورما فراخ');
+    expect(await screen.findByText('التوصيل مجاني لأن طلبك فوق 250.00 ج.م')).toBeTruthy();
+    expect(screen.queryByText(/والتوصيل يبقى مجاني/)).toBeNull();
+  });
+
+  it('a pickup shows no free-delivery bar; the minimum order bar comes first', async () => {
+    await sql('UPDATE stores SET free_delivery_from = 250, minimum_order = 200 WHERE id = ?', [store]);
+    await renderApp(ROUTES, { initialUrl: `/cart/${store}` });
+    expect(await screen.findByText('ناقص 30.00 ج.م وتوصل لأقل طلب (200.00 ج.م)')).toBeTruthy();
+    expect(screen.queryByText(/والتوصيل يبقى مجاني/)).toBeNull();
+    await sql('UPDATE stores SET minimum_order = 0 WHERE id = ?', [store]);
+    await fireEvent.press(screen.getByRole('tab', { name: 'استلام من المحل' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'استلام من المحل' }).props.accessibilityState).toMatchObject({ selected: true }));
+    expect(screen.queryByText(/والتوصيل يبقى مجاني/)).toBeNull();
   });
 });
 

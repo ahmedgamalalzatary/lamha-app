@@ -8,7 +8,10 @@ export const CART_QUANTITY_LIMIT = 99;
 
 export interface CustomerCart {
   id: number;
-  store: Pick<CatalogStore, 'id' | 'name' | 'isOpen' | 'pickupAllowed' | 'minimumOrder'>;
+  store: Pick<CatalogStore, 'id' | 'name' | 'logo' | 'isOpen' | 'pickupAllowed' | 'minimumOrder'> & {
+    /** Free delivery from this items total (0 every order), null for none: the cart's bar (L3 #7). */
+    freeDeliveryFrom: number | null;
+  };
   lines: (CartLine<Product> & { id: number; available: boolean })[];
   note: string;
   mode: CartMode;

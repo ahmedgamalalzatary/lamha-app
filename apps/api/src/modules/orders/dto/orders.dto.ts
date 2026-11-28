@@ -8,6 +8,7 @@ import {
   type PharmacyRequestKind,
   REQUEST_IMAGE_PATTERN,
   REQUEST_PRICE_MAX,
+  TIP_MAX,
 } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
@@ -65,6 +66,13 @@ export class CheckoutQuoteDto {
   @IsString()
   @MaxLength(COUPON.codeMaxLength)
   couponCode?: string;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: TIP_MAX, description: '"إكرامية للطيار" (L3 #8): whole ج.م, cash on top of the total; 422 CHECKOUT_TIP unless delivered by the app riders' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(TIP_MAX)
+  tip?: number;
 }
 
 /** POST /v1/me/orders */

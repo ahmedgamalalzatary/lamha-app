@@ -183,6 +183,13 @@
       "when": 1795876288252,
       "tag": "0025_store_page_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1795878925555,
+      "tag": "0026_order_tip",
+      "breakpoints": true
     }
   ]
 }

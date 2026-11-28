@@ -220,6 +220,17 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
               </AppText>
             </View>
           ) : null}
+          {/* The customer's tip (L3 #8): inside the cash above, and all his. */}
+          {o.tip > 0 ? (
+            <View style={styles.row}>
+              <AppText color={colors.success} style={styles.grow}>
+                {t('driver.tip')}
+              </AppText>
+              <AppText weight="semibold" color={colors.success}>
+                {money(o.tip)}
+              </AppText>
+            </View>
+          ) : null}
         </Card>
       </ScrollView>
       <StepButton order={o} busy={busy} onStep={onStep} />

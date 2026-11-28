@@ -53,6 +53,8 @@ export const orders = mysqlTable(
     /** Of the items' discounts, what the app pays: the store is paid its full prices (§8.10). */
     appProductSaving: money('app_product_saving').notNull().default(0),
     total: money('total').notNull(),
+  /** "إكرامية الطيار" (L3 #8): cash on top of the total, all the rider's; never in the shares or points. */
+  tip: money('tip').notNull().default(0),
     /**
      * Paid from the customer's wallet (§8.15); the rest is cash. On a delivery by the app's captains the
      * app owes it to the delivery man [Owner, 2026-11-26].

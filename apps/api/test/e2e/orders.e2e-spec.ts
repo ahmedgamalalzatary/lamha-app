@@ -117,6 +117,34 @@ describe('checkout and placing an order (e2e, contract §8.7)', () => {
     expect((await quote({}).expect(200)).body).toMatchObject({ mode: 'pickup', deliveryFee: 0, total: 170, distanceKm: null });
   });
 
+  it('takes a tip for the rider on a delivery by the app\'s riders: outside the total, cash on top (L3 #8)', async () => {
+    await addToCart(shawarma);
+    expect((await quote({ addressId: address }).expect(200)).body).toMatchObject({ tip: 0, tipAllowed: true, total: 200 });
+    expect((await quote({ addressId: address, tip: 10 }).expect(200)).body).toMatchObject({ tip: 10, tipAllowed: true, total: 200 });
+    await quote({ addressId: address, tip: 7.5 }).expect(400);
+    await quote({ addressId: address, tip: 501 }).expect(400);
+    await quote({ addressId: address, tip: -5 }).expect(400);
+
+    const bill = (await quote({ addressId: address, tip: 10 }).expect(200)).body;
+    const { body } = await place({ cartId: bill.cartId, addressId: address, expectedTotal: bill.total, tip: 10 }).expect(201);
+    expect(body.order).toMatchObject({ total: 200, tip: 10 });
+    const [row] = await sql<{ tip: string; store_gets: string; total: string }[]>('SELECT tip, store_gets, total FROM orders WHERE id = ?', [body.order.id]);
+    expect(Number(row!.tip)).toBe(10);
+    expect(Number(row!.total)).toBe(200);
+    expect((await http().get(`/v1/me/orders/${body.order.id}`).set(customer).expect(200)).body.tip).toBe(10);
+
+    // A pickup, or a store delivering itself, takes none.
+    await addToCart(shawarma);
+    const { cart } = (await http().get(`/v1/me/carts/${store}`).set(customer).expect(200)).body;
+    await http().patch('/v1/me/cart').set(customer).send({ cartId: cart.id, mode: 'pickup' }).expect(200);
+    expect((await quote({}).expect(200)).body).toMatchObject({ tip: 0, tipAllowed: false });
+    await quote({ tip: 5 }).expect(422).expect(({ body: e }) => expect(e.code).toBe('CHECKOUT_TIP'));
+    await http().patch('/v1/me/cart').set(customer).send({ cartId: cart.id, mode: 'delivery' }).expect(200);
+    await sql("UPDATE stores SET delivered_by = 'store' WHERE id = ?", [store]);
+    expect((await quote({ addressId: address }).expect(200)).body.tipAllowed).toBe(false);
+    await quote({ addressId: address, tip: 5 }).expect(422);
+  });
+
   it('places the order at the bill the customer saw: lines copied, the cart emptied, who pays whom fixed', async () => {
     await sql("UPDATE stores SET payout_option = 'app_share', app_percent = 12.5 WHERE id = ?", [store]);
     await addToCart(shawarma);

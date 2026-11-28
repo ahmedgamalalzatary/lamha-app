@@ -55,6 +55,17 @@ export interface DeliverySettings extends DeliveryFeeRule {
 /** "اختر وقتاً لاحقاً": slots are this far apart, and the first is at least this far ahead. */
 export const SLOT_MINUTES = 30;
 
+/** "إكرامية للطيار" (L3 #8): the buttons, besides "لأ شكراً" and any amount typed. */
+export const TIP_PRESETS = [5, 10, 20] as const;
+/** The most one tip can be [Derived]. */
+export const TIP_MAX = 500;
+
+/** A tip is 0 (none) or a whole amount up to TIP_MAX. */
+export const tipProblem = (tip: number) => !Number.isInteger(tip) || tip < 0 || tip > TIP_MAX;
+
+/** Only a delivery by the app's riders takes a tip; it goes to the rider in full, in cash. */
+export const tipAllowed = (mode: CartMode, deliveredBy: DeliveredBy) => mode === 'delivery' && deliveredBy === 'platform';
+
 /**
  * Today's later-delivery slots (§8.7) as minutes after today's midnight in Cairo: every half hour,
  * at least 30 minutes from now, while the store is open. A store open past midnight keeps its slots
@@ -92,6 +103,8 @@ export interface CheckoutQuoteInput {
   location?: LatLng;
   /** "وفر على طلبك" (§8.7): a code from the قسائمي sheet or anywhere else, as typed. */
   couponCode?: string;
+  /** "إكرامية للطيار" (L3 #8): 0 or left out for none; only when tipAllowed. */
+  tip?: number;
 }
 
 export interface CheckoutQuote {
@@ -120,6 +133,10 @@ export interface CheckoutQuote {
   /** نقاطي now (§8.16): pointsPay(pointsBalance, what the wallet left, points) when switched on. */
   pointsBalance: number;
   points: PointsSettings;
+  /** The tip asked for, outside `total`: cashDue adds it (L3 #8). */
+  tip: number;
+  /** Whether this order can take a tip: a delivery by the app's riders. */
+  tipAllowed: boolean;
 }
 
 /** POST /v1/me/orders */
@@ -163,6 +180,8 @@ export interface CustomerOrder {
   /** Paid with points (§8.16): pointsSpent points worth pointsPaid ج.م. */
   pointsSpent: number;
   pointsPaid: number;
+  /** "إكرامية الطيار" (L3 #8): cash for the rider on top of the total; 0 without one. */
+  tip: number;
   createdAt: string;
   /** A pharmacy request (§8.11): its photo and text; null for an order of products. */
   request: OrderRequest | null;

@@ -458,6 +458,14 @@ Rebuilt in L2 in the lamha look and words (2026-11-28): the picture sits inside 
 - [Client] The customer **confirms the delivery location on a map before placing the order**.
 - [Client] **Store pickup** (استلام من المحل) is offered only for stores the admin allows.
 
+Rebuilt in L3 in the lamha look and words (2026-11-28). The flow stays Tawsilty's (the cart, then checkout).
+- **The cart** is "الفاتورة" with the store under the title. A receipt holds the store's logo, "فاتورة مبدئية • <n> صنف" and "زوّد" (back to the store), then each line: photo, name, a dotted leader and the line's money; its choices, "بدون: …", "ملاحظة: …" and a small + count − pill.
+- Under the lines, "تحب تزود؟" offers the store's products as small white cards. The التوصيل block holds توصيل / استلام من المحل as two tabs ("المحل ده بيوصل بس، الاستلام من المحل مش متاح" when pickup is off) and "ملاحظة للمحل أو الطيار".
+- "الحساب" shows the items count, الطلبات and الإجمالي, with "التوصيل بيتحسب في الخطوة الجاية حسب عنوانك.". The button is "كمّل للدفع".
+- Empty: "فاتورتك لسه فاضية" with "اتفرج على المحلات".
+- **سلاتي** shows white cards with the store logo, name, "<n> أصناف" and a bin; "امسح الكل" sits in the top bar.
+- [Demo, L3 #7] **Free-delivery bar**: in the receipt, a delivery cart under the store's free-delivery amount shows "ضيف <amount> والتوصيل يبقى مجاني" with a green bar; once over it, "التوصيل مجاني لأن طلبك فوق <amount>". Under the minimum order, a red bar "ناقص <amount> وتوصل لأقل طلب (<minimum>)" shows instead. A pickup shows no free-delivery bar. The cart now sends the store's `logo` and `freeDeliveryFrom`.
+
 ### 8.7 Checkout and payment [Tawsilty]
 
 "إتمام الدفع" screen, top to bottom:
@@ -493,6 +501,15 @@ The admin picks one of three options. It is a global setting, and a store can ha
 3. **Nothing to the store:** the delivery man keeps his fee and hands the rest to the app. The app settles with the store later; the dashboard shows what the app owes each store.
 
 Whatever the customer paid with points (§8.16), the app owes to the party that would have received that cash.
+
+Rebuilt in L3 in the lamha look and words (2026-11-28): "أكّد طلبك" with the store under it.
+- **التوصيل** block: the address (landmark and line, "غيّر"), or "الاستلام من <store>". Below it, two radio cards: "دلوقتي، يوصل خلال <n> دقيقة" and "جدول لوقت تاني", which opens "عايزه امتى؟" with today's slots.
+- **هتدفع إزاي؟**: "كاش عند الاستلام" ("ادفع كاش وقت ما طلبك يوصل"). On a paper box, the wallet and نقاطي switches. Then "عندك كود خصم؟" with "طبّق"; an applied code reads "<code> اتطبق" with "شيله".
+- **الحساب** on a receipt: الطلبات, التوصيل (struck through beside "مجاني" when free; "مفيش" for a pickup), خصم الكود, the wallet and points in green, the tip, then الإجمالي (marked) and "ده المبلغ النهائي. مفيش أي رسوم هتظهر بعد التأكيد.".
+- The button reads "أكّد الطلب • <cash due>". Placed: "طلبك اتبعت للمحل".
+- [Demo, L3 #8] **إكرامية للطيار** ("بتوصله كاملة، ومش إجبارية"): "لأ شكراً" (default), 5, 10 and 20 ج.م, or "مبلغ تاني" (a whole amount up to 500). It is only offered on a delivery by the app's riders: never on a pickup, never when the store delivers itself (422 `CHECKOUT_TIP`).
+  - The tip stays outside the order's total: the app's share, the store's money, points earned and codes never see it, and the wallet and points never pay it. It is cash on top: the customer's الإجمالي, the button and the delivery man's "تحصيل النقود" add it (`cashDue`), and all of it is his.
+  - Kept on `orders.tip`. The customer's order details show "إكرامية الطيار", and the delivery man's order shows "إكرامية ليك (جوه المبلغ)". His statement with tips comes in L9 (#26).
 
 ### 8.8 Orders (طلباتي)
 
@@ -914,6 +931,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-28 | L3: the cart, سلاتي and checkout in the lamha look and words (§8.6, §8.7). Built: the free-delivery and minimum-order bars in the cart (#7), and the rider tip at checkout (#8: 5 / 10 / 20 / any amount up to 500, delivery by the app's riders only, cash on top of the total, all to the rider). Migration 0026 adds `orders.tip`. |
 | 2026-11-28 | L2: the store page and item sheet in the lamha look and words (§8.4, §8.5). Built: the reviews sheet with the store's reply, the info sheet, "شارك", and a note for the store on each item, carried to the order. Migration 0025 adds `cart_lines.note`, `order_lines.note`, `ratings.reply` and `ratings.replied_at`. |
 | 2026-11-28 | L1: home, store lists and search in the lamha look and words (§8.2, §8.3, §8.13). Built: the balance on the نقاطي and المحفظة shortcuts, the coloured store sections with their admin page (out of §18), the order on its way on home, recent and trending searches with "ابعت طيار يجيبها", and "اطلب من جديد" on the restaurants list; a heart on store cards. |
 
