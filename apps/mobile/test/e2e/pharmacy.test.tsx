@@ -140,7 +140,7 @@ describe('pharmacy requests (contract §8.11; real API)', () => {
     expect(order).toMatchObject({ request_kind: 'prescription', request_text: 'علبة بنادول', items_total: '0.00', total: '30.00' });
   });
 
-  it('the order shows the request and that the price comes from the pharmacy, with no "اطلب تاني"', async () => {
+  it('the order shows the request and that the price comes from the pharmacy, with no "اطلبه تاني"', async () => {
     const [{ id: customer }] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");
     const res = await sql<ResultSetHeader>(
       `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, note, items_total, delivery_fee, total,
@@ -152,6 +152,6 @@ describe('pharmacy requests (contract §8.11; real API)', () => {
     expect(await screen.findByText('صورة المنتج')).toBeTruthy();
     expect(screen.getByText('علبة بنادول')).toBeTruthy();
     expect(screen.getByText('سيتم إعلامك بسعر الطلب من قبل الصيدلية')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'اطلب تاني' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'اطلبه تاني' })).toBeNull();
   });
 });

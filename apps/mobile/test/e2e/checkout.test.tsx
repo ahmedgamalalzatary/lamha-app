@@ -348,7 +348,7 @@ describe('the cart\'s bars (L3 #7)', () => {
 describe('طلباتي (contract §8.8)', () => {
   it('says there are no orders yet', async () => {
     await renderApp(ROUTES, { initialUrl: '/customer/orders' });
-    expect(await screen.findByText('لا توجد طلبات')).toBeTruthy();
-    expect(screen.getByText('ابدأ بطلب منتجاتك المفضلة الآن')).toBeTruthy();
+    expect(await screen.findByText('لسه مطلبتش حاجة')).toBeTruthy();
+    expect(screen.getByText('أول طلب ليك هيظهر هنا بفاتورته كاملة.')).toBeTruthy();
   });
 });

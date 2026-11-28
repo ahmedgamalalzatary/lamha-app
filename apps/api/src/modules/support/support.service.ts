@@ -13,13 +13,13 @@ import {
   type TicketStatus,
   type TicketType,
 } from '@tawsela/shared';
-import { and, asc, count, desc, eq, gte, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { nameOf } from '../audit/audit.service.js';
 import { stores } from '../catalog/catalog.schema.js';
-import { orders } from '../orders/orders.schema.js';
+import { orderLines, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { ratings, supportPhones, type TicketRow, tickets } from './support.schema.js';
 
@@ -119,6 +119,8 @@ export class SupportService {
   /** A delivery man's complaint names one of the orders he carried; a customer's, one of theirs. */
   async createTicket(me: AuthUser, input: TicketInput): Promise<void> {
     const userId = me.id;
+    const lineIds = input.lineIds ?? [];
+    let items: string[] = [];
     if (input.orderId !== undefined) {
       if (input.type !== 'complaint') throw new BadRequestException('Only a complaint is about an order');
       const [order] = await this.db
@@ -126,8 +128,20 @@ export class SupportService {
         .from(orders)
         .where(and(eq(orders.id, input.orderId), eq(me.role === 'driver' ? orders.driverId : orders.customerId, userId)));
       if (!order) throw orderNotFound();
+      if (lineIds.length) {
+        // The problem items (L4 #13), kept as the order had them.
+        const lines = await this.db
+          .select({ name: orderLines.name, quantity: orderLines.quantity })
+          .from(orderLines)
+          .where(and(eq(orderLines.orderId, order.id), inArray(orderLines.id, lineIds)))
+          .orderBy(asc(orderLines.id));
+        if (lines.length !== lineIds.length) throw new BadRequestException('lineIds must be lines of this order');
+        items = lines.map((l) => `${l.quantity} × ${l.name}`);
+      }
+    } else if (lineIds.length) {
+      throw new BadRequestException('Problem items need the order');
     }
-    await this.db.insert(tickets).values({ customerId: userId, type: input.type, orderId: input.orderId ?? null, text: input.text.trim() });
+    await this.db.insert(tickets).values({ customerId: userId, type: input.type, orderId: input.orderId ?? null, text: input.text.trim(), items, photos: input.photos ?? [] });
   }
 
   async phones(): Promise<SupportPhone[]> {
@@ -209,6 +223,8 @@ function toAdminTicket(t: TicketRow, customer: { id: number; firstName: string; 
     text: t.text,
     customer: { id: customer.id, name: nameOf(customer), phone: customer.phone, role: customer.role === 'driver' ? 'driver' : 'customer' },
     order: t.orderId !== null ? { id: t.orderId, code: codeOf(t.orderId), store: storeName ?? '' } : null,
+    items: t.items,
+    photos: t.photos,
     createdAt: t.createdAt.toISOString(),
     doneAt: t.doneAt?.toISOString() ?? null,
   };

@@ -3,6 +3,7 @@
 import { type AdminTicket, ratingTagLabel, type TicketType } from '@tawsela/shared';
 import { MessageSquareWarning, Star } from 'lucide-react';
 import { useState } from 'react';
+import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { Button, EmptyState, LoadState, Pill, Table } from '@/components/ui';
 import { useRatings, useSetTicketStatus, useTickets } from '../api/support';
@@ -79,7 +80,29 @@ function TicketRow({ ticket: t }: { ticket: AdminTicket }) {
           </a>
         </div>
       </td>
-      <td className="max-w-md px-4 py-3 whitespace-pre-wrap">{t.text}</td>
+      <td className="max-w-md px-4 py-3">
+        <p className="whitespace-pre-wrap">{t.text}</p>
+        {/* The problem items and photos the customer picked (L4 #13). */}
+        {t.items.length ? (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {t.items.map((item) => (
+              <Pill key={item} tone="danger">
+                {item}
+              </Pill>
+            ))}
+          </div>
+        ) : null}
+        {t.photos.length ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {t.photos.map((photo, i) => (
+              <a key={photo} href={mediaUrl(photo)} target="_blank" rel="noreferrer" aria-label={`صورة الشكوى ${i + 1}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={mediaUrl(photo)} alt="" className="size-16 rounded-lg bg-tw-input object-cover" />
+              </a>
+            ))}
+          </div>
+        ) : null}
+      </td>
       <td className="px-4 py-3">
         {t.order ? (
           <>

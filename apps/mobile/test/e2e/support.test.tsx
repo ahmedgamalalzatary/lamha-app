@@ -3,12 +3,14 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import type { ResultSetHeader } from 'mysql2/promise';
+import * as ImagePicker from 'expo-image-picker';
 import { Linking } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
 import { OrdersScreen } from '@/features/checkout/screens/OrdersScreen';
 import { CustomerOrderScreen } from '@/features/orders/screens/CustomerOrderScreen';
+import { supportApi } from '@/features/support/api/support';
 import { RatePrompt } from '@/features/support/components/RatePrompt';
 import { RatingScreen } from '@/features/support/screens/RatingScreen';
 import { PickOrderScreen } from '@/features/support/screens/PickOrderScreen';
@@ -69,32 +71,33 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+  jest.restoreAllMocks();
 });
 
 describe('rating a delivered order (contract §8.8; real API)', () => {
-  it('opens by itself when the app opens; a low rating needs a reason before "أكمل"', async () => {
+  it('opens by itself when the app opens; a low rating needs a reason before "ابعت التقييم"', async () => {
     const id = await insertOrder();
     await renderApp(routes(true), { initialUrl: '/customer/orders' });
 
     expect(await screen.findByText('كيف كان طلبك من بطاطس & دوريتوس؟')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'أكمل' }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole('button', { name: 'ابعت التقييم' }).props.accessibilityState).toMatchObject({ disabled: true });
     press('1 من 5');
     expect(await screen.findByText('مخيبة للآمال')).toBeTruthy();
     expect(screen.getByText('ما هي المشكلة التي واجهتها مع طلبك؟')).toBeTruthy();
     expect(screen.getByText('اختر سبب واحد على الأقل')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'أكمل' }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole('button', { name: 'ابعت التقييم' }).props.accessibilityState).toMatchObject({ disabled: true });
 
     fireEvent.press(screen.getByRole('checkbox', { name: 'عنصر مفقود' }));
     await waitFor(() => expect(screen.queryByText('اختر سبب واحد على الأقل')).toBeNull());
     fireEvent.changeText(screen.getByLabelText('أخبرنا المزيد'), 'ناقص البطاطس');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'أكمل' }).props.accessibilityState).toMatchObject({ disabled: false }));
-    press('أكمل');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ابعت التقييم' }).props.accessibilityState).toMatchObject({ disabled: false }));
+    press('ابعت التقييم');
 
-    expect(await screen.findByText('شكراً لتقييمك')).toBeTruthy();
+    expect(await screen.findByText('شكراً على تقييمك')).toBeTruthy();
     expect(await sql('SELECT stars, tags, text FROM ratings WHERE order_id = ?', [id])).toEqual([{ stars: 1, tags: ['missing_item'], text: 'ناقص البطاطس' }]);
   });
 
-  it('✕ stops the popup for that order; "قيّم طلبك" in the details still rates it, a good rating with no chip', async () => {
+  it('✕ stops the popup for that order; "قيّم الطلب" in the details still rates it, a good rating with no chip', async () => {
     const id = await insertOrder();
     await renderApp(routes(true), { initialUrl: '/customer/orders' });
     await screen.findByText('كيف كان طلبك من بطاطس & دوريتوس؟');
@@ -102,16 +105,16 @@ describe('rating a delivered order (contract §8.8; real API)', () => {
     await waitFor(async () => expect((await sql<{ s: Date | null }[]>('SELECT rating_skipped_at AS s FROM orders WHERE id = ?', [id]))[0]!.s).not.toBeNull());
 
     fireEvent.press(await screen.findByRole('button', { name: `طلب رقم #${100000 + id}` }));
-    fireEvent.press(await screen.findByRole('button', { name: 'قيّم طلبك' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'قيّم الطلب' }));
     await screen.findByText('كيف كان طلبك من بطاطس & دوريتوس؟');
     press('5 من 5');
     expect(await screen.findByText('ممتازة')).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'المذاق رائع' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'طعمه حلو' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'عنصر مفقود' })).toBeNull();
-    press('أكمل');
+    press('ابعت التقييم');
 
     expect(await screen.findByLabelText('تقييمك 5 من 5')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'قيّم طلبك' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'قيّم الطلب' })).toBeNull();
   });
 });
 
@@ -146,11 +149,33 @@ describe('الدعم والمساعدة (contract §8.14; real API)', () => {
     expect(await sql('SELECT type, order_id FROM tickets')).toEqual([{ type: 'complaint', order_id: id }]);
   });
 
-  it('"تواصل مع الدعم الفني" in an order\'s details opens a complaint about it', async () => {
+  it('"في مشكلة؟" in an order sends a complaint about it with the problem items and a photo (L4 #13)', async () => {
     const id = await insertOrder();
+    await sql("INSERT INTO order_lines (order_id, product_id, name, options, removed_ingredients, unit_price, quantity) VALUES (?, ?, 'بطاطس', '[]', '[]', 25, 1)", [id, product]);
+    jest.spyOn(ImagePicker, 'requestMediaLibraryPermissionsAsync').mockResolvedValue({ granted: true } as ImagePicker.MediaLibraryPermissionResponse);
+    jest
+      .spyOn(ImagePicker, 'launchImageLibraryAsync')
+      .mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///fries.png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', width: 1, height: 1 }] } as ImagePicker.ImagePickerResult);
+    // The photo's bytes only send from a phone (photoForm); the complaint itself goes to the real API.
+    const upload = jest.spyOn(supportApi, 'upload').mockResolvedValue({ url: '/uploads/requests/0b6f7f2e-1c1d-4c55-9a31-2b8f0d9c7e11.jpg' });
     await renderApp(routes(), { initialUrl: `/order/${id}` });
-    fireEvent.press(await screen.findByRole('button', { name: 'تواصل مع الدعم الفني' }));
-    expect(await screen.findByText(`ما هو شكواك لطلب رقم ${100000 + id}#`)).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: 'في مشكلة؟' }));
+
+    expect(await screen.findByText('إيه المشكلة؟')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'ابعت للدعم الفني' }).props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByRole('checkbox', { name: '1 × بطاطس' }));
+    expect(screen.getByRole('checkbox', { name: '1 × بطاطس' }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.changeText(screen.getByLabelText('اكتب حصل إيه'), 'البطاطس ناقصة');
+    await press('من المعرض');
+    expect(await screen.findByRole('button', { name: 'شيل الصورة 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'ابعت للدعم الفني' }).props.accessibilityState).toMatchObject({ disabled: false });
+    await press('ابعت للدعم الفني');
+
+    expect(await screen.findByText('شكوتك وصلت للدعم')).toBeTruthy();
+    const [ticket] = await sql<{ order_id: number; text: string; items: string[]; photos: string[] }[]>('SELECT order_id, text, items, photos FROM tickets');
+    expect(ticket).toMatchObject({ order_id: id, text: 'البطاطس ناقصة', items: ['1 × بطاطس'] });
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(ticket!.photos).toEqual(['/uploads/requests/0b6f7f2e-1c1d-4c55-9a31-2b8f0d9c7e11.jpg']);
   });
 
   it('a suggestion: تقديم مقترح, then the form', async () => {

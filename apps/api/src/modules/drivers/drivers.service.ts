@@ -332,6 +332,7 @@ export class DriversService {
         location: order.lat !== null && order.lng !== null ? { lat: order.lat, lng: order.lng } : null,
       },
       lines: lines.map((l) => ({
+        id: l.id,
         name: l.name,
         options: l.options,
         removedIngredients: l.removedIngredients,

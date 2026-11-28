@@ -52,7 +52,7 @@ The order in which the real product is built. Each phase points at the contract 
 | 25 | Admin: overview and reports | ⬜ | 9 (waiting on the admin screens and the scope) |
 | 26 | Release: hand the owner a signed IPA and AAB | ⬜ | none (the owner takes the builds from there) |
 | 27 | Codebase folder layout | ✅ done | none |
-| L0–L12 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L2 done; L3 built and green (2026-11-28); L4 next | none to start; #15 support chat open (L6); Google/Apple keys (L8, hidden until then) |
+| L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L3 done; L4 built and green (2026-11-28); L5 next | none to start; Google/Apple keys (L8, hidden until then) |
 
 ---
 
@@ -743,7 +743,7 @@ Contract §5, Code layout. Use the existing test suites after all four steps. Th
 
 Build, lint, typecheck and all 346 unit tests passed. The mobile and dashboard end-to-end suites passed. The API run passed 207 of 208 tests, with one five-second timeout. All four tests in that file passed on an isolated retry with the original timeout. Verification for this phase was automated.
 
-## Lamha UI move (L0–L12)
+## Lamha UI move (L0–L13)
 
 The client saw the APK and said the lamha demo looks far better (2026-11-28). The mobile app's UI moves to the look of `apps/demo`'s lamha screens (the customer and rider screens, and the partner menu, reports and account): paper background, receipt cards with torn edges, dashed perforations, dotted leaders, highlighter totals, stamps, the pen/stamp/void colour roles and **Noto Sans Arabic**. Where a lamha screen exists, its Arabic wording replaces ours. The main colour stays the logo's rust `#B44A0E` (lamha's `#F55905` is not used). **Scope:** the mobile app only, all four roles; the web dashboard keeps its look. Features stay as built; demo-only features are added only when the owner picks them.
 
@@ -765,7 +765,8 @@ The client saw the APK and said the lamha demo looks far better (2026-11-28). Th
 | L9 | Driver | `driver/*`, `driver-*` (10 screens) | `r00`–`r05` |
 | L10 | Partner | `partner/*`, `partner-order/[id]` | `p03`–`p05` (orders have no lamha twin) |
 | L11 | Admin mobile | `admin/*` | none: built from lamha's parts |
-| L12 | English LTR pass, APK, phone check | every screen | |
+| L12 | Live support chat and FAQ (#15) | a new chat screen from الدعم; the admin's chat inbox (web dashboard and admin mobile) | lamha's support screen (`c17`) and parts |
+| L13 | English LTR pass, APK, phone check | every screen | |
 
 **Demo features added (owner's picks, 2026-11-28).** Each is built inside its L phase, in the lamha look, with API, tests and contract entries like any feature.
 
@@ -781,7 +782,7 @@ The client saw the APK and said the lamha demo looks far better (2026-11-28). Th
 | L3 | 8 | Rider tip at checkout | 5 / 10 / 20 ج.م, any amount, or "لأ شكراً"; added to the cash collected; 100% to the rider |
 | L4 | 13 | Complaint: pick the problem items and attach photos | |
 | L5 | 20 | Notification sound switch | |
-| L6 | 15 | Live support chat and FAQ | **Open** (owner flagged, keep open) |
+| L12 | 15 | Live support chat and FAQ | Included, in its own phase (owner, 2026-11-28) |
 | L7 | 18 | Send anything as a real form | Pickup and drop-off, item type, size; price from an admin zone-to-zone table plus a size extra; the sender pays cash at pickup |
 | L7, L10 | 19 | Pharmacy prices the prescription | The pharmacy prices it in the partner app, the customer approves; auto-cancelled after 30 minutes (customer notified, can send to another pharmacy) |
 | L8 | 17 | Intro slides, browsing without an account, area pick, Google and Apple sign-in | Guests sign in at checkout and keep their cart. Google and Apple are built but hidden until the owner provides the Google OAuth client and Apple developer access |

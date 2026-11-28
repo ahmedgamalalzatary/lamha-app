@@ -3,8 +3,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type AdminOrder,
   type CheckoutQuote,
-  type CustomerOrder,
   type CustomerOrderDetails,
+  type MyOrder,
   PARTNER_ACTIONS,
   type PartnerAction,
   type PartnerOrder,
@@ -42,7 +42,7 @@ export class OrdersController {
   }
 
   @Get('orders')
-  mine(@CurrentUser() me: AuthUser): Promise<CustomerOrder[]> {
+  mine(@CurrentUser() me: AuthUser): Promise<MyOrder[]> {
     return this.orders.mine(me.id);
   }
 

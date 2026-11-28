@@ -3,6 +3,7 @@ import {
   type AdminOrder,
   canReorder,
   type CustomerOrderDetails,
+  type MyOrder,
   customerStatusNotice,
   notice,
   type OrderLine,
@@ -416,7 +417,7 @@ export class OrdersService {
   }
 
   /** طلباتي: the customer's orders, newest first. */
-  async mine(userId: number): Promise<CustomerOrder[]> {
+  async mine(userId: number): Promise<MyOrder[]> {
     const rows = await this.db
       .select({ order: orders, store: { id: stores.id, name: stores.name, logo: stores.logo } })
       .from(orders)
@@ -424,8 +425,15 @@ export class OrdersService {
       .where(eq(orders.customerId, userId))
       .orderBy(desc(orders.id))
       .limit(100);
-    const counts = await this.counts(this.db, rows.map((r) => r.order.id));
-    return rows.map(({ order, store }) => toCustomerOrder(order, store, counts.get(order.id) ?? 0));
+    const ids = rows.map((r) => r.order.id);
+    const counts = await this.counts(this.db, ids);
+    // The items' names for the row (L4), in the order's own order.
+    const names = new Map<number, string[]>();
+    if (ids.length) {
+      const lines = await this.db.select({ orderId: orderLines.orderId, name: orderLines.name }).from(orderLines).where(inArray(orderLines.orderId, ids)).orderBy(asc(orderLines.id));
+      for (const { orderId, name } of lines) names.set(orderId, [...(names.get(orderId) ?? []), name]);
+    }
+    return rows.map(({ order, store }) => ({ ...toCustomerOrder(order, store, counts.get(order.id) ?? 0), names: names.get(order.id) ?? [] }));
   }
 
   /** "تفاصيل الطلب" (§8.8): one of the customer's own orders. */
@@ -605,6 +613,7 @@ const addressText = (a: AddressRow) =>
 const myOrderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
 
 const toOrderLine = (l: OrderLineRow): OrderLine => ({
+  id: l.id,
   name: l.name,
   options: l.options,
   removedIngredients: l.removedIngredients,

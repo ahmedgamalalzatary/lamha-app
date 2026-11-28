@@ -1,31 +1,53 @@
-import { canReorder, cashDue, type CustomerOrderDetails, customerStatusLabel, customerSteps, formatMoney } from '@tawsela/shared';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Check, CircleCheck, Headset, IdCard, MapPin, Star } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
-import { Button } from '@/components/Button';
-import { PressableScale } from '@/components/PressableScale';
-import { Skeleton } from '@/components/Skeleton';
-import { toast } from '@/components/Toast';
-import { mediaUrl } from '@/core/api/client';
-import { errorMessage } from '@/core/api/error-message';
-import { session } from '@/core/auth/session';
-import { useSubmit } from '@/core/hooks/useSubmit';
-import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
-import { useCart } from '@/features/cart/api/cart';
-import { LineChoices, orderDate, useWhen } from '@/features/partner/components/parts';
-import { RequestDetails } from '@/features/partner/components/RequestParts';
-import { ordersApi, useMyOrder } from '../api/orders';
+import {
+  canReorder,
+  cashDue,
+  type CustomerOrderDetails,
+  customerStatusLabel,
+  customerSteps,
+  formatMoney,
+} from "@tawsela/shared";
+import { router, useLocalSearchParams } from "expo-router";
+import {
+  Check,
+  CircleCheck,
+  IdCard,
+  MapPin,
+  RotateCcw,
+  Star,
+} from "lucide-react-native";
+import { type ReactNode, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { AppText } from "@/components/AppText";
+import { Button } from "@/components/Button";
+import { Marked } from "@/components/Marked";
+import { Leader, Perforation, Receipt, ReceiptRow } from "@/components/Receipt";
+import { Skeleton } from "@/components/Skeleton";
+import { Stamp } from "@/components/Stamp";
+import { StoreLogo } from "@/components/StoreLogo";
+import { TopBar } from "@/components/TopBar";
+import { mediaUrl } from "@/core/api/client";
+import { errorMessage } from "@/core/api/error-message";
+import { type TranslationKey, useLocale, useT } from "@/core/i18n";
+import { colors, radius, shadows, spacing } from "@/core/theme";
+import { liveWords } from "@/features/home/components/LiveOrderStrip";
+import {
+  LineChoices,
+  orderDate,
+  orderTime,
+  useWhen,
+} from "@/features/partner/components/parts";
+import { RequestDetails } from "@/features/partner/components/RequestParts";
+import { useMyOrder } from "../api/orders";
+import { ProblemSheet } from "../components/ProblemSheet";
+import { useReorder } from "../hooks/useReorder";
 
 /**
- * "تفاصيل الطلب" (contract §8.8, customer/orders/order-details-delivered-driver-fees-payment.jpg): the
- * status pill, the store with the date and number, عنوان التوصيل, معلومات المندوب, the lines and the
- * totals. No service fee (owner, 2026-11-25). While the order runs it also shows its steps [Open: the
- * active screen is not captured; no live tracking, §15.2]; once over, "اطلب تاني" [Client].
+ * "تفاصيل الطلب" (contract §8.8) in lamha's look (L4, c19). Delivered: the plain page — "تم التوصيل",
+ * the store with the date, time and number, عنوان التوصيل, معلومات المندوب, the lines and totals, then
+ * "اطلبه تاني", "في مشكلة؟" and "قيّم الطلب" (or the stars given). Any other status: a receipt with where
+ * the order is (title and stamp) and its stamped steps, the delivery man once one has it, then the bill
+ * on a second receipt. No service fee (owner, 2026-11-25); no live map (§15.2).
  */
 export function CustomerOrderScreen() {
   const t = useT();
@@ -33,14 +55,17 @@ export function CustomerOrderScreen() {
   const order = useMyOrder(Number(id));
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 2} style={styles.title}>
-          {t('orders.detailsTitle')}
-        </AppText>
-        <View style={styles.headerSide} />
-      </View>
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      style={[
+        styles.screen,
+        order.data?.status === "delivered" && styles.white,
+      ]}
+    >
+      <TopBar
+        title={t("orders.detailsTitle")}
+        tone={order.data?.status === "delivered" ? "clear" : "paper"}
+      />
       {order.isPending ? (
         <View style={styles.content}>
           <Skeleton style={styles.skeleton} />
@@ -48,230 +73,577 @@ export function CustomerOrderScreen() {
       ) : order.isError ? (
         <View style={styles.content}>
           <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void order.refetch()} />
+          <Button
+            label={t("common.retry")}
+            variant="secondary"
+            onPress={() => void order.refetch()}
+          />
         </View>
+      ) : order.data.status === "delivered" ? (
+        <Delivered order={order.data} />
       ) : (
-        <Details order={order.data} />
+        <Running order={order.data} />
       )}
     </SafeAreaView>
   );
 }
 
-function Section({ children, last }: { children: ReactNode; last?: boolean }) {
-  return <View style={[styles.section, last && styles.sectionLast]}>{children}</View>;
+/** A titled block of the delivered page, under a rule, with its icon on the far side. */
+function Block({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.block}>
+      <View style={styles.row}>
+        <AppText weight="bold" size={17} style={styles.grow}>
+          {title}
+        </AppText>
+        {icon}
+      </View>
+      {children}
+    </View>
+  );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Row({
+  label,
+  value,
+  strong,
+  muted,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  muted?: boolean;
+}) {
   return (
     <View style={styles.row}>
-      <AppText size={fontSizes.listTitle + 1} weight={strong ? 'bold' : 'regular'} style={styles.grow}>
+      <AppText
+        size={strong ? 17 : 15}
+        weight={strong ? "bold" : "regular"}
+        color={muted ? colors.ink2 : colors.ink}
+        style={styles.grow}
+      >
         {label}
       </AppText>
-      <AppText size={fontSizes.listTitle + 1} weight={strong ? 'bold' : 'semibold'} color={strong ? colors.ink : colors.ink2}>
+      <AppText
+        size={strong ? 17 : 15}
+        weight={strong || muted ? "bold" : "semibold"}
+        color={strong || muted ? colors.ink : colors.ink3}
+      >
         {value}
       </AppText>
     </View>
   );
 }
 
-function Details({ order: o }: { order: CustomerOrderDetails }) {
+/** The delivered order's plain page (c19-order). */
+function Delivered({ order: o }: { order: CustomerOrderDetails }) {
   const t = useT();
   const locale = useLocale();
   const when = useWhen();
   const money = (n: number) => formatMoney(n, locale);
-  const delivered = o.status === 'delivered';
-  const over = o.status === 'rejected' || o.status === 'cancelled';
-  const steps = delivered ? null : customerSteps(o.status, o.mode);
-  const logo = mediaUrl(o.store.logo);
+  const [problem, setProblem] = useState(false);
+  // A new key on each opening: the sheet starts empty.
+  const [round, setRound] = useState(0);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={[styles.pill, delivered ? styles.pillOk : over ? styles.pillBad : null]}>
-        {delivered ? <CircleCheck size={18} color={colors.bg} fill={colors.success} /> : null}
-        <AppText weight="semibold" color={delivered ? colors.success : over ? colors.danger : colors.primary700}>
+    <ScrollView contentContainerStyle={styles.page}>
+      <View style={styles.okPill}>
+        <CircleCheck size={18} color={colors.success} />
+        <AppText weight="semibold" color={colors.success}>
           {customerStatusLabel(o.status, o.mode, locale)}
         </AppText>
       </View>
 
-      <Section>
-        <View style={styles.row}>
-          <View style={styles.storeLogo}>{logo ? <Image source={{ uri: logo }} style={styles.logoImage} accessibilityIgnoresInvertColors /> : null}</View>
-          <View style={styles.grow}>
-            <AppText weight="bold" size={fontSizes.sectionTitle + 1}>
-              {o.store.name}
-            </AppText>
-            <AppText color={colors.ink2}>{orderDate(o.createdAt)}</AppText>
-            <AppText color={colors.ink2}>{t('orders.number', { code: o.code })}</AppText>
-          </View>
-        </View>
-      </Section>
-
-      {steps ? (
-        <Section>
-          <AppText weight="bold" size={fontSizes.sectionTitle}>
-            {t('orders.status')}
+      <View style={styles.row}>
+        <StoreLogo
+          name={o.store.name}
+          logo={mediaUrl(o.store.logo)}
+          size={64}
+        />
+        <View style={styles.grow}>
+          <AppText weight="bold" size={20}>
+            {o.store.name}
           </AppText>
-          {steps.map((s) => (
-            <View key={s.status} accessibilityLabel={customerStatusLabel(s.status, o.mode, locale)} accessibilityState={{ selected: s.state === 'current' }} style={styles.row}>
-              <View style={[styles.dot, s.state === 'done' ? styles.dotDone : s.state === 'current' ? styles.dotCurrent : null]}>
-                {s.state === 'done' ? <Check size={14} color={colors.bg} /> : null}
-              </View>
-              <AppText weight={s.state === 'current' ? 'bold' : 'regular'} color={s.state === 'next' ? colors.ink2 : colors.ink}>
-                {customerStatusLabel(s.status, o.mode, locale)}
-              </AppText>
-            </View>
-          ))}
-        </Section>
-      ) : null}
-
-      <Section>
-        <View style={styles.row}>
-          <AppText weight="bold" size={fontSizes.sectionTitle} style={styles.grow}>
-            {o.mode === 'delivery' ? t('orders.address') : t('cart.pickup')}
+          <AppText
+            size={13.5}
+            color={colors.ink3}
+          >{`${orderDate(o.createdAt)} • ${orderTime(o.createdAt)}`}</AppText>
+          <AppText size={13.5} color={colors.ink3}>
+            {t("orders.number", { code: o.code })}
           </AppText>
-          <MapPin size={24} color={colors.primary} />
         </View>
-        <AppText color={colors.ink2} size={fontSizes.listTitle}>
-          {o.mode === 'delivery' ? o.addressText : o.store.name}
+      </View>
+
+      <Block
+        title={o.mode === "delivery" ? t("orders.address") : t("cart.pickup")}
+        icon={<MapPin size={20} color={colors.primary} />}
+      >
+        <AppText size={14.5} color={colors.ink2}>
+          {o.mode === "delivery" ? o.addressText : o.store.name}
         </AppText>
-      </Section>
+      </Block>
 
       {o.driver ? (
-        <Section>
-          <View style={styles.row}>
-            <AppText weight="bold" size={fontSizes.sectionTitle} style={styles.grow}>
-              {t('orders.driverInfo')}
+        <Block
+          title={t("orders.driverInfo")}
+          icon={<IdCard size={20} color={colors.primary} />}
+        >
+          <View>
+            <AppText size={12.5} color={colors.ink3}>
+              {t("orders.driverName")}
             </AppText>
-            <IdCard size={24} color={colors.primary} />
+            <AppText weight="semibold" size={16}>
+              {o.driver.name}
+            </AppText>
           </View>
-          <AppText color={colors.ink2}>{t('orders.driverName')}</AppText>
-          <AppText weight="bold" size={fontSizes.listTitle + 1}>
-            {o.driver.name}
-          </AppText>
-        </Section>
+        </Block>
       ) : null}
 
-      <Section>
-        <AppText weight="bold" size={fontSizes.sectionTitle}>
-          {t('orders.detailsTitle')}
-        </AppText>
+      <Block title={t("orders.detailsTitle")}>
         {o.request ? <RequestDetails request={o.request} /> : null}
-        {o.request && !o.request.priced ? <AppText color={colors.danger}>{t('pharmacy.priceLater')}</AppText> : null}
-        {o.lines.map((line, i) => (
-          <View key={i} style={styles.row}>
+        {o.lines.map((line) => (
+          <View key={line.id} style={styles.lineRow}>
             <View style={styles.grow}>
-              <AppText weight="semibold" size={fontSizes.listTitle + 1}>
-                {t('partner.line', { quantity: line.quantity, name: line.name })}
+              <AppText size={15}>
+                {t("partner.line", {
+                  quantity: line.quantity,
+                  name: line.name,
+                })}
               </AppText>
               <LineChoices line={line} />
             </View>
-            <AppText color={colors.ink2}>{money(line.unitPrice * line.quantity)}</AppText>
+            <AppText color={colors.ink3}>
+              {money(line.unitPrice * line.quantity)}
+            </AppText>
           </View>
         ))}
-      </Section>
+        <View style={styles.rule} />
+        <Row label={t("orders.subtotal")} value={money(o.itemsTotal)} />
+        {o.mode === "delivery" ? (
+          <Row label={t("orders.deliveryFee")} value={money(o.deliveryFee)} />
+        ) : null}
+        {o.couponDiscount > 0 ? (
+          <Row
+            label={t("checkout.couponDiscount")}
+            value={`-${money(o.couponDiscount)}`}
+          />
+        ) : null}
+        {o.walletPaid - o.invitePaid > 0 ? (
+          <Row
+            label={t("wallet.paid")}
+            value={`-${money(o.walletPaid - o.invitePaid)}`}
+          />
+        ) : null}
+        {o.invitePaid > 0 ? (
+          <Row
+            label={t("wallet.invitePaid")}
+            value={`-${money(o.invitePaid)}`}
+          />
+        ) : null}
+        {o.pointsPaid > 0 ? (
+          <Row
+            label={`${t("points.paid")} (${t("points.count", { count: o.pointsSpent })})`}
+            value={`-${money(o.pointsPaid)}`}
+          />
+        ) : null}
+        {o.tip > 0 ? (
+          <Row label={t("checkout.tipLine")} value={money(o.tip)} />
+        ) : null}
+        <View style={styles.rule} />
+        <Row label={t("orders.total")} value={money(cashDue(o))} strong />
+        <Row
+          label={t("orders.paymentMethod")}
+          value={t(cashDue(o) === 0 ? "wallet.paidInFull" : "checkout.cash")}
+          muted
+        />
+        <Row
+          label={t(
+            o.mode === "delivery" ? "orders.deliveryTime" : "orders.pickupTime",
+          )}
+          value={when(o.scheduledFor)}
+          muted
+        />
+      </Block>
 
-      <Section>
-        <Row label={t('orders.subtotal')} value={money(o.itemsTotal)} />
-        {o.mode === 'delivery' ? <Row label={t('orders.deliveryFee')} value={money(o.deliveryFee)} /> : null}
-        {o.couponDiscount > 0 ? <Row label={t('checkout.couponDiscount')} value={`-${money(o.couponDiscount)}`} /> : null}
-        {o.walletPaid - o.invitePaid > 0 ? <Row label={t('wallet.paid')} value={`-${money(o.walletPaid - o.invitePaid)}`} /> : null}
-        {o.invitePaid > 0 ? <Row label={t('wallet.invitePaid')} value={`-${money(o.invitePaid)}`} /> : null}
-        {o.pointsPaid > 0 ? <Row label={`${t('points.paid')} (${t('points.count', { count: o.pointsSpent })})`} value={`-${money(o.pointsPaid)}`} /> : null}
-        {o.tip > 0 ? <Row label={t('checkout.tipLine')} value={money(o.tip)} /> : null}
-      </Section>
-
-      <Section last>
-        <Row label={t('orders.total')} value={money(cashDue(o))} strong />
-        <Row label={t('orders.paymentMethod')} value={t(cashDue(o) === 0 ? 'wallet.paidInFull' : 'checkout.cash')} strong />
-        <Row label={t(o.mode === 'delivery' ? 'orders.deliveryTime' : 'orders.pickupTime')} value={when(o.scheduledFor)} strong />
-      </Section>
-
-      {o.rating ? (
-        <View accessible accessibilityLabel={t('rating.yours', { count: o.rating.stars })} style={styles.row}>
-          <AppText weight="bold" size={fontSizes.listTitle + 1} style={styles.grow}>
-            {t('rating.yoursTitle')}
-          </AppText>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <Star key={n} size={20} color={n <= o.rating!.stars ? colors.primary : colors.line} fill={n <= o.rating!.stars ? colors.primary : 'transparent'} />
-          ))}
+      <View style={styles.actions}>
+        <View style={styles.pair}>
+          {canReorder(o.status) && !o.request ? <Reorder order={o} /> : null}
+          <Button
+            label={t("orders.help")}
+            variant="outline"
+            onPress={() => {
+              setRound((r) => r + 1);
+              setProblem(true);
+            }}
+            style={styles.grow}
+          />
         </View>
-      ) : delivered ? (
-        <Button label={t('rating.rate')} variant="soft" onPress={() => router.push({ pathname: '/rate/[id]', params: { id: String(o.id) } })} />
-      ) : null}
-
-      {/* A pharmacy request has no products to put back in a cart. */}
-      {canReorder(o.status) && !o.request ? <Reorder order={o} /> : null}
-
-      {/* [Client] A problem with an order opens a complaint about it; nothing is refunded from the app (§8.8). */}
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={t('support.orderHelp')}
-        onPress={() => router.push({ pathname: '/support/[type]', params: { type: 'complaint', orderId: String(o.id), code: o.code } })}
-        style={styles.help}
-      >
-        <Headset size={20} color={colors.primary700} />
-        <AppText weight="semibold" color={colors.primary700}>
-          {t('support.orderHelp')}
-        </AppText>
-      </PressableScale>
+        {o.rating ? (
+          <View
+            accessible
+            accessibilityLabel={t("rating.yours", { count: o.rating.stars })}
+            style={styles.rated}
+          >
+            <AppText weight="semibold" style={styles.grow}>
+              {t("rating.yoursTitle")}
+            </AppText>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Star
+                key={n}
+                size={20}
+                color={n <= o.rating!.stars ? colors.star : colors.starEmpty}
+                fill={n <= o.rating!.stars ? colors.star : "transparent"}
+              />
+            ))}
+          </View>
+        ) : (
+          <Button
+            label={t("rating.rate")}
+            onPress={() =>
+              router.push({
+                pathname: "/rate/[id]",
+                params: { id: String(o.id) },
+              })
+            }
+          />
+        )}
+      </View>
+      <ProblemSheet
+        key={round}
+        order={o}
+        visible={problem}
+        onClose={() => setProblem(false)}
+      />
     </ScrollView>
   );
 }
 
-/**
- * "اطلب تاني" [Client: only here, inside طلباتي]: the order goes back in its store's cart, beside any
- * other store's cart (contract §8.6), and that cart opens. Lines gone from the menu are left out with
- * a note [Derived].
- */
+/** An order on its way, or one that ended without delivery: where it is, then its bill. */
+function Running({ order: o }: { order: CustomerOrderDetails }) {
+  const t = useT();
+  const locale = useLocale();
+  const when = useWhen();
+  const [problem, setProblem] = useState(false);
+  // A new key on each opening: the sheet starts empty.
+  const [round, setRound] = useState(0);
+  const over = o.status === "cancelled" || o.status === "rejected";
+  const steps = customerSteps(o.status, o.mode);
+  const words = over ? null : liveWords(o);
+  const stamp: TranslationKey = over
+    ? o.status === "rejected"
+      ? "orders.stamp.rejected"
+      : "orders.stamp.cancelled"
+    : words!.stamp;
+  const due = cashDue(o);
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Receipt top>
+        <View style={styles.statusHead}>
+          <View style={styles.grow}>
+            <AppText size={13} color={colors.ink3}>
+              {t("live.order", { code: o.code, store: o.store.name })}
+            </AppText>
+            <AppText weight="bold" size={20}>
+              {words
+                ? t(words.title)
+                : customerStatusLabel(o.status, o.mode, locale)}
+            </AppText>
+          </View>
+          <Stamp
+            key={o.status}
+            label={t(stamp)}
+            tone={
+              over
+                ? "danger"
+                : o.status === "pending_review"
+                  ? "primary"
+                  : "success"
+            }
+            animate
+          />
+        </View>
+        {steps ? (
+          <View style={styles.steps}>
+            {steps.map((s) => (
+              <View
+                key={s.status}
+                accessibilityLabel={customerStatusLabel(
+                  s.status,
+                  o.mode,
+                  locale,
+                )}
+                accessibilityState={{ selected: s.state === "current" }}
+                style={styles.row}
+              >
+                <View
+                  style={[
+                    styles.dot,
+                    s.state === "done"
+                      ? styles.dotDone
+                      : s.state === "current"
+                        ? styles.dotCurrent
+                        : null,
+                  ]}
+                >
+                  {s.state === "done" ? (
+                    <Check size={14} color={colors.sheet} strokeWidth={3} />
+                  ) : s.state === "current" ? (
+                    <View style={styles.dotCore} />
+                  ) : null}
+                </View>
+                <AppText
+                  size={14.5}
+                  weight={s.state === "current" ? "semibold" : "regular"}
+                  color={s.state === "next" ? colors.ink3 : colors.ink}
+                >
+                  {customerStatusLabel(s.status, o.mode, locale)}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </Receipt>
+
+      {o.driver ? (
+        <View style={styles.card}>
+          <IdCard size={22} color={colors.primary} />
+          <View style={styles.grow}>
+            <AppText size={12.5} color={colors.ink3}>
+              {t("orders.driverInfo")}
+            </AppText>
+            <AppText weight="semibold" size={15}>
+              {o.driver.name}
+            </AppText>
+          </View>
+        </View>
+      ) : null}
+
+      <Receipt>
+        <View style={styles.row}>
+          <StoreLogo
+            name={o.store.name}
+            logo={mediaUrl(o.store.logo)}
+            size={36}
+          />
+          <View style={styles.grow}>
+            <AppText weight="semibold" size={15}>
+              {t("orders.bill")}
+            </AppText>
+            <AppText size={12.5} color={colors.ink3}>
+              {o.mode === "delivery" ? o.addressText : t("cart.pickup")}
+            </AppText>
+          </View>
+        </View>
+        <Perforation />
+        {o.request ? <RequestDetails request={o.request} /> : null}
+        {o.request && !o.request.priced ? (
+          <AppText color={colors.danger}>{t("pharmacy.priceLater")}</AppText>
+        ) : null}
+        {o.lines.map((line) => (
+          <View key={line.id} style={styles.billLine}>
+            <View style={styles.leaderRow}>
+              <AppText size={14.5}>
+                {t("partner.line", {
+                  quantity: line.quantity,
+                  name: line.name,
+                })}
+              </AppText>
+              <Leader />
+              <AppText size={14.5}>
+                {formatMoney(line.unitPrice * line.quantity, locale)}
+              </AppText>
+            </View>
+            <LineChoices line={line} />
+          </View>
+        ))}
+        <Perforation />
+        <ReceiptRow label={t("orders.subtotal")} amount={o.itemsTotal} />
+        {o.mode === "delivery" ? (
+          <ReceiptRow label={t("orders.deliveryFee")} amount={o.deliveryFee} />
+        ) : null}
+        {o.couponDiscount > 0 ? (
+          <ReceiptRow
+            label={t("checkout.couponDiscount")}
+            amount={-o.couponDiscount}
+            tone="success"
+          />
+        ) : null}
+        {o.walletPaid - o.invitePaid > 0 ? (
+          <ReceiptRow
+            label={t("wallet.paid")}
+            amount={-(o.walletPaid - o.invitePaid)}
+            tone="success"
+          />
+        ) : null}
+        {o.invitePaid > 0 ? (
+          <ReceiptRow
+            label={t("wallet.invitePaid")}
+            amount={-o.invitePaid}
+            tone="success"
+          />
+        ) : null}
+        {o.pointsPaid > 0 ? (
+          <ReceiptRow
+            label={t("points.paid")}
+            amount={-o.pointsPaid}
+            tone="success"
+          />
+        ) : null}
+        {o.tip > 0 ? (
+          <ReceiptRow label={t("checkout.tipLine")} amount={o.tip} />
+        ) : null}
+        <View style={styles.leaderRow}>
+          <Marked>
+            <AppText weight="bold" size={17}>
+              {t("orders.grandTotal")}
+            </AppText>
+          </Marked>
+          <Leader />
+          <AppText weight="bold" size={17}>
+            {formatMoney(due, locale)}
+          </AppText>
+        </View>
+        <AppText size={12.5} color={colors.ink3}>
+          {[
+            t("orders.payLine", {
+              method: t(due === 0 ? "wallet.paidInFull" : "checkout.cash"),
+            }),
+            o.scheduledFor
+              ? t("orders.scheduledLine", { when: when(o.scheduledFor) })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" • ")}
+        </AppText>
+      </Receipt>
+
+      <View style={styles.pair}>
+        {canReorder(o.status) && !o.request ? <Reorder order={o} /> : null}
+        <Button
+          label={t("orders.help")}
+          variant="outline"
+          onPress={() => {
+            setRound((r) => r + 1);
+            setProblem(true);
+          }}
+          style={styles.grow}
+        />
+      </View>
+      <ProblemSheet
+        key={round}
+        order={o}
+        visible={problem}
+        onClose={() => setProblem(false)}
+      />
+    </ScrollView>
+  );
+}
+
 function Reorder({ order }: { order: CustomerOrderDetails }) {
   const t = useT();
-  const { run } = useCart(order.store.id);
-  const reorder = useSubmit(async () => {
-    const generation = session.generation();
-    try {
-      let skipped = 0;
-      await run(async () => {
-        const result = await ordersApi.reorder(order.id);
-        skipped = result.skipped;
-        return result;
-      });
-      if (session.generation() !== generation) return;
-      if (skipped > 0) toast.show(t('orders.skipped', { count: skipped }), 'error');
-      router.push(`/cart/${order.store.id}`);
-    } catch (e) {
-      if (session.generation() === generation) toast.show(errorMessage(e), 'error');
-    }
-  });
-  return <Button label={t('orders.reorder')} loading={reorder.busy} onPress={() => void reorder.run()} />;
+  const reorder = useReorder(order);
+  return (
+    <Button
+      label={t("orders.reorder")}
+      variant="secondary"
+      icon={RotateCcw}
+      loading={reorder.busy}
+      onPress={() => void reorder.run()}
+      style={styles.grow}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  title: { flex: 1, textAlign: 'center' },
-  headerSide: { width: sizes.touch },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  white: { backgroundColor: colors.sheet },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  skeleton: { height: 400, borderRadius: radius.md },
-  pill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.primary50,
+  page: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
   },
-  pillOk: { backgroundColor: colors.success50 },
-  pillBad: { backgroundColor: colors.input },
-  section: { gap: spacing.md, paddingBottom: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.line },
-  sectionLast: { borderBottomWidth: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  skeleton: { height: 400, borderRadius: radius.md },
+  okPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    backgroundColor: colors.success50,
+  },
+  block: {
+    gap: spacing.sm,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   grow: { flex: 1 },
-  storeLogo: { width: 64, height: 64, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.input },
-  logoImage: { width: '100%', height: '100%' },
-  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  dotDone: { backgroundColor: colors.primary, borderColor: colors.primary },
-  dotCurrent: { borderColor: colors.primary },
-  help: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.md },
+  lineRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  rule: { height: 1, backgroundColor: colors.line, marginVertical: spacing.xs },
+  actions: { gap: spacing.sm, marginTop: spacing.sm },
+  pair: { flexDirection: "row", gap: spacing.sm },
+  rated: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.paper,
+  },
+  statusHead: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+  },
+  steps: { gap: 10, marginTop: spacing.lg },
+  dot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderStyle: "dotted",
+    borderColor: colors.leader,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dotDone: {
+    backgroundColor: colors.success,
+    borderColor: colors.success,
+    borderStyle: "solid",
+  },
+  dotCurrent: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+    borderStyle: "solid",
+  },
+  dotCore: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.sheet,
+  },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: 18,
+    backgroundColor: colors.sheet,
+    ...shadows.sheet,
+  },
+  billLine: { gap: 2, marginBottom: 6 },
+  leaderRow: { flexDirection: "row", alignItems: "baseline" },
 });

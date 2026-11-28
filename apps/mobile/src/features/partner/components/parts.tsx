@@ -31,6 +31,8 @@ export function useWhen() {
 
 /** The date in the details header, as on the photo ("11/23/2026"). */
 export const orderDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZone: CAIRO });
+/** "12:18 PM", Cairo time. */
+export const orderTime = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { timeZone: CAIRO, hour: 'numeric', minute: '2-digit' });
 
 /**
  * A card of الطلبات الجديده and طلباتى (partner/partner-home-new-orders-accept-reject-popup.png): the

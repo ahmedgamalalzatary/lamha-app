@@ -38,6 +38,10 @@ export const tickets = mysqlTable(
     /** A complaint about a past order (طلب سابق); null for عامة and suggestions. */
     orderId: id('order_id').references(() => orders.id, { onDelete: 'set null' }),
     text: varchar('text', { length: TICKET_TEXT_LIMIT }).notNull(),
+    /** The order's problem items as "1 × بطاطس", copied from its lines (L4 #13). */
+    items: json('items').$type<string[]>().notNull().default([]),
+    /** Photo paths from POST /v1/me/uploads (L4 #13). */
+    photos: json('photos').$type<string[]>().notNull().default([]),
     status: mysqlEnum('status', TICKET_STATUSES).notNull().default('open'),
     doneAt: datetime('done_at'),
     doneById: id('done_by_id').references(() => users.id),

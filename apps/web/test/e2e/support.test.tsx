@@ -64,6 +64,21 @@ describe('الشكاوى والاقتراحات (contract §11; real API)', () =
     expect(screen.queryByText('الأكل وصل بارد')).not.toBeInTheDocument();
   });
 
+  it("shows a complaint's problem items and photos (L4 #13)", async () => {
+    const order = await insertOrder();
+    await sql("INSERT INTO tickets (customer_id, type, order_id, text, items, photos) VALUES (?, 'complaint', ?, 'البطاطس ناقصة', ?, ?)", [
+      customer,
+      order,
+      JSON.stringify(['1 × بطاطس']),
+      JSON.stringify(['/uploads/requests/a.jpg', '/uploads/requests/b.jpg']),
+    ]);
+    renderWith(<ComplaintsPage />);
+    const row = (await screen.findByText('البطاطس ناقصة')).closest('tr')!;
+    expect(within(row).getByText('1 × بطاطس')).toBeInTheDocument();
+    const photos = within(row).getAllByRole('link', { name: /^صورة الشكوى/ });
+    expect(photos.map((a) => a.getAttribute('href'))).toEqual([expect.stringMatching(/\/uploads\/requests\/a\.jpg$/), expect.stringMatching(/\/uploads\/requests\/b\.jpg$/)]);
+  });
+
   it('shows the ratings with their stars and reasons', async () => {
     const order = await insertOrder();
     await sql('INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text) VALUES (?, ?, ?, 1, ?, ?)', [
