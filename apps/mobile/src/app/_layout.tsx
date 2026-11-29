@@ -6,12 +6,11 @@ import {
   useFonts,
 } from '@expo-google-fonts/noto-sans-arabic';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { reloadAppAsync } from 'expo';
 import { LocaleProvider, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { I18nManager, Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineScreen } from '@/components/OfflineScreen';
@@ -20,7 +19,6 @@ import { PushSetup } from '@/features/notifications/components/PushSetup';
 import { session, useSession } from '@/core/auth/session';
 import { isRTL, translate, useLocale } from '@/core/i18n';
 import { localePreference, useLocalePersisted } from '@/core/i18n/locale';
-import { prepareDirectionReload } from '@/core/i18n/native-direction';
 import { queryClient } from '@/core/query';
 import { colors } from '@/core/theme';
 import { useAppUpdate } from '@/core/version/app-update';
@@ -59,36 +57,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (!restored) return;
     if (!persisted) toast.show(translate('account.languageStorageFailed', locale), 'error');
+    // The phone stays left-to-right natively (app.config.ts); the root's `direction` below lays the
+    // app out, so a language switch applies at once with no restart.
     if (Platform.OS === 'web') {
       document.documentElement.dir = rtl ? 'rtl' : 'ltr';
       document.documentElement.lang = locale;
-      return;
     }
-    // Disable RTL for English even when the device itself is set to Arabic.
-    I18nManager.allowRTL(rtl);
-    I18nManager.forceRTL(rtl);
-    const matches = I18nManager.isRTL === rtl;
-    if (!persisted && !matches) return;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const notify = () => {
-      clearTimeout(timer);
-      if (active && !matches) toast.show(translate('account.languageRestartFailed', locale), 'error');
-    };
-    void prepareDirectionReload(locale, matches).then((attempt) => {
-      if (!active || matches) return;
-      if (!attempt) {
-        notify();
-        return;
-      }
-      // A native reload can acknowledge the request without actually replacing this runtime.
-      timer = setTimeout(notify, 2_500);
-      return reloadAppAsync('App language changed');
-    }).catch(notify);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
   }, [locale, persisted, restored, rtl]);
 
   useEffect(() => {

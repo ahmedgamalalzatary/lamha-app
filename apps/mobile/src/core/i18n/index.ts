@@ -4,7 +4,7 @@ import { en } from './en';
 import { DEFAULT_LOCALE, useLocale } from './locale';
 
 export type { TranslationKey };
-export { DEFAULT_LOCALE, isRTL, useLocale, useTextStart } from './locale';
+export { DEFAULT_LOCALE, isRTL, useLabelStart, useLocale, useTextStart } from './locale';
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { ar, en };
 

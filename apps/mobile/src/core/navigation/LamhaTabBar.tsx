@@ -46,7 +46,7 @@ export function LamhaTabBar({ state, emitter, navigateToTab, insets, tabs, label
               <Icon size={22} color={color} strokeWidth={on ? 2.3 : 1.8} />
               {badge ? (
                 <View style={styles.badge}>
-                  <AppText weight="bold" size={10.5} color={colors.sheet}>
+                  <AppText weight="bold" size={10.5} color={colors.sheet} style={styles.badgeText}>
                     {String(badge)}
                   </AppText>
                 </View>
@@ -80,4 +80,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // The Arabic font's tall line box clipped the digit inside the 18px circle on Android (phone check, 2026-11-29).
+  badgeText: { lineHeight: 13, includeFontPadding: false, textAlignVertical: 'center' },
 });

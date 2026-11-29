@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import type { Locale } from '@tawsela/shared';
 import { create } from 'zustand';
 
@@ -10,7 +11,16 @@ let pending: Promise<void> = Promise.resolve();
 export const useLocale = () => usePreference((state) => state.locale);
 export const useLocalePersisted = () => usePreference((state) => state.persisted);
 export const isRTL = (locale: Locale) => locale === 'ar';
+/** Where a text box's lines start: inputs take left and right literally. */
 export const useTextStart = () => isRTL(useLocale()) ? 'right' : 'left';
+/**
+ * Where a label's lines start. On phones the layout direction already swaps left and right for Text,
+ * so "left" is the start in both languages; only the web takes them literally (as MQR's textAlignFor).
+ */
+export const useLabelStart = () => {
+  const rtl = isRTL(useLocale());
+  return Platform.OS === 'web' && rtl ? 'right' : 'left';
+};
 
 const always = () => true;
 

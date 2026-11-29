@@ -1,12 +1,12 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
-import { useTextStart } from '@/core/i18n';
+import { useLabelStart } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
 import { AppText } from './AppText';
 
 /** A value that cannot be edited here, like the phone card on "التفاصيل الشخصية": grey fill, icon and label, value below. */
 export function LockedField({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
-  const textAlign = useTextStart();
+  const textAlign = useLabelStart();
   return (
     <View style={styles.box} accessible accessibilityLabel={`${label}: ${value}`}>
       <View style={styles.head}>
