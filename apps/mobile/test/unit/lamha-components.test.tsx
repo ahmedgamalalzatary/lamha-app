@@ -8,6 +8,7 @@ import { Stamp } from '@/components/Stamp';
 import { Stepper } from '@/components/Stepper';
 import { Switch } from '@/components/Switch';
 import { TopBar } from '@/components/TopBar';
+import { ProductPrice } from '@/features/store/components/ProductPrice';
 
 describe('Stepper', () => {
   it('adds and removes one', async () => {
@@ -128,5 +129,15 @@ describe('EmptyState with an action', () => {
     await render(<EmptyState icon={Package} title="فاتورتك لسه فاضية" message="ضيف أكل" action={{ label: 'اتفرج على المحلات', onPress }} />);
     await fireEvent.press(screen.getByRole('button', { name: 'اتفرج على المحلات' }));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProductPrice', () => {
+  it('a discount shows the price with its currency and the old price as a bare number, read out in full', async () => {
+    const product = { price: 58, oldPrice: 70, optionGroups: [] } as unknown as import('@tawsela/shared').Product;
+    await render(<ProductPrice product={product} />);
+    expect(screen.getByText('58.00 ج.م')).toBeTruthy();
+    expect(screen.getByText('70.00')).toBeTruthy();
+    expect(screen.getByLabelText('السعر قبل الخصم 70.00 ج.م')).toBeTruthy();
   });
 });
