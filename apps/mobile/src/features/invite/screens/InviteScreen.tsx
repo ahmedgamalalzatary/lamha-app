@@ -213,7 +213,7 @@ function Friend({ friend: f }: { friend: InvitedFriend }) {
         ? t('invite.friendWaiting')
         : t('invite.friendMissed');
   return (
-    <View accessible accessibilityLabel={`${f.name}، ${status}`} style={styles.friend}>
+    <View accessible accessibilityLabel={`${f.name}${t('common.comma')}${status}`} style={styles.friend}>
       <View style={styles.friendIcon}>
         <UserPlus size={18} color={colors.primary} />
       </View>

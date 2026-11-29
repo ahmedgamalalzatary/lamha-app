@@ -82,7 +82,7 @@ function ChatRow({ chat }: { chat: AdminChat }) {
     <PressableScale
       testID={`chat-${chat.customer.name}`}
       accessibilityRole="button"
-      accessibilityLabel={chat.unread ? `${chat.customer.name}، ${t('help.unread', { count: chat.unread })}` : chat.customer.name}
+      accessibilityLabel={chat.unread ? `${chat.customer.name}${t('common.comma')}${t('help.unread', { count: chat.unread })}` : chat.customer.name}
       onPress={() => router.push({ pathname: '/admin-chat/[id]', params: { id: String(chat.id) } })}
       scaleTo={0.98}
       style={styles.card}

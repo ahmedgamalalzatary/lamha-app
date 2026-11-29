@@ -8,8 +8,19 @@ export { DEFAULT_LOCALE, isRTL, useLocale, useTextStart } from './locale';
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { ar, en };
 
+/**
+ * A text may hold two forms, "one|many" (English counts: "{count} account|{count} accounts"); `count` picks
+ * the form, 1 the first and anything else the second (L13 English pass). Arabic texts keep one form.
+ */
+function pick(text: string, count: unknown): string {
+  const bar = text.indexOf('|');
+  if (bar < 0) return text;
+  return Number(count) === 1 ? text.slice(0, bar) : text.slice(bar + 1);
+}
+
 export function translate(key: TranslationKey, locale: Locale = DEFAULT_LOCALE, params?: Record<string, string | number>) {
-  const text = dictionaries[locale][key];
+  // Only a text given a count has forms; others may use '|' themselves (home.searchWords).
+  const text = params && 'count' in params ? pick(dictionaries[locale][key], params.count) : dictionaries[locale][key];
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
 }

@@ -914,7 +914,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 
 ## 14. Non-functional requirements
 
-- Arabic RTL first; every screen works in English LTR too.
+- Arabic RTL first; every screen works in English LTR too. Checked in L13 (2026-11-29) on every role's main screens from the web build: the layout mirrors, arrows point the right way, every app text has its English. Store, product and category names, the FAQ and other admin-typed content stay as the admin wrote them. English counts take their one or many form ("1 account", "3 accounts"; a text holds "one|many"), and lists join with the language's comma ("، " / ", ").
 - Cold start under 3 s on a mid-range Android; lists scroll at 60 fps.
 - Loading, empty and error states on every screen (Tawsilty's empty-state pattern, §6.3).
 - Prices and totals are computed on the server; the app never trusts its own totals.
@@ -1012,6 +1012,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-29 | L13 (2 of 4): the English LTR pass (§14): one or many forms for English counts, the list comma per language, the home card's short "Points". |
 | 2026-11-29 | L13 (1 of 4): the app version check: the build on every call, 426 below the lowest build, the update screen and the once-per-build prompt, الإعدادات › إصدار التطبيق (A26, §14). Migration 0034. Review fixes for 78e2289..5ffd03b in their own commit. |
 | 2026-11-29 | L12: the live support chat and أسئلة بتتكرر (Demo #15): المساعدة in حسابي, the chat with photos, an attached order and the ready messages, the team's inbox in the dashboard (العملاء › المحادثات) and the admin app (الدعم), closing and reopening, pushes both ways; the questions managed in الإعدادات › الأسئلة المتكررة. Migration 0033 (§8.14, §11.2, A24, A25, C22, M3). |
 | 2026-11-29 | Ports [Owner]: API 4000, dashboard 3000, mobile 3001 (was 3002), demo 3002 (was 3001). The app's web build (`pnpm --filter @tawsela/mobile web`) runs for screenshots, with web stand-ins for the map and the secure store. |

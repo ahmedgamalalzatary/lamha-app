@@ -158,7 +158,7 @@ function TripRow({ trip, first }: { trip: EarningsTrip; first: boolean }) {
   const fee = formatMoney(trip.fee, locale);
   const tip = trip.tip > 0 ? t('earnings.tip', { amount: trip.tip }) : null;
   return (
-    <View accessible accessibilityLabel={[where, meta, fee, tip].filter(Boolean).join('، ')} style={[styles.trip, !first && styles.tripRule]}>
+    <View accessible accessibilityLabel={[where, meta, fee, tip].filter(Boolean).join(t('common.comma'))} style={[styles.trip, !first && styles.tripRule]}>
       <View style={styles.grow}>
         <AppText weight="medium">{where}</AppText>
         <AppText size={fontSizes.caption} color={colors.ink3}>

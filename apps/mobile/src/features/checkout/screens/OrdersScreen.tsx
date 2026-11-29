@@ -126,7 +126,7 @@ function PastRow({ order: o, first }: { order: MyOrder; first: boolean }) {
   const t = useT();
   const locale = useLocale();
   const over = o.status === 'cancelled' || o.status === 'rejected';
-  const what = o.names.length ? o.names.join('، ') : t('orders.items', { count: o.count });
+  const what = o.names.length ? o.names.join(t('common.comma')) : t('orders.items', { count: o.count });
   return (
     <View style={[styles.pastRow, !first && styles.divider]}>
       <PressableScale accessibilityRole="button" accessibilityLabel={t('orders.code', { code: o.code })} onPress={() => router.push(`/order/${o.id}`)} style={styles.pastMain}>

@@ -687,6 +687,8 @@ export const ar = {
   'wallet.inviteExpired': 'انتهت صلاحية رصيد الدعوة',
   'wallet.invitePaid': 'المدفوع من رصيد دعوة الأصدقاء',
   'home.wallet': 'المحفظة',
+  /** The home card's short label, beside المحفظة (L13: "My points" did not fit in English). */
+  'home.points': 'نقاطي',
   'home.banners': 'العروض اللي تستاهل تجربها دلوقتي…',
   'home.banner': 'عرض {name}',
   'offers.section': 'العروض والكوبونات',
@@ -1037,6 +1039,8 @@ export const ar = {
   'update.newTitle': 'في نسخة جديدة',
   'update.newBody': 'نزّل آخر نسخة عشان توصلك أحدث المميزات والتحسينات.',
   'update.later': 'بعدين',
+  /** Between the items of a list or label (L13 English pass). */
+  'common.comma': '، ',
 } as const;
 
 export type TranslationKey = keyof typeof ar;

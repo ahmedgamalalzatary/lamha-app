@@ -36,7 +36,7 @@ export function HelpScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={unread ? `${t('help.chat')}، ${t('help.unread', { count: unread })}` : t('help.chat')}
+          accessibilityLabel={unread ? `${t('help.chat')}${t('common.comma')}${t('help.unread', { count: unread })}` : t('help.chat')}
           onPress={() => router.push('/support-chat')}
           scaleTo={0.98}
           style={styles.chat}

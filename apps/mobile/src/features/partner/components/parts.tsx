@@ -96,7 +96,7 @@ export function LineImage({ line }: { line: OrderLine }) {
 /** The chosen options and "بدون: بصل" under a line, then the customer's note for the store (L2 #6). */
 export function LineChoices({ line }: { line: OrderLine }) {
   const t = useT();
-  const parts = [...line.options, ...(line.removedIngredients.length ? [t('cart.without', { ingredients: line.removedIngredients.join('، ') })] : [])];
+  const parts = [...line.options, ...(line.removedIngredients.length ? [t('cart.without', { ingredients: line.removedIngredients.join(t('common.comma')) })] : [])];
   if (!parts.length && !line.note) return null;
   return (
     <>

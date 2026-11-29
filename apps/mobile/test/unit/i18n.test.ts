@@ -15,6 +15,22 @@ describe('translate', () => {
   it('fills {placeholders}', () => {
     expect(translate('errors.OTP_WRONG', 'ar', { tries: 3 })).toBe('الرمز غير صحيح، متبقي 3 محاولات');
   });
+
+  it('English counts take their one or many form (L13); Arabic keeps one', () => {
+    expect(translate('accounts.count', 'en', { count: 1 })).toBe('1 account');
+    expect(translate('accounts.count', 'en', { count: 3 })).toBe('3 accounts');
+    expect(translate('accounts.count', 'en', { count: 0 })).toBe('0 accounts');
+    expect(translate('accounts.count', 'ar', { count: 1 })).toBe('1 حساب');
+  });
+
+  it("a text with '|' and no count is left whole (the rotating search words)", () => {
+    expect(translate('home.searchWords').split('|').length).toBeGreaterThan(1);
+  });
+
+  it('the list comma follows the language', () => {
+    expect(translate('common.comma', 'ar')).toBe('، ');
+    expect(translate('common.comma', 'en')).toBe(', ');
+  });
 });
 
 describe('isRTL', () => {

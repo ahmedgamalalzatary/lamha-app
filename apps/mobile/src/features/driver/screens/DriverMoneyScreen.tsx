@@ -93,7 +93,7 @@ function FineRow({ fine: f }: { fine: DriverFine }) {
   const amount = `- ${formatMoney(f.amount, locale)}`;
   const when = f.order ? `${t('driver.historyOrder', { code: f.order.code })} · ${ago(f.createdAt)}` : ago(f.createdAt);
   return (
-    <View accessible accessibilityLabel={`${f.reason}، ${amount}، ${when}`} style={styles.row}>
+    <View accessible accessibilityLabel={`${f.reason}${t('common.comma')}${amount}${t('common.comma')}${when}`} style={styles.row}>
       <View style={styles.rowIcon}>
         <TriangleAlert size={20} color={colors.danger} />
       </View>
