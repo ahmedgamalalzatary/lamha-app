@@ -5,6 +5,7 @@ import {
   decimal,
   index,
   int,
+  json,
   mysqlEnum,
   mysqlTable,
   primaryKey,
@@ -207,6 +208,36 @@ export const homeSectionStores = mysqlTable(
   (t) => [primaryKey({ columns: [t.sectionId, t.storeId] }), index('home_section_stores_store_idx').on(t.storeId)],
 );
 
+/**
+ * H2: the admin's order and switches for the home's blocks, one row per block key ("tiles", "section:3",
+ * "rail:7"). Blocks with no row yet show at the bottom (arrangeHome). Rows of deleted sections or rails are
+ * ignored and dropped on the next save.
+ */
+export const homeLayout = mysqlTable('home_layout', {
+  blockKey: varchar('block_key', { length: 32 }).primaryKey(),
+  sortOrder: int('sort_order').notNull(),
+  visible: boolean('visible').notNull().default(true),
+  /** H6: the zones it shows in; null or empty: every zone. */
+  zoneIds: json('zone_ids').$type<number[]>(),
+});
+
+/**
+ * H3: the admin's words and pictures for the home's fixed blocks, one row (id 1), made on the first save.
+ * Null keeps the app's own words or look.
+ */
+export const homeTexts = mysqlTable('home_texts', {
+  id: int('id', { unsigned: true }).primaryKey(),
+  carouselTitle: varchar('carousel_title', { length: 60 }),
+  pointsTitle: varchar('points_title', { length: 60 }),
+  offersTitle: varchar('offers_title', { length: 60 }),
+  discountsTitle: varchar('discounts_title', { length: 60 }),
+  discountsImage: varchar('discounts_image', { length: 255 }),
+  couponsTitle: varchar('coupons_title', { length: 60 }),
+  couponsImage: varchar('coupons_image', { length: 255 }),
+  deliveryTitle: varchar('delivery_title', { length: 60 }),
+  deliveryImage: varchar('delivery_image', { length: 255 }),
+});
+
 /** Words customers searched that found something (L1 #4, "الفيوم بتطلب إيه النهارده"). Who searched is not kept; rows go after 30 days. */
 export const searchLogs = mysqlTable(
   'search_logs',
@@ -228,3 +259,4 @@ export type OptionRow = typeof productOptions.$inferSelect;
 export type IngredientRow = typeof productIngredients.$inferSelect;
 export type HomeTileRow = typeof homeTiles.$inferSelect;
 export type HomeSectionRow = typeof homeSections.$inferSelect;
+export type HomeTextsRow = typeof homeTexts.$inferSelect;

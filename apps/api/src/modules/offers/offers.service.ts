@@ -12,6 +12,7 @@ import {
   discountRange,
   normalizeCode,
   productSaving,
+  type RailPick,
   type StoreOffers,
   type Voucher,
 } from '@tawsela/shared';
@@ -20,7 +21,7 @@ import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { Tx } from '../catalog/catalog.repository.js';
 import { type ProductRow, products, storeCategories, type StoreRow, stores } from '../catalog/catalog.schema.js';
-import { banners, type BannerRow, couponUses, type CouponRow, coupons } from './offers.schema.js';
+import { banners, type BannerRow, couponUses, type CouponRow, coupons, railPicks } from './offers.schema.js';
 
 /** Products on a home rail (§8.2). */
 const RAIL_PRODUCTS = 10;
@@ -210,26 +211,83 @@ export class OffersService {
 
   async listBanners(): Promise<AdminBanner[]> {
     const rows = await this.db.select({ banner: banners, storeName: stores.name }).from(banners).innerJoin(stores, eq(stores.id, banners.storeId)).orderBy(asc(banners.place), asc(banners.sortOrder), asc(banners.id));
-    return rows.map(({ banner, storeName }) => toAdminBanner(banner, storeName));
+    const picks = await this.adminPicks(rows.map((r) => r.banner.id));
+    return rows.map(({ banner, storeName }) => toAdminBanner(banner, storeName, picks.get(banner.id) ?? []));
   }
 
   async banner(id: number): Promise<AdminBanner> {
     const [row] = await this.db.select({ banner: banners, storeName: stores.name }).from(banners).innerJoin(stores, eq(stores.id, banners.storeId)).where(eq(banners.id, id));
     if (!row) throw notFound('banner');
-    return toAdminBanner(row.banner, row.storeName);
+    return toAdminBanner(row.banner, row.storeName, (await this.adminPicks([id])).get(id) ?? []);
   }
 
   async createBanner(input: BannerInput): Promise<AdminBanner> {
-    await this.storeOrThrow(input.storeId);
-    const [made] = await this.db.insert(banners).values(input).$returningId();
-    return this.banner(made!.id);
+    const { picks, ...values } = input;
+    await this.storeOrThrow(values.storeId);
+    if (picks) await this.picksOrThrow(picks);
+    const id = await this.db.transaction(async (tx) => {
+      const [made] = await tx.insert(banners).values(values).$returningId();
+      if (picks) await writePicks(tx, made!.id, picks);
+      return made!.id;
+    });
+    return this.banner(id);
   }
 
   async updateBanner(id: number, change: Partial<BannerInput>): Promise<AdminBanner> {
+    const { picks, ...values } = change;
     await this.banner(id);
-    if (change.storeId !== undefined) await this.storeOrThrow(change.storeId);
-    if (Object.keys(change).length) await this.db.update(banners).set(change).where(eq(banners.id, id));
+    if (values.storeId !== undefined) await this.storeOrThrow(values.storeId);
+    if (picks) await this.picksOrThrow(picks);
+    await this.db.transaction(async (tx) => {
+      if (Object.keys(values).length) await tx.update(banners).set(values).where(eq(banners.id, id));
+      if (picks) {
+        await tx.delete(railPicks).where(eq(railPicks.bannerId, id));
+        await writePicks(tx, id, picks);
+      }
+    });
     return this.banner(id);
+  }
+
+  /** H4: each rail's picks as the admin sees them, with the product's and its store's names. */
+  private async adminPicks(bannerIds: number[]): Promise<Map<number, AdminBanner['picks']>> {
+    const out = new Map<number, AdminBanner['picks']>();
+    if (!bannerIds.length) return out;
+    const rows = await this.db
+      .select({ bannerId: railPicks.bannerId, productId: railPicks.productId, sticker: railPicks.sticker, name: products.name, storeName: stores.name })
+      .from(railPicks)
+      .innerJoin(products, eq(products.id, railPicks.productId))
+      .innerJoin(stores, eq(stores.id, products.storeId))
+      .where(inArray(railPicks.bannerId, bannerIds))
+      .orderBy(asc(railPicks.sortOrder));
+    for (const { bannerId, ...pick } of rows) out.set(bannerId, [...(out.get(bannerId) ?? []), pick]);
+    return out;
+  }
+
+  /** H4: every picked product exists, once. */
+  private async picksOrThrow(picks: RailPick[]): Promise<void> {
+    const ids = picks.map((p) => p.productId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('A product may be on a rail only once');
+    if (!ids.length) return;
+    const found = await this.db.select({ id: products.id }).from(products).where(inArray(products.id, ids));
+    if (found.length !== ids.length) throw notFound('product');
+  }
+
+  /**
+   * H4, home: the picks of these rails customers may order (active products of visible stores), in order,
+   * with each one's store.
+   */
+  async homeRailPicks(bannerIds: number[]): Promise<Map<number, { product: ProductRow; store: { id: number; name: string; logo: string | null }; sticker: string | null }[]>> {
+    const out = new Map<number, { product: ProductRow; store: { id: number; name: string; logo: string | null }; sticker: string | null }[]>();
+    if (!bannerIds.length) return out;
+    const rows = await this.db
+      .select({ bannerId: railPicks.bannerId, sticker: railPicks.sticker, product: products, store: { id: stores.id, name: stores.name, logo: stores.logo } })
+      .from(railPicks)
+      .innerJoin(products, eq(products.id, railPicks.productId))
+      .innerJoin(stores, eq(stores.id, products.storeId))
+      .where(and(inArray(railPicks.bannerId, bannerIds), eq(products.active, true), eq(stores.active, true)))
+      .orderBy(asc(railPicks.sortOrder));
+    for (const { bannerId, ...item } of rows) out.set(bannerId, [...(out.get(bannerId) ?? []), item]);
+    return out;
   }
 
   async deleteBanner(id: number): Promise<AdminBanner> {
@@ -239,9 +297,9 @@ export class OffersService {
   }
 
   /** Home (§8.2): the active banners of visible stores, the carousel first, each in the admin's order. */
-  async homeBanners(): Promise<{ banner: BannerRow; store: Pick<StoreRow, 'id' | 'name' | 'vertical'> }[]> {
+  async homeBanners(): Promise<{ banner: BannerRow; store: Pick<StoreRow, 'id' | 'name' | 'vertical' | 'logo'> }[]> {
     return this.db
-      .select({ banner: banners, store: { id: stores.id, name: stores.name, vertical: stores.vertical } })
+      .select({ banner: banners, store: { id: stores.id, name: stores.name, vertical: stores.vertical, logo: stores.logo } })
       .from(banners)
       .innerJoin(stores, eq(stores.id, banners.storeId))
       .where(and(eq(banners.active, true), eq(stores.active, true)))
@@ -266,7 +324,11 @@ export class OffersService {
   }
 }
 
-const toAdminBanner = (row: BannerRow, storeName: string): AdminBanner => ({
+const writePicks = async (tx: Tx, bannerId: number, picks: RailPick[]): Promise<void> => {
+  if (picks.length) await tx.insert(railPicks).values(picks.map((p, sortOrder) => ({ bannerId, productId: p.productId, sticker: p.sticker ?? null, sortOrder })));
+};
+
+const toAdminBanner = (row: BannerRow, storeName: string, picks: AdminBanner['picks']): AdminBanner => ({
   id: row.id,
   image: row.image,
   place: row.place,
@@ -275,4 +337,7 @@ const toAdminBanner = (row: BannerRow, storeName: string): AdminBanner => ({
   sortOrder: row.sortOrder,
   active: row.active,
   storeName,
+  title: row.title,
+  subtitle: row.subtitle,
+  picks,
 });

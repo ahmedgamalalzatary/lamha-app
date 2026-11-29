@@ -1,15 +1,19 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { AdminHomeSection, AdminProduct, AdminStore, Category, CreatedStore, Cuisine, HomeTile, Product } from '@tawsela/shared';
+import type { AdminHomeBlock, AdminHomeSection, HomeTexts, AdminProduct, AdminStore, Category, CreatedStore, Cuisine, HomeTile, Product } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AdminCatalogService } from './admin-catalog.service.js';
+import { HomeLayoutService } from './home-layout.service.js';
 import {
   CategoryDto,
   CreateProductDto,
   CreateStoreDto,
+  HomeLayoutDto,
   HomeSectionDto,
+  HomeTextsDto,
+  type OfferTileTextDto,
   HomeTileDto,
   NamedImageDto,
   OrderDto,
@@ -31,6 +35,7 @@ export class AdminCatalogController {
   constructor(
     private readonly admin: AdminCatalogService,
     private readonly audit: AuditService,
+    private readonly layout: HomeLayoutService,
   ) {}
 
   @Get('stores')
@@ -190,5 +195,33 @@ export class AdminCatalogController {
   @HttpCode(HttpStatus.NO_CONTENT)
   deleteHomeSection(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.admin.deleteHomeSection(id);
+  }
+
+  /** H2: every home block in the admin's order, with its switch. */
+  @Get('home-layout')
+  homeLayout(): Promise<AdminHomeBlock[]> {
+    return this.layout.list();
+  }
+
+  @Put('home-layout')
+  saveHomeLayout(@Body() body: HomeLayoutDto): Promise<AdminHomeBlock[]> {
+    return this.layout.save(body.blocks);
+  }
+
+  /** H3: the words and pictures of the fixed home blocks. */
+  @Get('home-texts')
+  homeTexts(): Promise<HomeTexts> {
+    return this.layout.texts();
+  }
+
+  @Put('home-texts')
+  saveHomeTexts(@Body() body: HomeTextsDto): Promise<HomeTexts> {
+    const tile = (t: OfferTileTextDto) => ({ title: t.title ?? null, image: t.image ?? null });
+    return this.layout.saveTexts({
+      carouselTitle: body.carouselTitle ?? null,
+      pointsTitle: body.pointsTitle ?? null,
+      offersTitle: body.offersTitle ?? null,
+      offerTiles: { discounts: tile(body.offerTiles.discounts), coupons: tile(body.offerTiles.coupons), delivery: tile(body.offerTiles.delivery) },
+    });
   }
 }

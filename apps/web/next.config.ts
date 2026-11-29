@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
     // instant-navigation check cannot render them on the server. Only pages that opt in are checked.
     instantInsights: { validationLevel: "manual-warning" },
   },
+  // H1: the home pages moved under الشاشة الرئيسية; old bookmarks still land on them.
+  async redirects() {
+    return [
+      { source: "/catalog/home-tiles", destination: "/home-screen/tiles", permanent: true },
+      { source: "/catalog/home-sections", destination: "/home-screen/sections", permanent: true },
+      { source: "/marketing/banners", destination: "/home-screen/carousel", permanent: true },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

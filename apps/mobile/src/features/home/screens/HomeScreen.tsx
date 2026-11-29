@@ -1,3 +1,5 @@
+import { type HomeBlock, homeBlockKey, type HomeScreen as HomeData } from '@tawsela/shared';
+import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -7,7 +9,9 @@ import { useT } from '@/core/i18n';
 import { colors, spacing } from '@/core/theme';
 import { useHome } from '../api/home';
 import { BannerCarousel, BannerRail } from '../components/Banners';
+import { HomeCartBar } from '../components/HomeCartBar';
 import { HomeHeader } from '../components/HomeHeader';
+import { HomeStores } from '../components/HomeStores';
 import { HomeSections } from '../components/HomeSections';
 import { HomeTiles, HomeTilesSkeleton } from '../components/HomeTiles';
 import { InviteCard } from '../components/InviteCard';
@@ -17,21 +21,22 @@ import { UseAndSave } from '../components/UseAndSave';
 import { useInviteDismissed } from '../hooks/invite-dismissed';
 
 /**
- * The customer's الرئيسية in lamha's order (contract §8.2, L1): header with the address and search, the
- * order on its way, نقاطي and المحفظة, the tiles, the banner carousel, the invite card, "العروض
- * والكوبونات", the coloured store sections, then the rails.
+ * The customer's الرئيسية (contract §8.2, L1): the header with the address and search and the order on its
+ * way stay on top; under them the blocks come in the admin's order (H2, `layout`): نقاطي and المحفظة, the
+ * tiles, the banner carousel, the invite card, "العروض والكوبونات", each coloured store section and each rail.
  */
 export function HomeScreen() {
   const t = useT();
   const home = useHome();
   const [inviteDismissed, dismissInvite] = useInviteDismissed();
   const guest = useSession((s) => s.status === 'signedOut');
+  const cartBar = home.data?.layout.some((b) => b.kind === 'cartbar') ?? false;
 
   return (
     <View style={styles.screen}>
       <HomeHeader />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, cartBar && styles.underBar]}
         refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={() => void home.refetch()} tintColor={colors.primary} />}
       >
         {home.isPending ? (
@@ -44,27 +49,56 @@ export function HomeScreen() {
         ) : (
           <>
             <LiveOrderStrip />
-            {/* A guest (L8 #17) has no points, wallet or invite code yet. */}
-            {guest ? null : <UseAndSave />}
-            <HomeTiles tiles={home.data.tiles} />
-            <BannerCarousel banners={home.data.banners.filter((b) => b.place === 'carousel')} />
-            {inviteDismissed === false && !guest ? <InviteCard rewards={home.data.invite} onClose={dismissInvite} /> : null}
-            <OfferTiles />
-            <HomeSections sections={home.data.sections} />
-            {home.data.banners
-              .filter((b) => b.place === 'rail')
-              .map((b) => (
-                <BannerRail key={b.id} banner={b} />
-              ))}
+            {home.data.layout.map((block) => {
+              const drawn = drawBlock(block, home.data, { guest, showInvite: inviteDismissed === false, dismissInvite });
+              return drawn ? (
+                <View key={homeBlockKey(block)} testID={`home-block-${homeBlockKey(block)}`}>
+                  {drawn}
+                </View>
+              ) : null;
+            })}
           </>
         )}
       </ScrollView>
+      {cartBar ? <HomeCartBar /> : null}
     </View>
   );
+}
+
+/** One block of home (H2), or null when this customer has nothing to see in it. */
+function drawBlock(block: HomeBlock, home: HomeData, ctx: { guest: boolean; showInvite: boolean; dismissInvite: () => void }): ReactNode {
+  switch (block.kind) {
+    // A guest (L8 #17) has no points, wallet or invite code yet.
+    case 'points':
+      return ctx.guest ? null : <UseAndSave title={home.texts.pointsTitle} />;
+    case 'tiles':
+      return <HomeTiles tiles={home.tiles} />;
+    case 'carousel':
+      return <BannerCarousel banners={home.banners.filter((b) => b.place === 'carousel')} title={home.texts.carouselTitle} />;
+    case 'invite':
+      return ctx.showInvite && !ctx.guest ? <InviteCard rewards={home.invite} onClose={ctx.dismissInvite} /> : null;
+    case 'offers':
+      return <OfferTiles texts={home.texts} />;
+    case 'stores':
+      return <HomeStores />;
+    // Floats over the screen's bottom (HomeScreen draws it); not a block in the scroll.
+    case 'cartbar':
+      return null;
+    case 'section': {
+      const section = home.sections.find((s) => s.id === block.id);
+      return section ? <HomeSections sections={[section]} /> : null;
+    }
+    case 'rail': {
+      const banner = home.banners.find((b) => b.place === 'rail' && b.id === block.id);
+      return banner ? <BannerRail banner={banner} /> : null;
+    }
+  }
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   errorBox: { padding: spacing.lg, gap: spacing.md },
+  /** Room under the last block for the floating cart bar (H5). */
+  underBar: { paddingBottom: spacing.xxl + 76 },
 });

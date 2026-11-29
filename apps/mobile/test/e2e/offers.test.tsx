@@ -162,6 +162,26 @@ describe('home banners (contract §8.2; real API)', () => {
     expect(await screen.findByText('خيار')).toBeTruthy();
   });
 
+  it("a rail shows its title, the admin's picks from two stores with their stickers; + adds to each one's own store cart (H4)", async () => {
+    const res = await sql<{ insertId: number }>(
+      "INSERT INTO banners (image, place, store_id, opens, sort_order, title, subtitle) VALUES ('/uploads/catalog/b.jpg', 'rail', ?, 'products', 0, 'فطارك جاهز علي ذوقك', 'اختيارك بقي اسهل')",
+      [mart],
+    );
+    const kebabItem = (await sql<{ id: number }[]>("SELECT id FROM products WHERE name = 'كباب'"))[0]!.id;
+    await sql("INSERT INTO rail_picks (banner_id, product_id, sort_order, sticker) VALUES (?, ?, 0, 'يظبط يومك'), (?, ?, 1, NULL)", [res.insertId, kebabItem, res.insertId, tomato]);
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    const rail = await screen.findByTestId('banner-rail', {}, { timeout: 5000 });
+    expect(within(rail).getByText('فطارك جاهز علي ذوقك')).toBeTruthy();
+    expect(within(rail).getByText('اختيارك بقي اسهل')).toBeTruthy();
+    expect(within(rail).getByText('يظبط يومك')).toBeTruthy();
+    expect(within(rail).getByText('كباب')).toBeTruthy();
+    expect(within(rail).queryByText('خيار')).toBeNull();
+
+    await fireEvent.press(within(rail).getByRole('button', { name: 'أضف كباب' }));
+    await fireEvent.press(within(rail).getByRole('button', { name: 'أضف عرض الطماطم' }));
+    await waitFor(async () => expect((await sql<{ store_id: number }[]>('SELECT store_id FROM carts ORDER BY store_id')).map((c) => c.store_id)).toEqual([kebab, mart].sort((a, b) => a - b)));
+  });
+
   it('a carousel banner opens its store page', async () => {
     await sql("INSERT INTO banners (image, place, store_id, opens, sort_order) VALUES ('/uploads/catalog/a.jpg', 'carousel', ?, 'store', 0)", [kebab]);
     await renderApp(ROUTES, { initialUrl: '/customer' });

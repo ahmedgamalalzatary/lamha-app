@@ -1,6 +1,6 @@
 import { BANNER_OPENS, BANNER_PLACES, COUPON, COUPON_KINDS, PAID_BY } from '@tawsela/shared';
-import { boolean, datetime, decimal, index, int, mysqlEnum, mysqlTable, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
-import { stores } from '../catalog/catalog.schema.js';
+import { boolean, datetime, decimal, index, int, mysqlEnum, mysqlTable, primaryKey, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
+import { products, stores } from '../catalog/catalog.schema.js';
 import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 
@@ -70,9 +70,28 @@ export const banners = mysqlTable(
     opens: mysqlEnum('opens', BANNER_OPENS).notNull().default('store'),
     sortOrder: int('sort_order').notNull().default(0),
     active: boolean('active').notNull().default(true),
+    /** H4, rails: the heading and the line under it. */
+    title: varchar('title', { length: 60 }),
+    subtitle: varchar('subtitle', { length: 80 }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('banners_place_idx').on(t.place, t.sortOrder)],
 );
 
 export type BannerRow = typeof banners.$inferSelect;
+
+/** H4: the products the admin put on a rail, from any stores, in order, each with an optional sticker. */
+export const railPicks = mysqlTable(
+  'rail_picks',
+  {
+    bannerId: id('banner_id')
+      .notNull()
+      .references(() => banners.id, { onDelete: 'cascade' }),
+    productId: id('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    sortOrder: int('sort_order').notNull(),
+    sticker: varchar('sticker', { length: 24 }),
+  },
+  (t) => [primaryKey({ columns: [t.bannerId, t.productId] }), index('rail_picks_product_idx').on(t.productId)],
+);

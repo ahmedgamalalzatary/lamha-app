@@ -198,6 +198,15 @@ export type BannerPlace = (typeof BANNER_PLACES)[number];
 export const BANNER_OPENS = ['store', 'products'] as const;
 export type BannerOpens = (typeof BANNER_OPENS)[number];
 
+/** H4: a rail's limits. */
+export const RAIL = { titleMax: 60, subtitleMax: 80, stickerMax: 24, maxPicks: 20 } as const;
+
+/** H4: a product the admin put on a rail, with its sticker ("يظبط يومك", "وفر 5 ج.م"). */
+export interface RailPick {
+  productId: number;
+  sticker: string | null;
+}
+
 export interface BannerInput {
   image: string;
   place: BannerPlace;
@@ -205,19 +214,40 @@ export interface BannerInput {
   opens: BannerOpens;
   sortOrder: number;
   active: boolean;
+  /** H4, rails: the heading and the line under it ("فطارك جاهز علي ذوقك ❤️" / "اختيارك بقي اسهل"). */
+  title?: string | null;
+  subtitle?: string | null;
+  /** H4, rails: products from any stores, in order; none keeps the banner's store's first products. Saving replaces them. */
+  picks?: RailPick[];
 }
 
-export interface AdminBanner extends BannerInput {
+export interface AdminBanner extends Omit<BannerInput, 'title' | 'subtitle' | 'picks'> {
   id: number;
   storeName: string;
+  title: string | null;
+  subtitle: string | null;
+  picks: (RailPick & { name: string; storeName: string })[];
 }
 
-/** A banner on the home screen; a rail's banner comes with the store's first products. */
+/** H4: a product on a rail, with the store it comes from (its logo shows on the card) and its sticker. */
+export interface RailItem {
+  product: Product;
+  store: { id: number; name: string; logo: string | null };
+  sticker: string | null;
+}
+
+/** A banner on the home screen; a rail's banner comes with its products. */
 export interface HomeBanner {
   id: number;
   image: string;
   place: BannerPlace;
   opens: BannerOpens;
   store: { id: number; name: string; vertical: Vertical };
+  /** H4: a rail's heading and the line under it; null for none. */
+  title: string | null;
+  subtitle: string | null;
+  /** H4: a rail's products in order: the admin's picks from any stores, or else the banner's store's first ones. */
+  items: RailItem[];
+  /** The rail's products from the banner's own store only (apps before H4 add them to that store's cart). */
   products: Product[];
 }

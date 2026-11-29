@@ -9,11 +9,12 @@ import { OffersModule } from '../offers/offers.module.js';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogRepository } from './catalog.repository.js';
 import { CatalogService } from './catalog.service.js';
+import { HomeLayoutService } from './home-layout.service.js';
 
 @Module({
   imports: [UsersModule, AddressesModule, SettingsModule, InvitesModule, OffersModule],
   controllers: [CatalogController, AdminCatalogController],
-  providers: [CatalogRepository, CatalogService, AdminCatalogService],
+  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService],
   exports: [CatalogRepository, CatalogService, AdminCatalogService],
 })
 export class CatalogModule {}

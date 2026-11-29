@@ -285,5 +285,66 @@ describe('offers, codes and banners (e2e, contract §8.2, §8.4, §8.7, §8.10, 
       await http().delete(`/v1/admin/banners/${rail.id}`).set(admin).expect(204);
       expect((await http().get('/v1/admin/banners').set(admin).expect(200)).body).toHaveLength(3);
     });
+
+    it("a rail with a title and the admin's picks from any stores, each with a sticker; home gives them in order (H4)", async () => {
+      await sql("UPDATE stores SET logo = '/uploads/catalog/logo.jpg' WHERE id = ?", [market]);
+      const tomato = await insertProduct(market, await insertCategory(market, 'الخضار'), 'عرض الطماطم', 15);
+      const hidden = await insertStore({ name: 'مقفول', active: false });
+      const gone = await insertProduct(hidden, await insertCategory(hidden), 'مخفي', 10);
+      const body = {
+        image: '/uploads/catalog/b.jpg',
+        place: 'rail',
+        storeId: store,
+        opens: 'products',
+        sortOrder: 0,
+        active: true,
+        title: '  فطارك جاهز علي ذوقك ❤️ ',
+        subtitle: 'اختيارك بقي اسهل',
+        picks: [
+          { productId: tomato, sticker: 'وفر 5 ج.م' },
+          { productId: shawarma, sticker: '' },
+          { productId: gone, sticker: null },
+        ],
+      };
+      const rail = (await http().post('/v1/admin/banners').set(admin).send(body).expect(201)).body;
+      expect(rail).toMatchObject({ title: 'فطارك جاهز علي ذوقك ❤️', subtitle: 'اختيارك بقي اسهل' });
+      expect(rail.picks).toEqual([
+        { productId: tomato, sticker: 'وفر 5 ج.م', name: 'عرض الطماطم', storeName: 'توصيلتي مارت' },
+        { productId: shawarma, sticker: null, name: 'شاورما فراخ', storeName: 'شاورما الساقية' },
+        { productId: gone, sticker: null, name: 'مخفي', storeName: 'مقفول' },
+      ]);
+
+      const [home] = ((await http().get('/v1/catalog/home').set(customer).expect(200)).body as HomeScreen).banners;
+      expect(home).toMatchObject({ title: 'فطارك جاهز علي ذوقك ❤️', subtitle: 'اختيارك بقي اسهل' });
+      // A product of a hidden store is left out.
+      expect(home!.items.map((i) => [i.product.name, i.store.name, i.store.logo, i.sticker])).toEqual([
+        ['عرض الطماطم', 'توصيلتي مارت', '/uploads/catalog/logo.jpg', 'وفر 5 ج.م'],
+        ['شاورما فراخ', 'شاورما الساقية', null, null],
+      ]);
+      // Older apps read `products`: only the banner's own store's, so their "+" adds to the right cart.
+      expect(home!.products.map((p) => p.id)).toEqual([shawarma]);
+
+      // Editing the picks replaces them; a missing product or a repeated one is refused.
+      await http().patch(`/v1/admin/banners/${rail.id}`).set(admin).send({ picks: [{ productId: shawarma, sticker: 'يظبط يومك' }] }).expect(200);
+      expect((await http().get('/v1/admin/banners').set(admin).expect(200)).body[0].picks).toEqual([
+        { productId: shawarma, sticker: 'يظبط يومك', name: 'شاورما فراخ', storeName: 'شاورما الساقية' },
+      ]);
+      await http().patch(`/v1/admin/banners/${rail.id}`).set(admin).send({ picks: [{ productId: 9999, sticker: null }] }).expect(404);
+      await http()
+        .patch(`/v1/admin/banners/${rail.id}`)
+        .set(admin)
+        .send({ picks: [{ productId: shawarma, sticker: null }, { productId: shawarma, sticker: null }] })
+        .expect(400);
+      await http().patch(`/v1/admin/banners/${rail.id}`).set(admin).send({ picks: [{ productId: shawarma, sticker: 'x'.repeat(25) }] }).expect(400);
+    });
+
+    it('a rail with no picks keeps showing its own store\'s first products, with no stickers (H4)', async () => {
+      const rail = (
+        await http().post('/v1/admin/banners').set(admin).send({ image: '/uploads/catalog/b.jpg', place: 'rail', storeId: store, opens: 'products', sortOrder: 0, active: true }).expect(201)
+      ).body;
+      expect(rail).toMatchObject({ title: null, subtitle: null, picks: [] });
+      const [home] = ((await http().get('/v1/catalog/home').set(customer).expect(200)).body as HomeScreen).banners;
+      expect(home!.items.map((i) => [i.product.id, i.store.id, i.sticker])).toEqual([[shawarma, store, null]]);
+    });
   });
 });

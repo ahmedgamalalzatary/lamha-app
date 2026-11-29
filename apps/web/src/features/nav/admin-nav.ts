@@ -1,4 +1,4 @@
-import { Bike, ChartLine, ClipboardList, House, type LucideIcon, Megaphone, Package, Settings, Store, UserRound, Users } from 'lucide-react';
+import { Bike, ChartLine, ClipboardList, House, LayoutTemplate, type LucideIcon, Megaphone, Package, Settings, Store, UserRound, Users } from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -49,9 +49,23 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'منتجات غير فعالة', href: '/products/inactive' },
       // [Client] A12: not in the Tawsilty photo; the names are ours [Open].
       { label: 'أنواع الأكل', href: '/catalog/cuisines' },
-      { label: 'مربعات الرئيسية', href: '/catalog/home-tiles' },
+    ],
+  },
+  {
+    // H1: every page that shapes the app's home, in one place [Owner, 2026-11-29; name and layout ours].
+    label: 'الشاشة الرئيسية',
+    icon: LayoutTemplate,
+    items: [
+      // H2: the blocks' order and switches.
+      { label: 'ترتيب الشاشة الرئيسية', href: '/home-screen' },
+      { label: 'مربعات الرئيسية', href: '/home-screen/tiles' },
+      // §8.2, A14: the banners page split by place (H1).
+      { label: 'البنرات المتحركة', href: '/home-screen/carousel' },
       // L1 #2: the coloured store sections on the app's home [Client, 2026-11-28].
-      { label: 'أقسام الرئيسية الملونة', href: '/catalog/home-sections' },
+      { label: 'أقسام الرئيسية الملونة', href: '/home-screen/sections' },
+      { label: 'أشرطة المنتجات', href: '/home-screen/rails' },
+      // H3: the fixed blocks' headings and the offer tiles' titles and pictures.
+      { label: 'نصوص وصور الرئيسية', href: '/home-screen/texts' },
     ],
   },
   {
@@ -61,8 +75,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'الإشعارات التفاعلية', href: '/marketing/notifications' },
       // Phase 19: the invite rewards, limits and cap (§8.17, A17) [Open: name and layout ours].
       { label: 'مكافآت الدعوة', href: '/marketing/invites' },
-      // Phase 20: banners, codes and product discounts (§8.2, §8.10, A14–A15) [Open: names and layout ours].
-      { label: 'البنرات', href: '/marketing/banners' },
+      // Phase 20: codes and product discounts (§8.10, A15) [Open: names and layout ours]. Banners moved to الشاشة الرئيسية (H1).
       { label: 'الكوبونات والقسائم', href: '/marketing/coupons' },
       { label: 'خصومات المنتجات', href: '/marketing/discounts' },
     ],

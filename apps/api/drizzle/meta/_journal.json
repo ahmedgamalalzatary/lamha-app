@@ -253,6 +253,34 @@
       "when": 1795958766651,
       "tag": "0035_drop_app_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1795974996930,
+      "tag": "0036_home_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "5",
+      "when": 1795976124795,
+      "tag": "0037_home_texts",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1795976678039,
+      "tag": "0038_rail_picks",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "5",
+      "when": 1795977594554,
+      "tag": "0039_home_layout_zones",
+      "breakpoints": true
     }
   ]
 }

@@ -52,6 +52,7 @@ The order in which the real product is built. Each phase points at the contract 
 | 25 | Admin: overview and reports | ⬜ | 9 (waiting on the admin screens and the scope) |
 | 26 | Release: hand the owner a signed IPA and AAB | ⬜ | none (the owner takes the builds from there) |
 | 27 | Codebase folder layout | ✅ done | none |
+| H1–H6 | Home screen control: one dashboard category, block order and show/hide, editable blocks, richer rails, new blocks, per-area blocks (see "Home screen control" below) | 🔍 H1–H6 built and green (2026-11-29); phone check waits for an APK | none |
 | L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L9 done; L10–L12 built and green (2026-11-29); L13 in progress (version check and English pass built; phone check 2026-11-29: the owner confirmed sign-in, home, store lists and search, store page, addresses, order status and rating, offers, pharmacy, support chat, admin in the app and the version check; cart and checkout, partner, driver, notifications, wallet, points, invite, send anything and English still to check) | none to start; Google/Apple keys (L8, hidden until then) |
 
 ---
@@ -797,6 +798,40 @@ The client saw the APK and said the lamha demo looks far better (2026-11-28). Th
 Not taken: 9 (points at checkout already exist), 10–12, 14, 16, 25, 27, 28; and the lucky wheel, customer live tracking, card payment and top-up, the single-cart conflict sheet and partner sign-up.
 
 **L0 detail.** `theme.ts` gets lamha's roles: `paper #F5F5F5`, `sheet #FFFFFF`, `ink #262626`, `ink2 #6B6B6B`, `ink3 #767675`, `rule #E5E5E5`, `leader #BFBFBF`, `pen` = rust with its 700/900/100/50 shades, `stamp #05A437`/`#EBF4E5`, `void #C01B21`/`#FAEBE9`, `marker #CFFF00`, `markerSoft #FEF2D7`, `cocoa #411517`, `gold #EAA407`; card radius 14; the sheet and lift shadows. Font: Noto Sans Arabic (`@expo-google-fonts/noto-sans-arabic`) replaces Alexandria. Shared parts rebuilt: receipt card with a torn edge (SVG), perforation, leader, highlighter, stamp with its drop-in, top bar, stepper, segmented tabs, switch, empty state, section header, photo, store letter-logo, rating, button, sheet, toast, press-scale, and the tab bars with lamha's ink line. Contract §6 and rule 4, and rules 3–4 above, stop saying "match Tawsilty's look".
+
+## Home screen control (H1–H6)
+
+[Owner, 2026-11-29] Everything that shapes the customer's home is managed from one dashboard category, الشاشة الرئيسية, and the admin decides which blocks exist and their order. Compared from the screens of our app, Tawsilty (`.impeccable/phone/customer/home/`) and lamha (`.impeccable/lamha/c02-*`).
+
+**Blocks on home today:**
+- **Built and managed, but on scattered pages:**
+  - icon tiles: a tile opens a vertical or one store;
+  - coloured store sections;
+  - carousel slides and product rails, both on one banners page;
+  - the invite card's amounts.
+- **Built but fixed in code:**
+  - the offer tiles;
+  - the points and wallet cards;
+  - the carousel heading;
+  - the order of all blocks.
+- **Not built:**
+  - Tawsilty-style rails;
+  - lamha's all-stores list and floating invoice bar;
+  - per-area blocks.
+- **Always on top and not managed:** the header (address, favourites, search) and the order-in-progress strip.
+
+Each phase follows the rules above: tests first, full green, one commit, and the status kept here.
+
+| # | Phase | What it does | Touches | Status |
+|---|---|---|---|---|
+| H1 | One category | A new sidebar group **الشاشة الرئيسية** holds مربعات الرئيسية, البنرات المتحركة, أقسام الرئيسية الملونة and أشرطة المنتجات, under new `/home-screen/*` paths; the old paths redirect. The banners page splits in two: the carousel's slides and the product rails, each page listing and adding only its own place | Dashboard | ✅ built and green (2026-11-29) |
+| H2 | Order and show/hide | A page **ترتيب الشاشة الرئيسية** lists every block as its own row: each coloured section, each rail, the tiles, the carousel, the invite card, the offer tiles, and the points and wallet cards. The admin drags rows into any order and switches each on or off. New sections and rails join at the bottom. The API stores the layout and sends it with `GET /v1/catalog/home`; the app draws home in that order (needs a new APK). Old apps ignore the field. Built: migration 0036 `home_layout`, `GET`/`PUT /v1/admin/home-layout` (`LAYOUT_BLOCKS` when the list is not every block once), `layout` on home (only shown blocks with something in them), `/home-screen` in the dashboard | API, dashboard, app | 🔍 built and green (2026-11-29); phone check waits for an APK |
+| H3 | Edit the fixed blocks | The carousel heading, each offer tile's title and picture, and the heading over the points and wallet cards become dashboard settings. Built: migration 0037 `home_texts` (one row), `GET`/`PUT /v1/admin/home-texts`, `texts` on home, the page نصوص وصور الرئيسية (`/home-screen/texts`). An empty field keeps the app's own (translated) words; a tile picture fills the tile under its title | API, dashboard, app | 🔍 built and green (2026-11-29); phone check waits for an APK |
+| H4 | Tawsilty-style rails | A rail gets a title, a subtitle and products picked from any stores (each shows its store's logo), and each product can carry a sticker ("يظبط يومك", "وفر 5 ج.م"). Built: migration 0038 (`banners.title`, `banners.subtitle`, `rail_picks`), `title`/`subtitle`/`picks` on the banner endpoints, `items` on home's banners (picks of active products in visible stores, or else the banner's store's first products; `products` keeps only the banner's own store's for older apps), the rail editor on أشرطة المنتجات, and each card's "+" adding to its own store's cart | API, dashboard, app | 🔍 built and green (2026-11-29); phone check waits for an APK |
+| H5 | New blocks from lamha | The all-stores list with sort and filter chips, and the floating invoice bar, each a block in the H2 list. Built: block kinds `stores` (كل المطاعم: the zone's restaurants with the store lists' chips and sort and rating sheets) and `cartbar` (شوف الفاتورة floating over home: one cart shows its count, store and total and opens it; several show "عندك N سلة" and open سلاتي). Both start switched off, so home looks the same until the admin turns them on | API, dashboard, app | 🔍 built and green (2026-11-29); phone check waits for an APK |
+| H6 | Per-area blocks | Any block can be limited to chosen zones; a customer sees only their zone's blocks (Tawsilty shows a bare home in Giza). Built: migration 0039 (`home_layout.zone_ids`), `zoneIds` on the layout endpoints (404 for a missing zone), `GET /v1/catalog/home?addressId=…|zoneId=…`, the zone picker on each row of ترتيب الشاشة الرئيسية ("كل المناطق" or the zones' names). With no zone known (no address, nothing picked, or the addresses failed to load) only the every-zone blocks show | API, dashboard, app | 🔍 built and green (2026-11-29); phone check waits for an APK |
+
+The lucky wheel stays out (Phase 21).
 
 ## Rework from the capture 2026-11-26
 

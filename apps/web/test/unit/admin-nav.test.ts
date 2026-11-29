@@ -13,19 +13,29 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       'الموردين',
       'المندوبين',
       'المنتجات والكتالوج',
+      'الشاشة الرئيسية',
       'التسويق والعروض',
       'التقارير',
       'الإعدادات',
     ]);
   });
 
-  it('keeps Tawsilty\'s two catalog pages first, then cuisines and home tiles (A12, Phase 4)', () => {
+  it('keeps Tawsilty\'s two catalog pages first, then cuisines (A12, Phase 4)', () => {
     expect(ADMIN_NAV.find((g) => g.label === 'المنتجات والكتالوج')?.items.map((i) => i.href)).toEqual([
       '/products',
       '/products/inactive',
       '/catalog/cuisines',
-      '/catalog/home-tiles',
-      '/catalog/home-sections',
+    ]);
+  });
+
+  it('gathers every page that sets the app\'s home under الشاشة الرئيسية (H1)', () => {
+    expect(ADMIN_NAV.find((g) => g.label === 'الشاشة الرئيسية')?.items).toEqual([
+      { label: 'ترتيب الشاشة الرئيسية', href: '/home-screen' },
+      { label: 'مربعات الرئيسية', href: '/home-screen/tiles' },
+      { label: 'البنرات المتحركة', href: '/home-screen/carousel' },
+      { label: 'أقسام الرئيسية الملونة', href: '/home-screen/sections' },
+      { label: 'أشرطة المنتجات', href: '/home-screen/rails' },
+      { label: 'نصوص وصور الرئيسية', href: '/home-screen/texts' },
     ]);
   });
 
@@ -74,7 +84,7 @@ describe('filterNav ("ابحث عن شاشة…")', () => {
   });
 
   it('keeps a whole section when its own name matches', () => {
-    expect(labels(filterNav(ADMIN_NAV, 'التسويق'))).toEqual([['التسويق والعروض', 'الإشعارات التفاعلية', 'مكافآت الدعوة', 'البنرات', 'الكوبونات والقسائم', 'خصومات المنتجات']]);
+    expect(labels(filterNav(ADMIN_NAV, 'التسويق'))).toEqual([['التسويق والعروض', 'الإشعارات التفاعلية', 'مكافآت الدعوة', 'الكوبونات والقسائم', 'خصومات المنتجات']]);
   });
 
   it('ignores alef and taa marbuta spelling differences', () => {
