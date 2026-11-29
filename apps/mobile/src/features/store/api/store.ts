@@ -1,6 +1,8 @@
 import type { CatalogStore, StorePage, StoreReviews } from '@tawsela/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
+import { useSession } from '@/core/auth/session';
+import { signInFor } from '@/features/auth/finish';
 import { useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
 
 /**
@@ -30,15 +32,22 @@ export function useStoreReviews(id: number, enabled: boolean) {
 
 const FAVORITES = ['favorites'] as const;
 
-/** The customer's favourite stores (§8.14 "الخدمات المفضلة"), the newest first. */
-export const useFavorites = () => useQuery({ queryKey: FAVORITES, queryFn: () => api<CatalogStore[]>('/me/favorites') });
+const isGuest = () => useSession.getState().status === 'signedOut';
 
-/** The heart on the store page: adds or removes, then the list reloads. */
+/** The customer's favourite stores (§8.14 "الخدمات المفضلة"), the newest first; a guest has none (L8 #17). */
+export const useFavorites = () => useQuery({ queryKey: FAVORITES, queryFn: () => (isGuest() ? Promise.resolve([]) : api<CatalogStore[]>('/me/favorites')) });
+
+/** The heart on the store page: adds or removes, then the list reloads. A guest signs in first, then comes back. */
 export function useToggleFavorite() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ storeId, on }: { storeId: number; on: boolean }) =>
-      api<void>(`/me/favorites/${storeId}`, { method: on ? 'PUT' : 'DELETE' }),
+    mutationFn: async ({ storeId, on }: { storeId: number; on: boolean }) => {
+      if (isGuest()) {
+        signInFor(`/store/${storeId}`);
+        return;
+      }
+      await api<void>(`/me/favorites/${storeId}`, { method: on ? 'PUT' : 'DELETE' });
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: FAVORITES }),
   });
 }

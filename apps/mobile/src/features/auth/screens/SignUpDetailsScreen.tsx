@@ -1,5 +1,5 @@
 import { AUTH, isValidPassword } from '@tawsela/shared';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Gift, Mail, Phone, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -7,11 +7,13 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { LockedField } from '@/components/LockedField';
 import { TextField } from '@/components/TextField';
-import { session } from '@/core/auth/session';
+
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
-import { authApi, homeOf } from '../api/auth';
+import { authApi } from '../api/auth';
+import { finishSignIn } from '../finish';
+import { useSocialSignUp } from '../social';
 import { AuthLayout } from '../components/AuthLayout';
 
 /**
@@ -21,8 +23,10 @@ import { AuthLayout } from '../components/AuthLayout';
 export function SignUpDetailsScreen() {
   const t = useT();
   const { ticket, phone, email } = useLocalSearchParams<{ ticket: string; phone: string; email: string }>();
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  // Started from Google or Apple (L8 #17): their name, and the token that links the account.
+  const social = useSocialSignUp((s) => s.pending);
+  const [firstName, setFirstName] = useState(social?.firstName ?? '');
+  const [lastName, setLastName] = useState(social?.lastName ?? '');
   const [password, setPassword] = useState('');
   const [invite, setInvite] = useState('');
   const [checked, setChecked] = useState(false);
@@ -38,9 +42,10 @@ export function SignUpDetailsScreen() {
       lastName: lastName.trim(),
       password,
       ...(inviteCode ? { inviteCode } : {}),
+      ...(social ? { socialToken: social.socialToken } : {}),
     });
-    await session.signIn(res);
-    router.replace(homeOf(res.user.role));
+    useSocialSignUp.setState({ pending: null });
+    await finishSignIn(res, { newAccount: true });
   });
 
   const submit = () => {

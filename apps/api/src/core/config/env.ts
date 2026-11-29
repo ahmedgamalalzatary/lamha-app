@@ -33,6 +33,19 @@ export class Env {
   @IsString({ each: true })
   CORS_ORIGINS: string[] = [];
 
+  /**
+   * Google sign-in (L8 #17): the OAuth client ids the app's ID tokens are issued to (Android, iOS,
+   * web), comma-separated. Empty hides the button.
+   */
+  @Transform(({ value }) => (typeof value === 'string' ? value.split(',').map((s) => s.trim()).filter(Boolean) : (value ?? [])))
+  @IsString({ each: true })
+  GOOGLE_CLIENT_IDS: string[] = [];
+
+  /** Sign in with Apple (L8 #17): the app's bundle id (and any service id), comma-separated. Empty hides it. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.split(',').map((s) => s.trim()).filter(Boolean) : (value ?? [])))
+  @IsString({ each: true })
+  APPLE_CLIENT_IDS: string[] = [];
+
   /** Signs access tokens and sign-up tickets. Long and random. */
   @IsString()
   @MinLength(32)

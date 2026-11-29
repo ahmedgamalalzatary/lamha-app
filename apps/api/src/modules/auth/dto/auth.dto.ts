@@ -107,6 +107,33 @@ export class SignupDto extends PasswordDto {
   @IsString()
   @MaxLength(12)
   inviteCode?: string;
+
+  @ApiPropertyOptional({ description: 'From "المتابعة بحساب Google / Apple" (L8 #17): links the new account to it' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  socialToken?: string;
+}
+
+/** POST /v1/auth/google and /v1/auth/apple (L8 #17). */
+export class SocialSignInDto {
+  @ApiProperty({ description: "The provider's ID token" })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(8192)
+  token: string;
+
+  @ApiPropertyOptional({ maxLength: AUTH.nameMaxLength, description: 'Apple sends the name only the first time' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(AUTH.nameMaxLength)
+  firstName?: string;
+
+  @ApiPropertyOptional({ maxLength: AUTH.nameMaxLength })
+  @IsOptional()
+  @IsString()
+  @MaxLength(AUTH.nameMaxLength)
+  lastName?: string;
 }
 
 /** POST /v1/auth/password/reset: the new password after the emailed code. */

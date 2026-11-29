@@ -2,6 +2,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
+import { useSession } from '@/core/auth/session';
 import { useT } from '@/core/i18n';
 import { colors, spacing } from '@/core/theme';
 import { useHome } from '../api/home';
@@ -24,6 +25,7 @@ export function HomeScreen() {
   const t = useT();
   const home = useHome();
   const [inviteDismissed, dismissInvite] = useInviteDismissed();
+  const guest = useSession((s) => s.status === 'signedOut');
 
   return (
     <View style={styles.screen}>
@@ -42,10 +44,11 @@ export function HomeScreen() {
         ) : (
           <>
             <LiveOrderStrip />
-            <UseAndSave />
+            {/* A guest (L8 #17) has no points, wallet or invite code yet. */}
+            {guest ? null : <UseAndSave />}
             <HomeTiles tiles={home.data.tiles} />
             <BannerCarousel banners={home.data.banners.filter((b) => b.place === 'carousel')} />
-            {inviteDismissed === false ? <InviteCard rewards={home.data.invite} onClose={dismissInvite} /> : null}
+            {inviteDismissed === false && !guest ? <InviteCard rewards={home.data.invite} onClose={dismissInvite} /> : null}
             <OfferTiles />
             <HomeSections sections={home.data.sections} />
             {home.data.banners

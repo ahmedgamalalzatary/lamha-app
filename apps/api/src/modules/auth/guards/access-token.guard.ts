@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator.js';
-import { IS_PUBLIC } from '../../../common/decorators/public.decorator.js';
+import { GUEST_OK, IS_PUBLIC } from '../../../common/decorators/public.decorator.js';
 import { UsersRepository } from '../../users/users.repository.js';
 import type { AccessPayload } from '../auth.service.js';
 
@@ -24,6 +24,9 @@ export class AccessTokenGuard implements CanActivate {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [ctx.getHandler(), ctx.getClass()]);
     if (isPublic) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
+    // A guest (L8 #17) sends no token at all; one that is sent must still be good.
+    const guestOk = this.reflector.getAllAndOverride<boolean>(GUEST_OK, [ctx.getHandler(), ctx.getClass()]);
+    if (guestOk && !req.headers.authorization) return true;
     const user = await this.userOf(req);
     if (!user) throw new UnauthorizedException();
     req.user = user;

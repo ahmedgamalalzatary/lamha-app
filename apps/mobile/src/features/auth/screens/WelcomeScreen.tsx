@@ -1,112 +1,132 @@
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Phone } from 'lucide-react-native';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Bike, type LucideIcon, Pill, ShoppingBasket, UtensilsCrossed } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { PressableScale } from '@/components/PressableScale';
-import { mediaUrl } from '@/core/api/client';
-import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing, welcomeTints } from '@/core/theme';
-import { useHome } from '@/features/home/api/home';
-// The owner's Arabic logo, cut from the lockup (docs/brand). [Open] The English logo is not sent yet.
+import { Button } from '@/components/Button';
+import { Marked } from '@/components/Marked';
+import { Leader, Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
+import { type TranslationKey, useLocale, useT } from '@/core/i18n';
+import { useOnboarding } from '@/core/onboarding';
+import { colors, radius, shadows, spacing } from '@/core/theme';
+import { formatMoney } from '@tawsela/shared';
+// The owner's Arabic logo, cut from the lockup (docs/brand).
 import LOGO_AR from '../../../../assets/images/logo-ar.png';
 
-/** The soft card colours behind the pictures, as on Tawsilty's welcome screen. */
-const TINTS = welcomeTints;
-const COLUMNS = 3;
-const PER_COLUMN = 4;
+const SLIDES: { title: TranslationKey; body: TranslationKey; art: () => React.JSX.Element }[] = [
+  { title: 'intro.billTitle', body: 'intro.billBody', art: BillArt },
+  { title: 'intro.allTitle', body: 'intro.allBody', art: AllArt },
+];
 
 /**
- * Tawsilty's first screen (contract §8.1): columns of pictures on soft cards behind a white card
- * with the name (the owner's logo in Arabic), "يمكننا توصيل كلّ ما تتمناه" and "المتابعة باستخدام رقم الهاتف". The pictures are
- * the home tiles' images [Open]: Tawsilty's own are fixed food photos.
+ * The first launch (L8 #17, lamha c01): two slides with the logo and "تخطي" on top, a picture, a big
+ * title and a line, then the dots and "التالي" / "يلا نبدأ". Leaving them opens "أهلاً بيك" (the phone
+ * step), and they are not shown again on this phone. [Owner, 2026-11-29] lamha's second slide (cancel
+ * or edit before the store confirms) is left out: Tawsela has no cancel.
  */
 export function WelcomeScreen() {
   const t = useT();
-  const locale = useLocale();
-  const { width } = useWindowDimensions();
-  const home = useHome();
-  const images = (home.data?.tiles ?? []).map((tile) => mediaUrl(tile.image)).filter((u): u is string => !!u);
-  const cardW = (width - spacing.md * (COLUMNS + 1)) / COLUMNS;
+  const seeIntro = useOnboarding((s) => s.seeIntro);
+  const [slide, setSlide] = useState(0);
+  const last = slide === SLIDES.length - 1;
+  const done = () => {
+    seeIntro();
+    router.replace('/sign-in');
+  };
+  const { title, body, art: Art } = SLIDES[slide]!;
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.wall} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {Array.from({ length: COLUMNS }, (_, c) => (
-          // The middle column sits lower, as in the capture.
-          <View key={c} style={[styles.column, { marginTop: c === 1 ? -cardW * 0.6 : -cardW * 0.15 }]}>
-            {Array.from({ length: PER_COLUMN }, (_, r) => {
-              const i = c * PER_COLUMN + r;
-              const uri = images.length ? images[i % images.length] : undefined;
-              return (
-                <View key={r} style={[styles.card, { width: cardW, height: cardW * 1.25, backgroundColor: TINTS[i % TINTS.length] }]}>
-                  {uri ? <Image source={{ uri }} contentFit="contain" style={styles.picture} transition={200} /> : null}
-                </View>
-              );
-            })}
-          </View>
-        ))}
-        <LinearGradient colors={[colors.bgClear, colors.bg]} locations={[0.45, 0.8]} style={StyleSheet.absoluteFill} />
+    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+      <View style={styles.top}>
+        <Image source={LOGO_AR} contentFit="contain" style={styles.logo} accessible accessibilityRole="image" accessibilityLabel={t('app.name')} accessibilityIgnoresInvertColors />
+        <Pressable accessibilityRole="button" hitSlop={10} onPress={done}>
+          <AppText color={colors.ink2}>{t('intro.skip')}</AppText>
+        </Pressable>
       </View>
-      <SafeAreaView edges={['bottom']} style={styles.bottom}>
-        <View style={styles.sheet}>
-          {locale === 'ar' ? (
-            <Image source={LOGO_AR} accessible accessibilityRole="image" accessibilityLabel={t('app.name')} contentFit="contain" style={styles.logo} />
-          ) : (
-            <AppText weight="bold" size={44} color={colors.primary} style={styles.centred}>
-              {t('app.name')}
-            </AppText>
-          )}
-          <AppText weight="semibold" size={22} style={styles.centred}>
-            {t('auth.welcome.tagline')}
-          </AppText>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={t('auth.welcome.withPhone')}
-            onPress={() => router.push('/sign-in')}
-            style={styles.withPhone}
-          >
-            <AppText weight="medium" size={17}>
-              {t('auth.welcome.withPhone')}
-            </AppText>
-            <Phone size={22} color={colors.ink} />
-          </PressableScale>
+      <View style={styles.art}>
+        <Art />
+      </View>
+      <View style={styles.text}>
+        <AppText accessibilityRole="header" weight="bold" size={26}>
+          {t(title)}
+        </AppText>
+        <AppText size={15.5} color={colors.ink2} style={styles.body}>
+          {t(body)}
+        </AppText>
+      </View>
+      <View style={styles.bottom}>
+        <View style={styles.dots} accessibilityLabel={t('intro.position', { n: slide + 1, of: SLIDES.length })}>
+          {SLIDES.map((_, i) => (
+            <View key={i} style={[styles.dot, i === slide && styles.dotOn]} />
+          ))}
         </View>
-      </SafeAreaView>
+        <Button label={last ? t('intro.start') : t('intro.next')} onPress={() => (last ? done() : setSlide(slide + 1))} style={styles.next} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** "اللي تشوفه هو اللي تدفعه": a small receipt where every pound shows. */
+function BillArt() {
+  const t = useT();
+  const locale = useLocale();
+  return (
+    <View style={styles.bill}>
+      <Receipt>
+        <ReceiptRow label={t('intro.billLine')} amount={170} />
+        <ReceiptRow label={t('orders.deliveryFee')} struck={15} value={t('stores.free')} tone="success" />
+        <Perforation />
+        <View style={styles.totalRow}>
+          <Marked>
+            <AppText weight="bold">{t('orders.grandTotal')}</AppText>
+          </Marked>
+          <Leader />
+          <AppText weight="bold">{formatMoney(170, locale)}</AppText>
+        </View>
+      </Receipt>
+    </View>
+  );
+}
+
+/** "كل الفيوم في مكان واحد": the four things the app brings. */
+function AllArt() {
+  const t = useT();
+  const tiles: [LucideIcon, TranslationKey][] = [
+    [UtensilsCrossed, 'intro.restaurants'],
+    [ShoppingBasket, 'intro.markets'],
+    [Pill, 'intro.pharmacies'],
+    [Bike, 'intro.send'],
+  ];
+  return (
+    <View style={styles.grid}>
+      {tiles.map(([Icon, label]) => (
+        <View key={label} style={styles.tile}>
+          <Icon size={30} color={colors.primary} strokeWidth={1.6} />
+          <AppText size={14} color={colors.ink2}>
+            {t(label)}
+          </AppText>
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  wall: { position: 'absolute', top: 0, start: 0, end: 0, bottom: 0, flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.md, overflow: 'hidden' },
-  column: { gap: spacing.md },
-  card: { borderRadius: radius.lg + 8, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  picture: { width: '85%', height: '85%' },
-  bottom: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
-  sheet: {
-    backgroundColor: colors.bg,
-    borderRadius: radius.lg + 12,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.xl,
-    gap: spacing.md,
-    ...shadows.soft,
-  },
-  centred: { textAlign: 'center' },
-  logo: { alignSelf: 'center', width: 190, aspectRatio: 1030 / 410 },
-  withPhone: {
-    marginTop: spacing.lg,
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xl,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.softButtonBorder,
-    backgroundColor: colors.softButton,
-  },
+  screen: { flex: 1, backgroundColor: colors.paper, paddingHorizontal: spacing.xl },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md },
+  logo: { width: 92, height: 34 },
+  art: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bill: { width: 260 },
+  totalRow: { flexDirection: 'row', alignItems: 'center' },
+  grid: { width: 260, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  tile: { width: 124, height: 110, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.sheet, ...shadows.sheet },
+  text: { paddingBottom: spacing.xxl },
+  body: { marginTop: spacing.md, lineHeight: 26 },
+  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: spacing.lg },
+  dots: { flexDirection: 'row', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.line },
+  dotOn: { width: 32, backgroundColor: colors.primary },
+  next: { minWidth: 120 },
 });

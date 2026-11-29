@@ -1,8 +1,8 @@
-import { Body, Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
-import type { AuthResponse, OtpSent, OtpVerified, PhoneStatus } from '@tawsela/shared';
+import type { AuthProviders, AuthResponse, OtpSent, OtpVerified, PhoneStatus, SocialSignInResult } from '@tawsela/shared';
 import type { Request, Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator.js';
 import type { Env } from '../../core/config/env.js';
@@ -17,6 +17,7 @@ import {
   ResetPasswordDto,
   SignupCodeDto,
   SignupDto,
+  SocialSignInDto,
   VerifyCodeDto,
 } from './dto/auth.dto.js';
 
@@ -63,6 +64,27 @@ export class AuthController {
   @Post('password/reset')
   resetPassword(@Body() body: ResetPasswordDto): Promise<AuthResponse> {
     return this.auth.resetPassword(body);
+  }
+
+  /** Which of "المتابعة بحساب Google / Apple" the apps show (L8 #17): each needs its keys. */
+  @SkipThrottle()
+  @Get('providers')
+  providers(): AuthProviders {
+    return this.auth.providers();
+  }
+
+  /** Google sign-in (L8 #17): signed in, or on to the phone sign-up with a linking token. */
+  @Post('google')
+  @HttpCode(200)
+  google(@Body() body: SocialSignInDto): Promise<SocialSignInResult> {
+    return this.auth.social('google', body);
+  }
+
+  /** Sign in with Apple (L8 #17); Apple sends the name only the first time, so the app passes it. */
+  @Post('apple')
+  @HttpCode(200)
+  apple(@Body() body: SocialSignInDto): Promise<SocialSignInResult> {
+    return this.auth.social('apple', body);
   }
 
   @Post('login')

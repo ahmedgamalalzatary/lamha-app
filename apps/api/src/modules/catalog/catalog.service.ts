@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import {
   applyStoreFilter,
   type CatalogStore,
@@ -48,31 +48,38 @@ export class CatalogService {
     private readonly offers: OffersService,
   ) {}
 
-  /** The chosen address's zone and spot; none chosen lists every store (§8.9). */
-  private async deliverTo(userId: number, addressId?: number): Promise<{ zoneId?: number; from?: LatLng }> {
-    if (addressId === undefined) return {};
-    const address = await this.addresses.findOf(userId, addressId);
+  /**
+   * The chosen address's zone and spot; without one, the zone picked in "نوصلك فين؟" (L8 #17), with no
+   * spot; neither lists every store (§8.9). An address belongs to an account: a guest gets 401.
+   */
+  private async deliverTo(userId: number | undefined, scope: { addressId?: number; zoneId?: number }): Promise<{ zoneId?: number; from?: LatLng }> {
+    if (scope.addressId === undefined) return { zoneId: scope.zoneId };
+    if (userId === undefined) throw new UnauthorizedException();
+    const address = await this.addresses.findOf(userId, scope.addressId);
     return { zoneId: address.zoneId, from: { lat: address.lat, lng: address.lng } };
   }
 
   /** A store list (§8.3): its type, cuisine and search box, then the sort sheet, rating sheet and chips. */
-  async stores(userId: number, query: { vertical?: Vertical; cuisineId?: number; q?: string; addressId?: number } & StoreFilter): Promise<CatalogStore[]> {
-    const { sort, minRating, fast, pickup, discounts, freeDelivery, addressId, ...where } = query;
-    const { zoneId, from } = await this.deliverTo(userId, addressId);
+  async stores(
+    userId: number | undefined,
+    query: { vertical?: Vertical; cuisineId?: number; q?: string; addressId?: number; zoneId?: number } & StoreFilter,
+  ): Promise<CatalogStore[]> {
+    const { sort, minRating, fast, pickup, discounts, freeDelivery, addressId, zoneId: picked, ...where } = query;
+    const { zoneId, from } = await this.deliverTo(userId, { addressId, zoneId: picked });
     const rows = await this.catalog.listStores({ ...where, zoneId, activeOnly: true });
     return applyStoreFilter(await this.toStores(rows, from), { sort, minRating, fast, pickup, discounts, freeDelivery }, from);
   }
 
   /** The offers screen (§8.10): the stores with this kind of offer, in a tab's scope. */
-  async offerStores(userId: number, query: OffersQuery): Promise<CatalogStore[]> {
-    const { zoneId, from } = await this.deliverTo(userId, query.addressId);
+  async offerStores(userId: number | undefined, query: OffersQuery & { zoneId?: number }): Promise<CatalogStore[]> {
+    const { zoneId, from } = await this.deliverTo(userId, query);
     const rows = (await this.catalog.listStores({ zoneId, activeOnly: true })).filter((r) => inSearchScope(r.vertical, query.scope));
     return (await this.toStores(rows, from)).filter((s) => hasOffer(s.offers, query.kind));
   }
 
   /** Search (§8.13): stores whose name matches, and stores with matching products, each with those products. */
-  async search(userId: number, q: string, scope: SearchScope, addressId?: number): Promise<SearchResult[]> {
-    const { zoneId, from } = await this.deliverTo(userId, addressId);
+  async search(userId: number | undefined, q: string, scope: SearchScope, where: { addressId?: number; zoneId?: number } = {}): Promise<SearchResult[]> {
+    const { zoneId, from } = await this.deliverTo(userId, where);
     // The zone limits every query before its own limit (review F31).
     const [byName, byProduct, rows] = await Promise.all([
       this.catalog.listStores({ q, zoneId, activeOnly: true }),
@@ -96,8 +103,8 @@ export class CatalogService {
   }
 
   /** Product names while typing, from the stores that deliver to the chosen address (review F32). */
-  async suggestions(userId: number, q: string, scope: SearchScope, addressId?: number): Promise<SearchSuggestion[]> {
-    const { zoneId } = await this.deliverTo(userId, addressId);
+  async suggestions(userId: number | undefined, q: string, scope: SearchScope, where: { addressId?: number; zoneId?: number } = {}): Promise<SearchSuggestion[]> {
+    const { zoneId } = await this.deliverTo(userId, where);
     return this.catalog.suggestProducts(q, scope, SUGGESTIONS, zoneId);
   }
 
@@ -128,7 +135,7 @@ export class CatalogService {
   async store(id: number, userId?: number, addressId?: number): Promise<StorePage> {
     const row = await this.catalog.findStore(id);
     if (!row?.active) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
-    const { from } = userId === undefined ? {} : await this.deliverTo(userId, addressId);
+    const { from } = await this.deliverTo(userId, { addressId });
     const [cuisineIds, categories, rows, rule, offers, vouchers, area] = await Promise.all([
       this.catalog.cuisineIdsOf([id]),
       this.catalog.listCategories(id),

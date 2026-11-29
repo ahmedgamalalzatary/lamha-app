@@ -74,6 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: IDENTITY.id,
     buildNumber: String(buildNumber()),
     supportsTablet: false,
+    usesAppleSignIn: true,
     infoPlist: {
       CFBundleDisplayName: IDENTITY.name,
       CFBundleDevelopmentRegion: 'ar',
@@ -119,6 +120,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-asset',
     // Push (contract §15.1 #7): the small icon tint on Android.
     ['expo-notifications', { color: IDENTITY.brandColor }],
+    // Google and Apple sign-in (L8 #17): hidden until the API has their keys.
+    'expo-web-browser',
+    'expo-apple-authentication',
     './plugins/with-release-signing.js',
     './plugins/with-proguard-keeps.js',
   ],

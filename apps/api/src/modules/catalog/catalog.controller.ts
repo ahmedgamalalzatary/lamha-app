@@ -2,11 +2,13 @@ import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { CatalogStore, Cuisine, HomeScreen, SearchResult, SearchSuggestion, StorePage } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { CatalogService } from './catalog.service.js';
 import { CatalogStoresQuery, SearchQuery, StorePageQuery } from './dto/catalog.dto.js';
 import { OffersQueryDto } from '../offers/dto/offers.dto.js';
 
-/** Router for `/v1/catalog`: what the apps read. Any signed-in account (the app opens on sign-in, §8.1). */
+/** Router for `/v1/catalog`: what the apps read. Any account, or a guest with no token (L8 #17). */
+@GuestAllowed()
 @ApiTags('catalog')
 @ApiBearerAuth()
 @Controller('catalog')
@@ -25,19 +27,19 @@ export class CatalogController {
 
   /** With `addressId`, only the stores of that address's zone (404 when it is not the customer's). */
   @Get('stores')
-  stores(@CurrentUser() me: AuthUser, @Query() query: CatalogStoresQuery): Promise<CatalogStore[]> {
-    return this.catalog.stores(me.id, query);
+  stores(@CurrentUser() me: AuthUser | undefined, @Query() query: CatalogStoresQuery): Promise<CatalogStore[]> {
+    return this.catalog.stores(me?.id, query);
   }
 
   /** The offers screen's tab (خصومات · كوبونات · عروض التوصيل) and sub-tab (§8.10). */
   @Get('offers')
-  offers(@CurrentUser() me: AuthUser, @Query() query: OffersQueryDto): Promise<CatalogStore[]> {
-    return this.catalog.offerStores(me.id, query);
+  offers(@CurrentUser() me: AuthUser | undefined, @Query() query: OffersQueryDto): Promise<CatalogStore[]> {
+    return this.catalog.offerStores(me?.id, query);
   }
 
   @Get('search')
-  search(@CurrentUser() me: AuthUser, @Query() query: SearchQuery): Promise<SearchResult[]> {
-    return this.catalog.search(me.id, query.q, query.scope, query.addressId);
+  search(@CurrentUser() me: AuthUser | undefined, @Query() query: SearchQuery): Promise<SearchResult[]> {
+    return this.catalog.search(me?.id, query.q, query.scope, query);
   }
 
   /** "الفيوم بتطلب إيه النهارده" (L1 #4). */
@@ -47,13 +49,13 @@ export class CatalogController {
   }
 
   @Get('search/suggestions')
-  suggestions(@CurrentUser() me: AuthUser, @Query() query: SearchQuery): Promise<SearchSuggestion[]> {
-    return this.catalog.suggestions(me.id, query.q, query.scope, query.addressId);
+  suggestions(@CurrentUser() me: AuthUser | undefined, @Query() query: SearchQuery): Promise<SearchSuggestion[]> {
+    return this.catalog.suggestions(me?.id, query.q, query.scope, query);
   }
 
   /** With `addressId`, the delivery fee is the one to that address (404 when it is not the customer's). */
   @Get('stores/:id')
-  store(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Query() query: StorePageQuery): Promise<StorePage> {
-    return this.catalog.store(id, me.id, query.addressId);
+  store(@CurrentUser() me: AuthUser | undefined, @Param('id', ParseIntPipe) id: number, @Query() query: StorePageQuery): Promise<StorePage> {
+    return this.catalog.store(id, me?.id, query.addressId);
   }
 }

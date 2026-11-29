@@ -10,7 +10,7 @@ export const authApi = {
   sendResetCode: (phone: string) => post<OtpSent>('/auth/password/code', { phone }),
   verifyCode: (phone: string, purpose: OtpPurpose, code: string) =>
     post<OtpVerified>('/auth/code/verify', { phone, purpose, code }),
-  signup: (body: { ticket: string; firstName: string; lastName: string; password: string; inviteCode?: string }) =>
+  signup: (body: { ticket: string; firstName: string; lastName: string; password: string; inviteCode?: string; socialToken?: string }) =>
     post<AuthResponse>('/auth/signup', body),
   resetPassword: (ticket: string, password: string) => post<AuthResponse>('/auth/password/reset', { ticket, password }),
   login: (phone: string, password: string) => post<AuthResponse>('/auth/login', { phone, password }),

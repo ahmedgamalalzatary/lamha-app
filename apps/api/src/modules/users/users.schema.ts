@@ -14,6 +14,9 @@ export const users = mysqlTable('users', {
   phone: varchar('phone', { length: 32 }).notNull().unique(),
   /** Required for customers (codes go by email, §8.1); staff may have none. */
   email: varchar('email', { length: 255 }).unique(),
+  /** The Google and Apple accounts that sign in to it (L8 #17): the providers' account ids. */
+  googleSub: varchar('google_sub', { length: 255 }).unique(),
+  appleSub: varchar('apple_sub', { length: 255 }).unique(),
   firstName: varchar('first_name', { length: 100 }).notNull(),
   lastName: varchar('last_name', { length: 100 }).notNull().default(''),
   passwordHash: varchar('password_hash', { length: 255 }).notNull(),

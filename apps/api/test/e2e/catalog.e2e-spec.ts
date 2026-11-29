@@ -25,8 +25,9 @@ describe('/v1/catalog (e2e, what the apps read; contract §8.2–§8.4)', () => 
     await app.close();
   });
 
-  it('needs a signed-in account', async () => {
-    await http().get('/v1/catalog/stores').expect(401);
+  it('a guest reads it without a token (L8 #17); a bad token is refused', async () => {
+    await http().get('/v1/catalog/stores').expect(200);
+    await http().get('/v1/catalog/stores').set('Authorization', 'Bearer nonsense').expect(401);
   });
 
   it('lists active stores only, by type and cuisine, with "جديد" (no rating yet) and open now', async () => {

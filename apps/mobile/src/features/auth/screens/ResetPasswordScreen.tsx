@@ -1,16 +1,16 @@
 import { isValidPassword } from '@tawsela/shared';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Lock, Shield } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
-import { session } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
-import { authApi, homeOf } from '../api/auth';
+import { authApi } from '../api/auth';
+import { finishSignIn } from '../finish';
 import { AuthLayout } from '../components/AuthLayout';
 
 /** Tawsilty's "كلمة مرور الحساب" after the emailed code: the password twice; it signs the customer in. */
@@ -25,8 +25,7 @@ export function ResetPasswordScreen() {
 
   const { run, busy } = useSubmit(async () => {
     const res = await authApi.resetPassword(ticket, password);
-    await session.signIn(res);
-    router.replace(homeOf(res.user.role));
+    await finishSignIn(res);
   });
 
   const submit = () => {

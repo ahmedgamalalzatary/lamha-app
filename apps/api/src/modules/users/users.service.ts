@@ -67,6 +67,9 @@ export class UsersService {
     const deleted = await this.users.deleteAccount(id, {
       phone: `deleted-${id}`,
       email: null,
+      // The Google or Apple account may sign up again (L8 #17).
+      googleSub: null,
+      appleSub: null,
       firstName: '',
       lastName: '',
       passwordHash: '',

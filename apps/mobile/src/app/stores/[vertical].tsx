@@ -4,7 +4,7 @@ import { StoresScreen } from '@/features/stores/screens/StoresScreen';
 /** A store type's list, opened from a home tile (contract §8.3). */
 export default function Stores() {
   return (
-    <Gate area="customer">
+    <Gate area="browse">
       <StoresScreen />
     </Gate>
   );

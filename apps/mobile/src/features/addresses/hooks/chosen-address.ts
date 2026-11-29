@@ -3,6 +3,7 @@ import type { Address } from '@tawsela/shared';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useSession } from '@/core/auth/session';
+import { useOnboarding } from '@/core/onboarding';
 import { useAddresses } from '../api/addresses';
 
 /**
@@ -35,12 +36,14 @@ export function useChosenAddress(): { address: Address | undefined; choose: (id:
  * never shows every store first. Accounts with no addresses (admins) are ready at once. When the
  * addresses cannot load, `failed` says so and nothing is listed: never every store (review F78).
  */
-export function useDeliveryScope(): { ready: boolean; addressId: number | undefined; failed: boolean; retry: () => void } {
+export function useDeliveryScope(): { ready: boolean; addressId: number | undefined; zoneId: number | undefined; failed: boolean; retry: () => void } {
   const addresses = useAddresses();
   const { address } = useChosenAddress();
+  // Without an address (a guest, or an account with none yet): the zone picked in "نوصلك فين؟" (L8 #17).
+  const picked = useOnboarding((s) => s.zone?.id);
   // A query that is switched off (not a customer) stays pending without fetching: nothing to wait for.
   const ready = addresses.isSuccess || (addresses.isPending && addresses.fetchStatus === 'idle');
-  return { ready, addressId: address?.id, failed: addresses.isError, retry: () => void addresses.refetch() };
+  return { ready, addressId: address?.id, zoneId: address ? undefined : picked, failed: addresses.isError, retry: () => void addresses.refetch() };
 }
 
 /** Forgets every choice (tests start from nothing: a reset database reuses address ids). */

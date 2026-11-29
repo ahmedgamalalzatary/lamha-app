@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AddCartLine,
+  type CartPreviewInput,
   CART_QUANTITY_LIMIT,
   type CartResponse,
   type CartsResponse,
@@ -259,6 +260,61 @@ export class CartService {
       throw new ApiException(HttpStatus.CONFLICT, 'CART_QUANTITY_LIMIT', 'The item quantity limit has been reached');
     }
     await tx.update(cartLines).set({ quantity }).where(eq(cartLines.id, line.id));
+  }
+
+  /**
+   * A guest's cart (L8 #17), kept on the phone: priced as the account's cart would be, saving nothing.
+   * Every line must be of one store (400) and a known product (404) with choices it offers (400); a
+   * product switched off since is marked unavailable, as in a saved cart.
+   */
+  async preview(input: CartPreviewInput): Promise<CartResponse> {
+    if (!input.lines.length) return { cart: null };
+    return this.db.transaction(async (tx) => {
+      const ids = [...new Set(input.lines.map((l) => l.productId))];
+      const rows = await tx.select().from(products).where(inArray(products.id, ids));
+      if (rows.length !== ids.length) throw missing();
+      const storeIds = new Set(rows.map((r) => r.storeId));
+      if (storeIds.size > 1) throw new BadRequestException('A cart holds the items of one store');
+      const [store] = await tx.select().from(stores).where(eq(stores.id, rows[0]!.storeId));
+      if (!store?.active) throw missing();
+      const choices = await this.catalog.choicesOf(ids, tx);
+      const byId = new Map(rows.map((r) => [r.id, toProduct(r, choices.get(r.id))]));
+      const lines = input.lines.map((line, i) => {
+        const product = byId.get(line.productId)!;
+        const valid = validSelection(product, line.optionIds, line.removedIngredientIds);
+        if (product.active && !valid) throw new BadRequestException('Invalid options or ingredients');
+        const note = lineNote(line.note);
+        return {
+          id: i + 1,
+          key: lineKey(product.id, line.optionIds, line.removedIngredientIds, note),
+          product,
+          optionIds: line.optionIds,
+          removedIngredientIds: line.removedIngredientIds,
+          quantity: line.quantity,
+          unitPrice: unitPrice(product, line.optionIds),
+          note,
+          available: product.active && valid,
+        };
+      });
+      return {
+        cart: {
+          id: 0,
+          store: {
+            id: store.id,
+            name: store.name,
+            logo: store.logo,
+            minimumOrder: store.minimumOrder,
+            freeDeliveryFrom: store.freeDeliveryFrom,
+            pickupAllowed: store.pickupAllowed,
+            isOpen: storeIsOpen(store, new Date()),
+          },
+          note: input.note ?? '',
+          mode: store.pickupAllowed ? (input.mode ?? 'delivery') : 'delivery',
+          lines,
+          ...cartSummary(lines),
+        },
+      };
+    });
   }
 
   private async snapshot(tx: Tx, cart: CartRow | undefined): Promise<CustomerCart | null> {

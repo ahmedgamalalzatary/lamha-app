@@ -1,12 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AUTH, type AuthResponse, maskEmail, type Me, OTP, type OtpPurpose, type OtpSent, type OtpVerified, type PhoneStatus } from '@tawsela/shared';
+import { AUTH, type AuthProviders, type AuthResponse, maskEmail, type Me, OTP, type OtpPurpose, type OtpSent, type OtpVerified, type PhoneStatus, type SocialProvider, type SocialSignInInput, type SocialSignInResult } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { Mailer, type MailMessage } from '../../core/mail/mailer.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { InvitesService } from '../invites/invites.service.js';
 import { UsersRepository } from '../users/users.repository.js';
+import type { UserRow } from '../users/users.schema.js';
 import { toMe, UsersService } from '../users/users.service.js';
 import type { LoginDto, ResetPasswordDto, SignupDto } from './dto/auth.dto.js';
 import { emailChangedMail, otpMail } from './otp-mail.js';
@@ -14,6 +15,7 @@ import { checkCode, newCode, resendWait } from './otp-rules.js';
 import { OtpRepository } from './otp.repository.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { SessionsRepository } from './sessions.repository.js';
+import { SocialVerifier } from './social-verifier.js';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 /** The stored form of a code, tied to its phone and purpose. */
@@ -37,6 +39,13 @@ interface TicketPayload {
   ver?: number;
 }
 
+/** The Google or Apple account a sign-up links (L8 #17), for 30 minutes. */
+interface SocialPayload {
+  typ: 'social';
+  provider: SocialProvider;
+  sub: string;
+}
+
 const TICKET_TTL = '15m';
 
 @Injectable()
@@ -52,6 +61,7 @@ export class AuthService {
     private readonly mailer: Mailer,
     private readonly notifications: NotificationsService,
     private readonly invites: InvitesService,
+    private readonly socialVerifier: SocialVerifier,
   ) {}
 
   /** Tawsilty's phone step (contract §8.1): a live account on this phone means sign-in. */
@@ -152,9 +162,59 @@ export class AuthService {
     return this.profiles.getMe(user.id);
   }
 
+  /**
+   * "المتابعة بحساب Google / Apple" (L8 #17). A linked account signs in. A customer whose email the
+   * provider verified is linked and signed in. Anyone else goes on to the phone sign-up, carrying a
+   * 30-minute token that links the new account; a staff account's email is refused (EMAIL_TAKEN).
+   */
+  async social(provider: SocialProvider, input: SocialSignInInput): Promise<SocialSignInResult> {
+    const who = await this.socialVerifier.verify(provider, input.token);
+    if (!who) throw new ApiException(HttpStatus.UNAUTHORIZED, 'SOCIAL_TOKEN_INVALID', 'The sign-in could not be checked; try again');
+    const linked = await this.users.findLiveBySocial(provider, who.sub);
+    if (linked) return { status: 'signedIn', auth: await this.socialSession(linked) };
+    if (who.email && who.emailVerified) {
+      const owner = await this.users.findLiveByEmail(who.email);
+      if (owner && owner.role !== 'customer') {
+        throw new ApiException(HttpStatus.CONFLICT, 'EMAIL_TAKEN', 'This email already has an account');
+      }
+      if (owner) {
+        await this.users.update(owner.id, provider === 'google' ? { googleSub: who.sub } : { appleSub: who.sub });
+        return { status: 'signedIn', auth: await this.socialSession(owner) };
+      }
+    }
+    const claims: SocialPayload = { typ: 'social', provider, sub: who.sub };
+    const socialToken = await this.jwt.signAsync(claims, { expiresIn: '30m' });
+    return {
+      status: 'signUp',
+      socialToken,
+      email: who.email,
+      firstName: who.firstName || input.firstName?.trim() || '',
+      lastName: who.lastName || input.lastName?.trim() || '',
+    };
+  }
+
+  /** Which sign-in buttons the apps show (hidden until the keys are set). */
+  providers(): AuthProviders {
+    return this.socialVerifier.enabled();
+  }
+
+  private async socialSession(user: UserRow): Promise<AuthResponse> {
+    if (user.disabledAt) throw new ApiException(HttpStatus.FORBIDDEN, 'ACCOUNT_DISABLED', 'This account is disabled');
+    return this.issue(user.id, user.sessionVersion);
+  }
+
   /** Step 3: التفاصيل الشخصية. Creates the customer and signs them in. */
   async signup(body: SignupDto): Promise<AuthResponse> {
     const ticket = await this.readTicket(body.ticket, 'signup');
+    // Started from Google or Apple (L8 #17): the new account is linked to it.
+    let social: SocialPayload | undefined;
+    if (body.socialToken) {
+      social = await this.jwt.verifyAsync<SocialPayload>(body.socialToken).catch(() => undefined);
+      if (social?.typ !== 'social') throw this.badTicket();
+      if (await this.users.socialInUse(social.provider, social.sub)) {
+        throw new ApiException(HttpStatus.CONFLICT, 'SOCIAL_TAKEN', 'This Google or Apple account already has an account');
+      }
+    }
     // Someone may have taken the phone or email since the code was sent.
     if (await this.users.phoneInUse(ticket.phone)) {
       throw new ApiException(HttpStatus.CONFLICT, 'PHONE_TAKEN', 'This phone already has an account');
@@ -179,6 +239,7 @@ export class AuthService {
       passwordHash: await hashPassword(body.password),
       inviteCode: await this.profiles.uniqueInviteCode(),
       invitedById,
+      ...(social ? (social.provider === 'google' ? { googleSub: social.sub } : { appleSub: social.sub }) : {}),
     });
     // The friend's welcome money (§8.17); the inviter's reward waits for the first delivered order.
     if (invitedById !== null) await this.invites.onSignup(id, invitedById);
