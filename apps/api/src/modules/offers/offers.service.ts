@@ -279,6 +279,9 @@ export class OffersService {
   async homeRailPicks(bannerIds: number[]): Promise<Map<number, { product: ProductRow; store: { id: number; name: string; logo: string | null }; sticker: string | null }[]>> {
     const out = new Map<number, { product: ProductRow; store: { id: number; name: string; logo: string | null }; sticker: string | null }[]>();
     if (!bannerIds.length) return out;
+    // A rail with picks keeps an entry even when none can be shown now, so it never falls back to its store's products.
+    const configured = await this.db.selectDistinct({ bannerId: railPicks.bannerId }).from(railPicks).where(inArray(railPicks.bannerId, bannerIds));
+    for (const { bannerId } of configured) out.set(bannerId, []);
     const rows = await this.db
       .select({ bannerId: railPicks.bannerId, sticker: railPicks.sticker, product: products, store: { id: stores.id, name: stores.name, logo: stores.logo } })
       .from(railPicks)

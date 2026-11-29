@@ -6,8 +6,11 @@ import { AppVersionService } from './app-version.service.js';
 /** HTTP 426 Upgrade Required (Nest's HttpStatus has no name for it). */
 const UPGRADE_REQUIRED = 426;
 
-/** Routes an old build must still reach: the policy (to show its update screen) and the health check. */
-const ALWAYS = /^\/v1\/(app\/version-policy|health)(\/|\?|$)/;
+/**
+ * Routes an old build must still reach: the policy (to show its update screen) and the health check.
+ * Any case, as Express routes them.
+ */
+const ALWAYS = /^\/v1\/(app\/version-policy|health)(\/|\?|$)/i;
 
 /**
  * Refuses a call from an app build below its platform's lowest working build (L13) with 426

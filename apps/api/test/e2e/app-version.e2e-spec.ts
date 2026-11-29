@@ -32,6 +32,8 @@ describe('the app version check (e2e, L13)', () => {
     await asBuild('/v1/me', '9').expect(426);
     await asBuild('/v1/app/version-policy', '9').expect(200);
     await asBuild('/v1/health', '9').expect(200);
+    // Express matches paths whatever their case, so the exempt ones do too.
+    await asBuild('/v1/App/Version-Policy', '9').expect(200);
 
     // At the lowest or above, below the latest: served; the app tells the user on its own.
     await asBuild('/v1/catalog/cuisines', '10').expect(200);

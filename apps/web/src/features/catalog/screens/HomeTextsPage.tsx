@@ -53,42 +53,45 @@ function TextsForm({ initial }: { initial: HomeTexts }) {
         save.mutate(draft, { onSuccess: (next) => (setDraft(next), setSaved(true)) });
       }}
     >
-      <TextField
-        label="عنوان البنرات المتحركة"
-        value={draft.carouselTitle ?? ''}
-        placeholder="العروض اللي تستاهل تجربها دلوقتي…"
-        maxLength={HOME_TEXT_MAX}
-        onChange={(e) => edit({ carouselTitle: text(e.target.value) })}
-      />
-      <TextField
-        label="عنوان نقاطي والمحفظة"
-        value={draft.pointsTitle ?? ''}
-        placeholder="بدون عنوان"
-        maxLength={HOME_TEXT_MAX}
-        onChange={(e) => edit({ pointsTitle: text(e.target.value) })}
-      />
-      <TextField
-        label="عنوان العروض والكوبونات"
-        value={draft.offersTitle ?? ''}
-        placeholder="العروض والكوبونات"
-        maxLength={HOME_TEXT_MAX}
-        onChange={(e) => edit({ offersTitle: text(e.target.value) })}
-      />
-      <div className="grid gap-4 sm:grid-cols-3">
-        {OFFER_KINDS.map((kind) => (
-          <fieldset key={kind} className="flex flex-col gap-3 rounded-2xl border border-tw-line p-4">
-            <legend className="px-1 text-sm font-semibold">{TILE_NAME[kind]}</legend>
-            <TextField
-              label="العنوان"
-              value={draft.offerTiles[kind].title ?? ''}
-              placeholder={TILE_NAME[kind]}
-              maxLength={HOME_TEXT_MAX}
-              onChange={(e) => editTile(kind, { title: text(e.target.value) })}
-            />
-            <ImageField label="الصورة" value={draft.offerTiles[kind].image} onChange={(image) => editTile(kind, { image })} onBusyChange={upload.onBusyChange} />
-          </fieldset>
-        ))}
-      </div>
+      {/* Locked while saving, so the saved answer never overwrites something typed meanwhile. */}
+      <fieldset disabled={save.isPending} className="flex flex-col gap-5">
+        <TextField
+          label="عنوان البنرات المتحركة"
+          value={draft.carouselTitle ?? ''}
+          placeholder="العروض اللي تستاهل تجربها دلوقتي…"
+          maxLength={HOME_TEXT_MAX}
+          onChange={(e) => edit({ carouselTitle: text(e.target.value) })}
+        />
+        <TextField
+          label="عنوان نقاطي والمحفظة"
+          value={draft.pointsTitle ?? ''}
+          placeholder="بدون عنوان"
+          maxLength={HOME_TEXT_MAX}
+          onChange={(e) => edit({ pointsTitle: text(e.target.value) })}
+        />
+        <TextField
+          label="عنوان العروض والكوبونات"
+          value={draft.offersTitle ?? ''}
+          placeholder="العروض والكوبونات"
+          maxLength={HOME_TEXT_MAX}
+          onChange={(e) => edit({ offersTitle: text(e.target.value) })}
+        />
+        <div className="grid gap-4 sm:grid-cols-3">
+          {OFFER_KINDS.map((kind) => (
+            <fieldset key={kind} className="flex flex-col gap-3 rounded-2xl border border-tw-line p-4">
+              <legend className="px-1 text-sm font-semibold">{TILE_NAME[kind]}</legend>
+              <TextField
+                label="العنوان"
+                value={draft.offerTiles[kind].title ?? ''}
+                placeholder={TILE_NAME[kind]}
+                maxLength={HOME_TEXT_MAX}
+                onChange={(e) => editTile(kind, { title: text(e.target.value) })}
+              />
+              <ImageField label="الصورة" value={draft.offerTiles[kind].image} onChange={(image) => editTile(kind, { image })} onBusyChange={upload.onBusyChange} />
+            </fieldset>
+          ))}
+        </div>
+      </fieldset>
       {save.isError ? <ErrorLine>{errorMessage(save.error)}</ErrorLine> : null}
       <div className="flex items-center gap-3">
         <Button type="submit" loading={save.isPending} disabled={upload.uploading}>
