@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isRTL, translate } from '@/core/i18n';
 import { localePreference } from '@/core/i18n/locale';
-import { prepareDirectionReload } from '@/core/i18n/native-direction';
 
 describe('translate', () => {
   it('speaks Arabic by default', () => {
@@ -38,23 +37,6 @@ describe('isRTL', () => {
     expect(isRTL('ar')).toBe(true);
     expect(isRTL('en')).toBe(false);
   });
-});
-
-it('bounds automatic native reloads until the device reports the requested direction', async () => {
-  await prepareDirectionReload('ar', true);
-  expect(await prepareDirectionReload('ar', false)).toBe(true);
-  expect(await prepareDirectionReload('ar', false)).toBe(false);
-  await prepareDirectionReload('ar', true);
-  expect(await prepareDirectionReload('ar', false)).toBe(true);
-  await prepareDirectionReload('ar', true);
-});
-
-it('a check that overlaps an abandoned one still clears its reload marker', async () => {
-  // The locale changed while the first check was still reading storage.
-  await Promise.all([prepareDirectionReload('en', false), prepareDirectionReload('ar', true)]);
-  // A later switch to English still gets its one reload.
-  expect(await prepareDirectionReload('en', false)).toBe(true);
-  await prepareDirectionReload('en', true);
 });
 
 it('keeps the last device language when a write finishes after its session changed', async () => {

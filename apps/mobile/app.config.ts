@@ -113,8 +113,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-secure-store',
-    // Arabic RTL from the first launch (contract §7). The English switch (LTR) comes with the account screen.
-    ['expo-localization', { supportsRTL: true }],
+    // The phone's own layout stays left-to-right: the root view's `direction` style lays the app out
+    // for the chosen language, so switching Arabic/English needs no restart (as in MQR, 2026-11-29).
+    ['expo-localization', { supportsRTL: false, forcesRTL: false }],
     'expo-sharing',
     ['expo-location', { locationWhenInUsePermission: 'وصّل يستخدم موقعك لتحديد عنوان التوصيل على الخريطة.' }],
     'expo-asset',

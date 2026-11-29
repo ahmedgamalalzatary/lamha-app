@@ -768,7 +768,7 @@ The client saw the APK and said the lamha demo looks far better (2026-11-28). Th
 | L10 | Partner | `partner/*`, `partner-order/[id]` | `p03`–`p05` (orders have no lamha twin) |
 | L11 | Admin mobile | `admin/*` | none: built from lamha's parts |
 | L12 | Live support chat and FAQ (#15) | a new chat screen from الدعم; the admin's chat inbox (web dashboard and admin mobile) | lamha's support screen (`c17`) and parts |
-| L13 | App version check (first), English LTR pass, APK, phone check | every screen; the version check: the app sends its build (`X-App-Version`), `GET /v1/app/version-policy` with each platform's minimum and latest build and store link set in the dashboard, the API refuses builds below the minimum (426), a blocking "update" screen below it and a dismissible prompt below the latest [Owner, 2026-11-29: must be in the first build users install] | |
+| L13 | App version check (first), English LTR pass, APK, phone check | every screen; the version check: the app sends its build (`X-App-Build`, `X-App-Platform`), `GET /v1/app/version-policy` with each platform's minimum and latest build set in the API's code (`app-version.policy.ts`, no store link), the API refuses builds below the minimum (426), a blocking "update" screen below it and a dismissible prompt below the latest [Owner, 2026-11-29: must be in the first build users install] | |
 
 **Demo features added (owner's picks, 2026-11-28).** Each is built inside its L phase, in the lamha look, with API, tests and contract entries like any feature.
 

@@ -11,7 +11,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
-import { useLocale, useT, useTextStart } from '@/core/i18n';
+import { useLocale, useT, useLabelStart } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { inviteActions, useInvite } from '../api/invite';
 
@@ -54,7 +54,7 @@ export function InviteScreen() {
 function Body({ data }: { data: InviteOverview }) {
   const t = useT();
   const locale = useLocale();
-  const textStart = useTextStart();
+  const textStart = useLabelStart();
   const s = data.settings;
   const money = (n: number) => formatAmount(n, locale);
   return (
