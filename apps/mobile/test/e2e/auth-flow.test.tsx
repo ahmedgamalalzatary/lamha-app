@@ -4,6 +4,8 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { Text } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
 import { session, useSession } from '@/core/auth/session';
+import { resetOnboarding } from '@/core/onboarding';
+import { AreaScreen } from '@/features/auth/screens/AreaScreen';
 import { ForgotPasswordScreen } from '@/features/auth/screens/ForgotPasswordScreen';
 import { PhoneScreen } from '@/features/auth/screens/PhoneScreen';
 import { WelcomeScreen } from '@/features/auth/screens/WelcomeScreen';
@@ -35,6 +37,7 @@ const ROUTES = {
   verify: VerifyCodeScreen,
   'forgot-password': ForgotPasswordScreen,
   'reset-password': ResetPasswordScreen,
+  area: AreaScreen,
   'customer/index': () => <Text>واجهة العميل</Text>,
   'partner/index': () => <Text>واجهة المورد</Text>,
 };
@@ -46,6 +49,7 @@ const otpRows = async () => (await sql<{ n: number }[]>('SELECT COUNT(*) AS n FR
 beforeEach(async () => {
   client = testQueryClient();
   await session.signOutLocally();
+  await resetOnboarding();
   toast.clear();
   await resetDb();
 });
@@ -55,14 +59,19 @@ describe('sign-in: welcome → phone → password (every role, contract §2, §8
     await insertUser('partner', '01000000002');
     await renderApp(ROUTES, { initialUrl: '/welcome' });
 
-    expect(screen.getByText('يمكننا توصيل كلّ ما تتمناه')).toBeTruthy();
-    // The owner's Arabic logo (2026-11-26); English shows the name until its logo comes.
+    // The two intro slides (L8 #17), with the owner's Arabic logo.
+    expect(screen.getByText('اللي تشوفه هو اللي تدفعه')).toBeTruthy();
     expect(screen.getByRole('image', { name: 'وصّل' })).toBeTruthy();
-    await press('المتابعة باستخدام رقم الهاتف');
-    expect(await screen.findByText('لن نستخدم رقم هاتفك إلا إذا احتجنا إلى التواصل معك بخصوص طلبيتك.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'متابعة' })).toBeDisabled();
+    await press('التالي');
+    expect(await screen.findByText('كل الفيوم في مكان واحد')).toBeTruthy();
+    await press('يلا نبدأ');
+    expect(await screen.findByRole('header', { name: 'أهلاً بيك' })).toBeTruthy();
+    expect(screen.getByText('اكتب رقم موبايلك عشان تدخل أو تعمل حساب جديد.')).toBeTruthy();
+    // Google and Apple stay hidden until the server has their keys.
+    expect(screen.queryByRole('button', { name: 'المتابعة بحساب Google' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'كمّل' })).toBeDisabled();
     await type('رقم الهاتف', '01000000002');
-    await press('متابعة');
+    await press('كمّل');
 
     expect(await screen.findByText('أهلاً بعودتك')).toBeTruthy();
     expect(screen.getByText('01000000002')).toBeTruthy();
@@ -86,7 +95,7 @@ describe('sign-in: welcome → phone → password (every role, contract §2, §8
   it('checks the phone before calling the API', async () => {
     await renderApp(ROUTES, { initialUrl: '/sign-in' });
     await type('رقم الهاتف', '0123');
-    await press('متابعة');
+    await press('كمّل');
     expect(screen.getByText('أدخل رقم موبايل مصري صحيح')).toBeTruthy();
   });
 });
@@ -96,14 +105,15 @@ describe('sign-up (contract §8.1; real API)', () => {
     const friend = await insertUser('customer', '01000000007', { email: 'friend@gmail.com', inviteCode: '3JXDEB' });
     await renderApp(ROUTES, { initialUrl: '/sign-in' });
 
+    await sql("INSERT INTO zones (name, polygon) VALUES ('الحادقة', '[]')");
     await type('رقم الهاتف', '01554459196');
-    await press('متابعة');
+    await press('كمّل');
     // No SMS: the code goes to the email, so a new phone is asked for one (§8.1).
     expect(await screen.findByText('01554459196')).toBeTruthy();
     await type('البريد الإلكتروني', 'Ahmed@Gmail.com');
     await press('متابعة');
 
-    expect(await screen.findByText('رمز التحقق')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'اكتب الكود' })).toBeTruthy();
     expect(screen.getByText('ahmed@gmail.com')).toBeTruthy();
     expect(screen.getByText('00:59')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'تأكيد' })).toBeDisabled();
@@ -118,6 +128,11 @@ describe('sign-up (contract §8.1; real API)', () => {
     await type('رمز الدعوة (اختياري)', '3jxdeb');
     await press('متابعة');
 
+    // A new account with no area yet picks one (L8 #17).
+    expect(await screen.findByRole('header', { name: 'نوصلك فين؟' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'يلا نطلب' })).toBeDisabled();
+    await fireEvent.press(await screen.findByRole('radio', { name: 'الحادقة' }));
+    await press('يلا نطلب');
     expect(await screen.findByText('واجهة العميل')).toBeTruthy();
     const [row] = await sql<{ email: string; first_name: string; invited_by_id: number }[]>(
       'SELECT email, first_name, invited_by_id FROM users WHERE phone = ?',

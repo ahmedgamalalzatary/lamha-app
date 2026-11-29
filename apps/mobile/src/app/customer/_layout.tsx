@@ -5,7 +5,7 @@ import { RatePrompt } from '@/features/support/components/RatePrompt';
 
 export default function Layout() {
   return (
-    <Gate area="customer">
+    <Gate area="browse">
       <CustomerTabs />
       <CustomerLive />
       <RatePrompt />

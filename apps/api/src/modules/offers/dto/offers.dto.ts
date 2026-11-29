@@ -157,4 +157,10 @@ export class OffersQueryDto {
   @Type(() => Number)
   @IsInt()
   addressId?: number;
+
+  @ApiPropertyOptional({ description: 'Without an address: the zone picked in "نوصلك فين؟" (L8 #17)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  zoneId?: number;
 }

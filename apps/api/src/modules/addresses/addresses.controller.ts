@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { Address, Zone, ZoneCheck } from '@tawsela/shared';
+import type { Address, Zone, ZoneCheck, ZoneOption } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AddressesService } from './addresses.service.js';
@@ -36,6 +37,19 @@ export class AddressesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   delete(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.addresses.delete(me.id, id);
+  }
+}
+
+/** Router for `/v1/zones`: the switched-on zones for "نوصلك فين؟" (L8 #17). Guests too. */
+@ApiTags('catalog')
+@GuestAllowed()
+@Controller('zones')
+export class ZonesController {
+  constructor(private readonly addresses: AddressesService) {}
+
+  @Get()
+  list(): Promise<ZoneOption[]> {
+    return this.addresses.activeZones();
   }
 }
 

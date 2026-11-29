@@ -196,6 +196,10 @@ const SearchText = () =>
 const AddressId = () =>
   applyDecorators(ApiPropertyOptional({ description: "The customer's chosen address" }), IsOptional(), Type(() => Number), IsInt());
 
+/** Without an address (a guest, or a new account): the zone picked in "نوصلك فين؟" (L8 #17). */
+const ZoneId = () =>
+  applyDecorators(ApiPropertyOptional({ description: 'The zone picked in "نوصلك فين؟", when there is no address' }), IsOptional(), Type(() => Number), IsInt());
+
 /** GET /v1/catalog/stores/:id: the store page, with the fee to the chosen address. */
 export class StorePageQuery {
   @AddressId()
@@ -206,6 +210,9 @@ export class StorePageQuery {
 export class CatalogStoresQuery extends StoreListQuery {
   @AddressId()
   addressId?: number;
+
+  @ZoneId()
+  zoneId?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -268,6 +275,9 @@ export class SearchQuery {
 
   @AddressId()
   addressId?: number;
+
+  @ZoneId()
+  zoneId?: number;
 }
 
 /** A store category, a cuisine: a name and an optional image. */

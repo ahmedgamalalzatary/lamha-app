@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { type Address, type LatLng, type Zone, type ZoneCheck, zoneAt, zoneShapeError } from '@tawsela/shared';
+import { type Address, type LatLng, type Zone, type ZoneCheck, type ZoneOption, zoneAt, zoneShapeError } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { AddressesRepository } from './addresses.repository.js';
 import type { AddressRow, ZoneRow } from './addresses.schema.js';
@@ -29,6 +29,11 @@ export class AddressesService {
 
   async listZones(): Promise<Zone[]> {
     return (await this.repo.listZones()).map(toZone);
+  }
+
+  /** "نوصلك فين؟" (L8 #17): the switched-on zones, by name only. */
+  async activeZones(): Promise<ZoneOption[]> {
+    return (await this.repo.listZones(true)).map((z) => ({ id: z.id, name: z.name }));
   }
 
   async createZone(body: ZoneDto): Promise<Zone> {

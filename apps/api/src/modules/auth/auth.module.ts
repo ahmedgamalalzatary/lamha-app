@@ -14,6 +14,7 @@ import { EmailChangeController } from './email-change.controller.js';
 import { PhoneChangeController } from './phone-change.controller.js';
 import { AccessTokenGuard } from './guards/access-token.guard.js';
 import { OtpRepository } from './otp.repository.js';
+import { SocialVerifier } from './social-verifier.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { OtpRepository } from './otp.repository.js';
   controllers: [AuthController, PhoneChangeController, EmailChangeController],
   providers: [
     AuthService,
+    SocialVerifier,
     OtpRepository,
     // Order matters: who you are first, then what your role may do.
     { provide: APP_GUARD, useClass: AccessTokenGuard },

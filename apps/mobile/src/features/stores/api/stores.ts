@@ -22,12 +22,12 @@ const qs = (params: Record<string, string | number | boolean | undefined>) =>
  * loads: it lists another zone's stores (review F78).
  */
 export function useStores(query: StoresQuery) {
-  const { ready, addressId } = useDeliveryScope();
+  const { ready, addressId, zoneId } = useDeliveryScope();
   return useQuery({
-    queryKey: ['stores', query, addressId],
-    queryFn: () => api<CatalogStore[]>(`/catalog/stores?${qs({ ...query, addressId })}`),
+    queryKey: ['stores', query, addressId, zoneId],
+    queryFn: () => api<CatalogStore[]>(`/catalog/stores?${qs({ ...query, addressId, zoneId })}`),
     enabled: ready,
-    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === addressId ? previous : undefined),
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === addressId && previousQuery?.queryKey[3] === zoneId ? previous : undefined),
   });
 }
 
@@ -37,24 +37,24 @@ export const useCuisines = (enabled: boolean) =>
 
 /** Search results (contract §8.13): each store of the chosen address's zone with its matching products. */
 export function useSearch(q: string, scope: SearchScope) {
-  const { ready, addressId } = useDeliveryScope();
+  const { ready, addressId, zoneId } = useDeliveryScope();
   return useQuery({
-    queryKey: ['search', q, scope, addressId],
-    queryFn: () => api<SearchResult[]>(`/catalog/search?${qs({ q, scope, addressId })}`),
+    queryKey: ['search', q, scope, addressId, zoneId],
+    queryFn: () => api<SearchResult[]>(`/catalog/search?${qs({ q, scope, addressId, zoneId })}`),
     enabled: ready && q.trim().length > 0,
   });
 }
 
 /** Product names while typing, from the stores of the chosen address's zone (review F32). */
 export function useSuggestions(q: string, scope: SearchScope) {
-  const { ready, addressId } = useDeliveryScope();
+  const { ready, addressId, zoneId } = useDeliveryScope();
   return useQuery({
-    queryKey: ['suggestions', q, scope, addressId],
-    queryFn: () => api<SearchSuggestion[]>(`/catalog/search/suggestions?${qs({ q, scope, addressId })}`),
+    queryKey: ['suggestions', q, scope, addressId, zoneId],
+    queryFn: () => api<SearchSuggestion[]>(`/catalog/search/suggestions?${qs({ q, scope, addressId, zoneId })}`),
     enabled: ready && q.trim().length > 0,
     // The last answer stays while typing, but never across tabs or addresses: they list different stores.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === scope && previousQuery.queryKey[3] === addressId ? previous : undefined,
+      previousQuery?.queryKey[2] === scope && previousQuery.queryKey[3] === addressId && previousQuery.queryKey[4] === zoneId ? previous : undefined,
   });
 }
 

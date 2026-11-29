@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Role } from '@tawsela/shared';
+import type { Role, SocialProvider } from '@tawsela/shared';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { addresses } from '../addresses/addresses.schema.js';
@@ -36,6 +36,25 @@ export class UsersRepository {
   async findLiveByPhone(phone: string): Promise<UserRow | undefined> {
     const [row] = await this.db.select().from(users).where(and(eq(users.phone, phone), isNull(users.deletedAt)));
     return row;
+  }
+
+  /** The account a Google or Apple account signs in to (L8 #17). */
+  async findLiveBySocial(provider: SocialProvider, sub: string): Promise<UserRow | undefined> {
+    const column = provider === 'google' ? users.googleSub : users.appleSub;
+    const [row] = await this.db.select().from(users).where(and(eq(column, sub), isNull(users.deletedAt)));
+    return row;
+  }
+
+  async findLiveByEmail(email: string): Promise<UserRow | undefined> {
+    const [row] = await this.db.select().from(users).where(and(eq(users.email, email), isNull(users.deletedAt)));
+    return row;
+  }
+
+  /** Whether any account (deleted ones too, until scrubbed) holds this Google or Apple account. */
+  async socialInUse(provider: SocialProvider, sub: string): Promise<boolean> {
+    const column = provider === 'google' ? users.googleSub : users.appleSub;
+    const [row] = await this.db.select({ id: users.id }).from(users).where(eq(column, sub));
+    return !!row;
   }
 
   async phoneInUse(phone: string): Promise<boolean> {

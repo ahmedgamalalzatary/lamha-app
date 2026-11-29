@@ -9,10 +9,16 @@ describe('gate (one app, the account picks the screens: contract §2)', () => {
     expect(gate('offline', null, 'customer')).toBe('wait');
   });
 
-  it('sends a signed-out visitor to the welcome screen, and lets them use the sign-in screens', () => {
-    expect(gate('signedOut', null, 'customer')).toBe('/welcome');
-    expect(gate('signedOut', null, 'account')).toBe('/welcome');
+  it('lets a guest browse, and sends them to sign in for anything that needs an account (L8 #17)', () => {
+    expect(gate('signedOut', null, 'browse')).toBeNull();
+    expect(gate('signedOut', null, 'customer')).toBe('/sign-in');
+    expect(gate('signedOut', null, 'account')).toBe('/sign-in');
     expect(gate('signedOut', null, 'auth')).toBeNull();
+  });
+
+  it('browsing is the customer\'s: other roles go to their own tabs', () => {
+    expect(gate('signedIn', me({ role: 'customer' }), 'browse')).toBeNull();
+    expect(gate('signedIn', me({ role: 'driver' }), 'browse')).toBe('/driver');
   });
 
   it('sends a signed-in account away from the sign-in screens to its own tabs', () => {

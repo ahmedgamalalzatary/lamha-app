@@ -9,6 +9,7 @@ import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
 import { authApi } from '../api/auth';
 import { AuthLayout } from '../components/AuthLayout';
+import { useSocialSignUp } from '../social';
 
 /**
  * A new phone from the phone step. Tawsilty texts its code here; Tawsela emails it (contract §8.1,
@@ -17,7 +18,8 @@ import { AuthLayout } from '../components/AuthLayout';
 export function SignUpScreen() {
   const t = useT();
   const { phone = '' } = useLocalSearchParams<{ phone: string }>();
-  const [email, setEmail] = useState('');
+  // From Google or Apple (L8 #17): the email they gave, which still gets the code.
+  const [email, setEmail] = useState(() => useSocialSignUp.getState().pending?.email ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const { run, busy } = useSubmit(async (e: string) => {

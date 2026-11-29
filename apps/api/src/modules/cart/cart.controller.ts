@@ -2,7 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPip
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
-import { AddCartLineDto, CartQuantityDto, EditCartDto } from './dto/cart.dto.js';
+import { GuestAllowed } from '../../common/decorators/public.decorator.js';
+import { AddCartLineDto, CartPreviewDto, CartQuantityDto, EditCartDto } from './dto/cart.dto.js';
 import { CartService } from './cart.service.js';
 
 /** The customer's carts, one per store (contract §8.6). */
@@ -63,5 +64,20 @@ export class CartController {
   @Patch('cart')
   edit(@CurrentUser() me: AuthUser, @Body() input: EditCartDto) {
     return this.carts.edit(me.id, input);
+  }
+}
+
+/** "سلاتي" for a guest (L8 #17): the phone keeps the lines; the API prices them, saving nothing. */
+@ApiTags('cart')
+@GuestAllowed()
+@Controller('catalog/cart-preview')
+export class CartPreviewController {
+  constructor(private readonly carts: CartService) {}
+
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "A guest's cart of one store, priced like the account's (400 for two stores or bad choices, 404 for an unknown item)" })
+  preview(@Body() body: CartPreviewDto) {
+    return this.carts.preview(body);
   }
 }

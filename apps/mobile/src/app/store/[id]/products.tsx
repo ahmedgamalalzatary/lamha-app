@@ -4,7 +4,7 @@ import { StoreProductsScreen } from '@/features/store/screens/StoreProductsScree
 /** A store's products as one grid (contract §8.2 mart banner), or only its discounted ones (`?offers=1`). */
 export default function StoreProducts() {
   return (
-    <Gate area="customer">
+    <Gate area="browse">
       <StoreProductsScreen />
     </Gate>
   );

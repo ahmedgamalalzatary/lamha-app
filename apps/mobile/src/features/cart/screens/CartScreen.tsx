@@ -18,6 +18,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { StoreLogo } from '@/components/StoreLogo';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
+import { useSession } from '@/core/auth/session';
+import { signInFor } from '@/features/auth/finish';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
 import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
@@ -91,7 +93,9 @@ function CartContents({ cart, run, refresh, refreshing }: {
   });
   const validate = useSubmit(async () => {
     await run(() => cartApi.validate(cart.store.id));
-    router.push(`/checkout?storeId=${cart.store.id}`);
+    // A guest signs in here and comes back to checkout with this cart (L8 #17).
+    if (useSession.getState().status === 'signedOut') signInFor(`/checkout?storeId=${cart.store.id}`);
+    else router.push(`/checkout?storeId=${cart.store.id}`);
   });
   const busy = edit.busy || saveNote.busy || validate.busy;
   const money = (n: number) => formatMoney(n, locale);

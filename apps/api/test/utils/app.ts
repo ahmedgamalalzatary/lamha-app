@@ -5,6 +5,8 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { Mailer, type MailMessage } from '../../src/core/mail/mailer.js';
 import { ExpoPush, type PushMessage, type PushTicket } from '../../src/core/push/expo-push.js';
+import { type SocialIdentity, SocialVerifier } from '../../src/modules/auth/social-verifier.js';
+import type { SocialProvider } from '@tawsela/shared';
 
 /** Every email the app sent during the tests, newest last. Nothing leaves the machine. */
 export const mailbox: MailMessage[] = [];
@@ -26,6 +28,33 @@ class FakeExpoPush {
   }
 }
 
+/** What a fake Google or Apple token says (L8 #17). */
+interface FakeClaims {
+  provider: SocialProvider;
+  sub: string;
+  email: string | null;
+  verified: boolean;
+  /** Apple puts no name in its token. */
+  name: [string, string] | null;
+}
+
+/** A token the fake provider check accepts: no network, no keys. */
+export const fakeSocialToken = (claims: FakeClaims) => `fake.${Buffer.from(JSON.stringify(claims)).toString('base64url')}`;
+
+/** Both providers on; a token is good when fakeSocialToken made it for that provider. */
+class FakeSocialVerifier {
+  enabled() {
+    return { google: true, apple: true };
+  }
+
+  async verify(provider: SocialProvider, token: string): Promise<SocialIdentity | null> {
+    if (!token.startsWith('fake.')) return null;
+    const claims = JSON.parse(Buffer.from(token.slice(5), 'base64url').toString()) as FakeClaims;
+    if (claims.provider !== provider) return null;
+    return { sub: claims.sub, email: claims.email, emailVerified: claims.verified, firstName: claims.name?.[0] ?? '', lastName: claims.name?.[1] ?? '' };
+  }
+}
+
 /** The 4-digit code in the newest email to this address. */
 export function lastCodeTo(email: string): string {
   const mail = mailbox.filter((m) => m.to === email).at(-1);
@@ -41,6 +70,8 @@ export async function createTestApp(): Promise<INestApplication<App>> {
     .useClass(FakeMailer)
     .overrideProvider(ExpoPush)
     .useClass(FakeExpoPush)
+    .overrideProvider(SocialVerifier)
+    .useClass(FakeSocialVerifier)
     .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
   configureApp(app);
