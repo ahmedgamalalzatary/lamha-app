@@ -46,6 +46,8 @@ export const AUDIT_ACTIONS = [
   'product.price',
   /** أسئلة بتتكرر added, changed, hidden or deleted (L12 #15). */
   'settings.faq',
+  /** The app's minimum and latest builds and the update link (L13). */
+  'settings.app_version',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

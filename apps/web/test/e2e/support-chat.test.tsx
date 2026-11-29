@@ -125,7 +125,8 @@ describe('الإعدادات › الأسئلة المتكررة (L12 #15; real 
     await user.clear(within(edit).getByLabelText('الإجابة'));
     await user.type(within(edit).getByLabelText('الإجابة'), 'كاش أو من المحفظة.');
     await user.click(within(edit).getByRole('button', { name: 'حفظ' }));
-    expect(await screen.findByText('كاش أو من المحفظة.')).toBeInTheDocument();
+    // The list reloads after the save: wait on the shown text itself, not a node the reload replaces.
+    await waitFor(() => expect(screen.getByText('كاش أو من المحفظة.')).toBeInTheDocument());
 
     const fee = screen.getByRole('listitem', { name: 'هل في رسوم خدمة؟' });
     await user.click(within(fee).getByRole('switch', { name: 'ظاهر' }));

@@ -157,6 +157,7 @@ Every feature module of the product. Each one is detailed in the section shown a
 | A22 | الإعدادات | App content | About text, terms, privacy, contact numbers, WhatsApp, social links | Needed | 15 |
 | A23 | الإعدادات | Admins | Admin accounts and sign-in | Needed | 3 |
 | A24 | العملاء | المحادثات | The customers' live support chats: answer, close or reopen, see an attached order | Demo (#15), Owner | L12 |
+| A26 | الإعدادات | إصدار التطبيق | Each platform's lowest working build, latest build and update link | Owner | L13 |
 | A25 | الإعدادات | الأسئلة المتكررة | The app's أسئلة بتتكرر: add, edit, show or hide, order, delete | Demo (#15), Owner | L12 |
 
 ---
@@ -919,6 +920,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 - Prices and totals are computed on the server; the app never trusts its own totals.
 - Rate limits on sign-in, OTP and invite routes.
 - Personal data (phones, addresses) only shown to the people who need it (the driver sees the customer's phone only during an active order).
+- **App version check** [Owner, 2026-11-29: in the first build users install; built in L13]. The app sends its store build (Android's versionCode, iOS's buildNumber, from `app.config.ts`; CI sets it to main's commit count) and platform on every call (`X-App-Build`, `X-App-Platform`). الإعدادات › إصدار التطبيق (A26) sets, per platform, the lowest working build, the latest build and the update link (https; needed once any build is asked to update). Below the lowest, the API answers every call except `GET /v1/app/version-policy` and `/v1/health` with **426 UPGRADE_REQUIRED**, before any sign-in check, and the app shows "حدّث التطبيق" ("النسخة دي مبقتش شغالة. نزّل آخر نسخة عشان تكمل على وصّل.", "حدّث دلوقتي") over everything, the offline screen too; nothing closes it. Below the latest, the app asks once per new build: "في نسخة جديدة" with "حدّث دلوقتي" and "بعدين". The app checks when it opens and each time it comes back to the front. Calls without a build (the dashboard, the web build used for screenshots) are never refused; if the policy cannot be read, calls pass. Table `app_versions` (migration 0034, both platforms starting at 1, asking nobody).
 
 ---
 
@@ -1010,6 +1012,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-29 | L13 (1 of 4): the app version check: the build on every call, 426 below the lowest build, the update screen and the once-per-build prompt, الإعدادات › إصدار التطبيق (A26, §14). Migration 0034. Review fixes for 78e2289..5ffd03b in their own commit. |
 | 2026-11-29 | L12: the live support chat and أسئلة بتتكرر (Demo #15): المساعدة in حسابي, the chat with photos, an attached order and the ready messages, the team's inbox in the dashboard (العملاء › المحادثات) and the admin app (الدعم), closing and reopening, pushes both ways; the questions managed in الإعدادات › الأسئلة المتكررة. Migration 0033 (§8.14, §11.2, A24, A25, C22, M3). |
 | 2026-11-29 | Ports [Owner]: API 4000, dashboard 3000, mobile 3001 (was 3002), demo 3002 (was 3001). The app's web build (`pnpm --filter @tawsela/mobile web`) runs for screenshots, with web stand-ins for the map and the secure store. |
 | 2026-11-29 | L11: the admin's الحسابات in the app rebuilt from lamha's parts, with the count of accounts in the top bar (§11.2). |
