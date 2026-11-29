@@ -36,6 +36,7 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       { label: 'أسعار ابعت أي حاجة', href: '/settings/send' },
       { label: 'النقاط', href: '/settings/points' },
       { label: 'أرقام التواصل', href: '/settings/support' },
+      { label: 'الأسئلة المتكررة', href: '/settings/faq' },
       { label: 'حسابات الإدارة', href: '/settings/admins' },
       { label: 'سجل التغييرات', href: '/settings/audit' },
     ]);

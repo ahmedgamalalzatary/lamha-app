@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ORDER_SOCKET_EVENTS } from '@tawsela/shared';
+import { CHAT_SOCKET_EVENTS, ORDER_SOCKET_EVENTS } from '@tawsela/shared';
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { apiOrigin } from '@/core/api/client';
 import { session, useSession } from '@/core/auth/session';
 import { renewAndReconnect } from '@/core/api/live-reconnect';
+import { CHAT_KEY } from '@/features/chat/api/chat';
 import { ordersApi, ordersKey } from '../api/orders';
 
 /**
@@ -26,8 +27,13 @@ export function useCustomerLive(): void {
     const refresh = () => void queries.invalidateQueries({ queryKey: ordersKey });
     let cancelRetry: (() => void) | undefined;
     // Anything that changed while it was away.
-    socket.on('ready', refresh);
+    socket.on('ready', () => {
+      refresh();
+      void queries.invalidateQueries({ queryKey: CHAT_KEY });
+    });
     socket.on(ORDER_SOCKET_EVENTS.status, refresh);
+    // L12 #15: the support chat changed (an answer, a close).
+    socket.on(CHAT_SOCKET_EVENTS.customer, () => void queries.invalidateQueries({ queryKey: CHAT_KEY }));
     socket.on('disconnect', (reason) => {
       if (reason !== 'io server disconnect') return;
       cancelRetry?.();

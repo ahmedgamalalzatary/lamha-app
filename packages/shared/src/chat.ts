@@ -1,0 +1,108 @@
+// The live support chat and أسئلة بتتكرر (L12 #15, owner's picks 2026-11-29): customers chat with the
+// Tawsela team; admins answer from the dashboard and the admin app. One thread per customer; a message
+// may carry photos and one of the customer's orders. The admin closes a thread; the customer's next
+// message opens it again. The questions are managed in the dashboard.
+import type { OrderStatus } from './enums.js';
+import type { Locale } from './format.js';
+
+export const CHAT = {
+  textMax: 1000,
+  /** Photos in one message, as a complaint takes (L4 #13). */
+  photosMax: 3,
+  /** Messages per page, newest first. */
+  page: 50,
+} as const;
+
+export const CHAT_STATUSES = ['open', 'closed'] as const;
+export type ChatStatus = (typeof CHAT_STATUSES)[number];
+export type ChatSender = 'customer' | 'admin';
+
+/** POST /v1/me/support/chat/messages; the admin's reply sends the text only. */
+export interface ChatMessageInput {
+  text: string;
+  /** Paths from POST /v1/me/uploads; customers only. */
+  photos?: string[];
+  /** One of the customer's orders ("كلّم الدعم" on its page). */
+  orderId?: number;
+}
+
+export function chatMessageProblem(input: { text: string; photos?: string[] }): 'empty' | 'long' | 'photos' | null {
+  const photos = input.photos ?? [];
+  if (photos.length > CHAT.photosMax) return 'photos';
+  if (input.text.length > CHAT.textMax) return 'long';
+  return input.text.trim() || photos.length ? null : 'empty';
+}
+
+export interface ChatMessage {
+  id: number;
+  from: ChatSender;
+  text: string;
+  photos: string[];
+  /** The attached order, enough for the team to see what it is about. */
+  order: { id: number; code: string; store: string; status: OrderStatus; total: number } | null;
+  createdAt: string;
+}
+
+/** GET /v1/me/support/chat: the customer's thread, newest messages first. */
+export interface CustomerChat {
+  status: ChatStatus;
+  /** The team's messages the customer has not opened yet. */
+  unread: number;
+  messages: ChatMessage[];
+  /** The `before` for older messages; null at the start. */
+  next: number | null;
+}
+
+/** A row of the admin's inbox. */
+export interface AdminChat {
+  id: number;
+  status: ChatStatus;
+  customer: { id: number; name: string; phone: string };
+  last: { from: ChatSender; text: string; photos: number; at: string };
+  /** The customer's messages no admin has opened yet. */
+  unread: number;
+}
+
+/** GET /v1/admin/support/chats/:id */
+export interface AdminChatThread {
+  chat: AdminChat;
+  messages: ChatMessage[];
+  next: number | null;
+}
+
+/** Live events (§12 S3): the customer hears their own thread changed; admins hear any thread changed. */
+export const CHAT_SOCKET_EVENTS = { customer: 'support:message', admin: 'support:chat' } as const;
+
+/** The demo's ready messages over the box (c17). */
+export const SUPPORT_QUICK: Record<Locale, readonly string[]> = {
+  ar: ['فين طلبي؟', 'عايز أغير العنوان', 'في مشكلة في الدفع', 'عايز أكلم حد'],
+  en: ['Where is my order?', 'I want to change the address', 'A problem with paying', 'I want to talk to someone'],
+};
+
+export const FAQ_LIMITS = { question: 200, answer: 1000 } as const;
+
+/** A question as the app shows it (GET /v1/support/faqs), in the dashboard's order. */
+export interface Faq {
+  id: number;
+  question: string;
+  answer: string;
+}
+
+/** As the dashboard manages it: hidden ones too. */
+export interface AdminFaq extends Faq {
+  active: boolean;
+}
+
+export interface FaqInput {
+  question: string;
+  answer: string;
+  active?: boolean;
+}
+
+export function faqProblem(input: { question: string; answer: string }): 'question' | 'answer' | null {
+  const q = input.question.trim();
+  const a = input.answer.trim();
+  if (!q || q.length > FAQ_LIMITS.question) return 'question';
+  if (!a || a.length > FAQ_LIMITS.answer) return 'answer';
+  return null;
+}

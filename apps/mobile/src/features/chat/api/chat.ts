@@ -1,0 +1,75 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AdminChat, AdminChatThread, ChatMessage, ChatMessageInput, ChatStatus, CustomerChat, Faq } from '@tawsela/shared';
+import { api } from '@/core/api/client';
+import { supportApi } from '@/features/support/api/support';
+
+/** The customer's thread (L12 #15); the live socket refreshes it (useCustomerLive). */
+export const CHAT_KEY = ['support', 'chat'] as const;
+/** The admin's inbox and threads; the admins' socket refreshes them (useAdminLive). */
+export const INBOX_KEY = ['admin', 'support'] as const;
+
+export const chatApi = {
+  mine: (before?: number) => api<CustomerChat>(`/me/support/chat${before ? `?before=${before}` : ''}`),
+  send: (body: ChatMessageInput) => api<ChatMessage>('/me/support/chat/messages', { method: 'POST', body }),
+  read: () => api<void>('/me/support/chat/read', { method: 'POST' }),
+  faqs: () => api<Faq[]>('/support/faqs'),
+  inbox: (status: ChatStatus) => api<AdminChat[]>(`/admin/support/chats?status=${status}`),
+  thread: (id: number, before?: number) => api<AdminChatThread>(`/admin/support/chats/${id}${before ? `?before=${before}` : ''}`),
+  reply: (id: number, text: string) => api<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text } }),
+  adminRead: (id: number) => api<void>(`/admin/support/chats/${id}/read`, { method: 'POST' }),
+  setStatus: (id: number, status: ChatStatus) => api<AdminChat>(`/admin/support/chats/${id}`, { method: 'PATCH', body: { status } }),
+};
+
+/** The thread, newest page first; older pages load as the customer scrolls up. */
+export function useMyChat(enabled = true) {
+  return useInfiniteQuery({
+    queryKey: CHAT_KEY,
+    queryFn: ({ pageParam }) => chatApi.mine(pageParam || undefined),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+    enabled,
+  });
+}
+
+/** Photos go up first (as a complaint's do), then the message with their paths. */
+export function useSendChat() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ text, photos, orderId }: { text: string; photos: string[]; orderId?: number }) => {
+      const urls: string[] = [];
+      for (const base64 of photos) urls.push((await supportApi.upload(base64)).url);
+      return chatApi.send({ text, photos: urls, ...(orderId === undefined ? {} : { orderId }) });
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: CHAT_KEY }),
+  });
+}
+
+export const useFaqs = () => useQuery({ queryKey: ['support', 'faqs'], queryFn: chatApi.faqs });
+
+export const useInbox = (status: ChatStatus) => useQuery({ queryKey: [...INBOX_KEY, 'list', status], queryFn: () => chatApi.inbox(status) });
+
+export function useAdminThread(id: number) {
+  return useInfiniteQuery({
+    queryKey: [...INBOX_KEY, 'thread', id],
+    queryFn: ({ pageParam }) => chatApi.thread(id, pageParam || undefined),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+    enabled: Number.isInteger(id),
+  });
+}
+
+export function useReply(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => chatApi.reply(id, text),
+    onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
+  });
+}
+
+export function useChatStatus(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (status: ChatStatus) => chatApi.setStatus(id, status),
+    onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
+  });
+}

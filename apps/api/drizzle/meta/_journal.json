@@ -232,6 +232,13 @@
       "when": 1795946235405,
       "tag": "0032_store_busy",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1795950773269,
+      "tag": "0033_support_chat",
+      "breakpoints": true
     }
   ]
 }

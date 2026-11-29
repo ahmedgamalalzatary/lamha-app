@@ -1,9 +1,7 @@
 import { router } from 'expo-router';
-import { ChevronLeft, Headset, Lightbulb, List, MessageSquare, PhoneCall, TriangleAlert } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronLeft, Headset, List, MessageSquare, PhoneCall } from 'lucide-react-native';
 import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
-import { BottomSheet } from '@/components/BottomSheet';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
@@ -14,38 +12,17 @@ import { AccountRow } from '@/features/account/components/AccountRow';
 import { useSupportPhones } from '../api/support';
 
 /**
- * حسابي › الدعم والمساعدة (contract §8.14, customer/account/account-support-and-account-groups.png):
- * تقديم مقترح, تقديم شكوى (the "نوع الشكوى" menu: طلب سابق or عامة, complaint-type-menu.png) and
- * التواصل معنا (the sheet of numbers, contact-us-sheet.png).
+ * حسابي › الدعم والمساعدة (contract §8.14): one row to المساعدة (L12 #15, demo c17), which holds the live
+ * chat, قدّم شكوى (the "نوع الشكوى" menu), قدّم اقتراح, أسئلة بتتكرر and التواصل معنا's numbers.
  */
 export function SupportRows() {
   const t = useT();
-  const [menu, setMenu] = useState(false);
-  const [contact, setContact] = useState(false);
-  const go = (to: () => void) => {
-    setMenu(false);
-    to();
-  };
-
   return (
     <>
       <AppText weight="semibold" size={14} color={colors.ink3} style={styles.group}>
         {t('support.group')}
       </AppText>
-      <AccountRow icon={Lightbulb} label={t('support.suggest')} onPress={() => router.push({ pathname: '/support/[type]', params: { type: 'suggestion' } })} />
-      <AccountRow icon={TriangleAlert} label={t('support.complain')} onPress={() => setMenu(true)} />
-      <AccountRow icon={Headset} label={t('support.contact')} onPress={() => setContact(true)} />
-
-      <ComplaintTypeMenu
-        visible={menu}
-        onClose={() => setMenu(false)}
-        onPastOrder={() => go(() => router.push('/support-orders'))}
-        onGeneral={() => go(() => router.push({ pathname: '/support/[type]', params: { type: 'complaint' } }))}
-      />
-
-      <BottomSheet visible={contact} title={t('support.contactTitle')} onClose={() => setContact(false)}>
-        <ContactList open={contact} />
-      </BottomSheet>
+      <AccountRow icon={Headset} label={t('help.title')} onPress={() => router.push('/help')} />
     </>
   );
 }
@@ -82,7 +59,8 @@ function MenuRow({ icon: Icon, label, onPress }: { icon: typeof List; label: str
   );
 }
 
-function ContactList({ open }: { open: boolean }) {
+/** التواصل معنا: the numbers the admin keeps; tapping one calls it. */
+export function ContactList({ open }: { open: boolean }) {
   const t = useT();
   const phones = useSupportPhones(open);
   if (phones.isPending) return <Skeleton style={styles.skeleton} />;

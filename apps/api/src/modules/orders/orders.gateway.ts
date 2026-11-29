@@ -1,7 +1,7 @@
 import { Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { type OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { ORDER_SOCKET_EVENTS } from '@tawsela/shared';
+import { CHAT_SOCKET_EVENTS, ORDER_SOCKET_EVENTS } from '@tawsela/shared';
 import type { Server, Socket } from 'socket.io';
 import type { AccessPayload } from '../auth/auth.service.js';
 import type { UserRow } from '../users/users.schema.js';
@@ -12,6 +12,8 @@ const storeRoom = (storeId: number) => `store:${storeId}`;
 const DRIVERS_ROOM = 'drivers';
 const driverRoom = (userId: number) => `driver:${userId}`;
 const customerRoom = (userId: number) => `customer:${userId}`;
+/** Every admin: the support inbox (L12 #15). */
+const ADMINS_ROOM = 'admins';
 /** How often every open connection's account is checked again. */
 const RECHECK_MS = 60_000;
 
@@ -25,7 +27,8 @@ interface Admitted {
 /**
  * Live orders (contract §12 S3). A partner's phone or /partner tab joins its own store's room, so a
  * store hears only its own orders. A delivery man joins the drivers' room (offers) and his own (his
- * orders). A customer joins their own (their orders' status, §8.8). Anyone else is disconnected.
+ * orders). A customer joins their own (their orders' status, §8.8, and their support chat, L12). An admin
+ * joins the admins' room (the support inbox). Anyone else is disconnected.
  * "ready" tells the client it is listening. The client sends a fresh token when it reconnects.
  * Every minute each open connection's account is checked again: disabled, signed out everywhere,
  * deleted or moved to another store, it is dropped (the client then asks again with its token).
@@ -98,6 +101,16 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(customerRoom(order.customerId)).emit(ORDER_SOCKET_EVENTS.status, payload);
   }
 
+  /** The customer's support chat changed (L12 #15): their phone refreshes the thread. */
+  toCustomerChat(customerId: number): void {
+    this.server?.to(customerRoom(customerId)).emit(CHAT_SOCKET_EVENTS.customer, {});
+  }
+
+  /** A support chat changed: every admin's inbox refreshes it. */
+  toAdminsChat(chatId: number): void {
+    this.server?.to(ADMINS_ROOM).emit(CHAT_SOCKET_EVENTS.admin, { chatId });
+  }
+
   /** Checked like every HTTP call (AccessTokenGuard): a live, enabled account on its current session. */
   private async admit(client: Socket): Promise<Admitted | null> {
     const token: unknown = client.handshake.auth?.token;
@@ -116,5 +129,6 @@ function roomsFor(row: UserRow): string[] {
   if (row.role === 'partner') return row.storeId ? [storeRoom(row.storeId)] : [];
   if (row.role === 'driver') return [DRIVERS_ROOM, driverRoom(row.id)];
   if (row.role === 'customer') return [customerRoom(row.id)];
+  if (row.role === 'admin') return [ADMINS_ROOM];
   return [];
 }

@@ -1,0 +1,205 @@
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import type { INestApplication } from '@nestjs/common';
+import type { ResultSetHeader } from 'mysql2/promise';
+import { io, type Socket } from 'socket.io-client';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { createTestApp, pushOutbox } from '../utils/app.js';
+import { insertStore } from '../utils/catalog.js';
+import { insertUser, resetDb, sql } from '../utils/db.js';
+
+const PASSWORD = 'secret123';
+type Auth = { Authorization: string };
+
+describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () => {
+  let app: INestApplication<App>;
+  const http = () => request(app.getHttpServer());
+  let admin: Auth;
+  let customer: Auth;
+  let other: Auth;
+  let driver: Auth;
+  let customerId: number;
+  let otherId: number;
+  let store: number;
+  let url: string;
+  const sockets: Socket[] = [];
+
+  async function connect(auth: Auth): Promise<Socket> {
+    const socket = io(url, { transports: ['websocket'], reconnection: false, auth: { token: auth.Authorization.slice(7) } });
+    sockets.push(socket);
+    await new Promise<void>((resolve, reject) => {
+      socket.once('ready', () => resolve());
+      socket.once('disconnect', () => reject(new Error('refused')));
+      socket.once('connect_error', reject);
+    });
+    return socket;
+  }
+  const heard = (socket: Socket, event: string) => new Promise<unknown>((resolve) => socket.once(event, resolve));
+
+  const signIn = async (phone: string) => ({
+    Authorization: `Bearer ${(await http().post('/v1/auth/login').send({ phone, password: PASSWORD }).expect(201)).body.accessToken}`,
+  });
+
+  async function insertOrder(ownerId: number): Promise<number> {
+    const res = await sql<ResultSetHeader>(
+      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
+       VALUES (?, ?, UUID(), 'delivered', 'delivery', '', 170, 30, 200, 'app_share', 10, 17, 153, 153)`,
+      [ownerId, store],
+    );
+    return res.insertId;
+  }
+
+  const write = (body: object, as = customer) => http().post('/v1/me/support/chat/messages').set(as).send(body);
+  const mine = async (as = customer) => (await http().get('/v1/me/support/chat').set(as).expect(200)).body;
+  const inbox = async (status = 'open') => (await http().get(`/v1/admin/support/chats?status=${status}`).set(admin).expect(200)).body;
+  const thread = async (id: number) => (await http().get(`/v1/admin/support/chats/${id}`).set(admin).expect(200)).body;
+  const reply = (id: number, text: string) => http().post(`/v1/admin/support/chats/${id}/messages`).set(admin).send({ text });
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    await app.listen(0, '127.0.0.1');
+    url = `http://127.0.0.1:${((app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
+  });
+  afterEach(() => {
+    for (const s of sockets.splice(0)) s.disconnect();
+  });
+  beforeEach(async () => {
+    await resetDb();
+    pushOutbox.length = 0;
+    await insertUser('admin', '01000000001', PASSWORD);
+    customerId = await insertUser('customer', '01554459196', PASSWORD);
+    await sql("UPDATE users SET first_name = 'منى', last_name = 'السيد' WHERE id = ?", [customerId]);
+    otherId = await insertUser('customer', '01100000001', PASSWORD);
+    await insertUser('driver', '01000000003', PASSWORD);
+    admin = await signIn('01000000001');
+    customer = await signIn('01554459196');
+    other = await signIn('01100000001');
+    driver = await signIn('01000000003');
+    store = await insertStore({ name: 'شاورما الساقية' });
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('a customer with no chat yet sees an empty open thread', async () => {
+    expect(await mine()).toEqual({ status: 'open', unread: 0, messages: [], next: null });
+  });
+
+  it('the customer writes, with photos and one of their orders; the admin sees it in the inbox, unread', async () => {
+    const order = await insertOrder(customerId);
+    await write({ text: '  ' }).expect(400);
+    await write({ text: 'x', photos: ['/uploads/requests/a.jpg', '/uploads/requests/b.jpg', '/uploads/requests/c.jpg', '/uploads/requests/d.jpg'] }).expect(400);
+    await write({ text: 'طلبي', orderId: await insertOrder(otherId) }).expect(404);
+
+    const sent = (await write({ text: ' فين طلبي؟ ', orderId: order }).expect(201)).body;
+    expect(sent).toMatchObject({ from: 'customer', text: 'فين طلبي؟', photos: [], order: { id: order, code: String(100000 + order), store: 'شاورما الساقية', status: 'delivered', total: 200 } });
+    await write({ text: '', photos: ['/uploads/requests/me-a.jpg'] }).expect(201);
+
+    const rows = await inbox();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: 'open', customer: { id: customerId, name: 'منى السيد', phone: '01554459196' }, last: { from: 'customer', text: '', photos: 1 }, unread: 2 });
+    const t = await thread(rows[0].id);
+    expect(t.messages.map((m: { text: string }) => m.text)).toEqual(['', 'فين طلبي؟']);
+    expect(t.messages[0].photos).toEqual(['/uploads/requests/me-a.jpg']);
+
+    await http().post(`/v1/admin/support/chats/${rows[0].id}/read`).set(admin).expect(204);
+    expect((await inbox())[0].unread).toBe(0);
+  });
+
+  it('the admin answers: the customer sees it unread, is pushed, and reads it', async () => {
+    await http().post('/v1/me/push-tokens').set(customer).send({ token: 'ExponentPushToken[customer]' }).expect(204);
+    await write({ text: 'فين طلبي؟' }).expect(201);
+    const id = (await inbox())[0].id;
+
+    await reply(id, ' ').expect(400);
+    expect((await reply(id, 'أهلاً يا منى، طلبك في الطريق').expect(201)).body).toMatchObject({ from: 'admin', text: 'أهلاً يا منى، طلبك في الطريق' });
+    const chat = await mine();
+    expect(chat.unread).toBe(1);
+    expect(chat.messages.map((m: { from: string }) => m.from)).toEqual(['admin', 'customer']);
+    await expect.poll(() => pushOutbox.filter((m) => m.to === 'ExponentPushToken[customer]')).toHaveLength(1);
+    expect(pushOutbox.find((m) => m.to === 'ExponentPushToken[customer]')).toMatchObject({ title: 'دعم وصّل', body: 'أهلاً يا منى، طلبك في الطريق', data: { path: '/support-chat' } });
+
+    await http().post('/v1/me/support/chat/read').set(customer).expect(204);
+    expect((await mine()).unread).toBe(0);
+  });
+
+  it('admins are pushed when a customer writes to a chat nobody is on, not for every message', async () => {
+    await http().post('/v1/me/push-tokens').set(admin).send({ token: 'ExponentPushToken[admin]' }).expect(204);
+    await write({ text: 'السلام عليكم' }).expect(201);
+    await write({ text: 'فين طلبي؟' }).expect(201);
+    await expect.poll(() => pushOutbox.filter((m) => m.to === 'ExponentPushToken[admin]')).toHaveLength(1);
+    expect(pushOutbox.find((m) => m.to === 'ExponentPushToken[admin]')).toMatchObject({ title: 'رسالة جديدة للدعم', body: 'منى السيد: السلام عليكم' });
+  });
+
+  it('the admin closes a chat; the customer sees it closed, and their next message opens it again', async () => {
+    await write({ text: 'شكراً' }).expect(201);
+    const id = (await inbox())[0].id;
+    expect((await http().patch(`/v1/admin/support/chats/${id}`).set(admin).send({ status: 'closed' }).expect(200)).body.status).toBe('closed');
+    expect(await inbox()).toEqual([]);
+    expect((await inbox('closed')).map((c: { id: number }) => c.id)).toEqual([id]);
+    expect((await mine()).status).toBe('closed');
+
+    await write({ text: 'سؤال كمان' }).expect(201);
+    expect((await mine()).status).toBe('open');
+    expect((await inbox()).map((c: { id: number }) => c.id)).toEqual([id]);
+  });
+
+  it('live: admins hear a customer write, and the customer hears the answer', async () => {
+    const adminLive = await connect(admin);
+    const customerLive = await connect(customer);
+    const toAdmins = heard(adminLive, 'support:chat');
+    await write({ text: 'فين طلبي؟' }).expect(201);
+    const { chatId } = (await toAdmins) as { chatId: number };
+    expect(chatId).toBe((await inbox())[0].id);
+
+    const toCustomer = heard(customerLive, 'support:message');
+    await reply(chatId, 'في الطريق').expect(201);
+    await toCustomer;
+  });
+
+  it('pages the thread, newest first', async () => {
+    for (let i = 1; i <= 55; i++) await write({ text: `رسالة ${i}` }).expect(201);
+    const first = await mine();
+    expect(first.messages).toHaveLength(50);
+    expect(first.messages[0].text).toBe('رسالة 55');
+    const older = (await http().get(`/v1/me/support/chat?before=${first.next}`).set(customer).expect(200)).body;
+    expect(older.messages.map((m: { text: string }) => m.text)).toEqual(['رسالة 5', 'رسالة 4', 'رسالة 3', 'رسالة 2', 'رسالة 1']);
+    expect(older.next).toBeNull();
+  });
+
+  it('only customers chat, only admins answer, and each customer sees only their own thread', async () => {
+    await write({ text: 'سر' }).expect(201);
+    expect((await mine(other)).messages).toEqual([]);
+    await write({ text: 'x' }, driver).expect(403);
+    await http().get('/v1/admin/support/chats').set(customer).expect(403);
+    await reply(999, 'x').expect(404);
+  });
+
+  it('أسئلة بتتكرر: the dashboard adds, edits, hides, orders and deletes; the app lists the shown ones, guests too', async () => {
+    const seeded = (await http().get('/v1/support/faqs').expect(200)).body;
+    expect(seeded).toEqual([]);
+
+    await http().post('/v1/admin/faqs').set(admin).send({ question: ' ', answer: 'لأ' }).expect(400);
+    const a = (await http().post('/v1/admin/faqs').set(admin).send({ question: 'هل في رسوم خدمة؟', answer: 'لأ.' }).expect(201)).body;
+    const b = (await http().post('/v1/admin/faqs').set(admin).send({ question: 'أدفع إزاي؟', answer: 'كاش.' }).expect(201)).body;
+    expect(a).toMatchObject({ question: 'هل في رسوم خدمة؟', answer: 'لأ.', active: true });
+
+    await http().patch(`/v1/admin/faqs/${b.id}`).set(admin).send({ answer: 'كاش أو من المحفظة.' }).expect(200);
+    await http().put('/v1/admin/faqs/order').set(admin).send({ ids: [b.id, a.id] }).expect(200);
+    expect((await http().get('/v1/support/faqs').expect(200)).body).toEqual([
+      { id: b.id, question: 'أدفع إزاي؟', answer: 'كاش أو من المحفظة.' },
+      { id: a.id, question: 'هل في رسوم خدمة؟', answer: 'لأ.' },
+    ]);
+
+    await http().patch(`/v1/admin/faqs/${a.id}`).set(admin).send({ active: false }).expect(200);
+    expect((await http().get('/v1/support/faqs').set(customer).expect(200)).body.map((f: { id: number }) => f.id)).toEqual([b.id]);
+    expect((await http().get('/v1/admin/faqs').set(admin).expect(200)).body).toHaveLength(2);
+
+    await http().delete(`/v1/admin/faqs/${b.id}`).set(admin).expect(204);
+    expect((await http().get('/v1/admin/faqs').set(admin).expect(200)).body.map((f: { id: number }) => f.id)).toEqual([a.id]);
+    await http().post('/v1/admin/faqs').set(customer).send({ question: 'س؟', answer: 'ج' }).expect(403);
+    const logged = await sql<{ action: string }[]>("SELECT action FROM audit_log WHERE action = 'settings.faq'");
+    expect(logged.length).toBeGreaterThanOrEqual(4);
+  });
+});

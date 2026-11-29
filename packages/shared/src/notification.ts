@@ -24,6 +24,9 @@ export const NOTICE_KINDS = [
   'order_expired',
   'order_approved',
   'order_declined',
+  // L12 #15: the team answered the customer's chat; a customer wrote to an idle chat (to admins).
+  'support_reply',
+  'support_message',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -55,6 +58,8 @@ const TEXTS: Texts = {
     en: { title: 'Your order was cancelled', body: '30 minutes passed without approving the price of order #{code}. You can send it to another pharmacy' },
   },
   order_approved: { ar: { title: 'العميل وافق', body: 'العميل وافق على سعر الطلب #{code}، جهّزه' }, en: { title: 'The customer approved', body: 'The customer approved the price of order #{code}; prepare it' } },
+  support_reply: { ar: { title: 'دعم وصّل', body: '{text}' }, en: { title: 'Wassal support', body: '{text}' } },
+  support_message: { ar: { title: 'رسالة جديدة للدعم', body: '{name}: {text}' }, en: { title: 'New support message', body: '{name}: {text}' } },
   order_declined: { ar: { title: 'اتلغى الطلب', body: 'اتلغى الطلب #{code} من غير موافقة العميل على السعر' }, en: { title: 'Order cancelled', body: 'Order #{code} was cancelled without the customer approving the price' } },
 };
 
