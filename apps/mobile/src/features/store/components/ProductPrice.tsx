@@ -20,12 +20,21 @@ export function ProductPrice({ product }: { product: Product }) {
   }
   if (productSaving(product) > 0) {
     return (
+      // One line (phone check, 2026-11-29): the old price is smaller and drops its currency; it shrinks
+      // before it wraps.
       <View style={styles.row}>
-        <AppText weight="bold" size={fontSizes.listTitle} color={colors.danger}>
+        <AppText weight="bold" size={fontSizes.listTitle} color={colors.danger} numberOfLines={1}>
           {formatMoney(product.price, locale)}
         </AppText>
-        <AppText color={colors.ink2} size={fontSizes.body} style={styles.struck}>
-          {formatMoney(product.oldPrice!, locale)}
+        <AppText
+          accessibilityLabel={t('store.oldPrice', { price: formatMoney(product.oldPrice!, locale) })}
+          color={colors.ink3}
+          size={fontSizes.caption - 1}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.struck}
+        >
+          {product.oldPrice!.toFixed(2)}
         </AppText>
       </View>
     );
@@ -38,6 +47,6 @@ export function ProductPrice({ product }: { product: Product }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexWrap: 'wrap' },
-  struck: { textDecorationLine: 'line-through' },
+  row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
+  struck: { flexShrink: 1, textDecorationLine: 'line-through' },
 });

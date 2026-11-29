@@ -205,6 +205,7 @@ export const en: Record<TranslationKey, string> = {
   'store.all': 'All',
   'store.customizable': 'Has choices',
   'store.priceByChoice': 'Price depends on your choice',
+  'store.oldPrice': 'Before the discount {price}',
   'store.add': 'Add {name}',
   'store.inCart': '{name}: {count} in the cart',
   'store.choose': 'Choose {name}',

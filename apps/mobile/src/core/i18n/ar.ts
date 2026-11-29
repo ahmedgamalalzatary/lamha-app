@@ -203,6 +203,7 @@ export const ar = {
   'store.all': 'الكل',
   'store.customizable': 'فيه اختيارات',
   'store.priceByChoice': 'السعر حسب الاختيار',
+  'store.oldPrice': 'السعر قبل الخصم {price}',
   'store.add': 'أضف {name}',
   'store.inCart': '{name}: {count} في السلة',
   'store.choose': 'اختر {name}',
