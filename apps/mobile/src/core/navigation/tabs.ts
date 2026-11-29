@@ -1,5 +1,5 @@
 import type { Role } from '@tawsela/shared';
-import { Bike, ClipboardList, Home, type LucideIcon, Package, ReceiptText, ShoppingBag, UserRound, Users } from 'lucide-react-native';
+import { Bike, ClipboardList, Home, type LucideIcon, Navigation, Package, ReceiptText, ShoppingBag, UserRound, Users, Wallet } from 'lucide-react-native';
 import type { TranslationKey } from '../i18n';
 
 export interface TabSpec {
@@ -24,10 +24,11 @@ const TABS: Record<Role, TabSpec[]> = {
     { name: 'products', label: 'tabs.products', icon: Package },
     { name: 'account', label: 'tabs.account', icon: UserRound },
   ],
-  // Contract §10, from the driver app screenshots.
+  // Contract §10; lamha's الشغل, أرباحي (L9 #26) and حسابي, with our الطلبات الحالية kept [Owner, 2026-11-29].
   driver: [
-    { name: 'index', label: 'tabs.home', icon: Home },
+    { name: 'index', label: 'tabs.work', icon: Navigation },
     { name: 'current', label: 'tabs.currentOrders', icon: Bike },
+    { name: 'earnings', label: 'tabs.earnings', icon: Wallet },
     { name: 'account', label: 'tabs.account', icon: UserRound },
   ],
   // Contract §11.2: an admin gets the accounts area, plus حسابي to sign out like every role.

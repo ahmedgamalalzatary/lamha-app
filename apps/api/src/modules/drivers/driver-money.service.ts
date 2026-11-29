@@ -1,25 +1,31 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AdminDriverMoney,
+  cairoDay,
   cairoDayRange,
+  type DriverEarnings,
   type DriverFine,
   type DriverHistory,
   type DriverMoney,
   type DriverPoints,
   type DriverPointsEntry,
+  earningsStatement,
   type FineInput,
   formatMoney,
   netEarnings,
   notice,
   type OrderStatus,
+  weekDays,
 } from '@tawsela/shared';
 import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { Tx } from '../catalog/catalog.repository.js';
 import { stores } from '../catalog/catalog.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { orderLines, orders } from '../orders/orders.schema.js';
+import { addresses, zones } from '../addresses/addresses.schema.js';
+import { orderEvents, orderLines, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { DriverSettingsService } from './driver-settings.service.js';
 import { driverFines, driverPayouts, drivers } from './drivers.schema.js';
@@ -35,6 +41,7 @@ const orderRef = (id: number | null) => (id === null ? null : { id, code: codeOf
 const driverNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', 'No delivery man has this id');
 /** His earning on an order taken before Phase 24 had none fixed: the fee the customer was asked for. */
 const earningSql = sql<string>`coalesce(${orders.driverFee}, ${orders.deliveryFee} + ${orders.deliveryDiscount})`;
+const customerZones = alias(zones, 'customer_zones');
 
 /**
  * The delivery man's money (contract §10, §8.7; owner's answers 2026-11-26): طلباتى with its totals,
@@ -80,6 +87,37 @@ export class DriverMoneyService {
       .from(orders)
       .where(and(eq(orders.driverId, driverId), eq(orders.status, 'delivered'), gte(orders.createdAt, range.from), lt(orders.createdAt, range.to)));
     return { orders: cards, earnings: cents(Number(totals?.earnings ?? 0)), delivered: Number(totals?.delivered ?? 0) };
+  }
+
+  /**
+   * أرباحي (L9 #26): his trips delivered in the last seven Cairo days, by when he delivered them;
+   * today's statement and the week's bars come from them, and today's trips are listed.
+   */
+  async earnings(driverId: number): Promise<DriverEarnings> {
+    const today = cairoDay(new Date());
+    const days = weekDays(today);
+    const range = cairoDayRange(days[0]!, today);
+    const rows = await this.db
+      .select({ order: orders, store: stores.name, area: customerZones.name, earning: earningSql, at: orderEvents.at })
+      .from(orders)
+      .innerJoin(orderEvents, and(eq(orderEvents.orderId, orders.id), eq(orderEvents.status, 'delivered')))
+      .innerJoin(stores, eq(stores.id, orders.storeId))
+      .leftJoin(addresses, eq(addresses.id, orders.addressId))
+      .leftJoin(customerZones, eq(customerZones.id, addresses.zoneId))
+      .where(and(eq(orders.driverId, driverId), eq(orders.status, 'delivered'), gte(orderEvents.at, range.from), lt(orderEvents.at, range.to)))
+      .orderBy(desc(orderEvents.at), desc(orders.id))
+      .limit(HISTORY_LIMIT);
+    const trips = rows.map(({ order, store, area, earning, at }) => ({
+      id: order.id,
+      code: codeOf(order.id),
+      store,
+      area: order.sendToZone ?? area,
+      km: order.distanceKm,
+      fee: Number(earning),
+      tip: order.tip,
+      deliveredAt: at.toISOString(),
+    }));
+    return { ...earningsStatement(trips, today), list: trips.filter((t) => cairoDay(new Date(t.deliveredAt)) === today) };
   }
 
   /** فواتيري. */

@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { type AdminDriverMoney, type DriverHistory, type DriverMoney, type DriverPoints, deliveryFeeFor, type WeekSchedule } from '@tawsela/shared';
+import { type AdminDriverMoney, type DriverEarnings, type DriverHistory, type DriverMoney, type DriverPoints, deliveryFeeFor, type WeekSchedule } from '@tawsela/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { createTestApp } from '../utils/app.js';
@@ -114,6 +114,35 @@ describe("the delivery man's money: earnings, history, speed points and fines (e
     expect((await http().get('/v1/driver/history?from=2025-01-01&to=2025-12-31').set(karim.auth).expect(200)).body).toEqual({ orders: [], earnings: 0, delivered: 0 });
     await http().get('/v1/driver/history?from=2026-02-30&to=2026-03-01').set(karim.auth).expect(400);
     await http().get(`/v1/driver/history?${range}`).set(customer).expect(403);
+  });
+
+  it("أرباحي (L9 #26): today's trips, fees and tips by when he delivered them, and the week's bars", async () => {
+    const karim = await newDriver('01011111111');
+    const sameh = await newDriver('01022222222');
+    const first = await taken(karim.auth);
+    await sql('UPDATE orders SET tip = 10 WHERE id = ?', [first]);
+    await deliver(karim.auth, first);
+    const second = await taken(karim.auth);
+    await deliver(karim.auth, second);
+    // Delivered yesterday: in the week, not in today's statement.
+    const old = await taken(karim.auth);
+    await deliver(karim.auth, old);
+    await sql("UPDATE order_events SET at = DATE_SUB(at, INTERVAL 1 DAY) WHERE order_id = ? AND status = 'delivered'", [old]);
+    const open = await taken(karim.auth);
+    const other = await taken(sameh.auth);
+    await deliver(sameh.auth, other);
+
+    const fee = Number((await sql<{ fee: string }[]>('SELECT driver_fee AS fee FROM orders WHERE id = ?', [first]))[0]!.fee);
+    const body: DriverEarnings = (await http().get('/v1/driver/earnings').set(karim.auth).expect(200)).body;
+    expect(body).toMatchObject({ trips: 2, fees: fee * 2, tips: 10, total: fee * 2 + 10 });
+    expect(body.list.map((t) => t.id)).toEqual([second, first]);
+    expect(body.list[1]).toMatchObject({ code: String(100000 + first), store: 'شاورما الساقية', area: 'الفيوم', fee, tip: 10, km: Number(await distanceOf(first)) });
+    expect(body.list.map((t) => t.id)).not.toContain(open);
+    expect(body.week).toHaveLength(7);
+    expect(body.week[6]).toEqual({ day: today(), total: fee * 2 + 10 });
+    expect(body.week[5]!.total).toBe(fee);
+
+    await http().get('/v1/driver/earnings').set(customer).expect(403);
   });
 
   it('speed points by level once delivered; the admin pays them out in cash and the balance starts again', async () => {

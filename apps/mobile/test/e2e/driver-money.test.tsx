@@ -6,6 +6,7 @@ import type { ResultSetHeader } from 'mysql2/promise';
 import { ToastHost, toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
+import { DriverEarningsScreen } from '@/features/driver/screens/DriverEarningsScreen';
 import { DriverHistoryScreen } from '@/features/driver/screens/DriverHistoryScreen';
 import { DriverMoneyScreen } from '@/features/driver/screens/DriverMoneyScreen';
 import { DriverOrderScreen } from '@/features/driver/screens/DriverOrderScreen';
@@ -27,6 +28,7 @@ function Root() {
 const ROUTES = {
   _layout: Root,
   'driver/account': AccountScreen,
+  'driver/earnings': DriverEarningsScreen,
   'driver-history': DriverHistoryScreen,
   'driver-money': DriverMoneyScreen,
   'driver-points': DriverPointsScreen,
@@ -78,6 +80,40 @@ afterEach(async () => {
 });
 
 describe("the delivery man's money (contract §10; real API)", () => {
+  it("أرباحي (L9 #26): كشف النهارده with the tips, the week's bars, and today's trips", async () => {
+    const today = await insertOrder('delivered');
+    await sql('UPDATE orders SET tip = 10, distance_km = 1.4 WHERE id = ?', [today]);
+    await sql("INSERT INTO order_events (order_id, status, at) VALUES (?, 'delivered', NOW())", [today]);
+    const yesterday = await insertOrder('delivered');
+    await sql("INSERT INTO order_events (order_id, status, at) VALUES (?, 'delivered', NOW() - INTERVAL 1 DAY)", [yesterday]);
+    await renderApp(ROUTES, { initialUrl: '/driver/earnings' });
+
+    expect(await screen.findByText('كشف النهارده')).toBeTruthy();
+    expect(screen.getByText('1 مشوار')).toBeTruthy();
+    expect(screen.getByText('بتوصلك كاملة من غير خصم')).toBeTruthy();
+    expect(screen.getByLabelText('ليك النهارده 35.00 ج.م')).toBeTruthy();
+    // No bonus and no cash pay-in [Owner, 2026-11-28].
+    expect(screen.queryByText(/بونص/)).toBeNull();
+    expect(screen.queryByText(/ورّد/)).toBeNull();
+
+    const bar = screen.getByRole('button', { name: 'النهارده: 35.00 ج.م' });
+    expect(bar.props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByLabelText('الأسبوع ده: 35.00 ج.م النهارده')).toBeTruthy();
+    const before = screen.getAllByRole('button', { name: /: 25.00 ج.م$/ });
+    expect(before).toHaveLength(1);
+    await fireEvent.press(before[0]!);
+    expect(screen.getByLabelText(new RegExp('^الأسبوع ده: 25.00 ج.م '))).toBeTruthy();
+
+    expect(screen.getByText('مشاوير النهارده')).toBeTruthy();
+    expect(screen.getByLabelText(new RegExp(`^شاورما الساقية، #${code(today)} • .* • 1.4 كم، 25.00 ج.م، \\+10 إكرامية$`))).toBeTruthy();
+  });
+
+  it('أرباحي on a day without trips', async () => {
+    await renderApp(ROUTES, { initialUrl: '/driver/earnings' });
+    expect(await screen.findByText('لسه مفيش مشاوير النهارده')).toBeTruthy();
+    expect(screen.getByLabelText('ليك النهارده 0.00 ج.م')).toBeTruthy();
+  });
+
   it('حسابي shows فواتيري and نقاطي; فواتيري lists the fines and takes them off', async () => {
     const delivered = await insertOrder('delivered', 4);
     await sql("INSERT INTO driver_fines (driver_id, order_id, amount, reason) VALUES (?, ?, 5, 'تأخير في التوصيل')", [driver, delivered]);
@@ -131,8 +167,8 @@ describe("the delivery man's money (contract §10; real API)", () => {
     expect(screen.getByText('ملغي')).toBeTruthy();
     expect(screen.getByText('تم التوصيل')).toBeTruthy();
     expect(screen.getAllByText('+ 25.00 ج.م')).toHaveLength(1);
-    expect(screen.getAllByText('الاجمالى   2')).toHaveLength(2);
-    expect(screen.getByText('اجمالى الارباح :')).toBeTruthy();
+    expect(screen.getAllByText('الإجمالي 2 منتج')).toHaveLength(2);
+    expect(screen.getByText('اجمالي الأرباح :')).toBeTruthy();
     expect(screen.getByText('25.00 ج.م')).toBeTruthy();
 
     // Last year, picked the wrong way round (to before from): the days swap round, and nothing this year is in them.
@@ -148,16 +184,16 @@ describe("the delivery man's money (contract §10; real API)", () => {
     // The list stays until بحث.
     expect(screen.getByText(`الطلب #${code(delivered)}`)).toBeTruthy();
     await press('بحث');
-    expect(await screen.findByText('لا يوجد طلبات')).toBeTruthy();
+    expect(await screen.findByText('مفيش طلبات في الفترة دي')).toBeTruthy();
     expect(screen.getByText('0.00 ج.م')).toBeTruthy();
   });
 
-  it('starts on today, and says "لا يوجد طلبات" when the range has none', async () => {
+  it('starts on today, and says "مفيش طلبات في الفترة دي" when the range has none', async () => {
     await renderApp(ROUTES, { initialUrl: '/driver-history' });
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
     expect(await screen.findByRole('button', { name: `من ${today}` })).toBeTruthy();
     expect(screen.getByRole('button', { name: `إلى ${today}` })).toBeTruthy();
-    expect(await screen.findByText('لا يوجد طلبات')).toBeTruthy();
+    expect(await screen.findByText('مفيش طلبات في الفترة دي')).toBeTruthy();
 
     // بحث with the same dates reads them again.
     const delivered = await insertOrder('delivered');
@@ -173,23 +209,23 @@ describe("the delivery man's money (contract §10; real API)", () => {
     expect(screen.getByRole('button', { name: `تقديم شكوى عن الطلب #${code(delivered)}` })).toBeTruthy();
   });
 
-  it('تحصيل النقود is only the cash left after the wallet and the points, never "مدفوعة مسبقاً" while some is left', async () => {
+  it('تحصيل النقود is only the cash left after the wallet and the points, never "الطلب مدفوع" while some is left', async () => {
     const delivered = await insertOrder('delivered');
     await sql('UPDATE orders SET wallet_paid = 120, points_paid = 30 WHERE id = ?', [delivered]);
     await renderApp(ROUTES, { initialUrl: `/driver-order/${delivered}` });
     expect(await screen.findByText('50.00 ج.م')).toBeTruthy();
-    expect(screen.queryByText('مدفوعة مسبقاً')).toBeNull();
+    expect(screen.queryByText('الطلب مدفوع')).toBeNull();
   });
 
-  it('a card opens the order without a step button; nothing to collect reads "مدفوعة مسبقاً"', async () => {
+  it('a card opens the order without a step button; nothing to collect reads "الطلب مدفوع"', async () => {
     const delivered = await insertOrder('delivered');
     await sql('UPDATE orders SET wallet_paid = total WHERE id = ?', [delivered]);
     await renderApp(ROUTES, { initialUrl: '/driver-history' });
     await fireEvent.press(await screen.findByRole('button', { name: `تفاصيل الطلب #${code(delivered)}` }));
 
-    expect(await screen.findByText('البائع')).toBeTruthy();
-    expect(screen.getByText('مدفوعة مسبقاً')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'تم التوصيل' })).toBeNull();
+    expect(await screen.findByText('روح استلم من')).toBeTruthy();
+    expect(screen.getByText('الطلب مدفوع')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'سلّمت الطلب' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'خارج للتوصيل' })).toBeNull();
   });
 

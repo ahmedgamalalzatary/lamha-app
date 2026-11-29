@@ -12,8 +12,8 @@ describe('tabsForRole (one app, the role picks the tab bar: contract §2)', () =
     expect(labels('partner')).toEqual(['الرئيسية', 'طلباتى', 'منتجات', 'حسابي']);
   });
 
-  it('driver: الرئيسية · الطلبات الحالية · حسابي (§10)', () => {
-    expect(labels('driver')).toEqual(['الرئيسية', 'الطلبات الحالية', 'حسابي']);
+  it('driver: الشغل · الطلبات الحالية · أرباحي · حسابي (§10, L9)', () => {
+    expect(labels('driver')).toEqual(['الشغل', 'الطلبات الحالية', 'أرباحي', 'حسابي']);
   });
 
   it('admin: the accounts area (§11.2) and حسابي to sign out', () => {

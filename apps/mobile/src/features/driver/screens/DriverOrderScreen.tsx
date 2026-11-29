@@ -1,36 +1,38 @@
 import { type DriverAction, type DriverOrderDetails, formatMoney } from '@tawsela/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, ChevronUp, MapPin, MessageSquareText, MessageCircle, Phone } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, MapPin, MessageCircle, MessageSquareText, Phone, Store } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { StoreLogo } from '@/components/StoreLogo';
 import { toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { SendPlaces } from '@/features/send/components/SendPlaces';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { LineChoices, LineImage } from '@/features/partner/components/parts';
+import { SendPlaces } from '@/features/send/components/SendPlaces';
 import { useDriverOrder, useDriverStep } from '../api/driver';
-import { cardShadow } from '../components/parts';
 
 const mapLink = (p: { lat: number; lng: number }) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 /** 01xxxxxxxxx → 201xxxxxxxxx for wa.me. */
 const whatsapp = (phone: string) => `https://wa.me/2${phone.replace(/\D/g, '')}`;
 
+/** How far the trip is: 0 to the store, 1 at the store, 2 on the way, 3 delivered (lamha's four bars). */
+const stageOf = (o: DriverOrderDetails) => (o.status === 'delivered' ? 3 : o.status === 'out_for_delivery' ? 2 : o.atStore ? 1 : 0);
+
 /**
- * "تفاصيل الطلب #485804" (driver/driver-order-details-pay-store-collect-cash-out-for-delivery.jpg):
- * white cards on grey — البائع with "عرض الموقع" and عنوان البائع; the customer with call, SMS and
- * WhatsApp and their area; المنتجات folded with the count and items total, opening to "2× name"
- * lines with [Client] the product photo; ادفع نقداً للبائع in orange; المبلغ — تحصيل النقود; then the
- * orange step button. [Derived] The steps before خارج للتوصيل (وصلت للمتجر, waiting for the store)
- * and تم التوصيل after it use the same button. [Open] Stores have no written address yet: عنوان
- * البائع shows the store's zone. A finished order opened from طلباتى shows the same cards without
- * the button (driver-order-details-delivered-prepaid.jpg, driver-order-details-cancelled-cash.jpg).
+ * "تفاصيل الطلب #485804" (contract §10) in lamha's look (r01b's trip card, L9): the four stage bars,
+ * "روح استلم من" the store with "عرض الموقع", "وصّل لـ" the customer with call, SMS and WhatsApp and
+ * their address, المنتجات folded with the count and items total ([Client] the product photo),
+ * "ادفع نقداً للبائع" in pen, "حصّل من العميل" with the cash, then the step button: وصلت المحل →
+ * خارج للتوصيل (once the store marked it ready) → سلّمت الطلب. A finished order opened from سجل
+ * الطلبات shows the same cards without the button. [Open] Stores have no written address yet: the
+ * store card shows its zone.
  */
 export function DriverOrderScreen() {
   const t = useT();
@@ -39,12 +41,7 @@ export function DriverOrderScreen() {
   const step = useDriverStep();
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 2} style={styles.headerTitle}>
-          {order.data ? t('driver.orderTitle', { code: order.data.code }) : ''}
-        </AppText>
-      </View>
+      <TopBar title={order.data ? t('driver.orderTitle', { code: order.data.code }) : ''} />
       {order.isPending ? (
         <View style={styles.content}>
           <Skeleton style={styles.skeleton} />
@@ -52,7 +49,7 @@ export function DriverOrderScreen() {
       ) : order.isError ? (
         <View style={styles.content}>
           <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void order.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
         </View>
       ) : (
         <Details
@@ -84,10 +81,18 @@ function ShowLocation({ at }: { at: { lat: number; lng: number } | null }) {
   if (!at) return null;
   return (
     <PressableScale accessibilityRole="link" accessibilityLabel={t('driver.showLocation')} onPress={() => void Linking.openURL(mapLink(at))} style={styles.row}>
-      <MapPin size={18} color={colors.primary} />
-      <AppText weight="semibold" color={colors.primary}>
+      <MapPin size={16} color={colors.primary} />
+      <AppText weight="medium" size={13.5} color={colors.primary}>
         {t('driver.showLocation')}
       </AppText>
+    </PressableScale>
+  );
+}
+
+function RoundButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress} style={styles.round}>
+      {children}
     </PressableScale>
   );
 }
@@ -98,45 +103,60 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
   const [open, setOpen] = useState(false);
   const money = (n: number) => formatMoney(n, locale);
   const Chevron = open ? ChevronUp : ChevronDown;
+  const stage = stageOf(o);
+  const stopped = o.status === 'cancelled' || o.status === 'rejected';
 
   return (
     <>
       <ScrollView contentContainerStyle={styles.content}>
-        <Card>
-          <View style={styles.row}>
-            <AppText weight="bold" size={fontSizes.listTitle + 1} style={styles.grow}>
-              {t('driver.seller')}
-            </AppText>
-            <ShowLocation at={o.store.location} />
+        {stopped ? null : (
+          <View accessible accessibilityLabel={t('driver.stages')} style={styles.stages}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={[styles.stage, { backgroundColor: stage >= i ? colors.primary : colors.line }]} />
+            ))}
           </View>
-          <AppText color={colors.ink2}>{o.store.name}</AppText>
-          <AppText weight="bold" size={fontSizes.listTitle + 1}>
-            {t('driver.sellerAddress')}
+        )}
+
+        <Card>
+          <AppText size={13} color={colors.ink3}>
+            {t('driver.pickupFrom')}
           </AppText>
-          <AppText color={colors.ink2}>{o.store.area ?? '—'}</AppText>
+          <View style={styles.row}>
+            <StoreLogo name={o.store.name} size={40} />
+            <View style={styles.grow}>
+              <AppText weight="bold" size={fontSizes.sectionTitle}>
+                {o.store.name}
+              </AppText>
+              <AppText size={14} color={colors.ink2}>
+                {o.store.area ?? '—'}
+              </AppText>
+            </View>
+          </View>
+          <ShowLocation at={o.store.location} />
         </Card>
 
         <Card>
+          <AppText size={13} color={colors.ink3}>
+            {t('driver.deliverToName')}
+          </AppText>
           <View style={styles.row}>
-            <AppText weight="bold" size={fontSizes.listTitle + 1} style={styles.grow}>
+            <AppText weight="bold" size={fontSizes.sectionTitle} style={styles.grow}>
               {o.customer.name}
             </AppText>
-            <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.call')} hitSlop={8} onPress={() => void Linking.openURL(`tel:${o.customer.phone}`)}>
-              <Phone size={22} color={colors.ink} />
-            </PressableScale>
-            <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.sms')} hitSlop={8} onPress={() => void Linking.openURL(`sms:${o.customer.phone}`)}>
-              <MessageSquareText size={22} color={colors.ink} />
-            </PressableScale>
-            <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.whatsapp')} hitSlop={8} onPress={() => void Linking.openURL(whatsapp(o.customer.phone))}>
-              <MessageCircle size={22} color={colors.success} />
-            </PressableScale>
+            <RoundButton label={t('driver.call')} onPress={() => void Linking.openURL(`tel:${o.customer.phone}`)}>
+              <Phone size={20} color={colors.primary} />
+            </RoundButton>
+            <RoundButton label={t('driver.sms')} onPress={() => void Linking.openURL(`sms:${o.customer.phone}`)}>
+              <MessageSquareText size={20} color={colors.primary} />
+            </RoundButton>
+            <RoundButton label={t('driver.whatsapp')} onPress={() => void Linking.openURL(whatsapp(o.customer.phone))}>
+              <MessageCircle size={20} color={colors.success} />
+            </RoundButton>
           </View>
-          <View style={styles.row}>
-            <AppText color={colors.ink2} style={styles.grow}>
-              {o.customer.address ?? o.area ?? '—'}
-            </AppText>
-            <ShowLocation at={o.customer.location} />
-          </View>
+          <AppText size={14} color={colors.ink2}>
+            {o.customer.address ?? o.area ?? '—'}
+          </AppText>
+          <ShowLocation at={o.customer.location} />
           {o.note.trim() ? <AppText color={colors.danger}>{o.note}</AppText> : null}
           {o.send ? <SendPlaces send={o.send} /> : null}
         </Card>
@@ -149,18 +169,16 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
             onPress={() => setOpen((v) => !v)}
             style={styles.row}
           >
-            <AppText weight="bold" size={fontSizes.listTitle + 1} style={styles.grow}>
+            <AppText weight="semibold" size={fontSizes.listTitle} style={styles.grow}>
               {t('driver.products')}
             </AppText>
             <View style={styles.end}>
-              <AppText weight="semibold" color={colors.primary}>
+              <AppText weight="medium" size={13.5} color={colors.ink2}>
                 {t('driver.productsCount', { count: o.count })}
               </AppText>
-              <AppText weight="semibold" color={colors.primary}>
-                {money(o.itemsTotal)}
-              </AppText>
+              <AppText weight="semibold">{money(o.itemsTotal)}</AppText>
             </View>
-            <Chevron size={20} color={colors.ink2} />
+            <Chevron size={20} color={colors.ink3} />
           </PressableScale>
           {open
             ? o.lines.map((line, i) => (
@@ -176,63 +194,30 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
             : null}
         </Card>
 
-        <Card>
-          <View style={styles.row}>
-            <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primary} style={styles.grow}>
+        {o.storeFromDriver > 0 ? (
+          <View style={styles.payStore}>
+            <AppText weight="semibold" color={colors.primary} style={styles.grow}>
               {t('driver.payStore')}
             </AppText>
-            <AppText weight="bold" size={fontSizes.listTitle + 2} color={colors.primary}>
+            <AppText weight="bold" color={colors.primary}>
               {money(o.storeFromDriver)}
             </AppText>
           </View>
-        </Card>
+        ) : null}
 
         <Card>
-          <AppText weight="bold" size={fontSizes.listTitle + 2}>
-            {t('driver.amount')}
+          <AppText size={13} color={colors.ink3}>
+            {t('driver.collectCash')}
           </AppText>
-          <View style={styles.row}>
-            <AppText color={colors.ink2} style={styles.grow}>
-              {t('driver.collectCash')}
-            </AppText>
-            {/* `total` is already the cash he collects, wallet and points taken off (cashDue in the API).
-                driver/driver-order-details-delivered-prepaid.jpg. [Derived] When nothing is left to collect. */}
-            <AppText weight="bold" size={fontSizes.listTitle + 2}>
-              {o.total <= 0 ? t('driver.prepaid') : money(o.total)}
-            </AppText>
-          </View>
+          {/* `total` is already the cash he collects, wallet and points taken off (cashDue in the API). */}
+          <AppText weight="bold" size={32}>
+            {o.total <= 0 ? t('driver.prepaid') : money(o.total)}
+          </AppText>
           {/* [Derived] He collects that much less; the app owes it to him [Owner, 2026-11-26]. */}
-          {o.walletPaid > 0 ? (
-            <View style={styles.row}>
-              <AppText color={colors.ink2} style={styles.grow}>
-                {t('wallet.paid')}
-              </AppText>
-              <AppText weight="semibold" color={colors.ink2}>
-                {money(o.walletPaid)}
-              </AppText>
-            </View>
-          ) : null}
-          {o.pointsPaid > 0 ? (
-            <View style={styles.row}>
-              <AppText color={colors.ink2} style={styles.grow}>
-                {t('points.paid')}
-              </AppText>
-              <AppText weight="semibold" color={colors.ink2}>
-                {money(o.pointsPaid)}
-              </AppText>
-            </View>
-          ) : null}
+          {o.walletPaid > 0 ? <Line label={t('wallet.paid')} amount={money(o.walletPaid)} /> : null}
+          {o.pointsPaid > 0 ? <Line label={t('points.paid')} amount={money(o.pointsPaid)} /> : null}
           {/* The customer's tip (L3 #8): inside the cash above, and all his. */}
-          {o.tip > 0 ? (
-            <View style={styles.row}>
-              <AppText color={colors.success} style={styles.grow}>
-                {t('driver.tip')}
-              </AppText>
-              <AppText weight="semibold" color={colors.success}>
-                {money(o.tip)}
-              </AppText>
-            </View>
-          ) : null}
+          {o.tip > 0 ? <Line label={t('driver.tip')} amount={money(o.tip)} color={colors.success} /> : null}
         </Card>
       </ScrollView>
       <StepButton order={o} busy={busy} onStep={onStep} />
@@ -240,13 +225,26 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
   );
 }
 
-/** The next step: وصلت للمتجر → خارج للتوصيل (once the store marked it ready) → تم التوصيل. */
+function Line({ label, amount, color = colors.ink2 }: { label: string; amount: string; color?: string }) {
+  return (
+    <View style={styles.row}>
+      <AppText color={color} style={styles.grow}>
+        {label}
+      </AppText>
+      <AppText weight="semibold" color={color}>
+        {amount}
+      </AppText>
+    </View>
+  );
+}
+
+/** The next step: وصلت المحل → خارج للتوصيل (once the store marked it ready) → سلّمت الطلب. */
 function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction) => void }) {
   const t = useT();
   if (o.status === 'out_for_delivery') {
     return (
       <View style={styles.footer}>
-        <Button label={t('driver.delivered')} loading={busy} onPress={() => onStep('delivered')} style={styles.stepButton} />
+        <Button label={t('driver.delivered')} size="lg" icon={Check} loading={busy} onPress={() => onStep('delivered')} style={styles.done} />
       </View>
     );
   }
@@ -254,7 +252,7 @@ function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; bus
   if (!o.atStore) {
     return (
       <View style={styles.footer}>
-        <Button label={t('driver.arrived')} loading={busy} onPress={() => onStep('arrived')} style={styles.stepButton} />
+        <Button label={t('driver.arrived')} size="lg" icon={Store} loading={busy} onPress={() => onStep('arrived')} />
       </View>
     );
   }
@@ -265,31 +263,25 @@ function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; bus
           {t('driver.waitReady')}
         </AppText>
       ) : null}
-      <Button label={t('driver.out')} disabled={o.status !== 'ready'} loading={busy} onPress={() => onStep('out')} style={styles.stepButton} />
+      <Button label={t('driver.out')} size="lg" disabled={o.status !== 'ready'} loading={busy} onPress={() => onStep('out')} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.bg,
-    ...cardShadow,
-  },
-  headerTitle: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  skeleton: { height: 320, borderRadius: radius.md },
-  card: { backgroundColor: colors.bg, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: spacing.lg, gap: spacing.md },
+  skeleton: { height: 320, borderRadius: radius.card },
+  stages: { flexDirection: 'row', gap: 6 },
+  stage: { flex: 1, height: 6, borderRadius: 3 },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 2, padding: spacing.lg, gap: spacing.sm, ...shadows.sheet },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   end: { alignItems: 'flex-end' },
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.sm },
+  payStore: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.primary50, borderRadius: radius.md, padding: spacing.md },
   grow: { flex: 1 },
-  footer: { padding: spacing.lg, gap: spacing.sm, alignItems: 'center' },
-  stepButton: { alignSelf: 'center', paddingHorizontal: spacing.xxl },
+  footer: { padding: spacing.lg, gap: spacing.sm, backgroundColor: colors.sheet, borderTopWidth: 1, borderTopColor: colors.line },
+  done: { backgroundColor: colors.success },
   center: { textAlign: 'center' },
 });

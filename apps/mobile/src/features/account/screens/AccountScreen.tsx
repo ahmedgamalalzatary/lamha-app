@@ -88,11 +88,13 @@ function DriverTiles() {
 }
 
 /**
- * العمل and الدعم والمساعدة of the delivery man, as in the photos: no "التواصل معنا"; تقديم شكوى asks
+ * العمل and الدعم والمساعدة of the delivery man, as in the photos (and lamha r05's "الخصومات والغرامات"
+ * row with their count, L9): no "التواصل معنا"; تقديم شكوى asks
  * "نوع الشكوى" first, and طلب سابق opens his طلباتى, whose cards each have تقديم شكوى.
  */
 function DriverRows() {
   const t = useT();
+  const money = useDriverMoney();
   const [menu, setMenu] = useState(false);
   const ticket = (type: 'complaint' | 'suggestion') => router.push({ pathname: '/driver-support/[type]', params: { type } });
   const go = (to: () => void) => {
@@ -104,6 +106,12 @@ function DriverRows() {
       <GroupTitle label={t('driver.groupWork')} />
       <AccountRow icon={Clock} label={t('driver.myShifts')} onPress={() => router.push('/driver-shifts')} />
       <AccountRow icon={ReceiptText} label={t('driver.historyRow')} onPress={() => router.push('/driver-history')} />
+      <AccountRow
+        icon={TriangleAlert}
+        label={t('driver.fines')}
+        value={money.data ? String(money.data.list.length) : undefined}
+        onPress={() => router.push('/driver-money')}
+      />
       <GroupTitle label={t('support.group')} />
       <AccountRow icon={Lightbulb} label={t('support.suggest')} onPress={() => ticket('suggestion')} />
       <AccountRow icon={TriangleAlert} label={t('support.complain')} onPress={() => setMenu(true)} />

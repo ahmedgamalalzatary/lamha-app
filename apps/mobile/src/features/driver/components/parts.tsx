@@ -1,15 +1,17 @@
 import { type DriverOffer, formatMoney } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { MapPin, Store } from 'lucide-react-native';
+import { Banknote, MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
+import { Perforation } from '@/components/Receipt';
+import { StoreLogo } from '@/components/StoreLogo';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { SendPlaces } from '@/features/send/components/SendPlaces';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useAcceptOffer, useSkipOffer } from '../api/driver';
 
 /** "8:30 PM" in Cairo time, as the slot list and the store's details read (Latin digits, §7). */
@@ -55,51 +57,88 @@ export function useAnswerOffer() {
   };
 }
 
-/** The money and places of an offer: the store, where it goes, what he pays the store and collects, and the customer's note. */
+/**
+ * The places and money of an offer, in lamha's offer card (r01b): the items and the fee in grey, the
+ * store (its letter logo) and where it goes (the pen pin), or both places of "ابعت أي حاجة"; then
+ * "ادفع نقداً للبائع" in pen, "هتحصّل كاش … من العميل" on the soft yellow (or "الطلب مدفوع، مفيش
+ * تحصيل" in green), and the customer's note. [Owner, 2026-11-29] His earning is not shown before he
+ * accepts.
+ */
 export function OfferFacts({ offer }: { offer: DriverOffer }) {
   const t = useT();
   const locale = useLocale();
+  const money = (n: number) => formatMoney(n, locale);
+  const meta = [
+    offer.distanceKm !== null ? t('driver.distance', { km: offer.distanceKm.toFixed(1) }) : null,
+    t('driver.offerMeta', { count: offer.count, items: money(offer.itemsTotal), fee: money(offer.deliveryFee) }),
+  ]
+    .filter(Boolean)
+    .join(' • ');
   return (
     <View style={styles.facts}>
-      <View style={styles.row}>
-        <Store size={18} color={colors.primary} />
-        <AppText weight="semibold" style={styles.grow}>
-          {offer.store.area ? `${offer.store.name} - ${offer.store.area}` : offer.store.name}
-        </AppText>
+      <AppText size={13} color={colors.ink3}>
+        {meta}
+      </AppText>
+      <Perforation style={styles.perf} />
+      <View style={styles.stops}>
+        {/* "ابعت أي حاجة" (L7 #18): the places and the item; he collects the cash at pickup. */}
+        {offer.send ? (
+          <SendPlaces send={offer.send} />
+        ) : (
+          <>
+            <View style={styles.row}>
+              <StoreLogo name={offer.store.name} size={34} />
+              <View style={styles.grow}>
+                <AppText weight="semibold" size={15}>
+                  {offer.store.name}
+                </AppText>
+                {offer.store.area ? (
+                  <AppText size={12.5} color={colors.ink3}>
+                    {offer.store.area}
+                  </AppText>
+                ) : null}
+              </View>
+            </View>
+            <View style={styles.row}>
+              <View style={styles.pin}>
+                <MapPin size={18} color={colors.sheet} />
+              </View>
+              <View style={styles.grow}>
+                <AppText size={12.5} color={colors.ink3}>
+                  {t('driver.deliverTo')}
+                </AppText>
+                <AppText weight="semibold" size={15}>
+                  {offer.area ?? '—'}
+                </AppText>
+              </View>
+            </View>
+          </>
+        )}
       </View>
-      <View style={styles.row}>
-        <MapPin size={18} color={colors.primary} />
-        <AppText style={styles.grow}>
-          {t('driver.deliverTo')}: {offer.area ?? '—'}
-          {offer.distanceKm !== null ? ` · ${t('driver.distance', { km: offer.distanceKm.toFixed(1) })}` : ''}
-        </AppText>
-      </View>
-      <View style={styles.row}>
-        <AppText color={colors.ink2} style={styles.grow}>
-          {t('driver.productsCount', { count: offer.count })}
-        </AppText>
-        <AppText weight="semibold">{formatMoney(offer.itemsTotal, locale)}</AppText>
-      </View>
-      <View style={styles.row}>
-        <AppText weight="semibold" color={colors.primary} style={styles.grow}>
-          {t('driver.payStore')}
-        </AppText>
-        <AppText weight="bold" color={colors.primary}>
-          {formatMoney(offer.storeFromDriver, locale)}
-        </AppText>
-      </View>
-      <View style={styles.row}>
-        <AppText style={styles.grow}>{t('driver.collectCash')}</AppText>
-        <AppText weight="bold">{formatMoney(offer.total, locale)}</AppText>
-      </View>
-      <View style={styles.row}>
-        <AppText color={colors.ink2} style={styles.grow}>
-          {t('driver.deliveryFee')}
-        </AppText>
-        <AppText color={colors.ink2}>{formatMoney(offer.deliveryFee, locale)}</AppText>
-      </View>
-      {/* "ابعت أي حاجة" (L7 #18): the places and the item; he collects the cash at pickup. */}
-      {offer.send ? <SendPlaces send={offer.send} /> : null}
+      {offer.storeFromDriver > 0 ? (
+        <View style={[styles.box, styles.payStore]}>
+          <AppText weight="semibold" size={14} color={colors.primary} style={styles.grow}>
+            {t('driver.payStore')}
+          </AppText>
+          <AppText weight="semibold" size={14} color={colors.primary}>
+            {money(offer.storeFromDriver)}
+          </AppText>
+        </View>
+      ) : null}
+      {offer.total > 0 ? (
+        <View style={[styles.box, styles.collect]}>
+          <Banknote size={18} color={colors.ink} />
+          <AppText size={13.5} style={styles.grow}>
+            {t('driver.collect', { amount: money(offer.total) })}
+          </AppText>
+        </View>
+      ) : (
+        <View style={[styles.box, styles.paid]}>
+          <AppText size={13.5} color={colors.success}>
+            {t('driver.paidNoCollect')}
+          </AppText>
+        </View>
+      )}
       {/* For "اطلب دليفري" the note is the job: what to pick up and where (§8.12). */}
       {offer.note.trim() ? (
         <View>
@@ -111,22 +150,11 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
   );
 }
 
-/** A green قبول and an outlined تخطي, as the store's popup pairs its answers. */
+/** lamha's pair: an outlined تخطّي and the wider pen "اقبل المشوار". */
 export function OfferButtons({ offer, busy, onAccept, onSkip }: { offer: DriverOffer; busy: boolean; onAccept: () => void; onSkip: () => void }) {
   const t = useT();
   return (
     <View style={styles.buttons}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={`${t('driver.accept')} #${offer.code}`}
-        disabled={busy}
-        onPress={onAccept}
-        style={[styles.button, styles.accept]}
-      >
-        <AppText weight="semibold" size={16} color={colors.bg}>
-          {t('driver.accept')}
-        </AppText>
-      </PressableScale>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${t('driver.skip')} #${offer.code}`}
@@ -134,50 +162,54 @@ export function OfferButtons({ offer, busy, onAccept, onSkip }: { offer: DriverO
         onPress={onSkip}
         style={[styles.button, styles.skip]}
       >
-        <AppText weight="semibold" size={16} color={colors.danger}>
+        <AppText weight="medium" size={16}>
           {t('driver.skip')}
+        </AppText>
+      </PressableScale>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`${t('driver.accept')} #${offer.code}`}
+        disabled={busy}
+        onPress={onAccept}
+        style={[styles.button, styles.accept]}
+      >
+        <AppText weight="medium" size={16} color={colors.sheet}>
+          {t('driver.accept')}
         </AppText>
       </PressableScale>
     </View>
   );
 }
 
-/** An offer on الرئيسية: white card, the code in the dark-orange corner badge like the store's cards. */
+/** An offer on الشغل: lamha's white offer card with "مشوار جديد #code" on top. */
 export function OfferCard({ offer }: { offer: DriverOffer }) {
   const t = useT();
   const answer = useAnswerOffer();
   return (
     <View accessibilityLabel={t('driver.offerTitle', { code: offer.code })} style={styles.card}>
-      <View style={styles.badge}>
-        <AppText weight="semibold" size={15} color={colors.bg}>
-          #{offer.code}
-        </AppText>
-      </View>
-      <View style={styles.body}>
-        <OfferFacts offer={offer} />
-        <OfferButtons offer={offer} busy={answer.busy} onAccept={() => answer.accept(offer.id)} onSkip={() => answer.skip(offer.id)} />
-      </View>
+      <AppText weight="bold" size={fontSizes.listTitle + 1}>
+        {t('driver.offerTitle', { code: offer.code })}
+      </AppText>
+      <OfferFacts offer={offer} />
+      <OfferButtons offer={offer} busy={answer.busy} onAccept={() => answer.accept(offer.id)} onSkip={() => answer.skip(offer.id)} />
     </View>
   );
 }
 
-export const cardShadow = shadows.card;
-
 const styles = StyleSheet.create({
-  facts: { gap: spacing.sm },
+  facts: { gap: spacing.md },
+  perf: { marginVertical: 0 },
+  stops: { gap: spacing.md },
+  pin: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  box: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.md, padding: 10 },
+  payStore: { backgroundColor: colors.primary50 },
+  collect: { backgroundColor: colors.markerSoft },
+  paid: { backgroundColor: colors.success50 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   grow: { flex: 1 },
-  buttons: { flexDirection: 'row', gap: spacing.md },
-  button: { flex: 1, alignItems: 'center', paddingVertical: spacing.md, borderRadius: radius.sm },
-  accept: { backgroundColor: colors.success },
-  skip: { borderWidth: 1, borderColor: colors.danger },
-  card: { backgroundColor: colors.bg, borderRadius: radius.md, overflow: 'hidden', ...cardShadow },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primary700,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderBottomEndRadius: radius.lg,
-  },
-  body: { padding: spacing.lg, gap: spacing.md },
+  buttons: { flexDirection: 'row', gap: spacing.sm },
+  button: { alignItems: 'center', justifyContent: 'center', height: 56, borderRadius: radius.lg },
+  accept: { flex: 2, backgroundColor: colors.primary },
+  skip: { flex: 1, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, padding: 20, gap: spacing.md, ...shadows.lift },
 });

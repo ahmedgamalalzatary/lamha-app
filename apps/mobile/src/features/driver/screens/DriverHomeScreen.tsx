@@ -1,36 +1,34 @@
-import type { DriverShiftState } from '@tawsela/shared';
-import { Ban, Check, Clock } from 'lucide-react-native';
+import { type DriverShiftState, formatMoney } from '@tawsela/shared';
+import { Ban, CalendarClock, Power, TimerReset } from 'lucide-react-native';
 import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
-import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
-import { useDriverOffers, useDriverShift, useShiftAction } from '../api/driver';
+import { useLocale, useT } from '@/core/i18n';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { useDriverEarnings, useDriverOffers, useDriverShift, useShiftAction } from '../api/driver';
 import { LocationGate, useLocationOn } from '../components/LocationGate';
 import { NoOrdersNow } from '../components/NoOrdersNow';
-import { cairoTime, cardShadow, OfferCard, useNow } from '../components/parts';
+import { cairoTime, OfferCard, useNow } from '../components/parts';
 
 /**
- * الرئيسية of the delivery man (contract §10, captured 2026-11-26): with the location off only
- * "يرجى تفعيل الموقع" (LocationGate); then "طلباتى" with the green "نشط" pill, and with no orders
- * "لا يوجد طلبات حاليا" and "اعادة التحميل" (driver/driver-home-active-switch-no-orders-reload.jpg).
- * [Derived] The pill shows his shift: Tawsilty's driver is "نشط" once the location is on, ours once
- * the shift starts; off shift it is grey "غير نشط". The "نوبة عمل محجوزة" card follows the client's
- * reference from another app (client-driver-shift-reserved-start-reference-other-app.jpg). [Open]
- * Tawsilty's offer card is not captured: the offers use the store's card look.
+ * الشغل (contract §10, lamha r01): with the location off only "يرجى تفعيل الموقع" (LocationGate); then
+ * lamha's status card (a dot, "لا يعمل" / "متاح، بندوّرلك على طلب" / "عندك عرض مشوار" / "إيقاف مؤقت",
+ * and "النوبة لحد … • النهارده: … • N مشوار" from أرباحي), the shift card ("نوبة عمل محجوزة" with the
+ * black "بدء نوبة العمل", or "بندوّرلك على مشوار قريب" with مد النوبة), and the offers as cards.
+ * [Owner, 2026-11-29] No map behind the cards: the order screen links to the map.
  */
 export function DriverHomeScreen() {
-  const t = useT();
   const location = useLocationOn();
   const shift = useDriverShift();
   const offers = useDriverOffers();
-  const on = shift.data?.status === 'on';
+  const t = useT();
   const reload = () => {
     void shift.refetch();
     void offers.refetch();
@@ -53,19 +51,11 @@ export function DriverHomeScreen() {
     );
   }
 
+  const on = shift.data?.status === 'on';
+  const blocked = !!shift.data?.blockedUntil;
+  const list = on && !blocked ? (offers.data ?? []) : [];
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle + 4} style={styles.grow}>
-          {t('driver.homeTitle')}
-        </AppText>
-        <View accessible accessibilityLabel={`${t('driver.status')}: ${t(on ? 'driver.working' : 'driver.notWorking')}`} style={[styles.status, on && styles.statusOn]}>
-          <AppText weight="bold" size={fontSizes.listTitle + 2} color={on ? colors.bg : colors.ink2}>
-            {t(on ? 'driver.working' : 'driver.notWorking')}
-          </AppText>
-          <View style={styles.knob}>{on ? <Check size={22} color={colors.success} strokeWidth={3} /> : null}</View>
-        </View>
-      </View>
       {shift.isPending ? (
         <View style={styles.list}>
           <Skeleton style={styles.skeleton} />
@@ -73,25 +63,26 @@ export function DriverHomeScreen() {
       ) : shift.isError ? (
         <View style={styles.center}>
           <AppText color={colors.danger}>{errorMessage(shift.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void shift.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void shift.refetch()} />
         </View>
       ) : (
         <FlatList
-          data={on && !shift.data.blockedUntil ? (offers.data ?? []) : []}
+          data={list}
           keyExtractor={(o) => String(o.id)}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={shift.isRefetching || offers.isRefetching} onRefresh={reload} />}
           ListHeaderComponent={
             <View style={styles.top}>
-              <ShiftCard state={shift.data} />
+              <StatusCard state={shift.data} offers={list.length} />
               {shift.data.blockedUntil ? (
                 <View accessibilityRole="alert" style={styles.blocked}>
-                  <Ban size={20} color={colors.danger} />
-                  <AppText color={colors.danger} style={styles.grow}>
+                  <Ban size={20} color={colors.sheet} />
+                  <AppText size={13.5} color={colors.sheet} style={styles.grow}>
                     {t('driver.blocked', { time: cairoTime(shift.data.blockedUntil) })}
                   </AppText>
                 </View>
               ) : null}
+              <ShiftCard state={shift.data} />
             </View>
           }
           ListEmptyComponent={<NoOrdersNow busy={shift.isRefetching || offers.isRefetching} onReload={reload} note={on ? undefined : t('driver.offShiftNote')} />}
@@ -102,7 +93,35 @@ export function DriverHomeScreen() {
   );
 }
 
-/** "نوبة عمل محجوزة" before it, "نوبة العمل الحالية" during it, with start, extend and end. */
+/** lamha's top status card: the dot, the state in words, and the shift's end with today's money. */
+function StatusCard({ state, offers }: { state: DriverShiftState; offers: number }) {
+  const t = useT();
+  const locale = useLocale();
+  const earnings = useDriverEarnings();
+  const on = state.status === 'on';
+  const blocked = !!state.blockedUntil;
+  const word = blocked ? t('driver.statusBlocked') : !on ? t('driver.notWorking') : offers > 0 ? t('driver.statusOffer') : t('driver.working');
+  const dot = blocked ? colors.danger : on ? colors.success : colors.ink3;
+  const today = earnings.data ? t('driver.today', { amount: formatMoney(earnings.data.total, locale), count: earnings.data.trips }) : '';
+  const line = [on && state.endsAt ? t('driver.endsAt', { time: cairoTime(state.endsAt) }) : null, today || null].filter(Boolean).join(' • ');
+  return (
+    <View style={styles.status}>
+      <View style={[styles.dot, { backgroundColor: dot }]} />
+      <View style={styles.grow}>
+        <AppText accessibilityRole="header" accessibilityLabel={`${t('driver.status')}: ${word}`} weight="semibold" size={15}>
+          {word}
+        </AppText>
+        {line ? (
+          <AppText size={12.5} color={colors.ink3} numberOfLines={1}>
+            {line}
+          </AppText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** "نوبة عمل محجوزة" before it; during it "بندوّرلك على مشوار قريب" with مد النوبة and إنهاء النوبة. */
 function ShiftCard({ state }: { state: DriverShiftState }) {
   const t = useT();
   const act = useShiftAction();
@@ -111,24 +130,45 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
   const run = (action: 'start' | 'extend' | 'end') => act.mutate(action, { onError: (e) => toast.show(errorMessage(e), 'error') });
 
   if (state.status === 'on' && state.endsAt) {
+    const left = Math.max(0, Math.ceil((Date.parse(state.endsAt) - now) / 60_000));
     return (
       <View style={styles.card}>
-        <AppText weight="bold" size={fontSizes.sectionTitle - 1}>
-          {t('driver.currentShift')}
-        </AppText>
         <View style={styles.row}>
-          <Clock size={18} color={colors.ink2} />
-          <AppText>{t('driver.endsAt', { time: cairoTime(state.endsAt) })}</AppText>
+          <View style={styles.pulse}>
+            <View style={styles.pulseDot} />
+          </View>
+          <View style={styles.grow}>
+            <AppText weight="semibold" size={15}>
+              {t('driver.currentShift')}
+            </AppText>
+            <AppText size={12.5} color={colors.ink3}>
+              {state.shift
+                ? t('driver.shiftLeft', { from: cairoTime(state.shift.startsAt), to: cairoTime(state.endsAt), count: left })
+                : t('driver.endsAt', { time: cairoTime(state.endsAt) })}
+            </AppText>
+          </View>
         </View>
         {state.extensionsLeft > 0 ? (
-          <>
-            <Button label={t('driver.extend', { minutes: state.extendMinutes })} variant="soft" loading={act.isPending && act.variables === 'extend'} onPress={() => run('extend')} />
-            <AppText size={fontSizes.caption} color={colors.ink2}>
+          <View style={styles.extend}>
+            <Button
+              label={t('driver.extend', { minutes: state.extendMinutes })}
+              variant="secondary"
+              size="sm"
+              icon={TimerReset}
+              loading={act.isPending && act.variables === 'extend'}
+              onPress={() => run('extend')}
+            />
+            <AppText size={fontSizes.caption} color={colors.ink3}>
               {t('driver.extensionsLeft', { count: state.extensionsLeft })}
             </AppText>
-          </>
+          </View>
         ) : null}
-        <Button label={t('driver.end')} variant="danger" onPress={() => setEnding(true)} />
+        <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.end')} onPress={() => setEnding(true)} style={styles.endButton}>
+          <Power size={16} color={colors.danger} />
+          <AppText weight="semibold" size={13.5} color={colors.danger}>
+            {t('driver.end')}
+          </AppText>
+        </PressableScale>
         <ConfirmDialog
           visible={ending}
           title={t('driver.end')}
@@ -147,9 +187,10 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
   if (!state.shift) {
     return (
       <View style={styles.card}>
-        <AppText weight="bold" size={fontSizes.sectionTitle - 1}>
-          {t('driver.noShift')}
+        <AppText weight="bold" size={fontSizes.sectionTitle}>
+          {t('driver.reservedShift')}
         </AppText>
+        <AppText color={colors.ink2}>{t('driver.noShift')}</AppText>
       </View>
     );
   }
@@ -166,7 +207,7 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
 
   return (
     <View style={styles.card}>
-      <AppText weight="bold" size={fontSizes.sectionTitle - 1}>
+      <AppText weight="bold" size={fontSizes.sectionTitle}>
         {t('driver.reservedShift')}
       </AppText>
       <View style={styles.inner}>
@@ -174,13 +215,21 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
           {when}
         </AppText>
         <View style={styles.row}>
-          <Clock size={18} color={colors.ink2} />
+          <CalendarClock size={16} color={colors.ink3} />
           <AppText weight="semibold">{t('driver.range', { from: cairoTime(state.shift.startsAt), to: cairoTime(state.shift.endsAt) })}</AppText>
         </View>
       </View>
-      <Button label={t('driver.start')} disabled={!state.canStart} loading={act.isPending && act.variables === 'start'} onPress={() => run('start')} style={styles.start} />
+      <Button
+        label={t('driver.start')}
+        variant="ink"
+        size="lg"
+        icon={Power}
+        disabled={!state.canStart}
+        loading={act.isPending && act.variables === 'start'}
+        onPress={() => run('start')}
+      />
       {!state.canStart ? (
-        <AppText size={fontSizes.caption} color={late ? colors.danger : colors.ink2}>
+        <AppText size={fontSizes.caption} color={late ? colors.danger : colors.ink3} style={styles.centred}>
           {late ? t('driver.startLate') : state.startFrom ? t('driver.startOpens', { time: cairoTime(state.startFrom) }) : ''}
         </AppText>
       ) : null}
@@ -189,29 +238,29 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, backgroundColor: colors.bg },
-  // The pill of the photo: the word, then the white knob at its end with the ✓.
-  status: {
+  screen: { flex: 1, backgroundColor: colors.paper },
+  list: { padding: spacing.md, gap: spacing.md, flexGrow: 1 },
+  top: { gap: spacing.md },
+  skeleton: { height: 180, borderRadius: radius.card },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
+  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheet, borderRadius: radius.lg, padding: spacing.md, ...shadows.lift },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, padding: 20, gap: spacing.md, ...shadows.lift },
+  inner: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pulse: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.success50, alignItems: 'center', justifyContent: 'center' },
+  pulseDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.success },
+  extend: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  endButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
-    backgroundColor: colors.line,
-    borderRadius: radius.pill,
-    paddingStart: spacing.xl,
-    paddingEnd: spacing.xs,
-    paddingVertical: spacing.xs,
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.danger50,
   },
-  statusOn: { backgroundColor: colors.success },
-  knob: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  list: { padding: spacing.lg, gap: spacing.lg, flexGrow: 1 },
-  top: { gap: spacing.lg },
-  skeleton: { height: 180, borderRadius: radius.md },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
-  card: { backgroundColor: colors.bg, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, ...cardShadow },
-  inner: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  start: { backgroundColor: colors.black },
-  blocked: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.danger50, borderRadius: radius.md, padding: spacing.md },
+  blocked: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.danger, borderRadius: radius.lg, padding: spacing.md, ...shadows.lift },
+  centred: { textAlign: 'center' },
   grow: { flex: 1 },
 });

@@ -188,6 +188,72 @@ export interface DriverPoints {
   entries: DriverPointsEntry[];
 }
 
+// أرباحي (L9 #26, lamha r03): today's statement and the week. [Owner, 2026-11-28] Tips and
+// earnings only: no bonus and no cash pay-in.
+
+const CAIRO_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
+
+/** "2026-11-29": the Cairo day of an instant. */
+export const cairoDay = (at: Date) => CAIRO_DAY.format(at);
+
+/** The seven days ending on `today` ("YYYY-MM-DD"), oldest first. */
+export function weekDays(today: string): string[] {
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  return Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(y, m - 1, d - 6 + i)).toISOString().slice(0, 10));
+}
+
+/** A delivered trip's money: his fixed earning and the customer's tip. */
+export interface EarningsTripMoney {
+  deliveredAt: string;
+  fee: number;
+  tip: number;
+}
+
+export interface EarningsStatement {
+  /** كشف النهارده. */
+  trips: number;
+  fees: number;
+  tips: number;
+  /** ليك النهارده. */
+  total: number;
+  /** الأسبوع ده: fees and tips per Cairo day, oldest first, today last. */
+  week: { day: string; total: number }[];
+}
+
+/** Today's statement and the week's bars, from the trips he delivered (by when he delivered them). */
+export function earningsStatement(list: readonly EarningsTripMoney[], today: string): EarningsStatement {
+  const totals = new Map(weekDays(today).map((day) => [day, 0]));
+  let trips = 0;
+  let fees = 0;
+  let tips = 0;
+  for (const t of list) {
+    const day = cairoDay(new Date(t.deliveredAt));
+    if (!totals.has(day)) continue;
+    totals.set(day, cents(totals.get(day)! + t.fee + t.tip));
+    if (day !== today) continue;
+    trips += 1;
+    fees = cents(fees + t.fee);
+    tips = cents(tips + t.tip);
+  }
+  return { trips, fees, tips, total: cents(fees + tips), week: [...totals].map(([day, total]) => ({ day, total })) };
+}
+
+/** A line of مشاوير النهارده. */
+export interface EarningsTrip extends EarningsTripMoney {
+  id: number;
+  code: string;
+  store: string;
+  /** Where it went: the customer's zone (or the send drop-off). */
+  area: string | null;
+  km: number | null;
+}
+
+/** GET /v1/driver/earnings. */
+export interface DriverEarnings extends EarningsStatement {
+  /** Today's trips, newest first. */
+  list: EarningsTrip[];
+}
+
 /** The admin's view of his money (المندوبين › الحساب). */
 export interface AdminDriverMoney extends DriverMoney {
   points: { balance: number; value: number };

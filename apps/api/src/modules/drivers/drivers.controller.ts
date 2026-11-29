@@ -4,6 +4,7 @@ import {
   type AdminDriverMoney,
   type CreatedAccount,
   type DriverFine,
+  type DriverEarnings,
   type DriverHistory,
   type DriverMoney,
   type DriverPoints,
@@ -106,6 +107,12 @@ export class DriverController {
   @ApiOperation({ summary: 'طلباتى: his finished orders placed in the Cairo days, with اجمالى الارباح and عدد الطلبات المكتملة' })
   history(@CurrentUser() me: AuthUser, @Query() query: HistoryQuery): Promise<DriverHistory> {
     return this.money.history(me.id, query.from, query.to);
+  }
+
+  @Get('earnings')
+  @ApiOperation({ summary: "أرباحي (L9 #26): today's trips, fees and tips, and the last seven days' totals" })
+  earnings(@CurrentUser() me: AuthUser): Promise<DriverEarnings> {
+    return this.money.earnings(me.id);
   }
 
   @Get('money')

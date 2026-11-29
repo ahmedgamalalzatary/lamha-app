@@ -4,15 +4,14 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useDriverShift } from '../api/driver';
-import { cardShadow } from '../components/parts';
 
 /** Index 0 is Sunday, as the schedule's week. */
 const DAYS: TranslationKey[] = ['driver.day0', 'driver.day1', 'driver.day2', 'driver.day3', 'driver.day4', 'driver.day5', 'driver.day6'];
@@ -60,12 +59,7 @@ export function DriverShiftsScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle + 2}>
-          {t('driver.shiftsTitle')}
-        </AppText>
-      </View>
+      <TopBar title={t('driver.shiftsTitle')} />
       <View style={styles.strip}>
         {days.map((day) => {
           const selected = day.index === chosen;
@@ -95,7 +89,7 @@ export function DriverShiftsScreen() {
       ) : shift.isError ? (
         <View style={styles.content}>
           <AppText color={colors.danger}>{errorMessage(shift.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void shift.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void shift.refetch()} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
@@ -118,8 +112,7 @@ export function DriverShiftsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  screen: { flex: 1, backgroundColor: colors.paper },
   strip: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -128,10 +121,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
-  chip: { flex: 1, alignItems: 'center', gap: spacing.xs, backgroundColor: colors.line, borderRadius: radius.md, paddingVertical: spacing.sm },
+  chip: { flex: 1, alignItems: 'center', gap: spacing.xs, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingVertical: spacing.sm },
   chipOn: { backgroundColor: colors.primary },
   content: { padding: spacing.lg, gap: spacing.md },
   skeleton: { height: 64, borderRadius: radius.md },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.bg, borderRadius: radius.md, padding: spacing.lg, ...cardShadow },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheet, borderRadius: radius.lg + 2, padding: spacing.lg, ...shadows.sheet },
   none: { textAlign: 'center', marginTop: spacing.lg },
 });

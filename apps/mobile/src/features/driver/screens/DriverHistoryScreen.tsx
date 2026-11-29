@@ -1,19 +1,20 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { type DriverHistoryOrder, formatMoney, orderStatusLabel } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { CalendarDays, Search } from 'lucide-react-native';
+import { CalendarDays, ReceiptText, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useDriverHistory } from '../api/driver';
 
 const CAIRO_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
@@ -34,11 +35,11 @@ const dateOf = (day: string) => {
 type Field = 'from' | 'to';
 
 /**
- * طلباتى (حسابي › سجل الطلبات, driver/driver-order-history-date-range-earnings-complaint.jpg): the two
- * date boxes, the outlined blue "بحث", a card per order (code, status pill, store, "الاجمالى" items,
- * the red "تقديم شكوى", the date and the earning in green) and the grey panel with اجمالى الارباح and
- * عدد الطلبات المكتملة. Both dates start on today and an empty range reads "لا يوجد طلبات"
- * (driver-order-history-today-empty.jpg); a card opens the order (driver-order-details-delivered-prepaid.jpg).
+ * سجل الطلبات (حسابي › سجل الطلبات, Tawsilty's driver-order-history-date-range-earnings-complaint.jpg in
+ * lamha's look, r02): the two date pills, the outlined pen "بحث", a white card per order (code, status
+ * pill, store, "الإجمالي N منتج", the red "تقديم شكوى", the date and the earning in green) and the
+ * bottom panel with اجمالي الأرباح and عدد الطلبات المكتملة. Both dates start on today and an empty
+ * range reads "مفيش طلبات في الفترة دي"; a card opens the order.
  */
 export function DriverHistoryScreen() {
   const t = useT();
@@ -54,21 +55,15 @@ export function DriverHistoryScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle + 4}>
-          {t('driver.historyTitle')}
-        </AppText>
-        <View style={styles.side} />
-      </View>
+      <TopBar title={t('driver.historyTitle')} />
 
       <View style={styles.dates}>
         <DateBox label={t('driver.historyFrom')} day={draft.from} onPress={() => setEditing('from')} />
         <DateBox label={t('driver.historyTo')} day={draft.to} onPress={() => setEditing('to')} />
       </View>
       <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.historySearch')} onPress={search} style={styles.search}>
-        <Search size={22} color={colors.success} />
-        <AppText size={fontSizes.listTitle + 2} color={colors.info}>
+        <Search size={20} color={colors.primary} />
+        <AppText weight="semibold" size={fontSizes.listTitle} color={colors.primary}>
           {t('driver.historySearch')}
         </AppText>
       </PressableScale>
@@ -85,9 +80,7 @@ export function DriverHistoryScreen() {
           <Button label={t('common.retry')} variant="soft" onPress={() => void history.refetch()} />
         </View>
       ) : history.data.orders.length === 0 ? (
-        <AppText size={fontSizes.listTitle + 2} style={styles.empty}>
-          {t('driver.historyEmpty')}
-        </AppText>
+        <EmptyState icon={ReceiptText} title={t('driver.historyEmpty')} />
       ) : (
         <FlatList
           data={history.data.orders}
@@ -136,10 +129,10 @@ export function DriverHistoryScreen() {
 function DateBox({ label, day, onPress }: { label: string; day: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={`${label} ${day}`} onPress={onPress} scaleTo={0.98} style={styles.dateBox}>
-      <AppText size={fontSizes.listTitle + 1} color={colors.ink2} style={styles.grow}>
+      <AppText size={fontSizes.body + 1} color={colors.ink} style={styles.grow}>
         {day}
       </AppText>
-      <CalendarDays size={26} color={colors.ink2} />
+      <CalendarDays size={22} color={colors.ink3} />
     </PressableScale>
   );
 }
@@ -152,7 +145,7 @@ function Card({ order: o }: { order: DriverHistoryOrder }) {
   // Opening the order and تقديم شكوى are side by side, never one inside the other: a screen
   // reader can't reach a button inside another. The status pill sits above تقديم شكوى, as in the photo.
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, !delivered && styles.cardStopped]}>
       <View style={styles.cardMain}>
         <PressableScale
           accessibilityRole="button"
@@ -161,15 +154,17 @@ function Card({ order: o }: { order: DriverHistoryOrder }) {
           scaleTo={0.99}
           style={[styles.grow, styles.facts]}
         >
-          <AppText weight="bold" size={fontSizes.sectionTitle + 1}>
+          <AppText weight="bold" size={fontSizes.listTitle + 2}>
             {t('driver.historyOrder', { code: o.code })}
           </AppText>
-          <AppText size={fontSizes.listTitle + 1}>{o.store.name}</AppText>
-          <AppText size={fontSizes.listTitle + 1}>{t('driver.historyCount', { count: o.count })}</AppText>
+          <AppText>{o.store.name}</AppText>
+          <AppText size={13.5} color={colors.ink3}>
+            {t('driver.historyCount', { count: o.count })}
+          </AppText>
         </PressableScale>
         <View style={styles.cardSide}>
           <View style={[styles.pill, { borderColor: tone }]}>
-            <AppText size={fontSizes.listTitle + 1} color={tone}>
+            <AppText weight="semibold" size={12.5} color={tone}>
               {orderStatusLabel(o.status, locale)}
             </AppText>
           </View>
@@ -179,18 +174,18 @@ function Card({ order: o }: { order: DriverHistoryOrder }) {
           onPress={() => router.push({ pathname: '/driver-support/[type]', params: { type: 'complaint', orderId: String(o.id), code: o.code } })}
           style={styles.complain}
         >
-            <AppText weight="semibold" size={fontSizes.listTitle + 2} color={colors.danger}>
+            <AppText weight="semibold" size={13} color={colors.danger}>
               {t('support.complain')}
             </AppText>
           </PressableScale>
         </View>
       </View>
       <View style={styles.cardBottom}>
-        <AppText size={fontSizes.listTitle} style={styles.grow}>
+        <AppText size={13.5} color={colors.ink2} style={styles.grow}>
           {cardDate(o.createdAt)}
         </AppText>
         {o.earning !== null ? (
-          <AppText weight="bold" size={fontSizes.listTitle + 3} color={colors.success}>
+          <AppText weight="bold" color={colors.success}>
             {`+ ${formatMoney(o.earning, locale)}`}
           </AppText>
         ) : null}
@@ -205,18 +200,18 @@ function Totals({ earnings, delivered }: { earnings: number; delivered: number }
   return (
     <SafeAreaView edges={['bottom']} style={styles.totals}>
       <View accessible style={styles.totalRow}>
-        <AppText weight="bold" size={fontSizes.sectionTitle + 1} color={colors.primary}>
+        <AppText weight="bold" size={fontSizes.listTitle} color={colors.primary}>
           {t('driver.historyEarnings')}
         </AppText>
-        <AppText weight="bold" size={fontSizes.sectionTitle + 1}>
+        <AppText weight="bold" size={fontSizes.listTitle}>
           {formatMoney(earnings, locale)}
         </AppText>
       </View>
       <View accessible style={styles.totalRow}>
-        <AppText weight="bold" size={fontSizes.sectionTitle + 1} color={colors.primary}>
+        <AppText weight="bold" size={fontSizes.listTitle} color={colors.primary}>
           {t('driver.historyDelivered')}
         </AppText>
-        <AppText weight="bold" size={fontSizes.sectionTitle + 1}>
+        <AppText weight="bold" size={fontSizes.listTitle}>
           {String(delivered)}
         </AppText>
       </View>
@@ -225,56 +220,45 @@ function Totals({ earnings, delivered }: { earnings: number; delivered: number }
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
-  side: { width: sizes.icon, height: sizes.icon, alignItems: 'center', justifyContent: 'center' },
-  dates: { flexDirection: 'row', gap: spacing.lg, paddingHorizontal: spacing.xl, marginTop: spacing.md },
+  dates: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, marginTop: spacing.sm },
   dateBox: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+    backgroundColor: colors.sheet,
     borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius.lg + 8,
+    borderColor: colors.line,
+    borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    height: 50,
   },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    marginHorizontal: spacing.xxl,
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-    paddingVertical: spacing.md,
+    marginHorizontal: spacing.xxl + spacing.lg,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    height: 46,
     borderWidth: 1.5,
-    borderColor: colors.info,
+    borderColor: colors.primary,
     borderRadius: radius.pill,
   },
-  list: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, gap: spacing.lg },
-  skeleton: { height: 170, borderRadius: radius.lg },
-  card: { borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, overflow: 'hidden' },
+  list: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+  skeleton: { height: 150, borderRadius: radius.card },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 2, padding: spacing.lg, gap: spacing.md, ...shadows.sheet },
+  cardStopped: { borderTopWidth: 4, borderTopColor: colors.danger50 },
   cardMain: { flexDirection: 'row', gap: spacing.md },
   cardSide: { alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
-  pill: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  facts: { gap: spacing.md },
-  complain: {
-    backgroundColor: colors.bg,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    shadowColor: colors.black,
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
+  pill: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
+  facts: { gap: 4 },
+  complain: { backgroundColor: colors.sheet, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...shadows.sheet },
   cardBottom: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: spacing.md },
-  totals: { backgroundColor: colors.line, borderTopStartRadius: 24, borderTopEndRadius: 24, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.md },
+  totals: { backgroundColor: colors.sheet, borderTopStartRadius: radius.sheet, borderTopEndRadius: radius.sheet, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs, ...shadows.lift },
   totalRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.md, paddingBottom: spacing.sm },
   sheet: { gap: spacing.lg, paddingBottom: spacing.md },
-  empty: { textAlign: 'center', marginTop: spacing.lg },
 });
