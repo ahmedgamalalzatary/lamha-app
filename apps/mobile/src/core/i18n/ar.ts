@@ -511,6 +511,8 @@ export const ar = {
   'accounts.newDriverTitle': 'حساب مندوب جديد',
   'accounts.driversEmptyBody': 'أنشئ حساب مندوب جديد',
   'accounts.onShift': 'في الشفت',
+  'accounts.count': '{count} حساب',
+  'accounts.countOff': '{count} حساب • {off} موقوف',
   'driver.status': 'الحالة',
   'driver.working': 'متاح، بندوّرلك على طلب',
   'driver.notWorking': 'لا يعمل',

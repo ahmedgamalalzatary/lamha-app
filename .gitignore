@@ -48,6 +48,7 @@ apps/*/uploads/
 .impeccable/review/
 .impeccable/phone/
 .impeccable/lamha/
+.impeccable/ours/
 
 # client WhatsApp export: private, never commit
 whatsapp-export/

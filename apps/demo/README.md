@@ -4,7 +4,7 @@ A frontend-only client demo (Next.js 16, static data, no backend). The layout is
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3002
 npm run build    # production build (deploys as-is to Vercel)
 ```
 

@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: colors.ink, paddingVertical: spacing.md },
   centered: { textAlign: 'center' },
   eye: { paddingStart: spacing.sm },
-  icon: { marginEnd: spacing.sm },
+  icon: { marginEnd: spacing.sm, flexShrink: 0 },
   above: { marginBottom: spacing.xs },
   clear: {
     width: 22,
