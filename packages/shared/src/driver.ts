@@ -5,6 +5,7 @@ import type { CartMode } from './cart.js';
 import type { OrderStatus } from './enums.js';
 import type { SpeedLevel } from './driver-money.js';
 import type { DeliveryFeeRule, OrderLine } from './order.js';
+import type { SendDetails } from './send.js';
 
 /** One day's shift in Cairo time. An end at or before the start runs past midnight; the same time is a whole day. */
 export interface ShiftRange {
@@ -221,6 +222,8 @@ export interface DriverOffer {
   distanceKm: number | null;
   /** ملاحظات العميل: for "اطلب دليفري" it says what to pick up and where (§8.12). */
   note: string;
+  /** "ابعت أي حاجة" (L7 #18): where to pick up and drop off; he collects the cash at pickup. */
+  send: SendDetails | null;
   /** When the store accepted it: the countdown restarts every offerSeconds from here. */
   offeredAt: string;
 }
@@ -250,6 +253,8 @@ export interface DriverOrderDetails extends DriverOrder {
   mode: CartMode;
   scheduledFor: string | null;
   note: string;
+  /** "ابعت أي حاجة" (L7 #18): where to pick up and drop off; he collects the cash at pickup. */
+  send: SendDetails | null;
   store: { name: string; area: string | null; location: { lat: number; lng: number } | null };
   customer: { name: string; phone: string; address: string | null; location: { lat: number; lng: number } | null };
   lines: OrderLine[];

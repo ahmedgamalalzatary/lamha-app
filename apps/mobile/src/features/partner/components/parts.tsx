@@ -109,8 +109,8 @@ export function LineChoices({ line }: { line: OrderLine }) {
   );
 }
 
-/** The status tabs of طلباتى, in the admin orders page's order (§9). */
-export const STATUS_TABS = ['pending_review', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'rejected', 'cancelled'] as const;
+/** The status tabs of طلباتى, in the admin orders page's order (§9); "بانتظار موافقة العميل" holds priced requests (L7 #19). */
+export const STATUS_TABS = ['pending_review', 'awaiting_approval', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'rejected', 'cancelled'] as const;
 
 const styles = StyleSheet.create({
   card: {

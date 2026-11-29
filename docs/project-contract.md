@@ -573,11 +573,25 @@ Built in Phase 20 (see the phase's owner answers, [Open] and [Derived] notes in 
 - [Owner, 2026-11-26] The pharmacy types the medicine price on "قبول"; it sets the order's total and the customer gets "تم قبول طلبك" with the price and the total. On a request the wallet may pay the delivery fee; the medicine is paid in cash on delivery; codes and points are not offered.
 - Built in Phase 22. [Derived] A request is a delivery only, has no minimum order, and its photo is kept like other uploads under an unguessable name. [Open] The partner's side of a request is not captured.
 
+Rebuilt in L7 in the lamha look (2026-11-28, c09): "سهلنا الطلب عليك" is a white card with the pen "توصيل فوري" strip and its "30 - 60 دقيقة" pill, and the two tiles on paper; "الروشتة" gets the top bar and white cards, with "الصيدلية هتبعتلك السعر، ولما توافق عليه تجهز الطلب" under them.
+- [Demo, L7 #19] **The customer approves the price.** The pharmacy's "قبول" with the price no longer starts the preparing: the order goes to a new status, `awaiting_approval` (بانتظار موافقة العميل; the customer reads "مستني موافقتك"), and the customer gets "الصيدلية سعّرت طلبك — طلبك #<code> بـ <price>، والإجمالي مع التوصيل <total>. وافق عليه خلال 30 دقيقة". The order page shows "وافق على السعر عشان الصيدلية تجهزه" with سعر الصيدلية, التوصيل and الإجمالي, "باقي <n> دقيقة، وبعدها الطلب بيتلغي", and **موافق** / **مش موافق**. موافق: قيد التجهيز, the pharmacy is told "العميل وافق على سعر الطلب #<code>، جهّزه", and only then do the riders get the offer. مش موافق: cancelled, the wallet's money back, the pharmacy told "اتلغى الطلب #<code> من غير موافقة العميل على السعر".
+- [Owner, 2026-11-28] **30 minutes from the price.** Without an answer the order is cancelled (checked every minute, and again on a late موافق, which gets `ORDER_APPROVAL_EXPIRED`). The customer is told "عدّت 30 دقيقة من غير موافقة على سعر طلبك #<code>. تقدر تبعته لصيدلية تانية" and the pharmacy as on مش موافق. The pharmacy may still رفض while it waits.
+- A cancelled or rejected request offers **"ابعته لصيدلية تانية"**: "اختر صيدلية" again, then "الروشتة" with the same photo and text.
+- `POST /v1/me/orders/:id/approve` and `/decline`. The dashboard's and the partner's order tabs gain "بانتظار موافقة العميل".
+
 ### 8.12 Send anything (اطلب دليفري) [Tawsilty]
 
 Not a special form: it is an ordinary store ("اطلب دليفري", delivered by the platform) with one category "موتوسيكل" and one product "اطلب دليفري" priced **1 ج.م**, whose description holds the service terms. The customer adds it, writes what they need in the cart note, and pays the delivery fee at checkout. Tawsela builds it the same way: no extra screens, just a store the admin sets up.
 
 - [Owner, 2026-11-26] Its order has nothing to prepare, so it skips قبول and تم التجهيز: once placed it is offered to every working delivery man, whose offer and order show the note. Built in Phase 23.
+
+**Replaced in L7 by a form (Demo #18, 2026-11-28, c10).** The "اطلب دليفري" tile and search's "ابعت طيار يجيبها" open **ابعت أي حاجة** ("طيار يستلم من مكان ويسلم في مكان"):
+- **هيستلم من** and **هيسلم في** [Owner: zone + details]: each a zone from the switched-on zones and the written details ("الشارع والعمارة واسم الشخص" / "الشارع والعمارة والدور", 3–200 letters). The drop-off starts at the chosen address (its zone and "شارع، عمارة، الدور، شقة، علامة"); the pickup at the first zone. No map pin: the rider reads the text.
+- **بتبعت إيه؟** مستندات · أكل بيتي · مفاتيح · طرد · حاجة تانية, and **الحجم** صغير (يدخل شنطة الطيار) · متوسط (لحد 5 كيلو) · كبير (لحد 15 كيلو) [Owner: fixed; no note].
+- **سعر المشوار**: "<from> ← <to>" at the admin's price for the pair, "حجم <size>" at its fixed extra (0 / 10 / 25 ج.م), then الإجمالي; "السعر ثابت ومش هيزيد لو الطريق زحمة." and "بتدفع كاش للطيار وقت ما يستلم". A pair without a price: "المشوار ده مش متاح بين المنطقتين دول". Until both places are written: "اكتب تفاصيل العنوانين عشان الطيار يلاقيهم". The button reads "اطلب طيار • <total>".
+- **Prices** [Owner: one per pair, the same both ways]: الإعدادات › أسعار ابعت أي حاجة in the dashboard lists every pair of switched-on zones once (a zone with itself too) with its price; an empty price takes the pair off. Each change is logged (`settings.send_price`). `GET/PUT /v1/admin/send-prices`.
+- **The order** goes through the first switched-on "اطلب دليفري" store the app's riders deliver for (switched off: "ابعت أي حاجة مش متاح دلوقتي"; its hours are the service's). It is placed as تم التجهيز and offered to every working rider at once, cash only, paid by the sender **at pickup** (no wallet, points, code or tip). The zones' names and the places are kept as they read when placed. The rider's offer and order show both places, the item and size, and "كاش للطيار عند الاستلام"; the customer's order page shows them too. `GET /v1/send/options`, `POST /v1/me/send` (409 `CHECKOUT_TOTAL_CHANGED`, `SEND_OFF`, `CART_STORE_CLOSED`; 422 `SEND_NO_PRICE`). Migration 0029.
+- The old way (the 1 ج.م product and the cart note) still works for a customer who opens the store itself.
 
 ### 8.13 Search [Tawsilty]
 
@@ -593,7 +607,7 @@ Built in Phase 6, from the home search box. A store matches by its name or by on
 Rebuilt in L1 in the lamha look (2026-11-28): the box is white with a pen edge and "أكلة، محل، منتج، أو دوا".
 
 - [Demo, L1 #4] Before typing: "بحثت قبل كده" with the last six searches (kept on the phone only; "امسح" clears them), then "الفيوم بتطلب إيه النهارده": up to eight words most searched this week, as chips. `GET /v1/catalog/search/trending`. The server keeps each word searched on the الكل tab that found something, with its time and nothing about who searched, for 30 days.
-- [Demo, L1 #4] Nothing found: "مفيش نتايج لـ «…» — جرب كلمة أقصر أو اسم أكلة تانية، أو ابعت طيار يجيبهالك من أي مكان." with "ابعت طيار يجيبها", which opens the send-anything list (L7 makes it a form). No voice search (owner).
+- [Demo, L1 #4] Nothing found: "مفيش نتايج لـ «…» — جرب كلمة أقصر أو اسم أكلة تانية، أو ابعت طيار يجيبهالك من أي مكان." with "ابعت طيار يجيبها", which opens the "ابعت أي حاجة" form (L7, §8.12). No voice search (owner).
 
 ### 8.14 Account (حسابي) [Tawsilty]
 
@@ -769,7 +783,7 @@ Layout follows the Tawsilty admin (`admin.talbatelfayoum.com`, same platform) [T
 | المنتجات والكتالوج | منتجات الموردين (store products), منتجات غير فعالة (inactive products) |
 | التسويق والعروض | الإشعارات التفاعلية (push campaigns); banners [Client], home tiles order and images [Client], mart banner target [Client], coupons and offers [Client], lucky wheel prizes [Client], invite rewards |
 | التقارير | Reports |
-| الإعدادات [Needed] | Zones and delivery fees, service hours, points rules, invite rewards, app content (about, terms, privacy, contact numbers, social links), admin accounts |
+| الإعدادات [Needed] | Zones and delivery fees, the send-anything zone-to-zone prices (L7), service hours, points rules, invite rewards, app content (about, terms, privacy, contact numbers, social links), admin accounts |
 
 The full list of dashboard modules, with sources and phases, is in §1.1.
 
@@ -953,6 +967,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-28 | L7: the pharmacy page and "الروشتة" in the lamha look; Demo #18 "ابعت أي حاجة" as a form with the admin's zone-to-zone prices, fixed size extras and cash at pickup (§8.12); Demo #19 the customer approves a pharmacy's price within 30 minutes, or it is cancelled and can go to another pharmacy (§8.11). Migration 0029: `send_prices`, the send columns, the `awaiting_approval` status and four notices. |
 | 2026-11-28 | L6: محفظتي, نقاطي (with "إزاي تجمع نقط" from the settings), the invite card and page, العروض and the complaint and suggestion forms in the lamha look and words (§8.10, §8.14–§8.17). No API change. |
 | 2026-11-28 | L5: حسابي, the saved addresses, الملف الشخصي, المفضلة, الإشعارات and their settings in the lamha look and words (§8.14). Built: "صوت الإشعار" (#20), silent pushes on Android's "silent" channel; migration 0028 adds `users.notification_sound`. |
 | 2026-11-28 | L4: طلباتي, the order and the rating screen in the lamha look and words (§8.8). Built: "في مشكلة؟" with the problem items and up to 3 photos (#13), shown in the dashboard's الشكاوى والاقتراحات. Migration 0027 adds `tickets.items` and `tickets.photos`. The live support chat (#15) moves to its own phase, L12; the final pass becomes L13. |

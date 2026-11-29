@@ -1,6 +1,18 @@
-import { CART_MODES, CART_NOTE_LIMIT, COUPON, ORDER_STATUSES, PAID_BY, PAYOUT_OPTIONS, PHARMACY_REQUEST_KINDS, PHARMACY_REQUEST_TEXT_LIMIT } from '@tawsela/shared';
-import { char, datetime, decimal, index, int, json, mysqlEnum, mysqlTable, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
-import { addresses, degrees } from '../addresses/addresses.schema.js';
+import {
+  CART_MODES,
+  CART_NOTE_LIMIT,
+  COUPON,
+  ORDER_STATUSES,
+  PAID_BY,
+  PAYOUT_OPTIONS,
+  PHARMACY_REQUEST_KINDS,
+  PHARMACY_REQUEST_TEXT_LIMIT,
+  SEND_SIZES,
+  SEND_TEXT_MAX,
+  SEND_WHATS,
+} from '@tawsela/shared';
+import { char, datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
+import { addresses, degrees, zones } from '../addresses/addresses.schema.js';
 import { products, stores } from '../catalog/catalog.schema.js';
 import { users } from '../users/users.schema.js';
 
@@ -40,6 +52,18 @@ export const orders = mysqlTable(
     requestImage: varchar('request_image', { length: 255 }),
     requestText: varchar('request_text', { length: PHARMACY_REQUEST_TEXT_LIMIT }),
     pricedAt: datetime('priced_at'),
+    /**
+     * "ابعت أي حاجة" (L7 #18): where the rider picks up and drops off, with the zones' names as they
+     * read when placed, and what is sent. Null on every other order. The sender pays at pickup.
+     */
+    sendWhat: mysqlEnum('send_what', SEND_WHATS),
+    sendSize: mysqlEnum('send_size', SEND_SIZES),
+    sendFromZoneId: id('send_from_zone_id').references(() => zones.id),
+    sendFromZone: varchar('send_from_zone', { length: 120 }),
+    sendFromText: varchar('send_from_text', { length: SEND_TEXT_MAX }),
+    sendToZoneId: id('send_to_zone_id').references(() => zones.id),
+    sendToZone: varchar('send_to_zone', { length: 120 }),
+    sendToText: varchar('send_to_text', { length: SEND_TEXT_MAX }),
     itemsTotal: money('items_total').notNull(),
     deliveryFee: money('delivery_fee').notNull(),
     /** A free delivery's waived fee (§8.4) and who pays it; 0 and null without one. */
@@ -129,6 +153,21 @@ export const orderEvents = mysqlTable(
     at: timestamp('at').notNull().defaultNow(),
   },
   (t) => [index('order_events_order_idx').on(t.orderId)],
+);
+
+/**
+ * الإعدادات › أسعار ابعت أي حاجة (L7 #18): one price per pair of zones, the same both ways; zoneA is
+ * the smaller id, and a zone with itself is the price inside it. A pair without a row cannot be sent.
+ */
+export const sendPrices = mysqlTable(
+  'send_prices',
+  {
+    zoneA: id('zone_a').notNull().references(() => zones.id),
+    zoneB: id('zone_b').notNull().references(() => zones.id),
+    price: money('price').notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
+  },
+  (t) => [primaryKey({ columns: [t.zoneA, t.zoneB] })],
 );
 
 export type OrderRow = typeof orders.$inferSelect;

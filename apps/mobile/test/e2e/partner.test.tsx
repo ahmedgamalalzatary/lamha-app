@@ -219,8 +219,23 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     expect(screen.getByRole('button', { name: 'قبول' })).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText('سعر الطلب'), '١٢٠');
     await press('قبول');
-    await waitFor(async () => expect(await statusOf(res.insertId)).toBe('preparing'));
+    // Priced, it waits for the customer's OK (L7 #19).
+    await waitFor(async () => expect(await statusOf(res.insertId)).toBe('awaiting_approval'));
     const [row] = await sql<Record<string, string>[]>('SELECT items_total, total, store_from_driver FROM orders WHERE id = ?', [res.insertId]);
     expect(row).toMatchObject({ items_total: '120.00', total: '150.00', store_from_driver: '108.00' });
+  });
+
+  it('a priced request waits for the customer; the pharmacy may still reject it (L7 #19)', async () => {
+    const res = await sql<ResultSetHeader>(
+      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, phone, note, items_total, delivery_fee, total,
+         payout_option, app_percent, app_share, store_gets, store_from_driver, request_kind, request_text, priced_at)
+       VALUES (?, ?, UUID(), 'awaiting_approval', 'delivery', 'شارع 2', '01554459196', '', 120, 30, 150, 'app_share', 10, 12, 108, 108, 'prescription', 'علبة بنادول', UTC_TIMESTAMP())`,
+      [customer, store],
+    );
+    await renderApp(ROUTES, { initialUrl: `/partner-order/${res.insertId}` });
+    expect(await screen.findByText('مستني موافقة العميل على السعر (30 دقيقة)')).toBeTruthy();
+    expect(screen.getByText('بانتظار موافقة العميل')).toBeTruthy();
+    await press('رفض');
+    await waitFor(async () => expect(await statusOf(res.insertId)).toBe('rejected'));
   });
 });

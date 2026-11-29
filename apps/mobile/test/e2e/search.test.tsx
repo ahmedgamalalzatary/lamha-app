@@ -23,7 +23,7 @@ function Opened() {
   const { product } = useLocalSearchParams<{ product?: string }>();
   return <Text>{product ? `opened product ${product}` : 'opened'}</Text>;
 }
-const ROUTES = { _layout: Root, search: SearchScreen, 'store/[id]': Opened, 'stores/[vertical]': () => <Text>courier list</Text> };
+const ROUTES = { _layout: Root, search: SearchScreen, 'store/[id]': Opened, send: () => <Text>send form</Text> };
 
 let crinkle: number;
 let pizza: number;
@@ -92,7 +92,7 @@ describe('search (contract §8.13; real API)', () => {
     expect(await screen.findByText('مفيش نتايج لـ «fish»')).toBeTruthy();
     expect(screen.getByText('جرب كلمة أقصر أو اسم أكلة تانية، أو ابعت طيار يجيبهالك من أي مكان.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'ابعت طيار يجيبها' }));
-    expect(await screen.findByText('courier list')).toBeTruthy();
+    expect(await screen.findByText('send form')).toBeTruthy();
   });
 
   it('remembers what was searched on this phone, and lists what Fayoum searches (L1 #4)', async () => {

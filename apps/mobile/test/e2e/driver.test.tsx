@@ -223,6 +223,27 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     expect(screen.getAllByText(note).length).toBeGreaterThan(0);
   });
 
+  it('"ابعت أي حاجة": the offer and his order show both places, the item, and the cash at pickup (L7 #18)', async () => {
+    const courier = await insertStore('اطلب دليفري', 'courier');
+    const res = await sql<ResultSetHeader>(
+      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, phone, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver,
+         send_what, send_size, send_from_zone, send_from_text, send_to_zone, send_to_text)
+       VALUES (?, ?, UUID(), 'ready', 'delivery', 'المسلة، شارع الجيش', '01554459196', '', 0, 45, 45, 'app_share', 10, 0, 0, 0,
+         'parcel', 'medium', 'الحادقة', 'محل الخياطة', 'المسلة', 'شارع الجيش')`,
+      [customer, courier],
+    );
+    await call('/driver/shift/start', driverToken);
+    await renderApp(ROUTES, { initialUrl: '/driver' });
+    expect(await screen.findByText(`طلب جديد #${code(res.insertId)}`, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getAllByText('الحادقة، محل الخياطة').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('طرد • متوسط').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('كاش للطيار عند الاستلام').length).toBeGreaterThan(0);
+
+    await pressFirst(`قبول #${code(res.insertId)}`);
+    expect(await screen.findByText(`تفاصيل الطلب #${code(res.insertId)}`)).toBeTruthy();
+    expect(screen.getAllByText('المسلة، شارع الجيش').length).toBeGreaterThan(0);
+  });
+
   it('تخطي: a warning after 2 in a row, a block after 3', async () => {
     await call('/driver/shift/start', driverToken);
     const ids = [await insertOrder('preparing'), await insertOrder('preparing'), await insertOrder('preparing')];

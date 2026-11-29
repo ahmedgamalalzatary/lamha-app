@@ -9,8 +9,11 @@ import { useAssignDriver, useDrivers } from '@/features/drivers/api/drivers';
 import { ShiftPill } from '@/features/drivers/screens/DriversPage';
 import { useAdminOrders } from '../api/orders';
 
-/** The tabs in Tawsilty's order: its capture shows the first three; the rest follow the order flow. */
-export const ORDER_TABS: OrderStatus[] = ['pending_review', 'preparing', 'out_for_delivery', 'ready', 'delivered', 'rejected', 'cancelled'];
+/**
+ * The tabs in Tawsilty's order: its capture shows the first three; the rest follow the order flow.
+ * "بانتظار موافقة العميل" holds the priced pharmacy requests (L7 #19).
+ */
+export const ORDER_TABS: OrderStatus[] = ['pending_review', 'awaiting_approval', 'preparing', 'out_for_delivery', 'ready', 'delivered', 'rejected', 'cancelled'];
 
 /**
  * الطلبات (contract §11, admin/admin-orders-list-sidebar-status-tabs-flags.png): status tabs with the

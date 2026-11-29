@@ -9,29 +9,35 @@ import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { OfferBadges } from '@/features/offers/components/OfferBadges';
 import { useStores } from '@/features/stores/api/stores';
 import { StoreMeta } from '@/features/stores/components/StoreMeta';
 import { StorePicture } from '@/features/stores/components/StoreRow';
 
 /**
- * "سهلنا الطلب عليك" on the pharmacies page (contract §8.11, pharmacy-page-prescription-photo-cards-list):
- * an orange "توصيل فوري" strip with "30 - 60 دقيقة", then "روشتة طبية" and "صورة المنتج". Each opens
- * "اختر صيدلية (<n>)"; a pharmacy's "التالي" opens "الروشتة" for it.
+ * "سهلنا الطلب عليك" on the pharmacies page (contract §8.11) in lamha's look (L7, c09): a white card with
+ * the pen "توصيل فوري" strip and its "30 - 60 دقيقة" pill, then "روشتة طبية" and "صورة المنتج" on paper.
+ * Each opens "اختر صيدلية (<n>)"; a pharmacy's "التالي" opens "الروشتة" for it.
  */
 export function PharmacyRequestCard() {
   const t = useT();
   const [kind, setKind] = useState<PharmacyRequestKind | null>(null);
   return (
     <View style={styles.section}>
-      <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle}>{t('pharmacy.easyTitle')}</AppText>
+      <AppText accessibilityRole="header" weight="bold" size={19}>
+        {t('pharmacy.easyTitle')}
+      </AppText>
       <View style={styles.card}>
         <View style={styles.strip}>
-          <Zap size={18} color={colors.bg} />
-          <AppText weight="semibold" color={colors.bg} style={styles.grow}>{t('pharmacy.instant')}</AppText>
+          <Zap size={17} color={colors.sheet} fill={colors.sheet} />
+          <AppText weight="semibold" size={15.5} color={colors.sheet} style={styles.grow}>
+            {t('pharmacy.instant')}
+          </AppText>
           <View style={styles.eta}>
-            <AppText color={colors.primary}>{t('pharmacy.eta')}</AppText>
+            <AppText weight="semibold" size={13} color={colors.primary}>
+              {t('pharmacy.eta')}
+            </AppText>
           </View>
         </View>
         <View style={styles.tiles}>
@@ -47,21 +53,27 @@ export function PharmacyRequestCard() {
 function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.tile}>
-      <Icon size={34} color={colors.primary} />
-      <AppText size={fontSizes.listTitle}>{label}</AppText>
+      <Icon size={32} color={colors.primary} strokeWidth={1.6} />
+      <AppText size={14.5} color={colors.ink2}>
+        {label}
+      </AppText>
     </PressableScale>
   );
 }
 
-/** "اختر صيدلية (<n>)": every pharmacy of the customer's area, each with "التالي". */
-function ChoosePharmacy({ kind, onClose }: { kind: PharmacyRequestKind | null; onClose: () => void }) {
+/**
+ * "اختر صيدلية (<n>)": every pharmacy of the customer's area, each with "التالي". With `prefill` (a
+ * cancelled request sent again, L7 #19) the request screen starts with its photo and text.
+ */
+export function ChoosePharmacy({ kind, onClose, prefill }: { kind: PharmacyRequestKind | null; onClose: () => void; prefill?: { image: string | null; text: string } }) {
   const t = useT();
   const pharmacies = useStores({ vertical: 'pharmacy' });
   const list = pharmacies.data ?? [];
   const next = (store: CatalogStore) => {
     if (!kind) return;
     onClose();
-    router.push({ pathname: '/pharmacy-request', params: { pharmacy: String(store.id), kind } });
+    const again = prefill ? { ...(prefill.image ? { image: prefill.image } : {}), ...(prefill.text ? { text: prefill.text } : {}) } : {};
+    router.push({ pathname: '/pharmacy-request', params: { pharmacy: String(store.id), kind, ...again } });
   };
   return (
     <BottomSheet visible={kind !== null} onClose={onClose} title={t('pharmacy.choose', { count: list.length })}>
@@ -72,47 +84,47 @@ function ChoosePharmacy({ kind, onClose }: { kind: PharmacyRequestKind | null; o
           {list.map((store) => (
             <View key={store.id} style={styles.pharmacy}>
               <View style={styles.row}>
-                <StorePicture store={store} size={88} />
+                <StorePicture store={store} size={80} />
                 <View style={styles.grow}>
-                  <AppText weight="bold" size={fontSizes.listTitle} numberOfLines={1}>{store.name}</AppText>
+                  <AppText weight="bold" size={fontSizes.listTitle} numberOfLines={1}>
+                    {store.name}
+                  </AppText>
                   <StoreMeta store={store} />
                   <OfferBadges offers={store.offers} />
                 </View>
               </View>
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={`${t('pharmacy.next')} ${store.name}`}
-                onPress={() => next(store)}
-                style={styles.next}
-              >
-                <AppText weight="semibold" color={colors.primary}>{t('pharmacy.next')}</AppText>
+              <PressableScale accessibilityRole="button" accessibilityLabel={`${t('pharmacy.next')} ${store.name}`} onPress={() => next(store)} style={styles.next}>
+                <AppText weight="semibold" color={colors.primary}>
+                  {t('pharmacy.next')}
+                </AppText>
                 <DirectionalIcon icon={ArrowLeft} size={18} color={colors.primary} />
               </PressableScale>
             </View>
           ))}
         </ScrollView>
       ) : (
-        <AppText color={colors.ink2} style={styles.none}>{t('pharmacy.none')}</AppText>
+        <AppText color={colors.ink2} style={styles.none}>
+          {t('pharmacy.none')}
+        </AppText>
       )}
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.md, paddingHorizontal: spacing.lg },
+  section: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   grow: { flex: 1 },
-  card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: colors.bg },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.primary, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  eta: { backgroundColor: colors.bg, borderRadius: radius.pill, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  card: { borderRadius: 20, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: colors.sheet },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.primary, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  eta: { backgroundColor: colors.sheet, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   tiles: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg },
-  tile: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, minHeight: 150, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  cardSkeleton: { height: 180, borderRadius: radius.lg },
+  tile: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: 20, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },
+  cardSkeleton: { height: 180, borderRadius: radius.card },
   sheetList: { maxHeight: 520 },
   sheetContent: { gap: spacing.md, paddingBottom: spacing.lg },
-  pharmacy: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
+  pharmacy: { gap: spacing.md, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line, ...shadows.sheet },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.primary100, backgroundColor: colors.primary50 },
+  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 46, borderRadius: radius.md, backgroundColor: colors.primary50 },
   none: { textAlign: 'center', paddingVertical: spacing.xl },
 });

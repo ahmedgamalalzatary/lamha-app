@@ -1,6 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  type AdminSendPrices,
+  pairOf,
+  type SendOptions,
   type AdminOrder,
   type CheckoutQuote,
   type CustomerOrderDetails,
@@ -17,8 +20,10 @@ import { type AuthUser, CurrentUser } from '../../common/decorators/current-user
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { StoreRow } from '../catalog/catalog.schema.js';
 import { CurrentStore, PartnerArea } from '../partners/guards/partner-store.guard.js';
-import { AdminOrdersQuery, CheckoutQuoteDto, PartnerStepDto, PlaceOrderDto } from './dto/orders.dto.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AdminOrdersQuery, CheckoutQuoteDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
 import { OrdersService } from './orders.service.js';
+import { SendService } from './send.service.js';
 
 /** "إتمام الدفع" and طلباتي (contract §8.7, §8.8). Customers only. */
 @ApiTags('orders')
@@ -50,6 +55,26 @@ export class OrdersController {
   @ApiOperation({ summary: 'تفاصيل الطلب: lines, address, captain and payment' })
   details(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<CustomerOrderDetails> {
     return this.orders.details(me.id, id);
+  }
+
+  @Post('send')
+  @ApiOperation({ summary: '"ابعت أي حاجة" (L7 #18): 409 CHECKOUT_TOTAL_CHANGED, SEND_OFF, CART_STORE_CLOSED; 422 SEND_NO_PRICE' })
+  placeSend(@CurrentUser() me: AuthUser, @Body() body: SendDto): Promise<PlacedOrder> {
+    return this.orders.placeSend(me.id, body);
+  }
+
+  @Post('orders/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'موافق on a priced pharmacy request (L7 #19): 409 ORDER_STATUS, ORDER_APPROVAL_EXPIRED' })
+  approve(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<CustomerOrderDetails> {
+    return this.orders.approve(me.id, id);
+  }
+
+  @Post('orders/:id/decline')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'مش موافق on a priced pharmacy request (L7 #19): cancelled; 409 ORDER_STATUS' })
+  decline(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<CustomerOrderDetails> {
+    return this.orders.decline(me.id, id);
   }
 
   @Post('orders/:id/reorder')
@@ -97,6 +122,46 @@ export class PartnerOrdersController {
   ): Promise<PartnerOrderDetails> {
     if (!(PARTNER_ACTIONS as readonly string[]).includes(action)) throw new NotFoundException();
     return this.orders.partnerStep(store, me.id, id, action as PartnerAction, body.price);
+  }
+}
+
+/** "ابعت أي حاجة"'s form (L7 #18): the zones, the prices and whether it is open. Customers only. */
+@ApiTags('orders')
+@ApiBearerAuth()
+@Roles('customer')
+@Controller('send')
+export class SendController {
+  constructor(private readonly send: SendService) {}
+
+  @Get('options')
+  options(): Promise<SendOptions> {
+    return this.send.options();
+  }
+}
+
+/** الإعدادات › أسعار ابعت أي حاجة (L7 #18): one price per pair of zones. Admins only; each change is logged. */
+@ApiTags('admin')
+@ApiBearerAuth()
+@Roles('admin')
+@Controller('admin/send-prices')
+export class AdminSendPricesController {
+  constructor(
+    private readonly send: SendService,
+    private readonly audit: AuditService,
+  ) {}
+
+  @Get()
+  table(): Promise<AdminSendPrices> {
+    return this.send.adminTable();
+  }
+
+  @Put()
+  @ApiOperation({ summary: "Sets one pair's price (null takes it off); gives back the whole table. 404 for an unknown zone" })
+  async set(@CurrentUser() me: AuthUser, @Body() body: SendPriceDto): Promise<AdminSendPrices> {
+    const name = await this.send.setPrice(body);
+    const { zoneA, zoneB } = pairOf(body.zoneA, body.zoneB);
+    await this.audit.record(me.id, 'settings.send_price', { type: 'settings', id: zoneA * 100_000 + zoneB, name }, { price: body.price });
+    return this.send.adminTable();
   }
 }
 

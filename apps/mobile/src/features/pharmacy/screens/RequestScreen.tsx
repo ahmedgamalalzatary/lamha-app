@@ -1,4 +1,4 @@
-import { PHARMACY_REQUEST_KINDS, PHARMACY_REQUEST_TEXT_LIMIT, type PharmacyRequestKind, requestComplete } from '@tawsela/shared';
+import { PHARMACY_REQUEST_KINDS, PHARMACY_REQUEST_TEXT_LIMIT, type PharmacyRequestKind, REQUEST_IMAGE_PATTERN, requestComplete } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -7,34 +7,40 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
+import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fonts, radius, shadows, spacing } from '@/core/theme';
 import { pharmacyApi, requestCheckout } from '../api/pharmacy';
 
 /** Sharp enough to read a prescription; the API keeps it at 1600 px at most. */
 const PICK: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, base64: true };
 
+/** A photo picked now (sent on "التالي"), or one already sent with an earlier request (L7 #19). */
+type Photo = { uri: string; base64: string } | { uri: string; uploaded: string };
+
 /**
- * "الروشتة" (contract §8.11, prescription-request-photo-or-text): "أضف صورة الروشتة أو المنتج الذي
- * تريده" with the camera box, "أو", "اكتب طلبك" and its text area, then "التالي". Neither a photo nor a
- * text: the red toast "يرجى رفع صورة او كتابة طلبك". "التالي" sends the photo and opens إتمام الدفع.
- * [Open] The "صورة المنتج" card's screen title is not captured; it reads "صورة المنتج".
+ * "الروشتة" (contract §8.11) in lamha's look (L7): the top bar, then a white card with "أضف صورة الروشتة
+ * أو المنتج الذي تريده" and the camera box, "أو", and a white card with "اكتب طلبك" and its text area;
+ * "التالي" at the bottom. Neither a photo nor a text: the red toast "يرجى رفع صورة او كتابة طلبك".
+ * "التالي" sends the photo and opens إتمام الدفع. A request sent again to another pharmacy (L7 #19)
+ * starts with its photo and text.
  */
 export function RequestScreen() {
   const t = useT();
   const textAlign = useTextStart();
-  const params = useLocalSearchParams<{ pharmacy: string; kind: string }>();
+  const params = useLocalSearchParams<{ pharmacy: string; kind: string; image?: string; text?: string }>();
   const pharmacy = Number(params.pharmacy);
   const kind: PharmacyRequestKind = PHARMACY_REQUEST_KINDS.includes(params.kind as PharmacyRequestKind) ? (params.kind as PharmacyRequestKind) : 'prescription';
-  const [photo, setPhoto] = useState<{ uri: string; base64: string } | null>(null);
-  const [text, setText] = useState('');
+  const earlier = params.image && REQUEST_IMAGE_PATTERN.test(params.image) ? params.image : null;
+  const [photo, setPhoto] = useState<Photo | null>(earlier ? { uri: mediaUrl(earlier) ?? earlier, uploaded: earlier } : null);
+  const [text, setText] = useState(params.text ?? '');
   const [choosing, setChoosing] = useState(false);
 
   const pick = useSubmit(async (from: 'camera' | 'gallery') => {
@@ -55,7 +61,7 @@ export function RequestScreen() {
       return;
     }
     try {
-      const image = photo ? (await pharmacyApi.upload(photo.base64)).url : null;
+      const image = photo ? ('uploaded' in photo ? photo.uploaded : (await pharmacyApi.upload(photo.base64)).url) : null;
       router.push(requestCheckout({ pharmacy, kind, image, text }));
     } catch (e) {
       toast.show(errorMessage(e), 'error');
@@ -64,52 +70,57 @@ export function RequestScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle} style={styles.title}>
-          {t(`pharmacy.requestTitle.${kind}`)}
-        </AppText>
-        <View style={styles.side} />
-      </View>
+      <TopBar title={t(`pharmacy.requestTitle.${kind}`)} />
       <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <View style={styles.prompt}>
-            <AppText size={fontSizes.listTitle}>{t('pharmacy.addPhoto')}</AppText>
-          </View>
-          {photo ? (
-            <View style={styles.photoWrap}>
-              <Image source={{ uri: photo.uri }} contentFit="cover" style={styles.photo} accessibilityIgnoresInvertColors />
-              <PressableScale accessibilityRole="button" accessibilityLabel={t('pharmacy.removePhoto')} onPress={() => setPhoto(null)} style={styles.remove}>
-                <X size={16} color={colors.bg} />
+          <View style={styles.card}>
+            <AppText weight="semibold" size={15.5}>
+              {t('pharmacy.addPhoto')}
+            </AppText>
+            {photo ? (
+              <View style={styles.photoWrap}>
+                <Image source={{ uri: photo.uri }} contentFit="cover" style={styles.photo} accessibilityIgnoresInvertColors />
+                <PressableScale accessibilityRole="button" accessibilityLabel={t('pharmacy.removePhoto')} onPress={() => setPhoto(null)} style={styles.remove}>
+                  <X size={16} color={colors.sheet} />
+                </PressableScale>
+              </View>
+            ) : (
+              <PressableScale accessibilityRole="button" accessibilityLabel={t('pharmacy.choosePhoto')} onPress={() => setChoosing(true)} style={styles.camera}>
+                <Camera size={30} color={colors.primary} strokeWidth={1.6} />
               </PressableScale>
-            </View>
-          ) : (
-            <PressableScale accessibilityRole="button" accessibilityLabel={t('pharmacy.choosePhoto')} onPress={() => setChoosing(true)} style={styles.camera}>
-              <Camera size={30} color={colors.primary} />
-            </PressableScale>
-          )}
+            )}
+          </View>
 
           <View style={styles.or}>
             <View style={styles.rule} />
-            <AppText color={colors.ink2}>{t('pharmacy.or')}</AppText>
+            <AppText color={colors.ink3}>{t('pharmacy.or')}</AppText>
             <View style={styles.rule} />
           </View>
 
-          <View style={styles.write}>
-            <Pencil size={26} color={colors.primary} />
-            <AppText weight="bold" size={fontSizes.listTitle + 1}>{t('pharmacy.writeTitle')}</AppText>
-            <AppText color={colors.ink2} style={styles.centred}>{t('pharmacy.writeHint')}</AppText>
+          <View style={styles.card}>
+            <View style={styles.writeHead}>
+              <Pencil size={20} color={colors.primary} />
+              <AppText weight="semibold" size={15.5}>
+                {t('pharmacy.writeTitle')}
+              </AppText>
+            </View>
+            <AppText size={13} color={colors.ink3}>
+              {t('pharmacy.writeHint')}
+            </AppText>
+            <TextInput
+              accessibilityLabel={t('pharmacy.writeTitle')}
+              placeholder={t('pharmacy.writePlaceholder')}
+              placeholderTextColor={colors.ink3}
+              value={text}
+              onChangeText={setText}
+              maxLength={PHARMACY_REQUEST_TEXT_LIMIT}
+              multiline
+              style={[styles.input, { textAlign }]}
+            />
           </View>
-          <TextInput
-            accessibilityLabel={t('pharmacy.writeTitle')}
-            placeholder={t('pharmacy.writePlaceholder')}
-            placeholderTextColor={colors.ink2}
-            value={text}
-            onChangeText={setText}
-            maxLength={PHARMACY_REQUEST_TEXT_LIMIT}
-            multiline
-            style={[styles.input, { textAlign }]}
-          />
+          <AppText size={12.5} color={colors.ink3} style={styles.centred}>
+            {t('pharmacy.approveNote')}
+          </AppText>
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={styles.footer}>
@@ -125,37 +136,36 @@ export function RequestScreen() {
   );
 }
 
-/** "التقط صورة" and "اختر من المعرض" (prescription-choose-photo-sheet): two soft orange boxes. */
+/** "التقط صورة" and "اختر من المعرض": two soft pen boxes. */
 function Choice({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.choice}>
       <Icon size={30} color={colors.primary} />
-      <AppText weight="semibold" color={colors.primary}>{label}</AppText>
+      <AppText weight="semibold" color={colors.primary}>
+        {label}
+      </AppText>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  title: { flex: 1, textAlign: 'center' },
-  side: { width: sizes.iconLg },
   body: { padding: spacing.lg, gap: spacing.lg },
-  prompt: { borderWidth: 1, borderColor: colors.primary400, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.xl },
-  camera: { alignSelf: 'flex-end', width: 84, height: 76, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed',
-    borderColor: colors.ink2, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  photoWrap: { alignSelf: 'flex-end' },
-  photo: { width: 120, height: 150, borderRadius: radius.md, backgroundColor: colors.input },
+  card: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.sheet, ...shadows.sheet },
+  camera: { alignSelf: 'flex-start', width: 96, height: 84, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed',
+    borderColor: colors.leader, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  photoWrap: { alignSelf: 'flex-start' },
+  photo: { width: 120, height: 150, borderRadius: radius.md, backgroundColor: colors.paper },
   remove: { position: 'absolute', top: spacing.xs, end: spacing.xs, width: 28, height: 28, borderRadius: 14,
     backgroundColor: colors.pillDark, alignItems: 'center', justifyContent: 'center' },
   or: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  rule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.ink2 },
-  write: { alignItems: 'center', gap: spacing.sm },
+  rule: { flex: 1, height: 1, backgroundColor: colors.line },
+  writeHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   centred: { textAlign: 'center' },
-  input: { minHeight: 160, borderWidth: 1, borderColor: colors.ink2, borderRadius: radius.lg, padding: spacing.lg,
-    fontFamily: fonts.regular, fontSize: fontSizes.listTitle, color: colors.ink, textAlignVertical: 'top' },
-  footer: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
+  input: { minHeight: 140, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: spacing.md, backgroundColor: colors.paper,
+    fontFamily: fonts.regular, fontSize: 15, color: colors.ink, textAlignVertical: 'top' },
+  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, backgroundColor: colors.sheet, borderTopWidth: 1, borderTopColor: colors.line },
   choices: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.lg },
   choice: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, minHeight: 110, borderRadius: radius.lg,
     borderWidth: 1, borderColor: colors.primary100, backgroundColor: colors.primary50 },

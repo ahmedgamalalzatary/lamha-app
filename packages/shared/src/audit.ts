@@ -41,6 +41,7 @@ export const AUDIT_ACTIONS = [
   'banner.update',
   'banner.delete',
   'product.discount',
+  'settings.send_price',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

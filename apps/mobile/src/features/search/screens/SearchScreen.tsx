@@ -217,7 +217,7 @@ function Results({ q, scope }: { q: string; scope: SearchScope }) {
         icon={Search}
         title={t('search.none', { q })}
         message={t('search.noneText')}
-        action={{ label: t('search.sendRider'), onPress: () => router.push('/stores/courier' as Href) }}
+        action={{ label: t('search.sendRider'), onPress: () => router.push('/send' as Href) }}
       />
     );
   return (

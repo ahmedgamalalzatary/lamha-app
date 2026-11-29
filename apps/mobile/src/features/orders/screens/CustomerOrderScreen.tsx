@@ -19,8 +19,11 @@ import { colors, radius, shadows, spacing } from '@/core/theme';
 import { liveWords } from '@/features/home/components/LiveOrderStrip';
 import { LineChoices, orderDate, orderTime, useWhen } from '@/features/partner/components/parts';
 import { RequestDetails } from '@/features/partner/components/RequestParts';
+import { ChoosePharmacy } from '@/features/pharmacy/components/RequestCard';
+import { SendPlaces } from '@/features/send/components/SendPlaces';
 import { useMyOrder } from '../api/orders';
 import { ProblemSheet } from '../components/ProblemSheet';
+import { RequestApproval } from '../components/RequestApproval';
 import { useReorder } from '../hooks/useReorder';
 
 /**
@@ -135,9 +138,13 @@ function Delivered({ order: o }: { order: CustomerOrderDetails }) {
       </View>
 
       <Block title={o.mode === 'delivery' ? t('orders.address') : t('cart.pickup')} icon={<MapPin size={20} color={colors.primary} />}>
-        <AppText size={14.5} color={colors.ink2}>
-          {o.mode === 'delivery' ? o.addressText : o.store.name}
-        </AppText>
+        {o.send ? (
+          <SendPlaces send={o.send} />
+        ) : (
+          <AppText size={14.5} color={colors.ink2}>
+            {o.mode === 'delivery' ? o.addressText : o.store.name}
+          </AppText>
+        )}
       </Block>
 
       {o.driver ? (
@@ -180,7 +187,7 @@ function Delivered({ order: o }: { order: CustomerOrderDetails }) {
 
       <View style={styles.actions}>
         <View style={styles.pair}>
-          {canReorder(o.status) && !o.request ? <Reorder order={o} /> : null}
+          {canReorder(o.status) && !o.request && !o.send ? <Reorder order={o} /> : null}
           {problem.button}
         </View>
         {o.rating ? (
@@ -225,7 +232,7 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
               {words ? t(words.title) : customerStatusLabel(o.status, o.mode, locale)}
             </AppText>
           </View>
-          <Stamp key={o.status} label={t(stamp)} tone={over ? 'danger' : o.status === 'pending_review' ? 'primary' : 'success'} animate />
+          <Stamp key={o.status} label={t(stamp)} tone={over ? 'danger' : o.status === 'pending_review' || o.status === 'awaiting_approval' ? 'primary' : 'success'} animate />
         </View>
         {steps ? (
           <View style={styles.steps}>
@@ -242,6 +249,14 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
           </View>
         ) : null}
       </Receipt>
+
+      {o.status === 'awaiting_approval' ? <RequestApproval order={o} /> : null}
+      {o.send ? (
+        <View style={styles.card}>
+          {/* The bill's pay line says the cash goes to the rider at pickup. */}
+          <SendPlaces send={o.send} cash={false} />
+        </View>
+      ) : null}
 
       {o.driver ? (
         <View style={styles.card}>
@@ -265,7 +280,7 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
               {t('orders.bill')}
             </AppText>
             <AppText size={12.5} color={colors.ink3}>
-              {o.mode === 'delivery' ? o.addressText : t('cart.pickup')}
+              {o.send ? t('send.title') : o.mode === 'delivery' ? o.addressText : t('cart.pickup')}
             </AppText>
           </View>
         </View>
@@ -302,18 +317,35 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
           </AppText>
         </View>
         <AppText size={12.5} color={colors.ink3}>
-          {[t('orders.payLine', { method: t(due === 0 ? 'wallet.paidInFull' : 'checkout.cash') }), o.scheduledFor ? t('orders.scheduledLine', { when: when(o.scheduledFor) }) : null]
+          {[
+            o.send ? t('send.cashAtPickup') : t('orders.payLine', { method: t(due === 0 ? 'wallet.paidInFull' : 'checkout.cash') }),
+            o.scheduledFor ? t('orders.scheduledLine', { when: when(o.scheduledFor) }) : null,
+          ]
             .filter(Boolean)
             .join(' • ')}
         </AppText>
       </Receipt>
 
+      {over && o.request ? <Resend order={o} /> : null}
       <View style={styles.pair}>
-        {canReorder(o.status) && !o.request ? <Reorder order={o} /> : null}
+        {canReorder(o.status) && !o.request && !o.send ? <Reorder order={o} /> : null}
         {problem.button}
       </View>
       {problem.sheet}
     </ScrollView>
+  );
+}
+
+/** "ابعته لصيدلية تانية" (L7 #19): the same photo and text, to a pharmacy picked again. */
+function Resend({ order }: { order: CustomerOrderDetails }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const request = order.request!;
+  return (
+    <>
+      <Button label={t('approval.resend')} variant="secondary" onPress={() => setOpen(true)} />
+      <ChoosePharmacy kind={open ? request.kind : null} prefill={{ image: request.image, text: request.text }} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

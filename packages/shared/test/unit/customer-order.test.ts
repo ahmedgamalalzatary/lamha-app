@@ -25,6 +25,12 @@ describe('customerSteps', () => {
     expect(customerSteps('delivered', 'delivery')!.every((s) => s.state === 'done')).toBe(true);
   });
 
+  it('a priced request waiting for the customer stays on the first step (L7 #19)', () => {
+    expect(customerSteps('awaiting_approval', 'delivery')!.map((s) => s.state)).toEqual(['current', 'next', 'next', 'next', 'next']);
+    expect(customerStatusLabel('awaiting_approval', 'delivery')).toBe('مستني موافقتك');
+    expect(customerStatusLabel('awaiting_approval', 'delivery', 'en')).toBe('Waiting for your OK');
+  });
+
   it('has no steps for a rejected or cancelled order', () => {
     expect(customerSteps('rejected', 'delivery')).toBeNull();
     expect(customerSteps('cancelled', 'pickup')).toBeNull();

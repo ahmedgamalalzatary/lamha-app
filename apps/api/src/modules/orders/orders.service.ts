@@ -39,8 +39,15 @@ import {
   type PharmacyRequest,
   requestComplete,
   requestPricedNotice,
+  APPROVAL_MINUTES,
+  approvalExpired,
+  approveBy,
+  type SendDetails,
+  type SendInput,
+  sendSizeExtra,
 } from '@tawsela/shared';
-import { and, asc, count as countRows, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -61,6 +68,7 @@ import { InvitesService } from '../invites/invites.service.js';
 import { type AppliedCoupon, OffersService } from '../offers/offers.service.js';
 import { nameOf } from '../audit/audit.service.js';
 import { OrdersGateway } from './orders.gateway.js';
+import { noSendPrice, sendOff, SendService } from './send.service.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
@@ -101,6 +109,7 @@ export class OrdersService {
     private readonly points: PointsService,
     private readonly invites: InvitesService,
     private readonly offers: OffersService,
+    private readonly send: SendService,
   ) {}
 
   quote(userId: number, input: CheckoutQuoteInput): Promise<CheckoutQuote> {
@@ -272,6 +281,161 @@ export class OrdersService {
   }
 
   /**
+   * "اطلب طيار" (L7 #18): the pair's price plus the size's extra, as the customer saw it. Nothing to
+   * prepare, so it goes straight to the riders; the sender pays it in cash at pickup (no wallet,
+   * points, code or tip). A repeated request id gives back the order it already placed.
+   */
+  async placeSend(userId: number, input: SendInput): Promise<PlacedOrder> {
+    let newId: number | undefined;
+    const placed = await this.db.transaction(async (tx) => {
+      const [user] = await tx.select({ id: users.id, phone: users.phone }).from(users).where(and(eq(users.id, userId), isNull(users.deletedAt))).for('update');
+      if (!user) throw myOrderNotFound();
+      const [again] = await tx.select({ id: orders.id }).from(orders).where(and(eq(orders.customerId, userId), eq(orders.requestId, input.requestId)));
+      if (again) return { order: await this.customerOrder(tx, again.id) };
+
+      const store = await this.send.courier(tx);
+      if (!store) throw sendOff();
+      if (!storeIsOpen(store, new Date())) throw new ApiException(HttpStatus.CONFLICT, 'CART_STORE_CLOSED', 'The store is closed');
+      const pair = await this.send.priceOf(tx, input.from.zoneId, input.to.zoneId);
+      if (!pair) throw noSendPrice();
+      const total = cents(pair.price + sendSizeExtra(input.size));
+      if (total !== input.expectedTotal) throw new ApiException(HttpStatus.CONFLICT, 'CHECKOUT_TOTAL_CHANGED', 'The price changed; check it again');
+
+      const rule = await this.settings.delivery(tx);
+      const payoutOption = store.payoutOption ?? rule.payoutOption;
+      const appPercent = store.appPercent ?? rule.appPercent;
+      const to = input.to.text.trim();
+      const [created] = await tx
+        .insert(orders)
+        .values({
+          customerId: userId,
+          status: 'ready',
+          storeId: store.id,
+          requestId: input.requestId,
+          mode: 'delivery',
+          addressText: `${pair.to}، ${to}`,
+          phone: user.phone,
+          sendWhat: input.what,
+          sendSize: input.size,
+          sendFromZoneId: input.from.zoneId,
+          sendFromZone: pair.from,
+          sendFromText: input.from.text.trim(),
+          sendToZoneId: input.to.zoneId,
+          sendToZone: pair.to,
+          sendToText: to,
+          itemsTotal: 0,
+          deliveryFee: total,
+          total,
+          payoutOption,
+          appPercent,
+          ...payout(0, payoutOption, appPercent),
+        })
+        .$returningId();
+      const orderId = created!.id;
+      await tx.insert(orderEvents).values({ orderId, status: 'ready', byUserId: userId });
+      newId = orderId;
+      return { order: await this.customerOrder(tx, orderId) };
+    });
+    if (newId !== undefined) {
+      const id = newId;
+      await this.offerToDrivers(id, placed.order.store.id).catch((err: unknown) => this.log.warn(`Send order ${id} not announced: ${String(err)}`));
+    }
+    return placed;
+  }
+
+  /**
+   * "موافق" on a priced pharmacy request (L7 #19): it goes to the pharmacy to prepare, and to the
+   * riders when they deliver it. After the 30 minutes it is cancelled instead (ORDER_APPROVAL_EXPIRED).
+   */
+  async approve(userId: number, id: number): Promise<CustomerOrderDetails> {
+    const { row, expired } = await this.db.transaction(async (tx) => {
+      const row = await this.awaiting(tx, userId, id);
+      if (approvalExpired(row.pricedAt!, new Date())) {
+        await this.cancelRequest(tx, row, null);
+        return { row, expired: true };
+      }
+      await tx.update(orders).set({ status: 'preparing' }).where(eq(orders.id, id));
+      await tx.insert(orderEvents).values({ orderId: id, status: 'preparing', byUserId: userId });
+      return { row, expired: false };
+    });
+    if (expired) {
+      this.afterCancel(row, true);
+      throw new ApiException(HttpStatus.CONFLICT, 'ORDER_APPROVAL_EXPIRED', `The ${APPROVAL_MINUTES} minutes to approve the price are over`);
+    }
+    this.live.orderChanged(row, { id, status: 'preparing' });
+    const code = codeOf(id);
+    this.notices.tell(await this.notices.storePartners(row.storeId), (locale) => notice('order_approved', locale, { code }), { path: `/partner-order/${id}`, keep: true });
+    const [store] = await this.db.select({ deliveredBy: stores.deliveredBy }).from(stores).where(eq(stores.id, row.storeId));
+    if (row.mode === 'delivery' && store?.deliveredBy === 'platform') await this.offerToDrivers(id, row.storeId);
+    return this.details(userId, id);
+  }
+
+  /** "مش موافق" on a priced pharmacy request (L7 #19): cancelled, with the wallet's money back. */
+  async decline(userId: number, id: number): Promise<CustomerOrderDetails> {
+    const row = await this.db.transaction(async (tx) => {
+      const row = await this.awaiting(tx, userId, id);
+      await this.cancelRequest(tx, row, userId);
+      return row;
+    });
+    this.afterCancel(row, false);
+    return this.details(userId, id);
+  }
+
+  /**
+   * Every minute: a priced request the customer did not approve within the 30 minutes is cancelled
+   * (L7 #19). The customer is told they can send it to another pharmacy, and the pharmacy is told.
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async expireApprovals(): Promise<void> {
+    const due = new Date(Date.now() - APPROVAL_MINUTES * 60_000);
+    const rows = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(eq(orders.status, 'awaiting_approval'), lte(orders.pricedAt, due)))
+      .limit(200);
+    for (const { id } of rows) {
+      const row = await this.db.transaction(async (tx) => {
+        const [found] = await tx.select().from(orders).where(eq(orders.id, id)).for('update');
+        if (found?.status !== 'awaiting_approval' || !approvalExpired(found.pricedAt!, new Date())) return null;
+        await this.cancelRequest(tx, found, null);
+        return found;
+      });
+      if (row) this.afterCancel(row, true);
+    }
+  }
+
+  /** One of the customer's own orders, locked, while it waits for their OK. */
+  private async awaiting(tx: Tx, userId: number, id: number): Promise<OrderRow> {
+    const [row] = await tx.select().from(orders).where(and(eq(orders.id, id), eq(orders.customerId, userId))).for('update');
+    if (!row) throw myOrderNotFound();
+    if (row.status !== 'awaiting_approval' || row.pricedAt === null) {
+      throw new ApiException(HttpStatus.CONFLICT, 'ORDER_STATUS', `The order is ${row.status}; it is not waiting for your approval`);
+    }
+    return row;
+  }
+
+  /** Cancels a priced request: the wallet money, points and code come back, as on a rejection. */
+  private async cancelRequest(tx: Tx, row: OrderRow, byUserId: number | null): Promise<void> {
+    await tx.update(orders).set({ status: 'cancelled' }).where(eq(orders.id, row.id));
+    await tx.insert(orderEvents).values({ orderId: row.id, status: 'cancelled', byUserId });
+    await this.wallet.refund(tx, row.customerId, row.id, row.walletPaid);
+    await this.points.refund(tx, row.customerId, row.id, row.pointsSpent);
+    await this.offers.release(tx, row.id);
+  }
+
+  /** After a cancelled request is saved: the pharmacy's lists, its phones, and (on a lapse) the customer. */
+  private afterCancel(row: OrderRow, lapsed: boolean): void {
+    const id = row.id;
+    const code = codeOf(id);
+    this.live.orderChanged(row, { id, status: 'cancelled' });
+    void this.notices
+      .storePartners(row.storeId)
+      .then((partners) => this.notices.tell(partners, (locale) => notice('order_declined', locale, { code }), { path: `/partner-order/${id}`, keep: true }))
+      .catch((err: unknown) => this.log.warn(`Order ${id} cancel not told: ${String(err)}`));
+    if (lapsed) this.notices.tell([row.customerId], (locale) => notice('order_expired', locale, { code }), { path: `/order/${id}`, keep: true });
+  }
+
+  /**
    * What follows an order's delivery, by the store or its delivery man, in the same save: the points it
    * earns (§8.16) and, for a friend's first order, the inviter's reward (§8.17).
    */
@@ -353,9 +517,11 @@ export class OrdersService {
       const [found] = await tx.select().from(orders).where(and(eq(orders.id, id), eq(orders.storeId, store.id))).for('update');
       if (!found) throw orderNotFound();
       let row = found;
-      const next = nextStatus(row.status, action, row.mode, store.deliveredBy);
-      if (!next) throw new ApiException(HttpStatus.CONFLICT, 'ORDER_STATUS', `The order is ${row.status}; it cannot be moved by "${action}"`);
-      const pricing = next === 'preparing' && row.requestKind !== null;
+      const moved = nextStatus(row.status, action, row.mode, store.deliveredBy);
+      if (!moved) throw new ApiException(HttpStatus.CONFLICT, 'ORDER_STATUS', `The order is ${row.status}; it cannot be moved by "${action}"`);
+      const pricing = moved === 'preparing' && row.requestKind !== null;
+      // A priced request waits for the customer's OK before it is prepared (L7 #19).
+      const next: OrderStatus = pricing ? 'awaiting_approval' : moved;
       if (price !== undefined && !pricing) throw new BadRequestException('A price is set only when accepting a pharmacy request');
       if (pricing) {
         if (price === undefined) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_PRICE_REQUIRED', 'Accepting a pharmacy request needs its price');
@@ -375,7 +541,7 @@ export class OrdersService {
     });
     this.live.orderChanged(row, { id, status });
     const code = codeOf(id);
-    const pricedNow = status === 'preparing' && row.requestKind !== null;
+    const pricedNow = status === 'awaiting_approval';
     this.notices.tell(
       [row.customerId],
       (locale) => (pricedNow ? requestPricedNotice(code, row.itemsTotal, row.total, locale) : customerStatusNotice(status, row.mode, code, locale)),
@@ -392,7 +558,7 @@ export class OrdersService {
   /**
    * A pharmacy request's items price, set by the pharmacy on "قبول" (§8.11): the total, who gets what
    * and the points it earns follow from it, as for an order of products. The wallet keeps what it
-   * paid; the rest is cash.
+   * paid; the rest is cash. The customer's 30 minutes to approve it start now (L7 #19).
    */
   private async priced(tx: Tx, row: OrderRow, price: number) {
     const delivery = row.deliveryDiscount > 0 && row.deliveryPaidBy ? { discount: row.deliveryDiscount, paidBy: row.deliveryPaidBy } : null;
@@ -667,11 +833,33 @@ function toCustomerOrder(row: OrderRow, store: CustomerOrder['store'], count: nu
     tip: row.tip,
     createdAt: row.createdAt.toISOString(),
     request: requestOf(row),
+    send: sendOf(row),
   };
 }
 
-/** A pharmacy request's photo and text, and whether the pharmacy has priced it (§8.11). */
+/**
+ * A pharmacy request's photo and text, whether the pharmacy has priced it (§8.11), and while it waits
+ * for the customer's OK, when that ends (L7 #19).
+ */
 function requestOf(row: OrderRow): OrderRequest | null {
   if (row.requestKind === null) return null;
-  return { kind: row.requestKind, image: row.requestImage, text: row.requestText ?? '', priced: row.pricedAt !== null };
+  const waiting = row.status === 'awaiting_approval' && row.pricedAt !== null;
+  return {
+    kind: row.requestKind,
+    image: row.requestImage,
+    text: row.requestText ?? '',
+    priced: row.pricedAt !== null,
+    approveBy: waiting ? approveBy(row.pricedAt!).toISOString() : null,
+  };
+}
+
+/** "ابعت أي حاجة" (L7 #18): the places and the item, as they read when placed. */
+export function sendOf(row: OrderRow): SendDetails | null {
+  if (row.sendWhat === null || row.sendSize === null) return null;
+  return {
+    from: { zone: row.sendFromZone ?? '', text: row.sendFromText ?? '' },
+    to: { zone: row.sendToZone ?? '', text: row.sendToText ?? '' },
+    what: row.sendWhat,
+    size: row.sendSize,
+  };
 }

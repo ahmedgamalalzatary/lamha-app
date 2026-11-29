@@ -107,6 +107,11 @@ describe('nextStatus (the store\'s steps, contract §9)', () => {
     expect(nextStatus('ready', 'out', 'pickup', 'store')).toBeNull();
   });
 
+  it('a priced pharmacy request waits for the customer; the pharmacy may still reject it (L7 #19)', () => {
+    expect(nextStatus('awaiting_approval', 'reject', 'delivery')).toBe('rejected');
+    for (const action of ['accept', 'ready', 'collected', 'out', 'delivered'] as const) expect(nextStatus('awaiting_approval', action, 'delivery', 'store')).toBeNull();
+  });
+
   it('nothing moves a finished order', () => {
     for (const status of ['delivered', 'rejected', 'cancelled'] as const) {
       for (const action of PARTNER_ACTIONS) expect(nextStatus(status, action, 'delivery', 'store')).toBeNull();

@@ -30,12 +30,22 @@ describe('notification texts (contract §8.14, §9, §10)', () => {
     expect(isExpoPushToken('fcm-token')).toBe(false);
   });
 
-  it('tells the customer the price a pharmacy set on their request (§8.11)', () => {
+  it('asks the customer to approve the price a pharmacy set on their request within 30 minutes (L7 #19)', () => {
     expect(requestPricedNotice('100012', 120, 133, 'ar')).toEqual({
-      kind: 'order_accepted',
-      title: 'تم قبول طلبك',
-      body: 'سعر طلبك #100012 من الصيدلية 120.00 ج.م، والإجمالي مع التوصيل 133.00 ج.م',
+      kind: 'order_priced',
+      title: 'الصيدلية سعّرت طلبك',
+      body: 'طلبك #100012 بـ 120.00 ج.م، والإجمالي مع التوصيل 133.00 ج.م. وافق عليه خلال 30 دقيقة',
     });
-    expect(requestPricedNotice('100012', 120, 133, 'en').body).toBe('The pharmacy priced order #100012 at 120.00 EGP; 133.00 EGP with the delivery');
+    expect(requestPricedNotice('100012', 120, 133, 'en').body).toBe('Order #100012 is 120.00 EGP; 133.00 EGP with the delivery. Approve it within 30 minutes');
+  });
+
+  it('words the approval notices for the customer and the pharmacy (L7 #19)', () => {
+    expect(notice('order_expired', 'ar', { code: '100012' })).toEqual({
+      kind: 'order_expired',
+      title: 'اتلغى طلبك',
+      body: 'عدّت 30 دقيقة من غير موافقة على سعر طلبك #100012. تقدر تبعته لصيدلية تانية',
+    });
+    expect(notice('order_approved', 'ar', { code: '100012' }).body).toBe('العميل وافق على سعر الطلب #100012، جهّزه');
+    expect(notice('order_declined', 'ar', { code: '100012' }).body).toBe('اتلغى الطلب #100012 من غير موافقة العميل على السعر');
   });
 });

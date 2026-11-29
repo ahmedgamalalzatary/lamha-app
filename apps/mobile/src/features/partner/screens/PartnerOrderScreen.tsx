@@ -260,6 +260,13 @@ function Details({
           />
           <Button label={t('partner.reject')} variant="danger" disabled={busy} onPress={() => onStep('reject')} style={styles.grow} />
         </View>
+      ) : o.status === 'awaiting_approval' ? (
+        <>
+          <AppText accessibilityRole="text" weight="semibold" color={colors.ink2} size={fontSizes.listTitle} style={styles.centred}>
+            {t('partner.awaitingApproval')}
+          </AppText>
+          <Button label={t('partner.reject')} variant="danger" loading={busy} onPress={() => onStep('reject')} />
+        </>
       ) : o.status === 'preparing' ? (
         <>
           <AppText color={colors.ink2} size={fontSizes.listTitle} style={styles.centred}>
