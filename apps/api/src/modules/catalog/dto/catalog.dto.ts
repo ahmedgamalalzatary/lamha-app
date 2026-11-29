@@ -35,6 +35,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -364,18 +365,21 @@ export class OfferTileTextDto {
 export class OfferTilesTextDto {
   @ApiProperty({ type: OfferTileTextDto })
   @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => OfferTileTextDto)
   discounts: OfferTileTextDto;
 
   @ApiProperty({ type: OfferTileTextDto })
   @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => OfferTileTextDto)
   coupons: OfferTileTextDto;
 
   @ApiProperty({ type: OfferTileTextDto })
   @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => OfferTileTextDto)
   delivery: OfferTileTextDto;
@@ -394,6 +398,7 @@ export class HomeTextsDto {
 
   @ApiProperty({ type: OfferTilesTextDto })
   @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => OfferTilesTextDto)
   offerTiles: OfferTilesTextDto;

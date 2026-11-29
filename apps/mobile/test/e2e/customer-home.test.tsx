@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
-import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 import { session } from '@/core/auth/session';
 import { cartApi } from '@/features/cart/api/cart';
@@ -112,6 +112,40 @@ describe('customer home (contract §8.2; real API)', () => {
     const list = await screen.findByTestId('home-block-stores', {}, { timeout: 5000 });
     expect(await within(list).findByText('مفيش محلات هنا لسه')).toBeTruthy();
     expect(within(list).getAllByRole('button').length).toBeGreaterThan(0);
+  });
+
+  it('"كل المطاعم" that failed to load says so and tries again from its own button (H5)', async () => {
+    await sql("INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('stores', 0, true)");
+    const real = global.fetch;
+    let down = true;
+    const spy = jest.spyOn(global, 'fetch').mockImplementation((input, init) => {
+      if (down && String(input).includes('/catalog/stores?')) return Promise.reject(new TypeError('Network request failed'));
+      return real(input, init);
+    });
+    try {
+      await renderApp(ROUTES, { initialUrl: '/customer' });
+      const list = await screen.findByTestId('home-block-stores', {}, { timeout: 5000 });
+      const retry = await within(list).findByRole('button', { name: 'إعادة المحاولة' });
+      expect(within(list).queryByText('مفيش محلات هنا لسه')).toBeNull();
+      down = false;
+      await fireEvent.press(retry);
+      expect(await within(list).findByRole('button', { name: 'Maky' })).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('pulling home down to refresh also brings "كل المطاعم" up to date (H5)', async () => {
+    await sql("INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('stores', 0, true)");
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    const list = await screen.findByTestId('home-block-stores', {}, { timeout: 5000 });
+    expect(await within(list).findByRole('button', { name: 'Maky' })).toBeTruthy();
+
+    await insertStore('Cook Door');
+    // The phone's pull: the home scroll's refresh control fires its onRefresh.
+    const pull = screen.getByTestId('home-scroll').props.refreshControl as { props: { onRefresh: () => void } };
+    await act(async () => pull.props.onRefresh());
+    expect(await within(list).findByRole('button', { name: 'Cook Door' })).toBeTruthy();
   });
 
   it('shows the floating "شوف الفاتورة" bar with what is in the cart once switched on; it opens that cart (H5)', async () => {

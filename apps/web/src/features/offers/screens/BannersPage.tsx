@@ -186,22 +186,25 @@ function BannerDialog({ place, banner, onClose }: { place: BannerPlace; banner: 
 
   return (
     <Dialog title={banner ? `تعديل بنر ${banner.storeName}` : 'إضافة بنر'} onClose={onClose}>
-      <ImageField label="صورة البنر" value={image} onChange={setImage} onBusyChange={upload.onBusyChange} />
-      <SelectField
-        label="المتجر"
-        value={storeId}
-        options={[{ value: '', label: 'اختر متجراً' }, ...(stores.data ?? []).map((s) => ({ value: String(s.id), label: s.name }))]}
-        onChange={setStoreId}
-      />
-      <SelectField label="يفتح" value={opens} options={(['store', 'products'] as const).map((o) => ({ value: o, label: OPENS_LABEL[o] }))} onChange={setOpens} />
-      <TextField label="الترتيب" inputMode="numeric" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
-      {rail ? (
-        <>
-          <TextField label="العنوان" value={title} maxLength={RAIL.titleMax} placeholder="فطارك جاهز علي ذوقك ❤️ (اختياري)" onChange={(e) => setTitle(e.target.value)} />
-          <TextField label="السطر تحت العنوان" value={subtitle} maxLength={RAIL.subtitleMax} placeholder="اختيارك بقي اسهل (اختياري)" onChange={(e) => setSubtitle(e.target.value)} />
-          <RailPicks picks={picks} onChange={setPicks} />
-        </>
-      ) : null}
+      {/* Locked while saving, so what is sent is what the admin sees; a failed save unlocks it again. */}
+      <fieldset disabled={save.isPending} className="contents">
+        <ImageField label="صورة البنر" value={image} onChange={setImage} onBusyChange={upload.onBusyChange} />
+        <SelectField
+          label="المتجر"
+          value={storeId}
+          options={[{ value: '', label: 'اختر متجراً' }, ...(stores.data ?? []).map((s) => ({ value: String(s.id), label: s.name }))]}
+          onChange={setStoreId}
+        />
+        <SelectField label="يفتح" value={opens} options={(['store', 'products'] as const).map((o) => ({ value: o, label: OPENS_LABEL[o] }))} onChange={setOpens} />
+        <TextField label="الترتيب" inputMode="numeric" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
+        {rail ? (
+          <>
+            <TextField label="العنوان" value={title} maxLength={RAIL.titleMax} placeholder="فطارك جاهز علي ذوقك ❤️ (اختياري)" onChange={(e) => setTitle(e.target.value)} />
+            <TextField label="السطر تحت العنوان" value={subtitle} maxLength={RAIL.subtitleMax} placeholder="اختيارك بقي اسهل (اختياري)" onChange={(e) => setSubtitle(e.target.value)} />
+            <RailPicks picks={picks} onChange={setPicks} />
+          </>
+        ) : null}
+      </fieldset>
       {save.isError ? <ErrorLine>{errorMessage(save.error)}</ErrorLine> : null}
       <DialogActions
         ready={ready}

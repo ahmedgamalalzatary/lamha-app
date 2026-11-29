@@ -3,8 +3,10 @@ import { SearchX, Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Section } from '@/components/Section';
+import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
 import { colors, fontSizes, spacing } from '@/core/theme';
 import { useStores } from '@/features/stores/api/stores';
@@ -43,6 +45,11 @@ export function HomeStores() {
           (stores.data ?? []).map((s) => <StoreRow key={s.id} store={s} />)
         ) : stores.isSuccess ? (
           <EmptyState icon={SearchX} title={t('stores.emptyTitle')} message={t('stores.emptyText')} />
+        ) : stores.isError ? (
+          <View style={styles.error}>
+            <AppText color={colors.danger}>{errorMessage(stores.error)}</AppText>
+            <Button label={t('common.retry')} variant="secondary" onPress={() => void stores.refetch()} />
+          </View>
         ) : null}
       </View>
       <RadioSheet<StoreSort>
@@ -72,4 +79,5 @@ const styles = StyleSheet.create({
   section: { marginTop: 0 },
   body: { gap: spacing.md },
   count: { paddingHorizontal: spacing.lg },
+  error: { paddingHorizontal: spacing.lg, gap: spacing.md },
 });

@@ -23,7 +23,7 @@ interface Props extends Omit<ScrollViewProps, 'horizontal'> {
  * none of this: the page's `dir` makes the browser start a row on the right.
  */
 export const SideScroll = forwardRef<SideScrollHandle, Props>(function SideScroll(
-  { onSettle, onLayout, onContentSizeChange, onScrollBeginDrag, onMomentumScrollEnd, ...rest },
+  { onSettle, onLayout, onContentSizeChange, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd, ...rest },
   ref,
 ) {
   const flip = isRTL(useLocale()) && Platform.OS !== 'web';
@@ -59,6 +59,11 @@ export const SideScroll = forwardRef<SideScrollHandle, Props>(function SideScrol
       onScrollBeginDrag={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
         dragged.current = true;
         onScrollBeginDrag?.(e);
+      }}
+      // A slow drag stops where the finger lifts, with no fling after it; a fling reports again when it stops.
+      onScrollEndDrag={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        onSettle?.(physical(e.nativeEvent.contentOffset.x));
+        onScrollEndDrag?.(e);
       }}
       onMomentumScrollEnd={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
         onSettle?.(physical(e.nativeEvent.contentOffset.x));

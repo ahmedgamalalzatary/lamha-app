@@ -59,7 +59,7 @@ export function AdminInboxScreen() {
           data={rows}
           keyExtractor={(c) => String(c.id)}
           contentContainerStyle={[styles.list, rows.length === 0 && styles.grow]}
-          onEndReached={() => inbox.hasNextPage && !inbox.isFetchingNextPage && void inbox.fetchNextPage()}
+          onEndReached={() => inbox.hasNextPage && !inbox.isFetching && void inbox.fetchNextPage()}
           onEndReachedThreshold={0.4}
           refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => void inbox.refetch()} />}
           ListEmptyComponent={

@@ -164,6 +164,34 @@ describe('browsing without an account (L8 #17; real API)', () => {
     expect(useGuestCarts.getState().carts[shawarma]?.lines.map((l) => l.productId)).toEqual([2, 3]);
   });
 
+  it('a join asked for by the next account while the last one runs follows it, and brings in what that one left', async () => {
+    const line = (productId: number) => ({ productId, quantity: 1, optionIds: [], removedIngredientIds: [], note: '' });
+    useGuestCarts.setState({
+      carts: { [shawarma]: { store: { id: shawarma, name: 'شاورما الساقية', logo: null }, lines: [line(1), line(2), line(3)], note: '', mode: 'delivery', at: 1 } },
+    });
+    const first: number[] = [];
+    const next: number[] = [];
+    let following: Promise<number> | undefined;
+    const add = async (l: { productId: number }) => {
+      first.push(l.productId);
+      // The account changes while the first line is on its way, and the next one asks for its join.
+      if (l.productId === 1) {
+        await session.signOutLocally();
+        const addNext = async (n: { productId: number }) => {
+          next.push(n.productId);
+          return { cart: null };
+        };
+        following = mergeGuestCarts(addNext as never, async () => ({ cart: null }));
+      }
+      return { cart: null };
+    };
+    await mergeGuestCarts(add as never, async () => ({ cart: null }));
+    await following;
+    expect(first).toEqual([1]);
+    expect(next).toEqual([2, 3]);
+    expect(useGuestCarts.getState().carts).toEqual({});
+  });
+
   it("a guest's cart lives on the phone; at checkout they sign in, and it joins the account's cart", async () => {
     await insertUser('customer', '01554459196');
     await cartApi.add({ productId: chicken, quantity: 2, optionIds: [], removedIngredientIds: [], note: 'حار' });

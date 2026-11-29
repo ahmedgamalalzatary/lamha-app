@@ -140,13 +140,20 @@ export const hasGuestCarts = () => Object.keys(useGuestCarts.getState().carts).l
  */
 export function mergeGuestCarts(add: (line: AddCartLine) => Promise<CartResponse>, edit: (body: { cartId: number; note?: string; mode?: CartMode }) => Promise<CartResponse>): Promise<number> {
   // Sign-in and the next-launch try may start together: they share one run, so no line is added twice.
-  joining ??= joinAll(add, edit).finally(() => {
-    joining = null;
-  });
-  return joining;
+  // A join for a newer account waits for the running one (which stops at the account change), then
+  // brings in what it left, so the two never add lines at once.
+  const gen = session.generation();
+  if (joining?.gen === gen) return joining.run;
+  const run = (joining?.run.catch(() => 0) ?? Promise.resolve(0))
+    .then(() => joinAll(add, edit))
+    .finally(() => {
+      if (joining?.run === run) joining = null;
+    });
+  joining = { gen, run };
+  return run;
 }
 
-let joining: Promise<number> | null = null;
+let joining: { gen: number; run: Promise<number> } | null = null;
 
 async function joinAll(add: (line: AddCartLine) => Promise<CartResponse>, edit: (body: { cartId: number; note?: string; mode?: CartMode }) => Promise<CartResponse>): Promise<number> {
   const carts = Object.values(useGuestCarts.getState().carts);

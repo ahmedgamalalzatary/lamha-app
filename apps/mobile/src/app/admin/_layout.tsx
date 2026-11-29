@@ -15,7 +15,7 @@ export default function Layout() {
 
 function AdminTabs() {
   const inbox = useInbox('open');
-  // The latest page: a chat waiting on an answer moved to the top when its customer wrote.
-  const waiting = inbox.data?.pages[0]?.filter((c) => c.unread > 0).length ?? 0;
+  // Every loaded page, as the inbox shows them; a chat that moved up while paging is counted once.
+  const waiting = new Set(inbox.data?.pages.flat().filter((c) => c.unread > 0).map((c) => c.id)).size;
   return <RoleTabs role="admin" badges={{ support: waiting }} />;
 }

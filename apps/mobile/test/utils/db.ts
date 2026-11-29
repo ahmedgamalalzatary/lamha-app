@@ -23,18 +23,21 @@ export async function sql<T = unknown>(statement: string, params: unknown[] = []
 /**
  * Empties every app table and starts its ids at 1 again, so each test starts from a clean database.
  * DELETE, not TRUNCATE: TRUNCATE drops and remakes all ~50 tables (about 1 s per call), DELETE on the
- * few tables a test filled takes milliseconds. Ids restart only where rows were removed.
+ * few tables a test filled takes milliseconds. Ids restart only where rows were removed or the counter
+ * moved on (a table the test emptied itself).
  */
 export async function resetDb(): Promise<void> {
   const conn = await connect();
   try {
+    // Fresh counters, not the cached table statistics (kept for a day by default).
+    await conn.query('SET SESSION information_schema_stats_expiry = 0');
     const [rows] = await conn.query(
-      "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> '__drizzle_migrations'",
+      "SELECT TABLE_NAME AS name, AUTO_INCREMENT AS next FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> '__drizzle_migrations'",
     );
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const { name } of rows as { name: string }[]) {
+    for (const { name, next } of rows as { name: string; next: number | null }[]) {
       const [res] = await conn.query<ResultSetHeader>(`DELETE FROM \`${name}\``);
-      if (res.affectedRows > 0) await conn.query(`ALTER TABLE \`${name}\` AUTO_INCREMENT = 1`);
+      if (res.affectedRows > 0 || Number(next ?? 1) > 1) await conn.query(`ALTER TABLE \`${name}\` AUTO_INCREMENT = 1`);
     }
     await conn.query('SET FOREIGN_KEY_CHECKS = 1');
   } finally {

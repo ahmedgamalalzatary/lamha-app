@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { type HomeBlock, homeBlockKey, type HomeScreen as HomeData } from '@tawsela/shared';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -31,13 +32,21 @@ export function HomeScreen() {
   const [inviteDismissed, dismissInvite] = useInviteDismissed();
   const guest = useSession((s) => s.status === 'signedOut');
   const cartBar = home.data?.layout.some((b) => b.kind === 'cartbar') ?? false;
+  const client = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  // "كل المطاعم" (H5) loads its own list: a pull brings it up to date with the rest of home.
+  const refresh = () => {
+    setRefreshing(true);
+    void Promise.all([home.refetch(), client.refetchQueries({ queryKey: ['stores'], type: 'active' })]).finally(() => setRefreshing(false));
+  };
 
   return (
     <View style={styles.screen}>
       <HomeHeader />
       <ScrollView
+        testID="home-scroll"
         contentContainerStyle={[styles.content, cartBar && styles.underBar]}
-        refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={() => void home.refetch()} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
       >
         {home.isPending ? (
           <HomeTilesSkeleton />

@@ -22,4 +22,20 @@ describe('SideScroll', () => {
     await fireEvent(row, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 1200, y: 0 } } });
     expect(onSettle).toHaveBeenLastCalledWith(0);
   });
+
+  it('reports where a slow drag stops, when no fling follows it', async () => {
+    const onSettle = jest.fn();
+    const onScrollEndDrag = jest.fn();
+    await render(
+      <SideScroll testID="row" onSettle={onSettle} onScrollEndDrag={onScrollEndDrag}>
+        <Text>first</Text>
+      </SideScroll>,
+    );
+    const row = screen.getByTestId('row');
+    await fireEvent(row, 'layout', { nativeEvent: { layout: { width: 400, height: 100, x: 0, y: 0 } } });
+    await fireEvent(row, 'contentSizeChange', 1600, 100);
+    await fireEvent(row, 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 800, y: 0 } } });
+    expect(onSettle).toHaveBeenLastCalledWith(400);
+    expect(onScrollEndDrag).toHaveBeenCalledTimes(1);
+  });
 });

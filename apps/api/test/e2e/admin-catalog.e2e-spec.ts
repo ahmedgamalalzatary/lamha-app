@@ -252,6 +252,9 @@ describe('cuisines, home tiles and uploads (e2e, contract §8.2, §8.3, §1.1 A1
         .send({ ...texts, offerTiles: { ...texts.offerTiles, coupons: { title: null, image: 'https://evil.example/a.jpg' } } })
         .expect(400);
       await http().put('/v1/admin/home-texts').set(auth()).send({ ...texts, offerTiles: { discounts: none, coupons: none } }).expect(400);
+      // A list where a tile or the tiles belong passes nested checks; it must be refused, not crash the save.
+      await http().put('/v1/admin/home-texts').set(auth()).send({ ...texts, offerTiles: [] }).expect(400);
+      await http().put('/v1/admin/home-texts').set(auth()).send({ ...texts, offerTiles: { ...texts.offerTiles, coupons: [] } }).expect(400);
     });
 
     it('is for admins only', async () => {
