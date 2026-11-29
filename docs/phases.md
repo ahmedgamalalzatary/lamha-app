@@ -52,7 +52,7 @@ The order in which the real product is built. Each phase points at the contract 
 | 25 | Admin: overview and reports | ⬜ | 9 (waiting on the admin screens and the scope) |
 | 26 | Release: hand the owner a signed IPA and AAB | ⬜ | none (the owner takes the builds from there) |
 | 27 | Codebase folder layout | ✅ done | none |
-| L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L9 done; L10 built and green (2026-11-29); L11 next | none to start; Google/Apple keys (L8, hidden until then) |
+| L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L9 done; L10 and L11 built and green (2026-11-29); L12 next | none to start; Google/Apple keys (L8, hidden until then) |
 
 ---
 
@@ -747,7 +747,9 @@ Build, lint, typecheck and all 346 unit tests passed. The mobile and dashboard e
 
 The client saw the APK and said the lamha demo looks far better (2026-11-28). The mobile app's UI moves to the look of `apps/demo`'s lamha screens (the customer and rider screens, and the partner menu, reports and account): paper background, receipt cards with torn edges, dashed perforations, dotted leaders, highlighter totals, stamps, the pen/stamp/void colour roles and **Noto Sans Arabic**. Where a lamha screen exists, its Arabic wording replaces ours. The main colour stays the logo's rust `#B44A0E` (lamha's `#F55905` is not used). **Scope:** the mobile app only, all four roles; the web dashboard keeps its look. Features stay as built; demo-only features are added only when the owner picks them.
 
-**Reference shots:** `.impeccable/lamha/` (git-ignored), phone width 390, named `c*` customer, `r*` rider, `p*` partner. The demo runs with `pnpm --filter ./apps/demo dev` (port 3001); delete `apps/demo/AGENTS.md` afterwards.
+**Reference shots:** `.impeccable/lamha/` (git-ignored), phone width 390, named `c*` customer, `r*` rider, `p*` partner. The demo runs with `pnpm --filter ./apps/demo dev` (port 3002); delete `apps/demo/AGENTS.md` afterwards.
+
+**Our screens** are shot from the app's web build at the same width: the API on 4000 (`pnpm --filter @tawsela/api dev`, on the migrated and seeded dev database) and `pnpm --filter @tawsela/mobile web` (port 3001); sign in with a seed account (`01000000001` admin, `…02` partner, `…03` driver, the root `.env`'s `SEED_PASSWORD`). On web the map and the secure store are stand-ins (`apps/mobile/metro.config.js`, `apps/mobile/web/`). Don't set `CI=1`: it turns off file watching, so edits never reach the page. Shots go to `.impeccable/ours/` (git-ignored) and are compared with the demo's before each L commit.
 
 **Each phase:** shoot the demo pages in the phase (plus any sheet or state not yet shot) and our matching screens; list the differences per screen (layout, parts, words); rebuild on real data; change the Arabic strings to lamha's and update the tests and contract text that quote the old ones; English strings follow the new Arabic meaning; full green; one commit; the phase stays 🔍 until checked on the phone.
 

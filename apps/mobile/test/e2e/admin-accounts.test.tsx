@@ -117,9 +117,11 @@ describe('الحسابات: partner accounts in the admin app (contract §11.2; 
 
   it('disables an account after a confirmation', async () => {
     await renderApp(ROUTES, { initialUrl: '/admin' });
+    expect(await screen.findByText('1 حساب')).toBeTruthy();
     await fireEvent.press(within(await cardOf('حسن')).getByRole('button', { name: 'إيقاف الحساب' }));
     await pressWhenShown('تأكيد');
     await waitFor(async () => expect(within(await cardOf('حسن')).getByText('موقوف')).toBeTruthy());
+    expect(await screen.findByText('1 حساب • 1 موقوف')).toBeTruthy();
     expect(await signsIn('01000000002', 'secret123')).toBe(false);
   });
 

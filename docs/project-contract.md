@@ -188,8 +188,8 @@ Rules:
 | Path | Package | Purpose | Dev port |
 |---|---|---|---|
 | `apps/web` | `@tawsela/web` | Web dashboard: the admin area and the partner area (`/partner`). Next.js 16 + Tailwind 4 | 3000 |
-| `apps/demo` | `@tawsela/demo` | The clickable web demo (reference for flows the client already approved) | 3001 |
-| `apps/mobile` | `@tawsela/mobile` | The real app: Expo SDK 58 + Expo Router, iOS and Android | 3002 |
+| `apps/demo` | `@tawsela/demo` | The clickable web demo (reference for flows the client already approved) | 3002 |
+| `apps/mobile` | `@tawsela/mobile` | The real app: Expo SDK 58 + Expo Router, iOS and Android (its web build is only for screenshots) | 3001 |
 | `apps/api` | `@tawsela/api` | The backend: NestJS 12, MySQL through Drizzle | 4000 (tests 4001) |
 | `packages/shared` | `@tawsela/shared` | Enums, labels, API types and formatters used by all apps. Built to `dist/` first | |
 | `packages/tsconfig` | `@tawsela/tsconfig` | Shared TypeScript configs | |
@@ -862,6 +862,8 @@ An admin who signs in to the mobile app gets one area only: **accounts**. It lis
 
 Built in Phase 4 (partners; drivers join in Phase 13): "الحسابات" with a search by name, phone or store; cards with the name, store, phone, "موقوف", and the reset and disable/enable icons (both confirm first in the address-delete look). "إضافة حساب" opens a sheet: pick the store (searchable radio list), name, phone. The password sheet has "نسخ" and "مشاركة" (the phone and password as a message). [Open] Tawsilty has no such screen; it uses the account screen's cards and sheets.
 
+Rebuilt in L11 in the lamha look (2026-11-29). lamha has no admin screen, so it is made from lamha's parts and keeps the words above: the top bar "الحسابات" with the count of the listed accounts ("3 حساب", or "3 حساب • 1 موقوف", like p03's "9 صنف • 1 خلصان"), the segmented tabs الموردين · المندوبين, p03's search, a white card per account on paper (a letter logo, the name, the store, the phone, the "موقوف" or "في الشفت" tag, the reset and disable/enable buttons), and "إضافة حساب" at the bottom. The new-account sheet lists the stores as a white radio list with their logos; the password sheet shows the phone and the password in a dashed box. حسابي is the shared account screen (L5).
+
 ---
 
 ## 12. Data model
@@ -992,6 +994,8 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-29 | Ports [Owner]: API 4000, dashboard 3000, mobile 3001 (was 3002), demo 3002 (was 3001). The app's web build (`pnpm --filter @tawsela/mobile web`) runs for screenshots, with web stand-ins for the map and the secure store. |
+| 2026-11-29 | L11: the admin's الحسابات in the app rebuilt from lamha's parts, with the count of accounts in the top bar (§11.2). |
 | 2026-11-29 | L10: the partner screens in the lamha look (orders in lamha's parts with Tawsilty's words; منتجات and حسابي as p03 and p05); Demo #21 زحمة (migration 0032), #23 review replies, #24 price edits from the app, logged for the admin; #22 reports moved to Phase 25 (§9). |
 | 2026-11-29 | Review fixes for 910f6ed..78e2289: pushes go on "silent" only to phones that made that channel (§8.14, migration 0031); one deploy at a time (a lock on the server); a retried deploy keeps its first backup; nginx gets its previous site back when a new one fails. Google links an existing account by email only for Gmail or a Workspace domain (§8.1); a Google or Apple sign-up left half-way never joins a later phone sign-up; a guest cart line whose choice was removed shows as unavailable instead of failing the cart; guest lines that failed to join for now stay on the phone and join on the next launch. |
 | 2026-11-29 | L9: the driver screens in the lamha look (tabs الشغل · الطلبات الحالية · أرباحي · حسابي, lamha's status, shift and offer cards, no map); Demo #26: أرباحي with today's statement, tips, the week's bars and today's trips (§10). |

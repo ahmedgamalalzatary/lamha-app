@@ -3,21 +3,25 @@ import { isEgyptianMobile, normalizePhone } from '@tawsela/shared';
 import * as Clipboard from 'expo-clipboard';
 import { Ban, CircleCheck, KeyRound, Search, Users } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
+import { PressableScale } from '@/components/PressableScale';
+import { Segmented } from '@/components/Segmented';
 import { Skeleton } from '@/components/Skeleton';
+import { StoreLogo } from '@/components/StoreLogo';
 import { TextField } from '@/components/TextField';
 import { toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
 import { ApiRequestError } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
-import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, sizes, spacing } from '@/core/theme';
+import { useT } from '@/core/i18n';
+import { colors, radius, shadows, sizes, spacing } from '@/core/theme';
 import { apiOf, type Account, type Kind, useAccounts } from '../api/accounts';
 import { driversApi } from '../api/drivers';
 import { partnersApi, useAccountStores } from '../api/partners';
@@ -28,13 +32,13 @@ type Shown = { phone: string; password: string };
 const fullName = (a: Account) => `${a.firstName} ${a.lastName}`.trim();
 
 /**
- * The admin's one area in the app (contract §11.2, M2): partner accounts with search; create one for a
- * store, reset its password, disable or enable it. A generated password is shown once, with copy and
- * share. Phase 13 adds the delivery men behind a second tab. [Open] No Tawsilty screen exists for
- * this; it uses the account screen's cards, sheets and the address-delete confirm look.
+ * The admin's one area in the app (contract §11.2, M2): partner and delivery-man accounts with search;
+ * create one, reset its password, disable or enable it. A generated password is shown once, with copy
+ * and share. L11: no lamha twin, so it is built from lamha's parts: the top bar with the count ("3 حساب •
+ * 1 موقوف", like p03's "9 صنف • 1 خلصان"), the segmented tabs, p03's search, a white card per account on
+ * paper with a letter logo, and p05's white list for the store pick. The words stay Tawsilty's.
  */
 export function AccountsScreen() {
-  const textAlign = useTextStart();
   const t = useT();
   const client = useQueryClient();
   const [kind, setKind] = useState<Kind>('partner');
@@ -66,42 +70,29 @@ export function AccountsScreen() {
 
   const titles = { reset: t('accounts.reset'), disable: t('accounts.disable'), enable: t('accounts.enable') } as const;
   const bodies = { reset: 'accounts.resetBody', disable: 'accounts.disableBody', enable: 'accounts.enableBody' } as const;
+  const list = accounts.data;
+  const off = list?.filter((a) => a.disabled).length ?? 0;
+  const subtitle = list ? (off ? t('accounts.countOff', { count: list.length, off }) : t('accounts.count', { count: list.length })) : t('accounts.subtitle');
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.header}>
-        <AppText accessibilityRole="header" weight="bold" size={24}>
-          {t('accounts.title')}
-        </AppText>
-        <AppText color={colors.ink2}>{t('accounts.subtitle')}</AppText>
-      </View>
-      <View accessibilityRole="tablist" style={styles.tabs}>
-        {(['partner', 'driver'] as const).map((k) => {
-          const on = k === kind;
-          return (
-            <Pressable
-              key={k}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => setKind(k)}
-              style={[styles.tab, on && styles.tabOn]}
-            >
-              <AppText weight="semibold" color={on ? colors.bg : colors.ink}>
-                {t(k === 'partner' ? 'accounts.tabPartners' : 'accounts.tabDrivers')}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.search}>
-        <Search size={20} color={colors.ink2} />
-        <TextInput
+      <TopBar title={t('accounts.title')} subtitle={subtitle} back={false} />
+      <View style={styles.head}>
+        <Segmented
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'partner', label: t('accounts.tabPartners') },
+            { value: 'driver', label: t('accounts.tabDrivers') },
+          ]}
+        />
+        <TextField
+          icon={Search}
           value={query}
           onChangeText={setQuery}
           accessibilityLabel={t('accounts.search')}
           placeholder={t('accounts.searchPlaceholder')}
-          placeholderTextColor={colors.ink2}
-          style={[styles.searchInput, { textAlign }]}
+          clearable
         />
       </View>
 
@@ -112,9 +103,9 @@ export function AccountsScreen() {
           ))}
         </View>
       ) : accounts.isError ? (
-        <View style={styles.errorBox}>
+        <View style={styles.center}>
           <AppText color={colors.danger}>{errorMessage(accounts.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void accounts.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void accounts.refetch()} />
         </View>
       ) : (
         <FlatList
@@ -122,7 +113,9 @@ export function AccountsScreen() {
           keyExtractor={(a) => String(a.id)}
           contentContainerStyle={[styles.list, accounts.data.length === 0 && styles.grow]}
           ListEmptyComponent={
-            <EmptyState icon={Users} title={t('accounts.empty')} message={t(kind === 'partner' ? 'accounts.emptyBody' : 'accounts.driversEmptyBody')} />
+            <View style={styles.center}>
+              <EmptyState icon={Users} title={t('accounts.empty')} message={t(kind === 'partner' ? 'accounts.emptyBody' : 'accounts.driversEmptyBody')} />
+            </View>
           }
           renderItem={({ item }) => (
             <AccountCard
@@ -135,7 +128,7 @@ export function AccountsScreen() {
       )}
 
       <View style={styles.footer}>
-        <Button label={t('accounts.add')} onPress={() => setAdding(true)} />
+        <Button label={t('accounts.add')} size="lg" onPress={() => setAdding(true)} />
       </View>
 
       <ConfirmDialog
@@ -162,33 +155,39 @@ export function AccountsScreen() {
   );
 }
 
+/** A small status pill on the card: موقوف in the void colour, في الشفت in the stamp colour. */
+function Tag({ label, tone }: { label: string; tone: 'danger' | 'success' }) {
+  return (
+    <View style={[styles.tag, tone === 'danger' ? styles.tagDanger : styles.tagOk]}>
+      <AppText size={12} weight="semibold" color={tone === 'danger' ? colors.danger : colors.success}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
 function AccountCard({ account, onReset, onToggle }: { account: Account; onReset: () => void; onToggle: () => void }) {
   const t = useT();
   const name = fullName(account);
   return (
     <View testID={`account-${name}`} style={styles.card}>
+      <StoreLogo name={name} logo={null} size={48} />
       <View style={styles.cardText}>
         <View style={styles.row}>
-          <AppText weight="bold" size={16}>
+          <AppText weight="bold" size={16} numberOfLines={1} color={account.disabled ? colors.ink3 : colors.ink} style={styles.shrink}>
             {name}
           </AppText>
-          {account.disabled ? (
-            <View style={styles.pill}>
-              <AppText size={12} weight="semibold" color={colors.danger}>
-                {t('accounts.disabled')}
-              </AppText>
-            </View>
-          ) : null}
-          {'onShift' in account && account.onShift ? (
-            <View style={[styles.pill, styles.pillOk]}>
-              <AppText size={12} weight="semibold" color={colors.success}>
-                {t('accounts.onShift')}
-              </AppText>
-            </View>
-          ) : null}
+          {account.disabled ? <Tag label={t('accounts.disabled')} tone="danger" /> : null}
+          {'onShift' in account && account.onShift ? <Tag label={t('accounts.onShift')} tone="success" /> : null}
         </View>
-        {'store' in account ? <AppText color={colors.ink2}>{account.store.name}</AppText> : null}
-        <AppText color={colors.ink2}>{account.phone}</AppText>
+        {'store' in account ? (
+          <AppText size={14} color={colors.ink2} numberOfLines={1}>
+            {account.store.name}
+          </AppText>
+        ) : null}
+        <AppText size={13} color={colors.ink3} style={styles.ltr}>
+          {account.phone}
+        </AppText>
       </View>
       <IconAction label={t('accounts.reset')} onPress={onReset}>
         <KeyRound size={20} color={colors.primary} />
@@ -202,9 +201,9 @@ function AccountCard({ account, onReset, onToggle }: { account: Account; onReset
 
 function IconAction({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} style={styles.iconAction}>
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} scaleTo={0.92} style={styles.iconAction}>
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -222,6 +221,7 @@ function NewAccountSheet({ kind, visible, onClose, onCreated }: { kind: Kind; vi
 
   const ready = (!forStore || storeId !== null) && firstName.trim() !== '' && isEgyptianMobile(normalizePhone(phone));
   const matching = (stores.data ?? []).filter((s) => s.name.includes(storeQuery.trim()));
+  const shownStores = matching.slice(0, 8);
 
   const reset = () => {
     setStoreQuery('');
@@ -249,47 +249,55 @@ function NewAccountSheet({ kind, visible, onClose, onCreated }: { kind: Kind; vi
   };
 
   return (
-    <BottomSheet visible={visible} title={t(forStore ? 'accounts.newTitle' : 'accounts.newDriverTitle')} onClose={onClose} scroll>
+    <BottomSheet visible={visible} title={t(forStore ? 'accounts.newTitle' : 'accounts.newDriverTitle')} description={t('accounts.generatedNote')} onClose={onClose} scroll>
       <View style={styles.sheetBody}>
         {forStore ? (
-          <>
-            <AppText weight="semibold">{t('accounts.store')}</AppText>
-            <TextField value={storeQuery} onChangeText={setStoreQuery} accessibilityLabel={t('accounts.storeSearch')} placeholder={t('accounts.storeSearch')} />
-            <View accessibilityRole="radiogroup" style={styles.stores}>
-              {stores.isError ? (
-                <View style={styles.storesError}>
-                  <AppText color={colors.danger}>{errorMessage(stores.error)}</AppText>
-                  <Button label={t('common.retry')} variant="soft" onPress={() => void stores.refetch()} />
-                </View>
-              ) : null}
-              {stores.data && matching.length === 0 ? <AppText color={colors.ink2}>{t('accounts.noStores')}</AppText> : null}
-              {matching.slice(0, 8).map((s) => {
-                const on = s.id === storeId;
-                return (
-                  <Pressable
-                    key={s.id}
-                    accessibilityRole="radio"
-                    accessibilityLabel={s.name}
-                    accessibilityState={{ checked: on }}
-                    onPress={() => setStoreId(s.id)}
-                    style={[styles.storeRow, on && styles.storeRowOn]}
-                  >
-                    <View style={[styles.radio, on && styles.radioOn]} />
-                    <AppText weight={on ? 'bold' : 'regular'}>{s.name}</AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
+          <View style={styles.storePick}>
+            <AppText weight="semibold" size={15}>
+              {t('accounts.store')}
+            </AppText>
+            <TextField icon={Search} value={storeQuery} onChangeText={setStoreQuery} accessibilityLabel={t('accounts.storeSearch')} placeholder={t('accounts.storeSearch')} clearable />
+            {stores.isError ? (
+              <View style={styles.storesError}>
+                <AppText color={colors.danger}>{errorMessage(stores.error)}</AppText>
+                <Button label={t('common.retry')} variant="secondary" onPress={() => void stores.refetch()} />
+              </View>
+            ) : null}
+            {stores.data && matching.length === 0 ? <AppText color={colors.ink2}>{t('accounts.noStores')}</AppText> : null}
+            {shownStores.length > 0 ? (
+              <View accessibilityRole="radiogroup" style={styles.stores}>
+                {shownStores.map((s, i) => {
+                  const on = s.id === storeId;
+                  return (
+                    <Pressable
+                      key={s.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={s.name}
+                      accessibilityState={{ checked: on }}
+                      onPress={() => setStoreId(s.id)}
+                      style={[styles.storeRow, i > 0 && styles.rowLine, on && styles.storeRowOn]}
+                    >
+                      <StoreLogo name={s.name} logo={s.logo} size={32} />
+                      <AppText weight={on ? 'semibold' : 'regular'} size={15} style={styles.fill}>
+                        {s.name}
+                      </AppText>
+                      <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
         ) : null}
         <TextField label={t('auth.details.firstName')} value={firstName} onChangeText={setFirstName} maxLength={100} />
         <TextField label={t('auth.details.lastName')} value={lastName} onChangeText={setLastName} maxLength={100} />
         <TextField label={t('auth.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="01xxxxxxxxx" />
-        <AppText size={12} color={colors.ink2}>
-          {t('accounts.generatedNote')}
-        </AppText>
-        {error ? <AppText color={colors.danger}>{error}</AppText> : null}
-        <Button label={t('common.save')} disabled={!ready} loading={busy} onPress={() => void save()} />
+        {error ? (
+          <AppText accessibilityRole="alert" color={colors.danger}>
+            {error}
+          </AppText>
+        ) : null}
+        <Button label={t('common.save')} size="lg" disabled={!ready} loading={busy} onPress={() => void save()} />
       </View>
     </BottomSheet>
   );
@@ -304,19 +312,21 @@ function PasswordSheet({ shown, onClose }: { shown: Shown | null; onClose: () =>
     onClose();
   };
   return (
-    <BottomSheet visible={shown !== null} title={t('accounts.passwordTitle')} onClose={close}>
+    <BottomSheet visible={shown !== null} title={t('accounts.passwordTitle')} description={t('accounts.passwordBody')} onClose={close}>
       {shown ? (
         <View style={styles.sheetBody}>
-          <AppText color={colors.ink2}>{t('accounts.passwordBody')}</AppText>
           <View style={styles.passwordBox}>
-            <AppText testID="generated-password" weight="bold" size={22} style={styles.password}>
+            <AppText size={13} color={colors.ink3} style={styles.ltrCentered}>
+              {shown.phone}
+            </AppText>
+            <AppText testID="generated-password" weight="bold" size={26} style={styles.password}>
               {shown.password}
             </AppText>
           </View>
           <View style={styles.row}>
             <Button
               label={copied ? t('accounts.copied') : t('accounts.copy')}
-              variant="soft"
+              variant="secondary"
               style={styles.flex}
               onPress={() => {
                 void Clipboard.setStringAsync(shown.password).then(() => {
@@ -327,12 +337,12 @@ function PasswordSheet({ shown, onClose }: { shown: Shown | null; onClose: () =>
             />
             <Button
               label={t('accounts.share')}
-              variant="soft"
+              variant="secondary"
               style={styles.flex}
               onPress={() => void Share.share({ message: t('accounts.shareMessage', { phone: shown.phone, password: shown.password }) })}
             />
           </View>
-          <Button label={t('accounts.done')} onPress={close} />
+          <Button label={t('accounts.done')} size="lg" onPress={close} />
         </View>
       ) : null}
     </BottomSheet>
@@ -340,47 +350,52 @@ function PasswordSheet({ shown, onClose }: { shown: Shown | null; onClose: () =>
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.xs },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    margin: spacing.lg,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.input,
-  },
-  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.ink, paddingVertical: spacing.md },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  head: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.md },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
   grow: { flexGrow: 1 },
-  skeleton: { height: 92, borderRadius: radius.md },
-  errorBox: { padding: spacing.lg, gap: spacing.md },
+  center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
+  skeleton: { height: 88, borderRadius: radius.lg + 4 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg + 4,
+    backgroundColor: colors.sheet,
+    ...shadows.sheet,
   },
-  cardText: { flex: 1, gap: 2 },
+  cardText: { flex: 1, gap: 2, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  pill: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.danger50 },
-  pillOk: { backgroundColor: colors.success50 },
-  tabs: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  tab: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.input },
-  tabOn: { backgroundColor: colors.primary },
-  iconAction: { width: sizes.icon, height: sizes.icon, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.bg },
-  footer: { padding: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  sheetBody: { gap: spacing.md, paddingVertical: spacing.md },
-  stores: { gap: spacing.xs },
+  shrink: { flexShrink: 1 },
+  ltr: { writingDirection: 'ltr', alignSelf: 'flex-start' },
+  ltrCentered: { writingDirection: 'ltr' },
+  tag: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill },
+  tagDanger: { backgroundColor: colors.danger50 },
+  tagOk: { backgroundColor: colors.success50 },
+  iconAction: { width: sizes.icon, height: sizes.icon, alignItems: 'center', justifyContent: 'center', borderRadius: sizes.icon / 2, backgroundColor: colors.paper },
+  footer: { padding: spacing.lg, backgroundColor: colors.sheet, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  sheetBody: { gap: spacing.md, paddingBottom: spacing.md },
+  storePick: { gap: spacing.sm },
   storesError: { gap: spacing.sm, alignItems: 'flex-start' },
-  storeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.sm },
+  stores: { borderRadius: radius.lg + 2, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  storeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   storeRowOn: { backgroundColor: colors.primary50 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.line },
-  radioOn: { borderColor: colors.primary, backgroundColor: colors.primary },
-  passwordBox: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.input, alignItems: 'center' },
+  fill: { flex: 1 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: colors.primary },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  passwordBox: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.lg,
+    borderRadius: radius.lg + 4,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+  },
   password: { letterSpacing: 2, writingDirection: 'ltr' },
   flex: { flex: 1 },
 });

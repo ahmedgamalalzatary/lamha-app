@@ -513,6 +513,8 @@ export const en: Record<TranslationKey, string> = {
   'accounts.newDriverTitle': 'New driver account',
   'accounts.driversEmptyBody': 'Create a driver account',
   'accounts.onShift': 'On shift',
+  'accounts.count': '{count} accounts',
+  'accounts.countOff': '{count} accounts • {off} disabled',
   'driver.status': 'Status',
   'driver.working': 'Available, finding you an order',
   'driver.notWorking': 'Off',
