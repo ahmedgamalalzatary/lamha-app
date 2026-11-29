@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { api } from '@/core/api/client';
 import { appBuild, checkAppVersion, dismissUpdate, useAppUpdate } from '@/core/version/app-update';
 import { ForceUpdateScreen, UpdatePrompt } from '@/core/version/VersionGate';
@@ -16,15 +16,11 @@ jest.mock('expo-constants', () => ({
   },
 }));
 
-const STORE = 'https://play.google.com/store/apps/details?id=com.wassal.app';
-const policy = (minBuild: number, latestBuild: number) => async () => ({
-  android: { minBuild, latestBuild, storeUrl: STORE },
-  ios: { minBuild: 1, latestBuild: 1, storeUrl: '' },
-});
+const policy = (minBuild: number, latestBuild: number) => async () => ({ android: { minBuild, latestBuild }, ios: { minBuild: 1, latestBuild: 1 } });
 const android = (build: number) => ({ build, platform: 'android' as const });
 
 beforeEach(async () => {
-  useAppUpdate.setState({ blocked: false, offered: false, storeUrl: '', latest: 0 });
+  useAppUpdate.setState({ blocked: false, offered: false, latest: 0 });
   await AsyncStorage.clear();
 });
 afterEach(() => jest.restoreAllMocks());
@@ -40,16 +36,16 @@ describe('the app version check (L13)', () => {
     expect(appBuild()).toBeNull();
   });
 
-  it('below the minimum locks the app; at it, asks once per newer build; at the latest, nothing', async () => {
+  it('below the lowest locks the app; at it, tells once per newer build; at the latest, nothing', async () => {
     await checkAppVersion(policy(10, 14), android(9));
-    expect(useAppUpdate.getState()).toMatchObject({ blocked: true, offered: false, storeUrl: STORE });
+    expect(useAppUpdate.getState()).toMatchObject({ blocked: true, offered: false });
 
     await checkAppVersion(policy(10, 14), android(12));
     expect(useAppUpdate.getState()).toMatchObject({ blocked: false, offered: true });
     await dismissUpdate();
     await checkAppVersion(policy(10, 14), android(12));
     expect(useAppUpdate.getState().offered).toBe(false);
-    // A newer build asks again.
+    // A newer build tells again.
     await checkAppVersion(policy(10, 15), android(12));
     expect(useAppUpdate.getState().offered).toBe(true);
 
@@ -68,21 +64,18 @@ describe('the app version check (L13)', () => {
     expect(useAppUpdate.getState().blocked).toBe(true);
   });
 
-  it('the update screen opens the link; nothing closes it', async () => {
-    useAppUpdate.setState({ blocked: true, storeUrl: STORE });
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  it('the update screen tells the user to update from their store; no button, nothing closes it', async () => {
     await render(<ForceUpdateScreen />);
     expect(screen.getByText('حدّث التطبيق')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'إغلاق' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'حدّث دلوقتي' }));
-    expect(open).toHaveBeenCalledWith(STORE);
+    expect(screen.getByText('النسخة دي مبقتش شغالة. حدّث وصّل من المتجر اللي نزّلته منه عشان تكمل.')).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
-  it('"بعدين" closes the prompt and remembers it for that build', async () => {
-    useAppUpdate.setState({ offered: true, storeUrl: STORE, latest: 14 });
+  it('"تمام" closes the prompt and remembers it for that build', async () => {
+    useAppUpdate.setState({ offered: true, latest: 14 });
     await render(<UpdatePrompt />);
     expect(await screen.findByText('في نسخة جديدة')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'بعدين' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'تمام' }));
     expect(useAppUpdate.getState().offered).toBe(false);
     expect(await AsyncStorage.getItem('app-update-seen:14')).toBe('1');
   });

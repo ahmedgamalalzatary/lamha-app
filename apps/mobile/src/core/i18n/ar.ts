@@ -1034,11 +1034,10 @@ export const ar = {
   'inbox.reopen': 'إعادة فتح',
   'inbox.closedNote': 'المحادثة مغلقة • أي رسالة جديدة تعيد فتحها',
   'update.title': 'حدّث التطبيق',
-  'update.body': 'النسخة دي مبقتش شغالة. نزّل آخر نسخة عشان تكمل على وصّل.',
-  'update.now': 'حدّث دلوقتي',
+  'update.body': 'النسخة دي مبقتش شغالة. حدّث وصّل من المتجر اللي نزّلته منه عشان تكمل.',
   'update.newTitle': 'في نسخة جديدة',
-  'update.newBody': 'نزّل آخر نسخة عشان توصلك أحدث المميزات والتحسينات.',
-  'update.later': 'بعدين',
+  'update.newBody': 'في نسخة أحدث من وصّل. حدّثها من المتجر لما تحب.',
+  'update.ok': 'تمام',
   /** Between the items of a list or label (L13 English pass). */
   'common.comma': '، ',
 } as const;
