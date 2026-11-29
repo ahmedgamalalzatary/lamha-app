@@ -1,5 +1,6 @@
-import type { ApiError, ApiErrorCode } from '@tawsela/shared';
+import { type ApiError, type ApiErrorCode, APP_VERSION_HEADERS } from '@tawsela/shared';
 import { session } from '../auth/session';
+import { appBuild, blockApp } from '../version/app-update';
 
 /** An API call that failed. `status` is 0 when the server could not be reached. */
 export class ApiRequestError extends Error {
@@ -38,6 +39,12 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   if (options.body !== undefined && !form) headers['Content-Type'] = 'application/json';
   const token = options.auth === false ? null : session.accessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  // L13: the build lets the API refuse one below the admin's minimum (426).
+  const me = appBuild();
+  if (me) {
+    headers[APP_VERSION_HEADERS.build] = String(me.build);
+    headers[APP_VERSION_HEADERS.platform] = me.platform;
+  }
   try {
     return await fetch(`${baseUrl()}${path}`, {
       method: options.method ?? 'GET',
@@ -62,6 +69,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   const data = (await res.json().catch(() => undefined)) as (ApiError & { code?: ApiErrorCode }) | undefined;
+  if (res.status === 426) blockApp();
   if (!res.ok) {
     const message = data?.message;
     throw new ApiRequestError(

@@ -100,6 +100,8 @@ export interface CreatedAccount extends GeneratedPassword {
 
 /** Machine-readable reasons the API gives with an error, translated by the apps. */
 export type ApiErrorCode =
+  /** This app build is below the admin's minimum (L13): the app shows its update screen. */
+  | 'UPGRADE_REQUIRED'
   | 'OWN_ACCOUNT'
   /** Disabling this admin would leave no enabled admin. */
   | 'LAST_ADMIN'

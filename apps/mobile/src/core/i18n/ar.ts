@@ -1031,6 +1031,12 @@ export const ar = {
   'inbox.close': 'إغلاق المحادثة',
   'inbox.reopen': 'إعادة فتح',
   'inbox.closedNote': 'المحادثة مغلقة • أي رسالة جديدة تعيد فتحها',
+  'update.title': 'حدّث التطبيق',
+  'update.body': 'النسخة دي مبقتش شغالة. نزّل آخر نسخة عشان تكمل على وصّل.',
+  'update.now': 'حدّث دلوقتي',
+  'update.newTitle': 'في نسخة جديدة',
+  'update.newBody': 'نزّل آخر نسخة عشان توصلك أحدث المميزات والتحسينات.',
+  'update.later': 'بعدين',
 } as const;
 
 export type TranslationKey = keyof typeof ar;

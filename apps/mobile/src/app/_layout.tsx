@@ -23,6 +23,8 @@ import { localePreference, useLocalePersisted } from '@/core/i18n/locale';
 import { prepareDirectionReload } from '@/core/i18n/native-direction';
 import { queryClient } from '@/core/query';
 import { colors } from '@/core/theme';
+import { useAppUpdate } from '@/core/version/app-update';
+import { ForceUpdateScreen, UpdatePrompt, useVersionCheck } from '@/core/version/VersionGate';
 
 // Keep the orange splash until the font is ready and the stored session has been read.
 void SplashScreen.preventAutoHideAsync();
@@ -41,6 +43,9 @@ export default function RootLayout() {
     NotoSansArabic_700Bold,
   });
   const status = useSession((s) => s.status);
+  // L13: below the admin's minimum the update screen replaces everything, the offline screen too.
+  const blocked = useAppUpdate((s) => s.blocked);
+  useVersionCheck();
   const locale = useLocale();
   const persisted = useLocalePersisted();
   const rtl = isRTL(locale);
@@ -98,11 +103,14 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <StatusBar style="dark" />
           <LocaleProvider direction={rtl ? 'rtl' : 'ltr'}>
-            {status === 'offline' ? (
+            {blocked ? (
+              <ForceUpdateScreen />
+            ) : status === 'offline' ? (
               <OfflineScreen onRetry={restoreSessionAndLocale} />
             ) : (
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
             )}
+            {blocked ? null : <UpdatePrompt />}
           </LocaleProvider>
           <ToastHost />
           <PushSetup />

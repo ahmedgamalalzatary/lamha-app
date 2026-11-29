@@ -1030,4 +1030,10 @@ export const en: Record<TranslationKey, string> = {
   'inbox.close': 'Close chat',
   'inbox.reopen': 'Reopen',
   'inbox.closedNote': 'Closed • any new message reopens it',
+  'update.title': 'Update the app',
+  'update.body': 'This version no longer works. Get the latest one to keep using Wassal.',
+  'update.now': 'Update now',
+  'update.newTitle': 'A new version is out',
+  'update.newBody': 'Get the latest version for the newest features and fixes.',
+  'update.later': 'Later',
 };
