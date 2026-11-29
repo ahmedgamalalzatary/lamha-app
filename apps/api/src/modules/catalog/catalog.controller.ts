@@ -4,7 +4,7 @@ import type { CatalogStore, Cuisine, HomeScreen, SearchResult, SearchSuggestion,
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { CatalogService } from './catalog.service.js';
-import { CatalogStoresQuery, SearchQuery, StorePageQuery } from './dto/catalog.dto.js';
+import { CatalogStoresQuery, HomeQuery, SearchQuery, StorePageQuery } from './dto/catalog.dto.js';
 import { OffersQueryDto } from '../offers/dto/offers.dto.js';
 
 /** Router for `/v1/catalog`: what the apps read. Any account, or a guest with no token (L8 #17). */
@@ -15,9 +15,10 @@ import { OffersQueryDto } from '../offers/dto/offers.dto.js';
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
+  /** H6: with `addressId` or `zoneId`, the blocks of that zone. */
   @Get('home')
-  home(): Promise<HomeScreen> {
-    return this.catalog.home();
+  home(@CurrentUser() me: AuthUser | undefined, @Query() query: HomeQuery): Promise<HomeScreen> {
+    return this.catalog.home(me?.id, query);
   }
 
   @Get('cuisines')

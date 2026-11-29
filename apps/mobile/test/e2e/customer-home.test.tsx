@@ -4,9 +4,10 @@ import { Stack } from 'expo-router';
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 import { session } from '@/core/auth/session';
+import { cartApi } from '@/features/cart/api/cart';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
-import { insertStore, insertTile } from '../utils/catalog';
-import { insertUser, resetDb, signInAs } from '../utils/db';
+import { insertCategory, insertMenuItem, insertStore, insertTile } from '../utils/catalog';
+import { insertUser, resetDb, signInAs, sql } from '../utils/db';
 import { renderApp, testQueryClient } from '../utils/render';
 
 let client: QueryClient;
@@ -20,7 +21,7 @@ function Root() {
 
 /** Stand-ins for the routes the tiles open (Phases 6 and 7 build them). */
 const Opened = () => <Text>opened</Text>;
-const ROUTES = { _layout: Root, 'customer/index': HomeScreen, 'stores/[vertical]': Opened, 'store/[id]': Opened, search: Opened };
+const ROUTES = { _layout: Root, 'customer/index': HomeScreen, 'stores/[vertical]': Opened, 'store/[id]': Opened, 'cart/[storeId]': Opened, search: Opened };
 
 let maky: number;
 
@@ -71,6 +72,61 @@ describe('customer home (contract §8.2; real API)', () => {
     await waitFor(() => expect(screen).toHavePathname(`/store/${maky}`));
   });
 
+  it("draws the blocks in the admin's order and leaves out the hidden ones (H2)", async () => {
+    await sql("INSERT INTO home_sections (id, title, background, ink, sort_order) VALUES (4, 'الأكثر طلباً', '#E8A33D', '#262626', 0)");
+    await sql('INSERT INTO home_section_stores (section_id, store_id, sort_order) VALUES (4, ?, 0)', [maky]);
+    await sql(
+      "INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('section:4', 0, true), ('offers', 1, true), ('tiles', 2, true), ('points', 3, true), ('invite', 4, false), ('carousel', 5, true)",
+    );
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    expect(await screen.findByText('الأكثر طلباً', {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getAllByTestId(/^home-block-/).map((b) => b.props.testID)).toEqual(['home-block-section:4', 'home-block-offers', 'home-block-tiles', 'home-block-points']);
+    expect(screen.queryByText('اربح 300 ج.م عن كل صديق')).toBeNull();
+  });
+
+  it("uses the admin's headings and tile titles, keeping the app's own where none is set (H3)", async () => {
+    await sql("INSERT INTO home_texts (id, points_title, offers_title, discounts_title) VALUES (1, 'استخدم ووفر', 'وفر على طلبك', 'عروض ليك انت')");
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    expect(await screen.findByText('استخدم ووفر', {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByText('وفر على طلبك')).toBeTruthy();
+    expect(screen.queryByText('العروض والكوبونات')).toBeNull();
+    expect(screen.getByRole('button', { name: 'عروض ليك انت' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'استخدم كوبون' })).toBeTruthy();
+  });
+
+  it('shows "كل المطاعم" with its chips once the admin switches it on (H5)', async () => {
+    await sql("INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('stores', 0, true)");
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    expect(await screen.findByText('كل المطاعم', {}, { timeout: 5000 })).toBeTruthy();
+    const list = screen.getByTestId('home-block-stores');
+    expect(await within(list).findByRole('button', { name: 'Maky' })).toBeTruthy();
+    expect(within(list).getByText('1 محل')).toBeTruthy();
+    await fireEvent.press(within(list).getByRole('button', { name: 'Maky' }));
+    await waitFor(() => expect(screen).toHavePathname(`/store/${maky}`));
+  });
+
+  it('shows the floating "شوف الفاتورة" bar with what is in the cart once switched on; it opens that cart (H5)', async () => {
+    await sql("INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('cartbar', 0, true)");
+    const burger = await insertMenuItem(maky, await insertCategory(maky, 'ساندوتشات'), 'برجر', 120);
+    await cartApi.add({ productId: burger, quantity: 2, optionIds: [], removedIngredientIds: [] });
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    const bar = await screen.findByTestId('home-cart-bar', {}, { timeout: 5000 });
+    expect(within(bar).getByText('شوف الفاتورة')).toBeTruthy();
+    expect(within(bar).getByText('من Maky')).toBeTruthy();
+    expect(await within(bar).findByText('2')).toBeTruthy();
+    await fireEvent.press(within(bar).getByRole('button'));
+    await waitFor(() => expect(screen).toHavePathname(`/cart/${maky}`));
+  });
+
+  it('leaves out a block the admin limited to another zone (H6)', async () => {
+    const giza = (await sql<{ insertId: number }>("INSERT INTO zones (name, polygon) VALUES ('الجيزة', '[]')")).insertId;
+    await sql('INSERT INTO home_layout (block_key, sort_order, visible, zone_ids) VALUES (?, 0, true, ?)', ['offers', JSON.stringify([giza])]);
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    expect(await screen.findByRole('button', { name: 'المطاعم' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByTestId('home-block-offers')).toBeNull();
+    expect(screen.getByTestId('home-block-tiles')).toBeTruthy();
+  });
+
   it('shows the invite card with the rewards from the API, and ✕ hides it for good', async () => {
     const first = await renderApp(ROUTES, { initialUrl: '/customer' });
     expect(await screen.findByText('اربح 300 ج.م عن كل صديق')).toBeTruthy();
@@ -84,4 +140,5 @@ describe('customer home (contract §8.2; real API)', () => {
     await screen.findByRole('button', { name: 'المطاعم' });
     expect(screen.queryByText('اربح 300 ج.م عن كل صديق')).toBeNull();
   });
+  // Keep the invite test last: its second render leaves the router blank for any test after it.
 });

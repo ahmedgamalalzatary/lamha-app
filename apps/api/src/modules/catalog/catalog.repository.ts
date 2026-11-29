@@ -8,7 +8,10 @@ import { carts } from '../cart/cart.schema.js';
 import { type NewUser, users } from '../users/users.schema.js';
 import {
   cuisines,
+  homeLayout,
   homeSections,
+  homeTexts,
+  type HomeTextsRow,
   homeSectionStores,
   searchLogs,
   type HomeSectionRow,
@@ -485,6 +488,41 @@ export class CatalogRepository {
 
   private async writeSectionStores(tx: Tx, sectionId: number, storeIds: number[]): Promise<void> {
     if (storeIds.length) await tx.insert(homeSectionStores).values(storeIds.map((storeId, sortOrder) => ({ sectionId, storeId, sortOrder })));
+  }
+
+  // Home layout (H2)
+
+  /** The saved order and switches, first block first. */
+  async listHomeLayout(): Promise<{ key: string; visible: boolean; zoneIds: number[] }[]> {
+    const rows = await this.db.select().from(homeLayout).orderBy(asc(homeLayout.sortOrder));
+    return rows.map((r) => ({ key: r.blockKey, visible: r.visible, zoneIds: r.zoneIds ?? [] }));
+  }
+
+  /** Replaces the whole layout with these blocks, in this order. */
+  async saveHomeLayout(blocks: { key: string; visible: boolean; zoneIds: number[] }[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(homeLayout);
+      if (blocks.length) {
+        await tx.insert(homeLayout).values(blocks.map((b, sortOrder) => ({ blockKey: b.key, sortOrder, visible: b.visible, zoneIds: b.zoneIds.length ? b.zoneIds : null })));
+      }
+    });
+  }
+
+  /** H6: which of these zones exist. */
+  async existingZoneIds(ids: number[]): Promise<number[]> {
+    if (!ids.length) return [];
+    return (await this.db.select({ id: zones.id }).from(zones).where(inArray(zones.id, ids))).map((z) => z.id);
+  }
+
+  // Home texts (H3)
+
+  async getHomeTexts(): Promise<HomeTextsRow | undefined> {
+    const [row] = await this.db.select().from(homeTexts).where(eq(homeTexts.id, 1));
+    return row;
+  }
+
+  async saveHomeTexts(values: Omit<HomeTextsRow, 'id'>): Promise<void> {
+    await this.db.insert(homeTexts).values({ id: 1, ...values }).onDuplicateKeyUpdate({ set: values });
   }
 
   // Search words (L1 #4)

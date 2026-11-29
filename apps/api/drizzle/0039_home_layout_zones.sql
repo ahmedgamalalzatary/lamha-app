@@ -1,0 +1,1 @@
+ALTER TABLE `home_layout` ADD `zone_ids` json;

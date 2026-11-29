@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
+import { Section } from '@/components/Section';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { usePoints } from '@/features/points/api/points';
@@ -12,9 +13,21 @@ import { useWallet } from '@/features/wallet/api/wallet';
 
 /**
  * نقاطي and المحفظة under the header (L1 #1, lamha's shortcuts): two white cards, each with a pale pen
- * icon tile, the name, what the customer has ("340 نقطة", "85 ج.م") and a chevron.
+ * icon tile, the name, what the customer has ("340 نقطة", "85 ج.م") and a chevron. H3: with the admin's
+ * heading ("استخدم ووفر" in Tawsilty) they sit under it; without one, no heading (lamha).
  */
-export function UseAndSave() {
+export function UseAndSave({ title }: { title: string | null }) {
+  const cards = <Cards />;
+  return title ? (
+    <Section title={title} style={styles.section}>
+      {cards}
+    </Section>
+  ) : (
+    cards
+  );
+}
+
+function Cards() {
   const t = useT();
   const locale = useLocale();
   const points = usePoints();
@@ -58,6 +71,7 @@ function Shortcut({ icon: Icon, label, value, onPress }: { icon: LucideIcon; lab
 }
 
 const styles = StyleSheet.create({
+  section: { marginTop: 0 },
   row: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg },
   grow: { flex: 1, minWidth: 0 },
   card: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.lg, backgroundColor: colors.sheet, padding: 10, ...shadows.sheet },

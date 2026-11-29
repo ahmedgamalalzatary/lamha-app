@@ -1,4 +1,4 @@
-import type { HomeBanner } from '@tawsela/shared';
+import type { HomeBanner, Product, RailItem } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { SideScroll, type SideScrollHandle } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, spacing } from '@/core/theme';
 import { ProductCard } from '@/features/store/components/ProductItems';
 import { ProductSheet } from '@/features/store/components/ProductSheet';
 import { useProductTaps } from '@/features/store/hooks/useProductTaps';
@@ -33,7 +33,7 @@ function BannerImage({ banner, height }: { banner: HomeBanner; height: number })
  * "العروض اللي تستاهل تجربها دلوقتي…" (lamha):
  * the admin's banners sliding by themselves, with dots; each opens its store (§8.2).
  */
-export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
+export function BannerCarousel({ banners, title }: { banners: HomeBanner[]; /** H3: the admin's heading; null keeps ours. */ title: string | null }) {
   const t = useT();
   const { width } = useWindowDimensions();
   const slide = width - spacing.lg * 2;
@@ -58,7 +58,7 @@ export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
   return (
     <View style={styles.section}>
       <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle} style={styles.title}>
-        {t('home.banners')}
+        {title ?? t('home.banners')}
       </AppText>
       <SideScroll
         ref={scroll}
@@ -87,24 +87,60 @@ export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
 
 /**
  * A rail (§8.2 "a banner that opens the mart directly, with a row of its products"): the banner opens
- * the store's products as one grid; its products sit under it with their "+" buttons.
+ * the store's products as one grid; its products sit under it with their "+" buttons. H4: the admin may
+ * give it a heading and a line under it, and pick products from any stores (Tawsilty's "فطارك جاهز علي
+ * ذوقك ❤️"); each card then shows its store's logo and its sticker, and "+" adds to that store's cart.
  */
 export function BannerRail({ banner }: { banner: HomeBanner }) {
   const { width } = useWindowDimensions();
-  const { actions, cart, sheet, setSheet } = useProductTaps(banner.store.id);
   return (
     <View testID="banner-rail" style={styles.section}>
+      {banner.title ? (
+        <View style={styles.title}>
+          <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle}>
+            {banner.title}
+          </AppText>
+          {banner.subtitle ? (
+            <AppText size={fontSizes.caption} color={colors.primary}>
+              {banner.subtitle}
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.title}>
         <BannerImage banner={banner} height={(width - spacing.lg * 2) * 0.4} />
       </View>
-      {banner.products.length ? (
+      {banner.items.length ? (
         <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-          {banner.products.map((p) => (
-            <ProductCard key={p.id} product={p} actions={actions} width={RAIL_CARD} />
+          {banner.items.map((item) => (
+            <RailCard key={item.product.id} item={item} menu={banner.items.filter((i) => i.store.id === item.store.id).map((i) => i.product)} />
           ))}
         </SideScroll>
       ) : null}
-      <ProductSheet product={sheet} menu={banner.products} countOf={cart.countOf} onAdd={cart.add} onOpen={setSheet} onClose={() => setSheet(null)} />
+    </View>
+  );
+}
+
+/** One product on a rail, with its own store's cart and product sheet (H4). */
+function RailCard({ item, menu }: { item: RailItem; menu: Product[] }) {
+  const { actions, cart, sheet, setSheet } = useProductTaps(item.store.id);
+  const logo = mediaUrl(item.store.logo);
+  return (
+    <View>
+      <ProductCard product={item.product} actions={actions} width={RAIL_CARD} />
+      {item.sticker ? (
+        <View pointerEvents="none" style={styles.sticker}>
+          <AppText weight="semibold" size={11} numberOfLines={1}>
+            {item.sticker}
+          </AppText>
+        </View>
+      ) : null}
+      {logo ? (
+        <View pointerEvents="none" style={styles.logo}>
+          <Image source={{ uri: logo }} contentFit="cover" style={StyleSheet.absoluteFill} accessible={false} />
+        </View>
+      ) : null}
+      <ProductSheet product={sheet} menu={menu} countOf={cart.countOf} onAdd={cart.add} onOpen={setSheet} onClose={() => setSheet(null)} />
     </View>
   );
 }
@@ -112,6 +148,8 @@ export function BannerRail({ banner }: { banner: HomeBanner }) {
 const styles = StyleSheet.create({
   section: { gap: spacing.md },
   title: { paddingHorizontal: spacing.lg },
+  sticker: { position: 'absolute', top: spacing.xs, start: spacing.xs, maxWidth: RAIL_CARD - 40, borderRadius: radius.sm, backgroundColor: colors.marker, paddingHorizontal: 6, paddingVertical: 2 },
+  logo: { position: 'absolute', top: spacing.xs, end: spacing.xs, width: 28, height: 28, borderRadius: radius.sm, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet },
   row: { gap: spacing.md, paddingHorizontal: spacing.lg },
   image: { width: '100%', borderRadius: 20, backgroundColor: colors.primary50, overflow: 'hidden' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },

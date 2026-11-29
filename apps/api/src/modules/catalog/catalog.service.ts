@@ -23,6 +23,7 @@ import type { StoreRow } from './catalog.schema.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { InvitesService } from '../invites/invites.service.js';
 import { OffersService } from '../offers/offers.service.js';
+import { HomeLayoutService } from './home-layout.service.js';
 import { feeFrom, toCatalogStore, toCategory, toCuisine, toHomeTile } from './store-view.js';
 
 /** Suggestions shown while typing. */
@@ -46,6 +47,7 @@ export class CatalogService {
     private readonly settings: SettingsService,
     private readonly invites: InvitesService,
     private readonly offers: OffersService,
+    private readonly layout: HomeLayoutService,
   ) {}
 
   /**
@@ -161,20 +163,49 @@ export class CatalogService {
     };
   }
 
-  /** The customer home (§8.2): the tiles customers may open, the invite card's rewards and the banners. */
-  async home(): Promise<HomeScreen> {
+  /**
+   * The customer home (§8.2): the tiles customers may open, the invite card's rewards, the banners, the
+   * sections, and the blocks in the admin's order (H2), leaving out shown blocks with nothing in them.
+   */
+  async home(userId?: number, scope: { addressId?: number; zoneId?: number } = {}): Promise<HomeScreen> {
+    const { zoneId } = await this.deliverTo(userId, scope);
     const tiles = (await this.catalog.listVisibleHomeTiles()).map(toHomeTile);
+    const rows = await this.offers.homeBanners();
+    const picks = await this.offers.homeRailPicks(rows.filter((r) => r.banner.place === 'rail').map((r) => r.banner.id));
     const banners = await Promise.all(
-      (await this.offers.homeBanners()).map(async ({ banner, store }) => ({
-        id: banner.id,
-        image: banner.image,
-        place: banner.place,
-        opens: banner.opens,
-        store,
-        products: banner.place === 'rail' ? await this.catalog.withChoices(await this.offers.railProducts(store.id)) : [],
-      })),
+      rows.map(async ({ banner, store: { logo, ...store } }) => {
+        // H4: the admin's picks from any stores, or else the banner's store's first products.
+        const picked = picks.get(banner.id) ?? [];
+        const chosen =
+          banner.place !== 'rail'
+            ? []
+            : picked.length
+              ? picked
+              : (await this.offers.railProducts(store.id)).map((product) => ({ product, store: { id: store.id, name: store.name, logo }, sticker: null }));
+        const withChoices = await this.catalog.withChoices(chosen.map((c) => c.product));
+        const items = chosen.map((c, i) => ({ product: withChoices[i]!, store: c.store, sticker: c.sticker }));
+        return {
+          id: banner.id,
+          image: banner.image,
+          place: banner.place,
+          opens: banner.opens,
+          store,
+          title: banner.title,
+          subtitle: banner.subtitle,
+          items,
+          products: items.filter((i) => i.store.id === store.id).map((i) => i.product),
+        };
+      }),
     );
-    return { tiles, invite: await this.invites.rewards(), banners, sections: await this.homeSections() };
+    const sections = await this.homeSections();
+    const layout = await this.layout.forCustomer(({ kind, id }) => {
+      if (kind === 'tiles') return tiles.length > 0;
+      if (kind === 'carousel') return banners.some((b) => b.place === 'carousel');
+      if (kind === 'section') return sections.some((s) => s.id === id);
+      if (kind === 'rail') return banners.some((b) => b.place === 'rail' && b.id === id);
+      return true;
+    }, zoneId);
+    return { tiles, invite: await this.invites.rewards(), banners, sections, layout, texts: await this.layout.texts() };
   }
 
   /** The coloured sections (L1 #2), each with its stores customers can see, in order; empty ones are left out. */

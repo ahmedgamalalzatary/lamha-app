@@ -208,6 +208,65 @@ describe('/v1/catalog (e2e, what the apps read; contract §8.2–§8.4)', () => 
     expect(res.body.sections[0].stores[0]).toHaveProperty('rating');
   });
 
+  it('gives the home blocks in the app\'s first order, leaving out empty ones (H2)', async () => {
+    const res = await get('/v1/catalog/home').expect(200);
+    // No tiles, banners or sections yet.
+    expect(res.body.layout).toEqual([
+      { kind: 'points', id: null },
+      { kind: 'invite', id: null },
+      { kind: 'offers', id: null },
+    ]);
+  });
+
+  it("gives the home blocks in the admin's order, only the shown ones with something in them (H2)", async () => {
+    const store = await insertStore({ name: 'توصيلة ماركت' });
+    const hidden = await insertStore({ active: false });
+    await sql("INSERT INTO home_tiles (label, tile_row, sort_order, target_vertical) VALUES ('المطاعم', 'fixed', 0, 'restaurant')");
+    await sql(
+      "INSERT INTO home_sections (id, title, background, ink, sort_order) VALUES (1, 'الأكثر طلباً', '#E8A33D', '#262626', 0), (2, 'الجديد', '#4E9A82', '#FFFFFF', 1), (3, 'فاضي', '#000000', '#FFFFFF', 2)",
+    );
+    await sql('INSERT INTO home_section_stores (section_id, store_id, sort_order) VALUES (1, ?, 0), (2, ?, 0), (3, ?, 0)', [store, store, hidden]);
+    await sql(
+      "INSERT INTO banners (id, image, place, store_id, opens, active) VALUES (5, '/uploads/a.jpg', 'rail', ?, 'products', true), (6, '/uploads/b.jpg', 'rail', ?, 'products', false), (7, '/uploads/c.jpg', 'carousel', ?, 'store', true)",
+      [store, store, store],
+    );
+    await sql(
+      `INSERT INTO home_layout (block_key, sort_order, visible) VALUES
+       ('section:2', 0, true), ('rail:5', 1, true), ('tiles', 2, true), ('section:1', 3, false), ('carousel', 4, true),
+       ('points', 5, false), ('invite', 6, true), ('offers', 7, true), ('rail:6', 8, true), ('section:3', 9, true), ('section:99', 10, true)`,
+    );
+    const res = await get('/v1/catalog/home').expect(200);
+    // Hidden: section 1 and points. Empty: section 3 (its store is hidden), rail 6 (its banner is off). Gone: section 99.
+    // Not saved yet, so still off (H5): the stores list and the cart bar.
+    expect(res.body.layout).toEqual([
+      { kind: 'section', id: 2 },
+      { kind: 'rail', id: 5 },
+      { kind: 'tiles', id: null },
+      { kind: 'carousel', id: null },
+      { kind: 'invite', id: null },
+      { kind: 'offers', id: null },
+    ]);
+  });
+
+  it("shows a block limited to some zones only in those zones; with no zone known, only every-zone blocks (H6)", async () => {
+    const fayoum = (await sql<{ insertId: number }>("INSERT INTO zones (name, polygon) VALUES ('الفيوم', '[]')")).insertId;
+    const giza = (await sql<{ insertId: number }>("INSERT INTO zones (name, polygon) VALUES ('الجيزة', '[]')")).insertId;
+    await sql('INSERT INTO home_layout (block_key, sort_order, visible, zone_ids) VALUES (?, 0, true, ?), (?, 1, true, NULL)', ['offers', JSON.stringify([fayoum]), 'invite']);
+    const kinds = async (url: string) => ((await get(url).expect(200)).body.layout as { kind: string }[]).map((b) => b.kind);
+    expect(await kinds(`/v1/catalog/home?zoneId=${fayoum}`)).toEqual(['offers', 'invite', 'points']);
+    expect(await kinds(`/v1/catalog/home?zoneId=${giza}`)).toEqual(['invite', 'points']);
+    expect(await kinds('/v1/catalog/home')).toEqual(['invite', 'points']);
+  });
+
+  it('gives the stores list and the cart bar once the admin switches them on (H5)', async () => {
+    await sql("INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('cartbar', 0, true), ('stores', 1, true)");
+    const res = await get('/v1/catalog/home').expect(200);
+    expect(res.body.layout.slice(0, 2)).toEqual([
+      { kind: 'cartbar', id: null },
+      { kind: 'stores', id: null },
+    ]);
+  });
+
   it("gives the invite card's rewards with the home screen (§8.2: 300 for you, 25 for your friend)", async () => {
     const res = await get('/v1/catalog/home').expect(200);
     expect(res.body.invite).toEqual({ reward: 300, friendReward: 25 });

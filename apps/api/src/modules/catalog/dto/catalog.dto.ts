@@ -4,6 +4,7 @@ import {
   CATALOG,
   DELIVERED_BY,
   type DeliveredBy,
+  HOME_TEXT_MAX,
   HOME_TILE_ROWS,
   PAID_BY,
   type PaidBy,
@@ -29,6 +30,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -341,6 +343,100 @@ export class OptionGroupDto {
 }
 
 /** PUT …/order: every id of the list, in the new order. */
+/** H3: a heading or tile title; empty means "the app's own words". */
+const HomeText = () =>
+  applyDecorators(
+    ApiPropertyOptional({ type: String, nullable: true, maxLength: HOME_TEXT_MAX }),
+    Transform(trimOrNull),
+    IsOptional(),
+    IsString(),
+    MaxLength(HOME_TEXT_MAX),
+  );
+
+export class OfferTileTextDto {
+  @HomeText()
+  title?: string | null;
+
+  @Image()
+  image?: string | null;
+}
+
+export class OfferTilesTextDto {
+  @ApiProperty({ type: OfferTileTextDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => OfferTileTextDto)
+  discounts: OfferTileTextDto;
+
+  @ApiProperty({ type: OfferTileTextDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => OfferTileTextDto)
+  coupons: OfferTileTextDto;
+
+  @ApiProperty({ type: OfferTileTextDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => OfferTileTextDto)
+  delivery: OfferTileTextDto;
+}
+
+/** PUT /v1/admin/home-texts (H3): every field; null or empty keeps the app's own. */
+export class HomeTextsDto {
+  @HomeText()
+  carouselTitle?: string | null;
+
+  @HomeText()
+  pointsTitle?: string | null;
+
+  @HomeText()
+  offersTitle?: string | null;
+
+  @ApiProperty({ type: OfferTilesTextDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => OfferTilesTextDto)
+  offerTiles: OfferTilesTextDto;
+}
+
+export class HomeLayoutBlockDto {
+  @ApiProperty({ example: 'section:3', description: '"tiles", "carousel", "invite", "offers", "points", "section:<id>" or "rail:<banner id>"' })
+  @IsString()
+  @MaxLength(32)
+  key: string;
+
+  @ApiProperty()
+  @IsBoolean()
+  visible: boolean;
+
+  @ApiPropertyOptional({ type: [Number], description: 'H6: the zones it shows in; empty or left out: every zone' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  zoneIds?: number[];
+}
+
+/** GET /v1/catalog/home (H6): the chosen address or picked zone, so zone-limited blocks show where they belong. */
+export class HomeQuery {
+  @AddressId()
+  addressId?: number;
+
+  @ZoneId()
+  zoneId?: number;
+}
+
+/** H2: every home block once, in the new order. */
+export class HomeLayoutDto {
+  @ApiProperty({ type: [HomeLayoutBlockDto] })
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => HomeLayoutBlockDto)
+  blocks: HomeLayoutBlockDto[];
+}
+
 export class OrderDto {
   @ApiProperty({ type: [Number] })
   @IsArray()

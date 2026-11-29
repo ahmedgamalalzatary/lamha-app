@@ -3,7 +3,7 @@ import type { LatLng } from './address.js';
 import type { CreatedAccount, StaffAccount } from './auth.js';
 import type { Vertical } from './enums.js';
 import type { PayoutOption } from './order.js';
-import type { HomeBanner, PaidBy, StoreOffers, Voucher } from './offers.js';
+import type { HomeBanner, OfferKind, PaidBy, StoreOffers, Voucher } from './offers.js';
 import type { Ingredient, OptionGroup } from './product.js';
 
 /** How a store page shows its products (contract §8.4, set by the admin per store). */
@@ -265,6 +265,67 @@ export interface HomeScreen {
   banners: HomeBanner[];
   /** The coloured store sections in order, each with at least one store customers can see (L1 #2). */
   sections: HomeSection[];
+  /**
+   * H2: the blocks to draw under the header and the order strip, in the admin's order. Only shown blocks
+   * with something in them; a section or rail block names one of `sections` or the rail `banners`.
+   */
+  layout: HomeBlock[];
+  /** H3: the admin's words and pictures for the fixed blocks. */
+  texts: HomeTexts;
+}
+
+/** H3: longest heading or tile title the admin may set. */
+export const HOME_TEXT_MAX = 60;
+
+/**
+ * H3 (GET/PUT /v1/admin/home-texts, and `texts` on home): the admin's words and pictures for the home's
+ * fixed blocks. A null title keeps the app's own words (translated); a null picture keeps the tile's
+ * gradient and icon.
+ */
+export interface HomeTexts {
+  /** Over the banner carousel ("العروض اللي تستاهل تجربها دلوقتي…"). */
+  carouselTitle: string | null;
+  /** Over نقاطي and المحفظة ("استخدم ووفر" in Tawsilty); null: no heading (lamha). */
+  pointsTitle: string | null;
+  /** Over the offer tiles ("العروض والكوبونات"). */
+  offersTitle: string | null;
+  offerTiles: Record<OfferKind, { title: string | null; image: string | null }>;
+}
+
+/**
+ * H2: the blocks of the customer home the admin orders and shows or hides. One each of the fixed ones;
+ * one `section` per coloured section and one `rail` per rail banner. The header and the order strip are
+ * always on top and are not blocks. H5 (lamha): `stores` is "كل المطاعم" with its sort and filter chips;
+ * `cartbar` is the floating "شوف الفاتورة" bar (its place in the order does not matter). Both start hidden.
+ */
+export const HOME_BLOCK_KINDS = ['points', 'tiles', 'carousel', 'invite', 'offers', 'stores', 'cartbar', 'section', 'rail'] as const;
+export type HomeBlockKind = (typeof HOME_BLOCK_KINDS)[number];
+
+/** A block on home: `id` is the section's or the rail banner's, null for the others. */
+export interface HomeBlock {
+  kind: HomeBlockKind;
+  id: number | null;
+}
+
+/** A block's key in the layout: "tiles", "section:3", "rail:7". */
+export const homeBlockKey = (b: HomeBlock): string => (b.id === null ? b.kind : `${b.kind}:${b.id}`);
+
+/** /v1/admin/home-layout: every block, in order, as the admin arranges it. */
+export interface AdminHomeBlock extends HomeBlock {
+  key: string;
+  visible: boolean;
+  /** A section's title or a rail's store; null for the fixed blocks. */
+  title: string | null;
+  image: string | null;
+  /** False for a rail whose banner is switched off on its own page: it stays off whatever its switch here. */
+  active: boolean;
+  /** H6: the zones it shows in; empty: every zone. */
+  zoneIds: number[];
+}
+
+/** PUT /v1/admin/home-layout: every block's key once, in the new order, with its switch (and H6 zones; left out: every zone). */
+export interface HomeLayoutInput {
+  blocks: { key: string; visible: boolean; zoneIds?: number[] }[];
 }
 
 /** A coloured band on home ("الأكثر طلباً 🔥"): a title, a round picture and a sideways list of stores (L1 #2). */

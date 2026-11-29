@@ -11,13 +11,16 @@ import {
   type OfferKind,
   PAID_BY,
   type PaidBy,
+  RAIL,
   SEARCH_SCOPES,
   type SearchScope,
 } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+/** Empty text means "none". */
+const trimOrNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
 const MONEY = { maxDecimalPlaces: 2 } as const;
 const MAX_MONEY = 100_000;
 const IMAGE_PATH = /^\/uploads\/[A-Za-z0-9/_.-]+$/;
@@ -113,6 +116,20 @@ export class ProductDiscountDto {
 }
 
 /** POST /v1/admin/banners (every field optional on PATCH). */
+/** H4: a product on a rail and its sticker. */
+export class RailPickDto {
+  @ApiProperty()
+  @IsInt()
+  productId: number;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: RAIL.stickerMax, example: 'يظبط يومك' })
+  @Transform(trimOrNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(RAIL.stickerMax)
+  sticker: string | null;
+}
+
 export class BannerDto {
   @ApiProperty({ example: '/uploads/catalog/2b1c.jpg' })
   @Matches(IMAGE_PATH, { message: 'images must be a path from /v1/admin/uploads' })
@@ -137,6 +154,28 @@ export class BannerDto {
   @ApiProperty()
   @IsBoolean()
   active: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: RAIL.titleMax, example: 'فطارك جاهز علي ذوقك ❤️' })
+  @Transform(trimOrNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(RAIL.titleMax)
+  title?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: RAIL.subtitleMax, example: 'اختيارك بقي اسهل' })
+  @Transform(trimOrNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(RAIL.subtitleMax)
+  subtitle?: string | null;
+
+  @ApiPropertyOptional({ type: [RailPickDto], description: "A rail's products from any stores, in order; saving replaces them" })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(RAIL.maxPicks)
+  @ValidateNested({ each: true })
+  @Type(() => RailPickDto)
+  picks?: RailPickDto[];
 }
 
 export class UpdateBannerDto extends PartialType(BannerDto) {}

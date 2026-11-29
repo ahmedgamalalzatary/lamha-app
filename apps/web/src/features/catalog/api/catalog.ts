@@ -9,7 +9,10 @@ import type {
   CreatedStore,
   Cuisine,
   GeneratedPassword,
+  AdminHomeBlock,
   AdminHomeSection,
+  HomeLayoutInput,
+  HomeTexts,
   HomeTile,
   PartnerAccount,
   Product,
@@ -190,3 +193,16 @@ export const useDeleteHomeSection = () => useCatalogMutation((id: number) => api
 
 export const useOrderHomeSections = () =>
   useCatalogMutation((ids: number[]) => api.request<AdminHomeSection[]>('/admin/home-sections/order', { method: 'PUT', body: { ids } }));
+
+// H2: the home's blocks, their order and switches
+
+export const useHomeLayout = () => useQuery({ queryKey: key('home-layout'), queryFn: () => api.request<AdminHomeBlock[]>('/admin/home-layout') });
+
+// H3: the fixed blocks' words and pictures
+
+export const useHomeTexts = () => useQuery({ queryKey: key('home-texts'), queryFn: () => api.request<HomeTexts>('/admin/home-texts') });
+
+export const useSaveHomeTexts = () => useCatalogMutation((texts: HomeTexts) => api.request<HomeTexts>('/admin/home-texts', { method: 'PUT', body: texts }));
+
+export const useSaveHomeLayout = () =>
+  useCatalogMutation((blocks: HomeLayoutInput['blocks']) => api.request<AdminHomeBlock[]>('/admin/home-layout', { method: 'PUT', body: { blocks } }));
