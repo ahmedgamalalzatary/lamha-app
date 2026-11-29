@@ -70,7 +70,9 @@ function PriceRow({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }
           placeholder="مش متاح"
           value={draft}
           onChange={(e) => {
-            save.reset();
+            // An old error goes once the box changes; a save still running keeps its spinner, so
+            // a second save cannot start over it (review #17).
+            if (!save.isPending) save.reset();
             setDraft(e.target.value);
           }}
           className="h-10 w-32 rounded-lg border border-tw-line px-3"

@@ -51,6 +51,13 @@ export class ChatsQuery {
   @IsOptional()
   @IsIn(CHAT_STATUSES)
   status?: ChatStatus;
+
+  @ApiPropertyOptional({ description: `Rows to skip: the next page starts at the count already shown (${CHAT.inboxPage} a page)` })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 /** PATCH /v1/admin/support/chats/:id */

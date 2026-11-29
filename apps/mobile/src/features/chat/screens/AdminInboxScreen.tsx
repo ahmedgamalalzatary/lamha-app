@@ -27,7 +27,8 @@ export function AdminInboxScreen() {
   const t = useT();
   const [status, setStatus] = useState<ChatStatus>('open');
   const inbox = useInbox(status);
-  const waiting = inbox.data?.filter((c) => c.unread > 0).length ?? 0;
+  const rows = inbox.data?.pages.flat() ?? [];
+  const waiting = rows.filter((c) => c.unread > 0).length;
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -55,9 +56,11 @@ export function AdminInboxScreen() {
         </View>
       ) : (
         <FlatList
-          data={inbox.data}
+          data={rows}
           keyExtractor={(c) => String(c.id)}
-          contentContainerStyle={[styles.list, inbox.data.length === 0 && styles.grow]}
+          contentContainerStyle={[styles.list, rows.length === 0 && styles.grow]}
+          onEndReached={() => inbox.hasNextPage && !inbox.isFetchingNextPage && void inbox.fetchNextPage()}
+          onEndReachedThreshold={0.4}
           refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => void inbox.refetch()} />}
           ListEmptyComponent={
             <View style={styles.center}>

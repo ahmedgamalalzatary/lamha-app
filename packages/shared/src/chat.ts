@@ -11,6 +11,8 @@ export const CHAT = {
   photosMax: 3,
   /** Messages per page, newest first. */
   page: 50,
+  /** Inbox rows per page, the latest first (review #7: old chats stay reachable). */
+  inboxPage: 50,
 } as const;
 
 export const CHAT_STATUSES = ['open', 'closed'] as const;

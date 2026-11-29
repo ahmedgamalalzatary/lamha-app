@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminChat, AdminChatThread, ChatMessage, ChatMessageInput, ChatStatus, CustomerChat, Faq } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, CHAT, type ChatMessage, type ChatMessageInput, type ChatStatus, type CustomerChat, type Faq } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { supportApi } from '@/features/support/api/support';
 
@@ -13,7 +13,7 @@ export const chatApi = {
   send: (body: ChatMessageInput) => api<ChatMessage>('/me/support/chat/messages', { method: 'POST', body }),
   read: () => api<void>('/me/support/chat/read', { method: 'POST' }),
   faqs: () => api<Faq[]>('/support/faqs'),
-  inbox: (status: ChatStatus) => api<AdminChat[]>(`/admin/support/chats?status=${status}`),
+  inbox: (status: ChatStatus, offset = 0) => api<AdminChat[]>(`/admin/support/chats?status=${status}&offset=${offset}`),
   thread: (id: number, before?: number) => api<AdminChatThread>(`/admin/support/chats/${id}${before ? `?before=${before}` : ''}`),
   reply: (id: number, text: string) => api<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text } }),
   adminRead: (id: number) => api<void>(`/admin/support/chats/${id}/read`, { method: 'POST' }),
@@ -46,7 +46,16 @@ export function useSendChat() {
 
 export const useFaqs = () => useQuery({ queryKey: ['support', 'faqs'], queryFn: chatApi.faqs });
 
-export const useInbox = (status: ChatStatus) => useQuery({ queryKey: [...INBOX_KEY, 'list', status], queryFn: () => chatApi.inbox(status) });
+/** The inbox, 50 at a time, the latest first; more load as the admin scrolls. */
+export function useInbox(status: ChatStatus) {
+  return useInfiniteQuery({
+    queryKey: [...INBOX_KEY, 'list', status],
+    queryFn: ({ pageParam }) => chatApi.inbox(status, pageParam),
+    initialPageParam: 0,
+    // A full page may have more after it; the next starts where the shown rows end.
+    getNextPageParam: (last, pages) => (last.length === CHAT.inboxPage ? pages.reduce((n, p) => n + p.length, 0) : undefined),
+  });
+}
 
 export function useAdminThread(id: number) {
   return useInfiniteQuery({
