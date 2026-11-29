@@ -40,11 +40,13 @@ describe('/v1/admin/admins (e2e, contract §1.1 A23: admin accounts)', () => {
     expect(res.body[0]).not.toHaveProperty('passwordHash');
   });
 
-  it.each(['customer', 'partner', 'driver'] as const)('refuses a %s', async (role) => {
-    await insertUser(role, '01011111111', PASSWORD);
-    const { accessToken } = await signIn('01011111111');
-    await http().get('/v1/admin/admins').set('Authorization', `Bearer ${accessToken}`).expect(403);
-    await http().post('/v1/admin/admins').set('Authorization', `Bearer ${accessToken}`).send({ firstName: 'x', phone: '01022222222' }).expect(403);
+  it('refuses a customer, a partner and a driver', async () => {
+    for (const [i, role] of (['customer', 'partner', 'driver'] as const).entries()) {
+      await insertUser(role, `0101111111${i}`, PASSWORD);
+      const { accessToken } = await signIn(`0101111111${i}`);
+      await http().get('/v1/admin/admins').set('Authorization', `Bearer ${accessToken}`).expect(403);
+      await http().post('/v1/admin/admins').set('Authorization', `Bearer ${accessToken}`).send({ firstName: 'x', phone: '01022222222' }).expect(403);
+    }
   });
 
   it('creates an admin with a generated password, shown once, that signs in', async () => {

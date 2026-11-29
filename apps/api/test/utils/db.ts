@@ -4,7 +4,11 @@ import { createConnection, type ResultSetHeader } from 'mysql2/promise';
 
 const connect = () => createConnection({ uri: process.env.DATABASE_URL! });
 
-/** Empties every app table, so each test file starts from a clean database. */
+/**
+ * Empties every app table and starts its ids at 1 again, so each test starts from a clean database.
+ * DELETE, not TRUNCATE: TRUNCATE drops and remakes all ~50 tables (about 1 s per call), DELETE on the
+ * few tables a test filled takes milliseconds. Ids restart only where rows were removed.
+ */
 export async function resetDb(): Promise<void> {
   const conn = await connect();
   try {
@@ -12,7 +16,10 @@ export async function resetDb(): Promise<void> {
       "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> '__drizzle_migrations'",
     );
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const { name } of rows as { name: string }[]) await conn.query(`TRUNCATE TABLE \`${name}\``);
+    for (const { name } of rows as { name: string }[]) {
+      const [res] = await conn.query<ResultSetHeader>(`DELETE FROM \`${name}\``);
+      if (res.affectedRows > 0) await conn.query(`ALTER TABLE \`${name}\` AUTO_INCREMENT = 1`);
+    }
     await conn.query('SET FOREIGN_KEY_CHECKS = 1');
   } finally {
     await conn.end();

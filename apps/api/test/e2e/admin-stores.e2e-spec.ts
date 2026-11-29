@@ -145,11 +145,13 @@ describe('/v1/admin/stores (e2e, contract §11 الموردين, §2 partner acc
     await http().patch('/v1/admin/zones/1').set(auth()).send({ name: null }).expect(400);
   });
 
-  it.each(['customer', 'partner', 'driver'] as const)('refuses a %s', async (role) => {
-    await insertUser(role, '01011111111', PASSWORD);
-    const { accessToken } = await signIn('01011111111');
-    await http().get('/v1/admin/stores').set('Authorization', `Bearer ${accessToken}`).expect(403);
-    await http().post('/v1/admin/stores').set('Authorization', `Bearer ${accessToken}`).send(NEW_STORE).expect(403);
+  it('refuses a customer, a partner and a driver', async () => {
+    for (const [i, role] of (['customer', 'partner', 'driver'] as const).entries()) {
+      await insertUser(role, `0101111111${i}`, PASSWORD);
+      const { accessToken } = await signIn(`0101111111${i}`);
+      await http().get('/v1/admin/stores').set('Authorization', `Bearer ${accessToken}`).expect(403);
+      await http().post('/v1/admin/stores').set('Authorization', `Bearer ${accessToken}`).send(NEW_STORE).expect(403);
+    }
   });
 
   describe('categories', () => {

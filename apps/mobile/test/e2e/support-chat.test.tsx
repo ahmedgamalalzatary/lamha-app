@@ -88,7 +88,8 @@ describe('المساعدة and كلّم الدعم (L12 #15; real API)', () => {
     await renderApp(ROUTES, { initialUrl: '/help' });
 
     expect(await screen.findByText('أسئلة بتتكرر')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'هل في رسوم خدمة؟' }).props.accessibilityState).toMatchObject({ expanded: true });
+    // The heading shows before the questions arrive from the API: wait for the first one.
+    expect((await screen.findByRole('button', { name: 'هل في رسوم خدمة؟' })).props.accessibilityState).toMatchObject({ expanded: true });
     expect(screen.getByText('لأ.')).toBeTruthy();
     expect(screen.queryByText('مخفي؟')).toBeNull();
     await press('أدفع إزاي؟');

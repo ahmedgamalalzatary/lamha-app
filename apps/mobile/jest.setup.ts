@@ -19,9 +19,23 @@ beforeEach(() => {
 // tests then go back to real ones, which drops any update queued in between (the screen stays on
 // its skeleton). A microtask is not a timer, so updates always land.
 require('@tanstack/react-query').notifyManager.setScheduler(queueMicrotask);
+// A query with a staleTime keeps a timer for when its data goes stale (useTrending: 10 minutes). One
+// left by a test kept Jest from exiting after the run. React Query's timers still fire, but never keep
+// the process alive. Each call reads the current setTimeout, so a test's fake timers still apply.
+const unref = <T,>(t: T): T => ((t as { unref?: () => void })?.unref?.(), t);
+require('@tanstack/react-query').timeoutManager.setTimeoutProvider({
+  setTimeout: (cb: () => void, ms?: number) => unref(setTimeout(cb, ms)),
+  clearTimeout: (t: ReturnType<typeof setTimeout> | undefined) => clearTimeout(t),
+  setInterval: (cb: () => void, ms?: number) => unref(setInterval(cb, ms)),
+  clearInterval: (t: ReturnType<typeof setInterval> | undefined) => clearInterval(t),
+});
 // The app's own client (screens rendered without a test client use it): no 5-minute garbage-collection
 // timer, which would keep Jest from exiting for those 5 minutes (test/utils/render.ts testQueryClient).
 require('@/core/query').queryClient.setDefaultOptions({ queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } });
+
+// Screens wait on the real API. findBy… and waitFor give up after 1 s by default, which a busy machine
+// can pass (a sign-in hashes the password): give them 5 s. A passing find still returns at once.
+require('@testing-library/react-native').configure({ asyncUtilTimeout: 5_000 });
 
 // AsyncStorage has no native module under Jest, so use its official mock.
 jest.mock('@react-native-async-storage/async-storage', () =>

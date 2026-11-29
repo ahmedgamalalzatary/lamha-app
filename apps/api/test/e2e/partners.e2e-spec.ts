@@ -104,9 +104,11 @@ describe('partner accounts and the store guard (e2e, contract §2, §11.1, §11.
       expect(res.body.code).toBe('NO_STORE');
     });
 
-    it.each(['customer', 'driver', 'admin'] as const)('refuses a %s', async (role) => {
-      await insertUser(role, '01011111111', PASSWORD);
-      await http().get('/v1/partner/store').set('Authorization', `Bearer ${await signIn('01011111111')}`).expect(403);
+    it('refuses a customer, a driver and an admin', async () => {
+      for (const [i, role] of (['customer', 'driver', 'admin'] as const).entries()) {
+        await insertUser(role, `0101111111${i}`, PASSWORD);
+        await http().get('/v1/partner/store').set('Authorization', `Bearer ${await signIn(`0101111111${i}`)}`).expect(403);
+      }
     });
   });
 });
