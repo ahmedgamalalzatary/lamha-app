@@ -44,11 +44,8 @@ apps/*/uploads/
 .playwright-mcp/
 .dev-logs/
 
-# design review screenshots (the phone ones show personal data)
-.impeccable/review/
-.impeccable/phone/
-.impeccable/lamha/
-.impeccable/ours/
+# design notes and review screenshots (many show personal data)
+.impeccable/
 
 # client WhatsApp export: private, never commit
 whatsapp-export/
