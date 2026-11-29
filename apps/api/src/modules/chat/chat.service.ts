@@ -1,4 +1,4 @@
-import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   type AdminChat,
   type AdminChatThread,
@@ -42,6 +42,8 @@ type Customer = { id: number; firstName: string; lastName: string; phone: string
  */
 @Injectable()
 export class ChatService {
+  private readonly log = new Logger(ChatService.name);
+
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly live: OrdersGateway,
@@ -85,7 +87,8 @@ export class ChatService {
     });
     this.live.toAdminsChat(chatId);
     this.live.toCustomerChat(customer.id);
-    if (wasQuiet) void this.tellAdmins(customer.id, text, photos.length);
+    // In the background: a failed lookup is logged, never left to end the process.
+    if (wasQuiet) this.tellAdmins(customer.id, text, photos.length).catch((err: unknown) => this.log.warn(`Admins not told: ${String(err)}`));
     return this.message(messageId);
   }
 
@@ -96,14 +99,15 @@ export class ChatService {
 
   // The admins' side.
 
-  async inbox(status: ChatStatus): Promise<AdminChat[]> {
+  async inbox(status: ChatStatus, offset = 0): Promise<AdminChat[]> {
     const rows = await this.db
       .select({ chat: supportChats, customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone } })
       .from(supportChats)
       .innerJoin(users, eq(users.id, supportChats.customerId))
       .where(eq(supportChats.status, status))
       .orderBy(desc(supportChats.lastMessageAt), desc(supportChats.id))
-      .limit(200);
+      .limit(CHAT.inboxPage)
+      .offset(offset);
     if (!rows.length) return [];
     const lastIds = await this.db
       .select({ id: max(supportMessages.id) })

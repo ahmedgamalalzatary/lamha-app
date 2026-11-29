@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ResultSetHeader } from 'mysql2';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetSession } from '@/core/api/client';
+import { api, forgetSession } from '@/core/api/client';
 import { SendPricesPage } from '@/features/settings/screens/SendPricesPage';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
 
@@ -56,6 +56,24 @@ describe('الإعدادات › أسعار ابعت أي حاجة (L7 #18; real
     await user.click(within(other).getByRole('button', { name: 'حفظ' }));
     expect(await within(other).findByRole('status')).toHaveTextContent('تم الحفظ');
     expect(await sql('SELECT zone_a, zone_b, price FROM send_prices')).toEqual([{ zone_a: hadaqa, zone_b: hadaqa, price: '20.00' }]);
+  });
+
+  it('typing while a save runs keeps حفظ busy, so no second save starts over it (review #17)', async () => {
+    const send = api.request.bind(api);
+    let release: () => void = () => undefined;
+    vi.spyOn(api, 'request').mockImplementation(((path: string, options?: { method?: string }) =>
+      options?.method === 'PUT' ? new Promise((done) => (release = () => done(send(path, options as never)))) : send(path, options as never)) as typeof api.request);
+    renderWith(<SendPricesPage />);
+    const user = userEvent.setup();
+    const input = await screen.findByLabelText('سعر الحادقة ↔ الحادقة');
+    await user.type(input, '15');
+    const row = screen.getByRole('row', { name: /الحادقة ↔ الحادقة/ });
+    await user.click(within(row).getByRole('button', { name: 'حفظ' }));
+    await user.type(input, '0');
+    expect(within(row).getByRole('button', { name: 'حفظ' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(within(row).getByRole('button', { name: 'حفظ' })).toBeEnabled());
+    vi.restoreAllMocks();
   });
 
   it('a failed save shows its error until the price is edited again', async () => {

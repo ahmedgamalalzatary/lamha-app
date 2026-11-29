@@ -1,15 +1,23 @@
 'use client';
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminChat, AdminChatThread, AdminFaq, ChatMessage, ChatStatus, FaqInput } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, type AdminFaq, CHAT, type ChatMessage, type ChatStatus, type FaqInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 /** The support inbox (L12 #15); the admins' socket refreshes it (useChatLive). */
 export const CHATS = ['admin', 'support'] as const;
 const FAQS = ['admin', 'faqs'] as const;
 
-export const useChats = (status: ChatStatus) =>
-  useQuery({ queryKey: [...CHATS, 'list', status], queryFn: () => api.request<AdminChat[]>(`/admin/support/chats?status=${status}`) });
+/** The inbox, 50 at a time, the latest first. */
+export function useChats(status: ChatStatus) {
+  return useInfiniteQuery({
+    queryKey: [...CHATS, 'list', status],
+    queryFn: ({ pageParam }) => api.request<AdminChat[]>(`/admin/support/chats?status=${status}&offset=${pageParam}`),
+    initialPageParam: 0,
+    // A full page may have more after it; the next starts where the shown rows end.
+    getNextPageParam: (last, pages) => (last.length === CHAT.inboxPage ? pages.reduce((n, p) => n + p.length, 0) : undefined),
+  });
+}
 
 export function useThread(id: number | null) {
   return useInfiniteQuery({

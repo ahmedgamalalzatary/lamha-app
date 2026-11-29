@@ -147,6 +147,23 @@ describe('browsing without an account (L8 #17; real API)', () => {
     expect(useGuestCarts.getState().carts).toEqual({});
   });
 
+  it('a join stops when the account changes: the rest stays on the phone, never in the next account (review #11)', async () => {
+    const line = (productId: number) => ({ productId, quantity: 1, optionIds: [], removedIngredientIds: [], note: '' });
+    useGuestCarts.setState({
+      carts: { [shawarma]: { store: { id: shawarma, name: 'شاورما الساقية', logo: null }, lines: [line(1), line(2), line(3)], note: '', mode: 'delivery', at: 1 } },
+    });
+    const sent: number[] = [];
+    const add = async (l: { productId: number }) => {
+      sent.push(l.productId);
+      // Someone signs out while the first line is on its way.
+      if (l.productId === 1) await session.signOutLocally();
+      return { cart: null };
+    };
+    await mergeGuestCarts(add as never, async () => ({ cart: null }));
+    expect(sent).toEqual([1]);
+    expect(useGuestCarts.getState().carts[shawarma]?.lines.map((l) => l.productId)).toEqual([2, 3]);
+  });
+
   it("a guest's cart lives on the phone; at checkout they sign in, and it joins the account's cart", async () => {
     await insertUser('customer', '01554459196');
     await cartApi.add({ productId: chicken, quantity: 2, optionIds: [], removedIngredientIds: [], note: 'حار' });

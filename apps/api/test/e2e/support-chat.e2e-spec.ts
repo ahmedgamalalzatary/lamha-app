@@ -158,6 +158,19 @@ describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () 
     await toCustomer;
   });
 
+  it('pages the inbox, 50 at a time, the latest first, so old chats stay reachable (review #7)', async () => {
+    for (let i = 1; i <= 55; i++) {
+      const id = await insertUser('customer', `0120000${String(i).padStart(4, '0')}`, PASSWORD);
+      await sql('INSERT INTO support_chats (customer_id, last_message_at) VALUES (?, ? )', [id, new Date(Date.UTC(2026, 10, 1, 0, i))]);
+    }
+    const first = await inbox();
+    expect(first).toHaveLength(50);
+    const rest = (await http().get('/v1/admin/support/chats?status=open&offset=50').set(admin).expect(200)).body;
+    expect(rest).toHaveLength(5);
+    expect(rest[4].customer.phone).toBe('01200000001');
+    expect(new Set([...first, ...rest].map((c: { id: number }) => c.id)).size).toBe(55);
+  });
+
   it('pages the thread, newest first', async () => {
     for (let i = 1; i <= 55; i++) await write({ text: `رسالة ${i}` }).expect(201);
     const first = await mine();

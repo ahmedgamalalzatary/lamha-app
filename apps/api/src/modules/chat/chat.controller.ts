@@ -58,9 +58,9 @@ export class AdminChatController {
   constructor(private readonly chat: ChatService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Open (default) or closed threads, the latest message first' })
+  @ApiOperation({ summary: 'Open (default) or closed threads, the latest message first, 50 a page (offset)' })
   inbox(@Query() query: ChatsQuery): Promise<AdminChat[]> {
-    return this.chat.inbox(query.status ?? 'open');
+    return this.chat.inbox(query.status ?? 'open', query.offset ?? 0);
   }
 
   @Get(':id')

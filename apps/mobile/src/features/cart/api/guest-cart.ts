@@ -13,6 +13,7 @@ import {
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { api, ApiRequestError } from '@/core/api/client';
+import { session } from '@/core/auth/session';
 
 /** One store's cart on the phone, with the store's name and logo for "سلاتي". */
 interface GuestCart {
@@ -149,11 +150,19 @@ let joining: Promise<number> | null = null;
 
 async function joinAll(add: (line: AddCartLine) => Promise<CartResponse>, edit: (body: { cartId: number; note?: string; mode?: CartMode }) => Promise<CartResponse>): Promise<number> {
   const carts = Object.values(useGuestCarts.getState().carts);
+  // The account this join is for: once someone signs out or in, the rest waits for the next join, so
+  // no line lands in another account's cart (review #11).
+  const gen = session.generation();
   let skipped = 0;
   for (const cart of carts) {
+    if (session.generation() !== gen) break;
     let cartId: number | undefined;
     const left: GuestLine[] = [];
-    for (const line of cart.lines) {
+    for (const [i, line] of cart.lines.entries()) {
+      if (session.generation() !== gen) {
+        left.push(...cart.lines.slice(i));
+        break;
+      }
       try {
         cartId = (await add(line)).cart?.id ?? cartId;
       } catch (e) {

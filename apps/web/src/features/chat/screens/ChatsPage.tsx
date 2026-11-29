@@ -29,6 +29,7 @@ export function ChatsPage() {
   const [status, setStatus] = useState<ChatStatus>('open');
   const [openId, setOpenId] = useState<number | null>(null);
   const chats = useChats(status);
+  const rows = chats.data?.pages.flat() ?? [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -49,17 +50,24 @@ export function ChatsPage() {
       </div>
       {chats.isPending || chats.isError ? (
         <LoadState error={chats.isError ? errorMessage(chats.error) : undefined} onRetry={() => void chats.refetch()} />
-      ) : chats.data.length === 0 && openId === null ? (
+      ) : rows.length === 0 && openId === null ? (
         <EmptyState icon={MessagesSquare} title={status === 'open' ? 'لا توجد محادثات مفتوحة' : 'لا توجد محادثات مغلقة'} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-          <ul aria-label="المحادثات" className="flex flex-col overflow-hidden rounded-xl border border-tw-line">
-            {chats.data.map((c) => (
-              <li key={c.id}>
-                <ChatItem chat={c} selected={c.id === openId} onOpen={() => setOpenId(c.id)} />
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-3">
+            <ul aria-label="المحادثات" className="flex flex-col overflow-hidden rounded-xl border border-tw-line">
+              {rows.map((c) => (
+                <li key={c.id}>
+                  <ChatItem chat={c} selected={c.id === openId} onOpen={() => setOpenId(c.id)} />
+                </li>
+              ))}
+            </ul>
+            {chats.hasNextPage ? (
+              <Button tone="soft" loading={chats.isFetchingNextPage} onClick={() => void chats.fetchNextPage()}>
+                عرض المزيد
+              </Button>
+            ) : null}
+          </div>
           {openId === null ? <p className="self-center text-center text-sm text-tw-ink-2">اختر محادثة لعرضها</p> : <Thread key={openId} id={openId} />}
         </div>
       )}
