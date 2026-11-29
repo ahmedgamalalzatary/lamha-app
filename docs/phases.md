@@ -52,7 +52,7 @@ The order in which the real product is built. Each phase points at the contract 
 | 25 | Admin: overview and reports | ⬜ | 9 (waiting on the admin screens and the scope) |
 | 26 | Release: hand the owner a signed IPA and AAB | ⬜ | none (the owner takes the builds from there) |
 | 27 | Codebase folder layout | ✅ done | none |
-| L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L9 done; L10–L12 built and green (2026-11-29); L13 in progress (version check and English pass built; the APK and the phone check next) | none to start; Google/Apple keys (L8, hidden until then) |
+| L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L9 done; L10–L12 built and green (2026-11-29); L13 in progress (version check and English pass built; phone check 2026-11-29: the owner confirmed sign-in, home, store lists and search, store page, addresses, order status and rating, offers, pharmacy, support chat, admin in the app and the version check; cart and checkout, partner, driver, notifications, wallet, points, invite, send anything and English still to check) | none to start; Google/Apple keys (L8, hidden until then) |
 
 ---
 

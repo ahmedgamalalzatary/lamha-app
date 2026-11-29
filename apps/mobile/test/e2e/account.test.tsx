@@ -50,7 +50,6 @@ describe('حسابي (contract §8.14; real API)', () => {
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
     jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('Device storage unavailable'));
     await fireEvent.press(await screen.findByRole('tab', { name: 'English' }));
-    await press('English');
     expect(await screen.findByText('Language')).toBeTruthy();
     const [profile] = await sql<{ locale: string }[]>('SELECT locale FROM users WHERE id = ?', [user.id]);
     expect(profile?.locale).toBe('en');
@@ -60,11 +59,9 @@ describe('حسابي (contract §8.14; real API)', () => {
     const { user } = await signedInCustomer();
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
 
-    // اللغة is two tabs (L5); the switch still asks first.
+    // اللغة is two tabs (L5); a tap switches at once, with no question and no restart (2026-11-29).
     expect(screen.getByRole('tab', { name: 'العربية', selected: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'English' }));
-    expect(screen.getByText('سيُعاد تشغيل التطبيق لتغيير اللغة.')).toBeTruthy();
-    await press('English');
     expect(await screen.findByText('Language')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'English', selected: true })).toBeTruthy();
     expect(screen.getByText('احمد الزعتري')).toBeTruthy();
@@ -73,7 +70,6 @@ describe('حسابي (contract §8.14; real API)', () => {
     expect(await AsyncStorage.getItem('tawsela.locale')).toBe('en');
 
     await fireEvent.press(screen.getByRole('tab', { name: 'العربية' }));
-    await press('العربية');
     expect(await screen.findByText('حسابي')).toBeTruthy();
     const [arabic] = await sql<{ locale: string }[]>('SELECT locale FROM users WHERE id = ?', [user.id]);
     expect(arabic?.locale).toBe('ar');

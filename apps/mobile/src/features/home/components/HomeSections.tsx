@@ -1,11 +1,12 @@
 import type { CatalogStore, HomeSection } from '@tawsela/shared';
 import { type Href, router } from 'expo-router';
 import { Clock } from 'lucide-react-native';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Photo } from '@/components/Photo';
 import { PressableScale } from '@/components/PressableScale';
 import { Rating } from '@/components/Rating';
+import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
@@ -67,7 +68,7 @@ function Band({ section }: { section: HomeSection }) {
         </AppText>
         {section.image ? <Photo uri={mediaUrl(section.image)} style={styles.round} /> : null}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.columns}>
+      <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.columns}>
         {columns.map((col, i) => (
           <View key={i} style={styles.column}>
             {col.map((s) => (
@@ -75,7 +76,7 @@ function Band({ section }: { section: HomeSection }) {
             ))}
           </View>
         ))}
-      </ScrollView>
+      </SideScroll>
     </View>
   );
 }

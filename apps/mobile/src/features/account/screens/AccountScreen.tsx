@@ -138,8 +138,8 @@ function Tile({ label, value, valueColor, onPress, children }: { label: string; 
 
 /**
  * "حسابي" (contract §8.14) in lamha's look (L5, c12): the title with the bell and its count, the profile
- * row, محفظتي and نقاطي, the invite card, اللغة as two tabs (the switch still asks first, the app
- * restarts), then the groups of plain rows, and تسجيل الخروج in red at the end. The rows and flows stay
+ * row, محفظتي and نقاطي, the invite card, اللغة as two tabs (a tap switches at once, no
+ * question, no restart), then the groups of plain rows, and تسجيل الخروج in red at the end. The rows and flows stay
  * Tawsilty's; drivers and partners share the screen.
  */
 export function AccountScreen() {
@@ -151,7 +151,6 @@ export function AccountScreen() {
   const [password, setPassword] = useState('');
   const [confirmOut, setConfirmOut] = useState(false);
   const [addressesOpen, setAddressesOpen] = useState(false);
-  const [confirmLanguage, setConfirmLanguage] = useState(false);
   const unread = useNotifications().data?.unread ?? 0;
 
   const changeLanguage = useSubmit(async () => {
@@ -235,7 +234,7 @@ export function AccountScreen() {
           <Segmented
             value={locale}
             onChange={(v) => {
-              if (v !== locale && !changeLanguage.busy) setConfirmLanguage(true);
+              if (v !== locale && !changeLanguage.busy) void changeLanguage.run();
             }}
             options={[
               { value: 'ar', label: 'العربية' },
@@ -288,19 +287,6 @@ export function AccountScreen() {
           </AppText>
         </PressableScale>
       </ScrollView>
-
-      <ConfirmDialog
-        visible={confirmLanguage}
-        tone="primary"
-        title={t('account.language')}
-        message={t('account.languageRestart')}
-        confirmLabel={nextLocale === 'en' ? 'English' : 'العربية'}
-        onConfirm={() => {
-          setConfirmLanguage(false);
-          void changeLanguage.run();
-        }}
-        onCancel={() => setConfirmLanguage(false)}
-      />
 
       <ConfirmDialog
         visible={confirmOut}

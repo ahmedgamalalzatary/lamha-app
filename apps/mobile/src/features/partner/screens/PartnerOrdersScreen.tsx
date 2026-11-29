@@ -1,7 +1,7 @@
 import { type OrderStatus, orderStatusLabel } from '@tawsela/shared';
 import { ReceiptText } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
+import { SideScroll } from '@/components/SideScroll';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
 import { usePartnerOrderCounts, usePartnerOrders } from '../api/partner';
@@ -30,7 +31,7 @@ export function PartnerOrdersScreen() {
     <SafeAreaView edges={['top']} style={styles.screen}>
       <TopBar title={t('tabs.partnerOrders')} back={false} />
       <View style={styles.tabsBar}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+        <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
           {STATUS_TABS.map((s) => {
             const on = s === status;
             const label = orderStatusLabel(s, locale);
@@ -52,7 +53,7 @@ export function PartnerOrdersScreen() {
               </PressableScale>
             );
           })}
-        </ScrollView>
+        </SideScroll>
       </View>
       {orders.isPending ? (
         <View style={styles.list}>

@@ -20,6 +20,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { Stepper } from '@/components/Stepper';
+import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
@@ -149,7 +150,7 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
               <AppText size={fontSizes.caption} color={colors.ink3}>
                 {t('product.togetherText')}
               </AppText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+              <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
                 {together.map((p) => (
                   <View key={p.id} style={styles.railItem}>
                     <View>
@@ -168,7 +169,7 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
                     <ProductPrice product={p} />
                   </View>
                 ))}
-              </ScrollView>
+              </SideScroll>
             </View>
           ) : null}
 

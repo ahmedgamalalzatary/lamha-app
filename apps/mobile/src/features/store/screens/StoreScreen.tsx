@@ -10,6 +10,7 @@ import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
+import { SideScroll } from '@/components/SideScroll';
 import { errorMessage } from '@/core/api/error-message';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
@@ -245,11 +246,11 @@ function Deals({ store, actions }: { store: StorePage; actions: ProductActions }
           </AppText>
         </PressableScale>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dealsRow}>
+      <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dealsRow}>
         {deals.map((p) => (
           <ProductCard key={p.id} product={p} actions={actions} width={DEAL_WIDTH} />
         ))}
-      </ScrollView>
+      </SideScroll>
     </View>
   );
 }

@@ -1,8 +1,9 @@
 import type { StoreFilter } from '@tawsela/shared';
 import { Bike, ChevronDown, Footprints, ListFilter, type LucideIcon, Star, Tag, Zap } from 'lucide-react-native';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
+import { SideScroll } from '@/components/SideScroll';
 import { useT } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
 
@@ -41,14 +42,14 @@ export function FilterChips({
 }) {
   const t = useT();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       <Chip icon={ListFilter} label={t('stores.sort')} menu on={!!filter.sort && filter.sort !== 'default'} onPress={onSort} />
       <Chip icon={Star} label={t('stores.rating')} menu on={filter.minRating !== undefined} onPress={onRating} />
       <Chip icon={Zap} label={t('stores.fast')} on={!!filter.fast} onPress={() => onChange({ ...filter, fast: !filter.fast })} />
       <Chip icon={Footprints} label={t('stores.pickup')} on={!!filter.pickup} onPress={() => onChange({ ...filter, pickup: !filter.pickup })} />
       <Chip icon={Tag} label={t('stores.discounts')} on={!!filter.discounts} onPress={() => onChange({ ...filter, discounts: !filter.discounts })} />
       <Chip icon={Bike} label={t('stores.freeDelivery')} on={!!filter.freeDelivery} onPress={() => onChange({ ...filter, freeDelivery: !filter.freeDelivery })} />
-    </ScrollView>
+    </SideScroll>
   );
 }
 

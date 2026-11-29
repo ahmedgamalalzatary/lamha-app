@@ -2,10 +2,11 @@ import type { OfferKind } from '@tawsela/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type Href, router } from 'expo-router';
 import { type LucideIcon, Percent, Sparkles, Ticket, Truck } from 'lucide-react-native';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { Section } from '@/components/Section';
+import { SideScroll } from '@/components/SideScroll';
 import { useT } from '@/core/i18n';
 import { colors, spacing } from '@/core/theme';
 
@@ -23,7 +24,7 @@ export function OfferTiles() {
   const t = useT();
   return (
     <Section title={t('offers.section')} style={styles.section}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {TILES.map(({ kind, icon: Icon, from, to }) => (
           <PressableScale
             key={kind}
@@ -40,7 +41,7 @@ export function OfferTiles() {
             </LinearGradient>
           </PressableScale>
         ))}
-      </ScrollView>
+      </SideScroll>
     </Section>
   );
 }

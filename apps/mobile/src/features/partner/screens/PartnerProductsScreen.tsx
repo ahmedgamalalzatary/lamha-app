@@ -14,6 +14,7 @@ import { Switch } from '@/components/Switch';
 import { TextField } from '@/components/TextField';
 import { toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
+import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
@@ -66,7 +67,7 @@ export function PartnerProductsScreen() {
         </View>
       </View>
       <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {[{ id: ALL, name: t('partner.all') }, ...mains].map((c) => {
             const on = c.id === category;
             return (
@@ -84,7 +85,7 @@ export function PartnerProductsScreen() {
               </PressableScale>
             );
           })}
-        </ScrollView>
+        </SideScroll>
       </View>
       {products.isPending || categories.isPending ? (
         <View style={styles.list}>

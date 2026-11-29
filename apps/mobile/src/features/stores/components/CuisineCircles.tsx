@@ -1,9 +1,10 @@
 import type { Cuisine } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { UtensilsCrossed } from 'lucide-react-native';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
+import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { colors, fontSizes, spacing } from '@/core/theme';
 
@@ -12,7 +13,7 @@ const SIZE = 64;
 /** Cuisine circles (contract §8.3, restaurants only). The chosen one has an orange ring; tap it again to clear. */
 export function CuisineCircles({ cuisines, selected, onSelect }: { cuisines: Cuisine[]; selected?: number; onSelect: (id?: number) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {cuisines.map((c) => {
         const on = c.id === selected;
         const uri = mediaUrl(c.image);
@@ -34,7 +35,7 @@ export function CuisineCircles({ cuisines, selected, onSelect }: { cuisines: Cui
           </PressableScale>
         );
       })}
-    </ScrollView>
+    </SideScroll>
   );
 }
 
