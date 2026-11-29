@@ -57,4 +57,20 @@ describe('الإعدادات › أسعار ابعت أي حاجة (L7 #18; real
     expect(await within(other).findByRole('status')).toHaveTextContent('تم الحفظ');
     expect(await sql('SELECT zone_a, zone_b, price FROM send_prices')).toEqual([{ zone_a: hadaqa, zone_b: hadaqa, price: '20.00' }]);
   });
+
+  it('a failed save shows its error until the price is edited again', async () => {
+    renderWith(<SendPricesPage />);
+    const user = userEvent.setup();
+    const input = await screen.findByLabelText('سعر المسلة ↔ المسلة');
+    // The zone is gone by the time the admin saves.
+    await sql('DELETE FROM send_prices');
+    await sql('DELETE FROM zones WHERE id = ?', [masalla]);
+    await user.type(input, '15');
+    const row = screen.getByRole('row', { name: /المسلة ↔ المسلة/ });
+    await user.click(within(row).getByRole('button', { name: 'حفظ' }));
+    expect(await within(row).findByRole('alert')).toBeInTheDocument();
+    expect(within(row).queryByRole('status')).toBeNull();
+    await user.type(input, '0');
+    expect(within(row).queryByRole('alert')).toBeNull();
+  });
 });

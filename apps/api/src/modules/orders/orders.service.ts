@@ -363,10 +363,17 @@ export class OrdersService {
       throw new ApiException(HttpStatus.CONFLICT, 'ORDER_APPROVAL_EXPIRED', `The ${APPROVAL_MINUTES} minutes to approve the price are over`);
     }
     this.live.orderChanged(row, { id, status: 'preparing' });
+    // The approval is saved: telling the pharmacy and the riders may fail on its own, as placing an
+    // order allows, without failing the answer or keeping the riders from their offer.
     const code = codeOf(id);
-    this.notices.tell(await this.notices.storePartners(row.storeId), (locale) => notice('order_approved', locale, { code }), { path: `/partner-order/${id}`, keep: true });
-    const [store] = await this.db.select({ deliveredBy: stores.deliveredBy }).from(stores).where(eq(stores.id, row.storeId));
-    if (row.mode === 'delivery' && store?.deliveredBy === 'platform') await this.offerToDrivers(id, row.storeId);
+    await this.notices
+      .storePartners(row.storeId)
+      .then((partners) => this.notices.tell(partners, (locale) => notice('order_approved', locale, { code }), { path: `/partner-order/${id}`, keep: true }))
+      .catch((err: unknown) => this.log.warn(`Approved order ${id}: pharmacy not told: ${String(err)}`));
+    await (async () => {
+      const [store] = await this.db.select({ deliveredBy: stores.deliveredBy }).from(stores).where(eq(stores.id, row.storeId));
+      if (row.mode === 'delivery' && store?.deliveredBy === 'platform') await this.offerToDrivers(id, row.storeId);
+    })().catch((err: unknown) => this.log.warn(`Approved order ${id} not offered to riders: ${String(err)}`));
     return this.details(userId, id);
   }
 

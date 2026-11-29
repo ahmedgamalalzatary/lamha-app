@@ -14,6 +14,7 @@ import {
   slotLabel,
   TIP_MAX,
   TIP_PRESETS,
+  toLatinDigits,
   walletPays,
 } from '@tawsela/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -425,7 +426,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
             {tipChoice === 'other' ? (
               <TextInput
                 value={tipText}
-                onChangeText={(v) => setTipText(v.replace(/[^0-9]/g, ''))}
+                onChangeText={(v) => setTipText(toLatinDigits(v).replace(/[^0-9]/g, ''))}
                 accessibilityLabel={t('checkout.tipAmount')}
                 placeholder={t('checkout.tipAmount')}
                 placeholderTextColor={colors.ink3}
@@ -578,12 +579,15 @@ function Summary({ bill, walletPaid, pointsPaid, tip, toPay }: { bill: CheckoutQ
           {formatMoney(toPay, locale)}
         </AppText>
       </View>
-      <View style={styles.final}>
-        <Check size={16} color={colors.primary} />
-        <AppText size={12.5} color={colors.ink2} style={styles.grow}>
-          {t('checkout.final')}
-        </AppText>
-      </View>
+      {/* A pharmacy request (no cart) is priced later, so its bill is not the final amount. */}
+      {bill.cartId === null ? null : (
+        <View style={styles.final}>
+          <Check size={16} color={colors.primary} />
+          <AppText size={12.5} color={colors.ink2} style={styles.grow}>
+            {t('checkout.final')}
+          </AppText>
+        </View>
+      )}
     </View>
   );
 }

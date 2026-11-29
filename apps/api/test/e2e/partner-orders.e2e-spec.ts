@@ -249,4 +249,61 @@ describe('the store\'s orders, products and hours (e2e, contract §9, §11.1)', 
     const [row] = await sql<{ delivery_minutes: number }[]>('SELECT delivery_minutes FROM stores WHERE id = ?', [store]);
     expect(row!.delivery_minutes).toBe(25);
   });
+
+  it('"زحمة" adds the minutes the partner types to the delivery time customers see, until switched back (L10 #21)', async () => {
+    const page = async () => (await http().get(`/v1/catalog/stores/${store}`).expect(200)).body;
+    expect(await page()).toMatchObject({ deliveryMinutes: 25, busy: false });
+
+    const busy = await http().patch('/v1/partner/store').set(partner).send({ busyMinutes: 20 }).expect(200);
+    expect(busy.body).toMatchObject({ busyMinutes: 20, deliveryMinutes: 25, isOpen: true });
+    expect(await page()).toMatchObject({ deliveryMinutes: 45, busy: true });
+    const listed = (await http().get('/v1/catalog/stores').expect(200)).body.find((s: { id: number }) => s.id === store);
+    expect(listed).toMatchObject({ deliveryMinutes: 45, busy: true });
+
+    for (const busyMinutes of [0, 4, 121, 2.5, 'x']) await http().patch('/v1/partner/store').set(partner).send({ busyMinutes }).expect(400);
+    await http().patch('/v1/partner/store').set(partner).send({ busyMinutes: null }).expect(200);
+    expect(await page()).toMatchObject({ deliveryMinutes: 25, busy: false });
+  });
+
+  it('a price the partner changes is logged for the admin; other edits are not (L10 #24)', async () => {
+    const [me] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01000000002'");
+    await http().patch(`/v1/partner/products/${shawarma}`).set(partner).send({ price: 95 }).expect(200);
+    await http().patch(`/v1/partner/products/${shawarma}`).set(partner).send({ active: false }).expect(200);
+    await http().patch(`/v1/partner/products/${shawarma}`).set(partner).send({ price: 95, name: 'شاورما فراخ كبير' }).expect(200);
+    const log = await sql('SELECT actor_id, action, target_type, target_id, target_name, details FROM audit_log WHERE target_type = ?', ['product']);
+    expect(log).toEqual([
+      { actor_id: me!.id, action: 'product.price', target_type: 'product', target_id: shawarma, target_name: 'شاورما فراخ', details: { store: 'شاورما الساقية', from: 85, to: 95 } },
+    ]);
+  });
+
+  it('the partner reads the store\'s reviews and replies to one; the reply shows on the store page (L10 #23)', async () => {
+    const [c] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");
+    /** A delivered order of this store, rated (another store's rating is set on the row). */
+    const rate = async (s: number, stars: number, text: string) => {
+      const id = await order();
+      await sql("UPDATE orders SET status = 'delivered' WHERE id = ?", [id]);
+      await sql("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text) VALUES (?, ?, ?, ?, '[]', ?)", [id, c!.id, s, stars, text]);
+    };
+    await rate(store, 5, 'الشاورما سخنة وحلوة');
+    await rate(store, 2, '');
+    await rate(otherStore, 1, 'مش حلو');
+
+    const mine = (await http().get('/v1/partner/reviews').set(partner).expect(200)).body;
+    expect(mine.bars).toEqual([1, 0, 0, 1, 0]);
+    expect(mine.reviews).toEqual([expect.objectContaining({ stars: 5, text: 'الشاورما سخنة وحلوة', reply: null })]);
+    const id = mine.reviews[0].id;
+
+    await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'ش' }).expect(400);
+    const replied = (await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: '  شكراً لتقييمك  ' }).expect(200)).body;
+    expect(replied).toMatchObject({ id, reply: 'شكراً لتقييمك' });
+    // Changed later: the new words replace the old.
+    await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'شكراً، نورتنا' }).expect(200);
+    const shown = (await http().get(`/v1/catalog/stores/${store}/reviews`).expect(200)).body;
+    expect(shown.reviews[0]).toMatchObject({ id, reply: 'شكراً، نورتنا' });
+
+    // Another store's review is out of reach.
+    const theirs = (await http().get('/v1/partner/reviews').set(rival).expect(200)).body.reviews[0].id;
+    await http().put(`/v1/partner/reviews/${theirs}/reply`).set(partner).send({ reply: 'شكراً جداً' }).expect(404);
+    await http().get('/v1/partner/reviews').set(customer).expect(403);
+  });
 });

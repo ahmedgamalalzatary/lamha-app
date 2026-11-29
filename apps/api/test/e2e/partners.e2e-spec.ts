@@ -89,8 +89,13 @@ describe('partner accounts and the store guard (e2e, contract §2, §11.1, §11.
   describe('/v1/partner/store (the store guard)', () => {
     it("gives a partner their own store's settings", async () => {
       const res = await http().get('/v1/partner/store').set('Authorization', `Bearer ${await signIn('01000000002')}`).expect(200);
-      expect(res.body).toMatchObject({ id: store, name: 'شاورما الساقية', isOpen: true });
+      expect(res.body).toMatchObject({ id: store, name: 'شاورما الساقية', isOpen: true, busyMinutes: null, rating: null, ratingCount: 0, area: null });
       expect(res.body).not.toHaveProperty('partners');
+      // حسابي's header (L10, p05): the stars as customers see them, and the store's area.
+      const zone = (await http().post('/v1/admin/zones').set(auth()).send({ name: 'الحادقة', polygon: [{ lat: 29, lng: 30 }, { lat: 29.1, lng: 30 }, { lat: 29.1, lng: 30.1 }], active: true }).expect(201)).body.id;
+      await sql('UPDATE stores SET zone_id = ?, rating_sum = 14, rating_count = 3 WHERE id = ?', [zone, store]);
+      const rated = await http().get('/v1/partner/store').set('Authorization', `Bearer ${await signIn('01000000002')}`).expect(200);
+      expect(rated.body).toMatchObject({ rating: 4.67, ratingCount: 3, area: 'الحادقة' });
     });
 
     it('refuses a partner without a store', async () => {

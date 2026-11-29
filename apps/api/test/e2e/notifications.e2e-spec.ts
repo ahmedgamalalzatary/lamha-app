@@ -32,7 +32,7 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
   const signIn = async (phone: string) => ({
     Authorization: `Bearer ${(await http().post('/v1/auth/login').send({ phone, password: PASSWORD }).expect(201)).body.accessToken}`,
   });
-  const register = (token: string, as: Auth) => http().post('/v1/me/push-tokens').set(as).send({ token });
+  const register = (token: string, as: Auth, channels?: unknown) => http().post('/v1/me/push-tokens').set(as).send({ token, channels });
   const pushedTo = (token: string) => pushOutbox.filter((m) => m.to === token);
   const list = async (as: Auth) => (await http().get('/v1/me/notifications').set(as).expect(200)).body;
 
@@ -140,7 +140,7 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
   });
 
   it('"صوت الإشعار" off sends the pushes silent, on the Android channel without sound (L5 #20)', async () => {
-    await register('ExponentPushToken[customer]', customer).expect(204);
+    await register('ExponentPushToken[customer]', customer, ['default', 'silent']).expect(204);
     expect((await http().get('/v1/me').set(customer).expect(200)).body.notificationSound).toBe(true);
     const first = await placeOrder();
     await http().post(`/v1/partner/orders/${first}/accept`).set(partner).expect(200);
@@ -153,6 +153,18 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
     await http().post(`/v1/partner/orders/${second}/accept`).set(partner).expect(200);
     await expect.poll(() => pushedTo('ExponentPushToken[customer]')).toHaveLength(2);
     expect(pushedTo('ExponentPushToken[customer]')[1]).toMatchObject({ sound: null, channelId: 'silent' });
+  });
+
+  it('a phone that never said it has the silent channel (an older build) gets "default", so the push still shows', async () => {
+    await register('ExponentPushToken[old]', customer, ['nope']).expect(400);
+    await register('ExponentPushToken[old]', customer).expect(204);
+    await register('ExponentPushToken[new]', customer, ['default', 'silent']).expect(204);
+    await http().patch('/v1/me').set(customer).send({ notificationSound: false }).expect(200);
+    const id = await placeOrder();
+    await http().post(`/v1/partner/orders/${id}/accept`).set(partner).expect(200);
+    await expect.poll(() => pushedTo('ExponentPushToken[old]')).toHaveLength(1);
+    expect(pushedTo('ExponentPushToken[old]')[0]).toMatchObject({ sound: null, channelId: 'default' });
+    expect(pushedTo('ExponentPushToken[new]')[0]).toMatchObject({ sound: null, channelId: 'silent' });
   });
 
   it('a new offer pushes every working delivery man (not kept); his order ready is pushed and kept', async () => {

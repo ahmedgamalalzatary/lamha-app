@@ -45,15 +45,25 @@ export class SocialVerifier {
     if (!audience.length) return null;
     const verified = await jwtVerify(token, KEYS[provider], { issuer: ISSUERS[provider], audience }).catch(() => null);
     if (!verified) return null;
-    return identityOf(verified.payload);
+    return identityOf(provider, verified.payload);
   }
 }
 
-function identityOf(claims: JWTPayload & Record<string, unknown>): SocialIdentity | null {
+/** Gmail addresses, which Google itself owns. */
+const GOOGLE_MAIL = /@(gmail|googlemail)\.com$/;
+
+/**
+ * The identity in a checked token. `emailVerified` means the provider is the authority for the address
+ * now, since it links an existing account with no password: Google only for Gmail or a Workspace
+ * domain (hd), because an outside address it once verified may have a new owner (Google's own advice);
+ * Apple for the addresses it verifies.
+ */
+export function identityOf(provider: SocialProvider, claims: JWTPayload & Record<string, unknown>): SocialIdentity | null {
   if (typeof claims.sub !== 'string' || !claims.sub) return null;
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const email = text(claims.email).toLowerCase() || null;
   // Apple sends "true" as a string.
-  const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
-  return { sub: claims.sub, email, emailVerified, firstName: text(claims.given_name), lastName: text(claims.family_name) };
+  const verified = claims.email_verified === true || claims.email_verified === 'true';
+  const authority = provider === 'apple' || (email !== null && (GOOGLE_MAIL.test(email) || text(claims.hd) !== ''));
+  return { sub: claims.sub, email, emailVerified: verified && authority, firstName: text(claims.given_name), lastName: text(claims.family_name) };
 }

@@ -156,6 +156,10 @@ describe('cart on the store page (contract §8.4 bottom bar)', () => {
     expect(lineNote('   ')).toBe('');
     expect(lineNote(undefined)).toBe('');
     expect(lineNote('ب'.repeat(LINE_NOTE_LIMIT + 9))).toHaveLength(LINE_NOTE_LIMIT);
+    // Cut where a space falls: no space left at the end, and kept again it stays the same.
+    const cut = lineNote(`${'ب'.repeat(LINE_NOTE_LIMIT - 1)} ج`);
+    expect(cut).toBe('ب'.repeat(LINE_NOTE_LIMIT - 1));
+    expect(lineNote(cut)).toBe(cut);
   });
 
   it('sums items and money for "عرض السلة · <count> · <total>"', () => {

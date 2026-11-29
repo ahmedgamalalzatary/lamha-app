@@ -1,0 +1,1 @@
+ALTER TABLE `stores` ADD `busy_minutes` smallint unsigned;

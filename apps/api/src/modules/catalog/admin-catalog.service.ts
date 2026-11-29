@@ -93,6 +93,7 @@ export class AdminCatalogService {
       ...toStoreInput(row, cuisineIds.get(row.id) ?? []),
       id: row.id,
       isOpen: storeIsOpen(row, now),
+      busyMinutes: row.busyMinutes,
       partners: partners.filter((p) => p.storeId === row.id).map((p) => toStaffAccount(p, meId)),
       productCount: productCounts.get(row.id) ?? 0,
       createdAt: row.createdAt.toISOString(),
@@ -356,7 +357,8 @@ export class AdminCatalogService {
   }
 
   private async sectionView(id: number): Promise<AdminHomeSection> {
-    const row = (await this.catalog.findHomeSection(id))!;
+    // Another admin may have deleted it meanwhile: NOT_FOUND, not a crash.
+    const row = await this.sectionOrThrow(id);
     return toAdminSection(row, (await this.catalog.homeSectionStoreIds([id])).get(id) ?? []);
   }
 

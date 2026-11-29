@@ -8,42 +8,47 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
-import { usePartnerOrders } from '../api/partner';
+import { colors, radius, spacing } from '@/core/theme';
+import { usePartnerOrderCounts, usePartnerOrders } from '../api/partner';
 import { PartnerOrderCard, STATUS_TABS } from '../components/parts';
 
 /**
- * طلباتى (contract §9): the store's orders by status with the same cards. [Open] Tawsilty's screen is
- * not captured; the tabs follow the admin orders page.
+ * طلباتى (contract §9) in lamha's parts (L10): the top bar, the status tabs with their counts and an ink
+ * underline (the demo's "قيد التجهيز (2)"), then the same cards on paper. [Open] Tawsilty's screen is not
+ * captured; the tabs follow the admin orders page.
  */
 export function PartnerOrdersScreen() {
   const t = useT();
   const locale = useLocale();
   const [status, setStatus] = useState<OrderStatus>('pending_review');
   const orders = usePartnerOrders(status);
+  const counts = usePartnerOrderCounts();
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle} style={styles.title}>
-        {t('tabs.partnerOrders')}
-      </AppText>
-      <View>
+      <TopBar title={t('tabs.partnerOrders')} back={false} />
+      <View style={styles.tabsBar}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
           {STATUS_TABS.map((s) => {
             const on = s === status;
+            const label = orderStatusLabel(s, locale);
+            const n = counts.data?.[s];
             return (
               <PressableScale
                 key={s}
                 accessibilityRole="button"
-                accessibilityLabel={orderStatusLabel(s, locale)}
+                accessibilityLabel={label}
                 accessibilityState={{ selected: on }}
                 onPress={() => setStatus(s)}
-                style={[styles.tab, on && styles.tabOn]}
+                scaleTo={0.97}
+                style={styles.tab}
               >
-                <AppText weight="semibold" color={on ? colors.bg : colors.ink2}>
-                  {orderStatusLabel(s, locale)}
+                <AppText weight={on ? 'semibold' : 'regular'} size={15} color={on ? colors.ink : colors.ink2}>
+                  {n === undefined ? label : t('partner.tab', { status: label, count: n })}
                 </AppText>
+                <View style={[styles.underline, on && styles.underlineOn]} />
               </PressableScale>
             );
           })}
@@ -58,11 +63,11 @@ export function PartnerOrdersScreen() {
       ) : orders.isError ? (
         <View style={styles.center}>
           <AppText color={colors.danger}>{t('orders.loadFailed')}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void orders.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void orders.refetch()} />
         </View>
       ) : orders.data.length === 0 ? (
         <View style={styles.center}>
-          <EmptyState icon={ReceiptText} title={t('orders.empty')} />
+          <EmptyState icon={ReceiptText} title={t('partner.ordersEmpty')} message={t('partner.ordersEmptyNote')} />
         </View>
       ) : (
         <FlatList
@@ -78,12 +83,13 @@ export function PartnerOrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  title: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  tabs: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.sm },
-  tab: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.input },
-  tabOn: { backgroundColor: colors.primary },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  tabsBar: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  tabs: { paddingHorizontal: spacing.sm },
+  tab: { height: 46, justifyContent: 'center', paddingHorizontal: spacing.md },
+  underline: { position: 'absolute', start: spacing.sm, end: spacing.sm, bottom: 0, height: 3, borderTopStartRadius: 3, borderTopEndRadius: 3 },
+  underlineOn: { backgroundColor: colors.ink },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
-  list: { padding: spacing.lg, gap: spacing.lg },
-  skeleton: { height: 150, borderRadius: radius.md },
+  list: { padding: spacing.lg, gap: spacing.md },
+  skeleton: { height: 130, borderRadius: radius.card },
 });

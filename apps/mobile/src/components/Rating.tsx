@@ -14,7 +14,11 @@ export function Rating({ value, count, size = fontSizes.caption }: { value: numb
   const t = useT();
   const shown = value.toFixed(1);
   return (
-    <View accessible accessibilityLabel={t('common.rating', { value: shown })} style={styles.row}>
+    <View
+      accessible
+      accessibilityLabel={count !== undefined ? t('common.ratingCount', { value: shown, count: String(count) }) : t('common.rating', { value: shown })}
+      style={styles.row}
+    >
       <Star size={14} color={colors.star} fill={colors.marker} />
       <AppText weight="medium" size={size}>
         {shown}

@@ -14,6 +14,8 @@ export const pushTokens = mysqlTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     token: varchar('token', { length: 255 }).notNull().unique(),
+    /** The Android channels the phone made, comma-separated (PUSH_CHANNELS); older builds: "default". */
+    channels: varchar('channels', { length: 100 }).notNull().default('default'),
     updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
   },
   (t) => [index('push_tokens_user_idx').on(t.userId)],

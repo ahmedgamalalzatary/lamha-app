@@ -1,25 +1,29 @@
 import { cashDue, formatMoney, orderStatusLabel, type PartnerAction, type PartnerOrderDetails, parseRequestPrice } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Check, MapPin, NotebookText, Phone } from 'lucide-react-native';
+import { Check, IdCard, MapPin, NotebookText, Phone } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
+import { Marked } from '@/components/Marked';
 import { PressableScale } from '@/components/PressableScale';
+import { Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { usePartnerOrder, usePartnerStep } from '../api/partner';
 import { LineChoices, orderDate, useWhen } from '../components/parts';
 import { PriceField, RequestDetails } from '../components/RequestParts';
 
 /**
  * The store's order details (contract §9, partner/partner-order-details-preparing-receive-from-driver.png
- * and partner-order-details-delivered-driver-info.png), a full screen without the tab bar. No service
- * fee (owner, 2026-11-25); the print icon waits for a printer [Open].
+ * and partner-order-details-delivered-driver-info.png) in lamha's parts (L10): the top bar with the date,
+ * white cards for the customer, where and when, the note and the products, the money as a receipt, the
+ * delivery man, then "استلم من المندوب" and the step button. Tawsilty's words (lamha has no twin). No
+ * service fee (owner, 2026-11-25); the print icon waits for a printer [Open].
  */
 export function PartnerOrderScreen() {
   const t = useT();
@@ -29,21 +33,7 @@ export function PartnerOrderScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <View style={styles.headerText}>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 2}>
-            {order.data ? t('partner.orderTitle', { code: order.data.code }) : ''}
-          </AppText>
-          {order.data ? (
-            <View style={styles.dateRow}>
-              <CalendarDays size={16} color={colors.primary} />
-              <AppText color={colors.ink2}>{orderDate(order.data.createdAt)}</AppText>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.headerSide} />
-      </View>
+      <TopBar title={order.data ? t('partner.orderTitle', { code: order.data.code }) : ''} subtitle={order.data ? orderDate(order.data.createdAt) : undefined} />
       {order.isPending ? (
         <View style={styles.content}>
           <Skeleton style={styles.skeleton} />
@@ -51,7 +41,7 @@ export function PartnerOrderScreen() {
       ) : order.isError ? (
         <View style={styles.content}>
           <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void order.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
         </View>
       ) : (
         <Details
@@ -65,19 +55,18 @@ export function PartnerOrderScreen() {
   );
 }
 
-function Section({ children, last }: { children: ReactNode; last?: boolean }) {
-  return <View style={[styles.section, last && styles.sectionLast]}>{children}</View>;
+function Card({ children }: { children: ReactNode }) {
+  return <View style={styles.card}>{children}</View>;
 }
 
-function Money({ label, value, color }: { label: string; value: string; color?: string }) {
+/** A card's title with its icon on the far side, as in the photos. */
+function CardHead({ title, icon }: { title: string; icon?: ReactNode }) {
   return (
     <View style={styles.row}>
-      <AppText size={fontSizes.listTitle + 1} style={styles.grow}>
-        {label}
+      <AppText weight="semibold" size={fontSizes.listTitle + 1} style={styles.grow}>
+        {title}
       </AppText>
-      <AppText size={fontSizes.listTitle + 1} color={color ?? colors.ink2}>
-        {value}
-      </AppText>
+      {icon}
     </View>
   );
 }
@@ -101,23 +90,25 @@ function Details({
   const when = useWhen();
   const money = (n: number) => formatMoney(n, locale);
   const delivered = o.status === 'delivered';
+  const stopped = o.status === 'rejected' || o.status === 'cancelled';
   const collects = o.mode === 'delivery' && o.deliveredBy === 'platform' && o.payoutOption !== 'nothing';
+  const due = cashDue(o);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={[styles.pill, delivered ? styles.pillOk : o.status === 'rejected' || o.status === 'cancelled' ? styles.pillBad : null]}>
+      <View style={[styles.pill, delivered ? styles.pillOk : stopped ? styles.pillBad : null]}>
         {delivered ? <Check size={16} color={colors.success} /> : null}
-        <AppText weight="semibold" color={delivered ? colors.success : o.status === 'rejected' || o.status === 'cancelled' ? colors.danger : colors.primary700}>
+        <AppText weight="semibold" color={delivered ? colors.success : stopped ? colors.danger : colors.primary700}>
           {orderStatusLabel(o.status, locale)}
         </AppText>
       </View>
 
-      <Section>
-        <AppText weight="semibold" size={fontSizes.listTitle + 1}>
+      <Card>
+        <AppText weight="bold" size={fontSizes.listTitle + 3}>
           {o.customer.name}
         </AppText>
         <View style={styles.row}>
-          <AppText weight="semibold" size={fontSizes.listTitle + 2} style={styles.grow}>
+          <AppText weight="medium" size={fontSizes.listTitle + 1} style={styles.grow}>
             {o.customer.phone}
           </AppText>
           <PressableScale
@@ -126,72 +117,49 @@ function Details({
             onPress={() => void Linking.openURL(`tel:${o.customer.phone}`)}
             style={styles.call}
           >
-            <Phone size={18} color={colors.success} />
-            <AppText weight="semibold" size={17} color={colors.success}>
+            <Phone size={17} color={colors.success} />
+            <AppText weight="semibold" size={15} color={colors.success}>
               {t('partner.call')}
             </AppText>
           </PressableScale>
         </View>
-      </Section>
+      </Card>
 
-      <Section>
+      <Card>
         {o.mode === 'delivery' ? (
-          <View style={styles.row}>
-            <View style={styles.grow}>
-              <AppText weight="semibold" size={fontSizes.sectionTitle}>
-                {t('partner.deliverTo')}
-              </AppText>
-              <AppText color={colors.ink2} size={fontSizes.listTitle}>
-                {o.addressText}
-              </AppText>
-            </View>
-            <MapPin size={24} color={colors.primary} />
-          </View>
+          <>
+            <CardHead title={t('partner.deliverTo')} icon={<MapPin size={22} color={colors.primary} />} />
+            <AppText color={colors.ink2}>{o.addressText}</AppText>
+          </>
         ) : (
-          <AppText weight="semibold" size={fontSizes.sectionTitle}>
-            {t('cart.pickup')}
-          </AppText>
+          <CardHead title={t('cart.pickup')} />
         )}
-      </Section>
-
-      <Section>
-        <View style={styles.row}>
-          <AppText weight="semibold" size={fontSizes.sectionTitle} style={styles.grow}>
+        <View style={[styles.row, styles.split]}>
+          <AppText weight="semibold" style={styles.grow}>
             {t(o.mode === 'delivery' ? 'partner.deliveryTime' : 'partner.pickupTime')}
           </AppText>
-          <AppText weight="semibold" size={fontSizes.listTitle + 1}>
-            {when(o.scheduledFor)}
-          </AppText>
+          <AppText weight="semibold">{when(o.scheduledFor)}</AppText>
         </View>
-      </Section>
+      </Card>
 
       {o.note.trim() ? (
-        <Section>
-          <View style={styles.row}>
-            <View style={styles.grow}>
-              <AppText weight="semibold" size={fontSizes.sectionTitle}>
-                {t('partner.customerNote')}
-              </AppText>
-              <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.danger}>
-                {o.note}
-              </AppText>
-            </View>
-            <NotebookText size={24} color={colors.primary} />
-          </View>
-        </Section>
+        <Card>
+          <CardHead title={t('partner.customerNote')} icon={<NotebookText size={22} color={colors.primary} />} />
+          <AppText weight="semibold" size={fontSizes.listTitle} color={colors.danger}>
+            {o.note}
+          </AppText>
+        </Card>
       ) : null}
 
       {o.request ? (
-        <Section>
+        <Card>
           <RequestDetails request={o.request} />
           {o.request.priced ? null : <AppText color={colors.danger}>{t('pharmacy.priceLater')}</AppText>}
-        </Section>
-      ) : null}
-
-      {o.request ? null : (
-        <Section>
+        </Card>
+      ) : (
+        <Card>
           <View style={styles.row}>
-            <AppText weight="semibold" size={fontSizes.sectionTitle} style={styles.grow}>
+            <AppText weight="semibold" size={fontSizes.listTitle + 1} style={styles.grow}>
               {t('partner.products')}
             </AppText>
             <AppText color={colors.primary}>{t('orders.items', { count: o.lines.length })}</AppText>
@@ -199,43 +167,57 @@ function Details({
           {o.lines.map((line, i) => (
             <View key={i} style={styles.row}>
               <View style={styles.grow}>
-                <AppText size={fontSizes.listTitle + 1}>{t('partner.line', { quantity: line.quantity, name: line.name })}</AppText>
+                <AppText size={fontSizes.listTitle}>{t('partner.line', { quantity: line.quantity, name: line.name })}</AppText>
                 <LineChoices line={line} />
               </View>
               <AppText color={colors.ink2}>{money(line.unitPrice * line.quantity)}</AppText>
             </View>
           ))}
-        </Section>
+        </Card>
       )}
 
-      <Section>
-        <Money label={t('partner.itemsTotal')} value={money(o.itemsTotal)} />
-        <Money label={t('partner.deliveryFee')} value={money(o.deliveryFee)} />
-        <Money label={t('partner.paymentFee')} value={money(0)} />
+      <Receipt>
+        <ReceiptRow label={t('partner.itemsTotal')} amount={o.itemsTotal} />
+        <ReceiptRow label={t('partner.deliveryFee')} amount={o.deliveryFee} />
+        <ReceiptRow label={t('partner.paymentFee')} amount={0} tone="muted" />
         {/* A discount shows in red (§9): here what the wallet paid; المجموع is what the customer still pays. */}
-        {o.couponDiscount > 0 ? <Money label={t('checkout.couponDiscount')} value={`-${money(o.couponDiscount)}`} color={colors.danger} /> : null}
-        {o.walletPaid - o.invitePaid > 0 ? <Money label={t('wallet.paid')} value={`-${money(o.walletPaid - o.invitePaid)}`} color={colors.danger} /> : null}
-        {o.invitePaid > 0 ? <Money label={t('wallet.invitePaid')} value={`-${money(o.invitePaid)}`} color={colors.danger} /> : null}
-        {o.pointsPaid > 0 ? <Money label={t('points.paid')} value={`-${money(o.pointsPaid)}`} color={colors.danger} /> : null}
-      </Section>
-
-      <Section last={!o.driver && !collects}>
-        <Money label={t('partner.total')} value={money(cashDue(o))} color={colors.ink} />
-        <Money label={t('partner.paymentMethod')} value={t(cashDue(o) === 0 ? 'wallet.paidInFull' : 'checkout.cash')} color={colors.ink} />
-      </Section>
+        {o.couponDiscount > 0 ? <ReceiptRow label={t('checkout.couponDiscount')} value={`-${money(o.couponDiscount)}`} tone="danger" /> : null}
+        {o.walletPaid - o.invitePaid > 0 ? <ReceiptRow label={t('wallet.paid')} value={`-${money(o.walletPaid - o.invitePaid)}`} tone="danger" /> : null}
+        {o.invitePaid > 0 ? <ReceiptRow label={t('wallet.invitePaid')} value={`-${money(o.invitePaid)}`} tone="danger" /> : null}
+        {o.pointsPaid > 0 ? <ReceiptRow label={t('points.paid')} value={`-${money(o.pointsPaid)}`} tone="danger" /> : null}
+        <Perforation />
+        <ReceiptRow
+          label={
+            <Marked>
+              <AppText weight="bold" size={17}>
+                {t('partner.total')}
+              </AppText>
+            </Marked>
+          }
+          value={
+            <AppText weight="bold" size={17}>
+              {money(due)}
+            </AppText>
+          }
+        />
+        <ReceiptRow label={t('partner.paymentMethod')} value={t(due === 0 ? 'wallet.paidInFull' : 'checkout.cash')} bold />
+      </Receipt>
 
       {o.driver ? (
-        <Section>
-          <Money label={t('partner.driver')} value={o.driver.name} color={colors.ink} />
-        </Section>
+        <Card>
+          <CardHead title={t('partner.driver')} icon={<IdCard size={22} color={colors.primary} />} />
+          <AppText weight="medium" size={fontSizes.listTitle}>
+            {o.driver.name}
+          </AppText>
+        </Card>
       ) : null}
 
       {collects ? (
         <View style={styles.collect}>
-          <AppText weight="semibold" size={fontSizes.listTitle + 2} color={colors.primary} style={styles.grow}>
+          <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primary700} style={styles.grow}>
             {t('partner.collect')}
           </AppText>
-          <AppText weight="semibold" size={fontSizes.listTitle + 4} color={colors.primary}>
+          <AppText weight="bold" size={fontSizes.listTitle + 3} color={colors.primary700}>
             {money(o.storeFromDriver)}
           </AppText>
         </View>
@@ -247,7 +229,11 @@ function Details({
         </AppText>
       ) : null}
 
-      {needsPrice ? <PriceField value={priceText} onChange={setPriceText} /> : null}
+      {needsPrice ? (
+        <Card>
+          <PriceField value={priceText} onChange={setPriceText} />
+        </Card>
+      ) : null}
 
       {o.status === 'pending_review' ? (
         <View style={styles.answer}>
@@ -269,30 +255,27 @@ function Details({
         </>
       ) : o.status === 'preparing' ? (
         <>
-          <AppText color={colors.ink2} size={fontSizes.listTitle} style={styles.centred}>
+          <AppText color={colors.ink2} size={fontSizes.body} style={styles.centred}>
             {t('partner.readyNote')}
           </AppText>
-          <Button label={t('partner.ready')} loading={busy} onPress={() => onStep('ready')} />
+          <Button label={t('partner.ready')} size="lg" loading={busy} onPress={() => onStep('ready')} />
         </>
       ) : o.status === 'ready' && o.mode === 'pickup' ? (
-        <Button label={t('partner.collected')} loading={busy} onPress={() => onStep('collected')} />
+        <Button label={t('partner.collected')} size="lg" loading={busy} onPress={() => onStep('collected')} />
       ) : o.mode === 'delivery' && o.deliveredBy === 'store' && o.status === 'ready' ? (
-        <Button label={t('partner.out')} loading={busy} onPress={() => onStep('out')} />
+        <Button label={t('partner.out')} size="lg" loading={busy} onPress={() => onStep('out')} />
       ) : o.mode === 'delivery' && o.deliveredBy === 'store' && o.status === 'out_for_delivery' ? (
-        <Button label={t('partner.delivered')} loading={busy} onPress={() => onStep('delivered')} />
+        <Button label={t('partner.delivered')} size="lg" loading={busy} onPress={() => onStep('delivered')} />
       ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  headerText: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  headerSide: { width: sizes.icon },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  skeleton: { height: 400, borderRadius: radius.md },
+  skeleton: { height: 400, borderRadius: radius.card },
+  grow: { flex: 1 },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -304,20 +287,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary50,
   },
   pillOk: { backgroundColor: colors.success50 },
-  pillBad: { backgroundColor: colors.input },
-  section: { gap: spacing.sm, paddingBottom: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.line },
-  sectionLast: { borderBottomWidth: 0 },
+  pillBad: { backgroundColor: colors.danger50 },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 4, padding: spacing.lg, gap: spacing.sm, ...shadows.sheet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  grow: { flex: 1 },
+  split: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.md, marginTop: spacing.xs },
   call: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1.5,
-    borderColor: colors.success50,
+    borderColor: colors.success,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    height: 40,
   },
   collect: {
     flexDirection: 'row',
@@ -325,7 +307,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary50,
     borderWidth: 1,
     borderColor: colors.primary100,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
   },
   centred: { textAlign: 'center' },

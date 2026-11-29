@@ -62,7 +62,7 @@ afterEach(async () => {
 describe('الإشعارات and push (contract §8.14; real API)', () => {
   it('sends this phone\'s push token once signed in, and takes it back on sign-out', async () => {
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
-    await waitFor(async () => expect(await sql('SELECT user_id, token FROM push_tokens')).toEqual([{ user_id: customer, token: TOKEN }]));
+    await waitFor(async () => expect(await sql('SELECT user_id, token, channels FROM push_tokens')).toEqual([{ user_id: customer, token: TOKEN, channels: 'default,silent' }]));
 
     press('تسجيل الخروج');
     fireEvent.press(await screen.findByRole('button', { name: 'تأكيد' }));

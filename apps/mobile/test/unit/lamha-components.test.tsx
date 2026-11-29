@@ -74,7 +74,13 @@ describe('Rating', () => {
     await render(<Rating value={4.8} count={2140} />);
     expect(screen.getByText('4.8')).toBeTruthy();
     expect(screen.getByText('(2.1k)')).toBeTruthy();
-    expect(screen.getByLabelText('تقييم 4.8 من 5')).toBeTruthy();
+    // The screen reader hears the count too: the grouped row has one label.
+    expect(screen.getByLabelText('تقييم 4.8 من 5، 2140 تقييم')).toBeTruthy();
+  });
+
+  it('reads the value alone when there is no count', async () => {
+    await render(<Rating value={4} />);
+    expect(screen.getByLabelText('تقييم 4.0 من 5')).toBeTruthy();
   });
 
   it('shortens counts from a thousand up', () => {

@@ -55,7 +55,8 @@ function PriceRow({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }
   const save = useSaveSendPrice();
   const current = sendPriceFor(table.prices, zoneA.id, zoneB.id);
   const [draft, setDraft] = useState(current === null ? '' : String(current));
-  const [saved, setSaved] = useState(false);
+  // The draft last saved: "تم الحفظ" shows only while the box still holds it.
+  const [saved, setSaved] = useState<string | null>(null);
   const name = `${zoneA.name} ↔ ${zoneB.name}`;
   return (
     <tr className="border-t border-tw-line">
@@ -69,7 +70,7 @@ function PriceRow({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }
           placeholder="مش متاح"
           value={draft}
           onChange={(e) => {
-            setSaved(false);
+            save.reset();
             setDraft(e.target.value);
           }}
           className="h-10 w-32 rounded-lg border border-tw-line px-3"
@@ -81,13 +82,14 @@ function PriceRow({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }
           <Button
             disabled={!price(draft)}
             loading={save.isPending}
-            onClick={() =>
-              save.mutate({ zoneA: zoneA.id, zoneB: zoneB.id, price: draft.trim() === '' ? null : Number(draft) }, { onSuccess: () => setSaved(true) })
-            }
+            onClick={() => {
+              const sent = draft;
+              save.mutate({ zoneA: zoneA.id, zoneB: zoneB.id, price: sent.trim() === '' ? null : Number(sent) }, { onSuccess: () => setSaved(sent) });
+            }}
           >
             حفظ
           </Button>
-          {saved ? (
+          {saved !== null && saved === draft ? (
             <span role="status" className="font-semibold text-tw-ok">
               تم الحفظ
             </span>

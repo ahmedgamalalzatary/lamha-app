@@ -53,8 +53,13 @@ async function priced(cart: GuestCart): Promise<CartResponse> {
   const { cart: shown } = await preview({ lines: cart.lines, note: cart.note, mode: cart.mode });
   if (!shown) return { cart: null };
   const numbered: CustomerCart = { ...shown, id: shown.store.id, lines: shown.lines.map((l, i) => ({ ...l, id: lineIdOf(shown.store.id, i) })) };
-  // Keep the store's latest name and logo for "سلاتي".
-  save(shown.store.id, { ...cart, store: { id: shown.store.id, name: shown.store.name, logo: shown.store.logo } });
+  // Keep the store's latest name and logo for "سلاتي", on the cart as it is now: a change or a delete
+  // made while this was priced must stay, so the lines priced here are never written back.
+  const store = { id: shown.store.id, name: shown.store.name, logo: shown.store.logo };
+  useGuestCarts.setState((s) => {
+    const now = s.carts[store.id];
+    return now ? { carts: { ...s.carts, [store.id]: { ...now, store } } } : s;
+  });
   return { cart: numbered };
 }
 
@@ -121,26 +126,45 @@ export const guestCartApi = {
   validate: (storeId: number): Promise<CartResponse> => guestCartApi.get(storeId),
 };
 
+/** The store refused the line (gone, switched off, choices changed): it will never join. */
+const refused = (e: unknown) => e instanceof ApiRequestError && [400, 404, 409, 422].includes(e.status);
+
+/** Guest carts still on the phone, for the next try once signed in. */
+export const hasGuestCarts = () => Object.keys(useGuestCarts.getState().carts).length > 0;
+
 /**
  * After sign-in: the guest's carts go into the account's, line by line as adding them would, then
- * their notes and delivery or pickup. Lines the store no longer has are left out. Returns how many.
+ * their notes and delivery or pickup. Lines the store refused are left out (the count is returned);
+ * a line that failed for now (no network, the server busy) stays on the phone for the next try.
  */
-export async function mergeGuestCarts(add: (line: AddCartLine) => Promise<CartResponse>, edit: (body: { cartId: number; note?: string; mode?: CartMode }) => Promise<CartResponse>): Promise<number> {
+export function mergeGuestCarts(add: (line: AddCartLine) => Promise<CartResponse>, edit: (body: { cartId: number; note?: string; mode?: CartMode }) => Promise<CartResponse>): Promise<number> {
+  // Sign-in and the next-launch try may start together: they share one run, so no line is added twice.
+  joining ??= joinAll(add, edit).finally(() => {
+    joining = null;
+  });
+  return joining;
+}
+
+let joining: Promise<number> | null = null;
+
+async function joinAll(add: (line: AddCartLine) => Promise<CartResponse>, edit: (body: { cartId: number; note?: string; mode?: CartMode }) => Promise<CartResponse>): Promise<number> {
   const carts = Object.values(useGuestCarts.getState().carts);
   let skipped = 0;
   for (const cart of carts) {
     let cartId: number | undefined;
+    const left: GuestLine[] = [];
     for (const line of cart.lines) {
       try {
         cartId = (await add(line)).cart?.id ?? cartId;
-      } catch {
-        skipped++;
+      } catch (e) {
+        if (refused(e)) skipped++;
+        else left.push(line);
       }
     }
     if (cartId !== undefined && (cart.note || cart.mode !== 'delivery')) {
       await edit({ cartId, note: cart.note || undefined, mode: cart.mode }).catch(() => undefined);
     }
+    save(cart.store.id, left.length ? { ...cart, lines: left } : null);
   }
-  useGuestCarts.setState({ carts: {} });
   return skipped;
 }

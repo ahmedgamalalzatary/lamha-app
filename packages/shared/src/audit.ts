@@ -42,6 +42,8 @@ export const AUDIT_ACTIONS = [
   'banner.delete',
   'product.discount',
   'settings.send_price',
+  /** A partner changed a product's price from the app or /partner (L10 #24). */
+  'product.price',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

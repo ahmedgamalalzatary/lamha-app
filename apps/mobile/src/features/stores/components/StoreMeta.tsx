@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, spacing } from '@/core/theme';
+import { BusyTag } from './BusyTag';
 import { FreeFee } from './FreeFee';
 
 
@@ -30,6 +31,7 @@ export function StoreMeta({ store, time = true }: { store: CatalogStore; time?: 
           <AppText color={colors.ink2} size={fontSizes.body}>
             {formatMinutes(store.deliveryMinutes, locale)}
           </AppText>
+          {store.busy ? <BusyTag /> : null}
         </>
       ) : null}
       <Dot />

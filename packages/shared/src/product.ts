@@ -96,7 +96,7 @@ export function orderedTogether<T extends { id: number }>(menu: T[], productId: 
 export const LINE_NOTE_LIMIT = 120;
 
 /** A note as kept: trimmed, one space between words, at most LINE_NOTE_LIMIT; '' for none. */
-export const lineNote = (note: string | undefined) => (note ?? '').trim().replace(/\s+/g, ' ').slice(0, LINE_NOTE_LIMIT);
+export const lineNote = (note: string | undefined) => (note ?? '').trim().replace(/\s+/g, ' ').slice(0, LINE_NOTE_LIMIT).trimEnd();
 
 /** A line in the cart: one product with one set of choices and one note. */
 export interface CartLine<P extends SheetProduct = SheetProduct> {

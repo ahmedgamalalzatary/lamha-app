@@ -14,6 +14,7 @@ import { SignInScreen } from '@/features/auth/screens/SignInScreen';
 import { SignUpDetailsScreen } from '@/features/auth/screens/SignUpDetailsScreen';
 import { SignUpScreen } from '@/features/auth/screens/SignUpScreen';
 import { VerifyCodeScreen } from '@/features/auth/screens/VerifyCodeScreen';
+import { useSocialSignUp } from '@/features/auth/social';
 import { emailedCode, insertUser, PASSWORD, resetDb, signInAs, sql } from '../utils/db';
 import { renderApp, testQueryClient } from '../utils/render';
 
@@ -187,6 +188,24 @@ describe('sign-up (contract §8.1; real API)', () => {
     await type('كلمة المرور', '1234567');
     await press('متابعة');
     expect(screen.getByText('8 خانات على الأقل (حروف أو أرقام أو رموز)')).toBeTruthy();
+  });
+});
+
+describe('Google or Apple left half-way (L8 #17)', () => {
+  const pending = { status: 'signUp' as const, socialToken: 'stale-token', email: 'a@gmail.com', firstName: 'منى', lastName: 'علي' };
+
+  it('"خطوة أخيرة" keeps the provider account; the plain phone step forgets it, so it never joins another sign-up', async () => {
+    useSocialSignUp.setState({ pending });
+    await renderApp(ROUTES, { initialUrl: '/sign-in?social=1' });
+    expect(await screen.findByText('خطوة أخيرة')).toBeTruthy();
+    expect(useSocialSignUp.getState().pending).toEqual(pending);
+  });
+
+  it('opening the phone step without it drops the account left from before', async () => {
+    useSocialSignUp.setState({ pending });
+    await renderApp(ROUTES, { initialUrl: '/sign-in' });
+    expect(await screen.findByRole('header', { name: 'أهلاً بيك' })).toBeTruthy();
+    expect(useSocialSignUp.getState().pending).toBeNull();
   });
 });
 

@@ -57,9 +57,9 @@ export function PriceField({ value, onChange }: { value: string; onChange: (text
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
-  photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, backgroundColor: colors.input },
-  text: { gap: spacing.xs, backgroundColor: colors.input, borderRadius: radius.sm, padding: spacing.md },
+  photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.paper },
+  text: { gap: spacing.xs, backgroundColor: colors.paper, borderRadius: radius.md, padding: spacing.md },
   price: { gap: spacing.xs },
-  input: { minHeight: 48, borderWidth: 1, borderColor: colors.ink, borderRadius: radius.md, paddingHorizontal: spacing.md,
+  input: { minHeight: 52, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.paper, paddingHorizontal: spacing.md,
     fontFamily: fonts.regular, fontSize: fontSizes.listTitle, color: colors.ink },
 });

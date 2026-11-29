@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_TITLE_LIMIT, isExpoPushToken } from '@tawsela/shared';
+import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_TITLE_LIMIT, isExpoPushToken, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateBy, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateBy, ValidateIf } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -12,6 +12,14 @@ export class PushTokenDto {
   @MaxLength(255)
   @ValidateBy({ name: 'isExpoPushToken', validator: { validate: (v: unknown) => typeof v === 'string' && isExpoPushToken(v), defaultMessage: () => 'token must be an Expo push token' } })
   token: string;
+
+  /** The Android channels the phone made; none named means an older build with "default" only. */
+  @ApiPropertyOptional({ enum: PUSH_CHANNELS, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(PUSH_CHANNELS.length)
+  @IsIn(PUSH_CHANNELS, { each: true })
+  channels?: PushChannel[];
 }
 
 /** GET /v1/me/notifications */

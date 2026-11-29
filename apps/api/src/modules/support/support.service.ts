@@ -7,6 +7,7 @@ import {
   ratingProblem,
   type Role,
   STORE_REVIEWS_PAGE,
+  type StoreReview,
   type StoreReviews,
   type SupportPhone,
   type TicketInput,
@@ -67,6 +68,29 @@ export class SupportService {
   async storeReviews(storeId: number, before?: number): Promise<StoreReviews> {
     const [store] = await this.db.select({ active: stores.active }).from(stores).where(eq(stores.id, storeId));
     if (!store?.active) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
+    return this.reviewsOf(storeId, before);
+  }
+
+  /** آراء العملاء (L10 #23): the partner's own store's reviews, as the store page shows them, even while switched off. */
+  partnerReviews(storeId: number, before?: number): Promise<StoreReviews> {
+    return this.reviewsOf(storeId, before);
+  }
+
+  /** "انشر الرد" (L10 #23): the store's reply under one of its reviews; a new one replaces the old. */
+  async reply(storeId: number, ratingId: number, text: string): Promise<StoreReview> {
+    const reply = text.trim();
+    const [row] = await this.db.select({ id: ratings.id }).from(ratings).where(and(eq(ratings.id, ratingId), eq(ratings.storeId, storeId)));
+    if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No review of this store has this id');
+    await this.db.update(ratings).set({ reply, repliedAt: new Date() }).where(eq(ratings.id, ratingId));
+    const [saved] = await this.db
+      .select({ rating: ratings, name: users.firstName })
+      .from(ratings)
+      .innerJoin(users, eq(users.id, ratings.customerId))
+      .where(eq(ratings.id, ratingId));
+    return toStoreReview(saved!.rating, saved!.name);
+  }
+
+  private async reviewsOf(storeId: number, before?: number): Promise<StoreReviews> {
     const levels = await this.db.select({ stars: ratings.stars, n: count() }).from(ratings).where(eq(ratings.storeId, storeId)).groupBy(ratings.stars);
     const bars = [5, 4, 3, 2, 1].map((stars) => levels.find((l) => l.stars === stars)?.n ?? 0) as StoreReviews['bars'];
     const rows = await this.db
@@ -79,14 +103,7 @@ export class SupportService {
     const page = rows.slice(0, STORE_REVIEWS_PAGE);
     return {
       bars,
-      reviews: page.map(({ rating, name }) => ({
-        id: rating.id,
-        name,
-        stars: rating.stars,
-        text: rating.text,
-        createdAt: rating.createdAt.toISOString(),
-        reply: rating.reply,
-      })),
+      reviews: page.map(({ rating, name }) => toStoreReview(rating, name)),
       next: rows.length > STORE_REVIEWS_PAGE ? page[page.length - 1]!.rating.id : null,
     };
   }
@@ -213,6 +230,11 @@ export class SupportService {
       .limit(300);
     return rows.map(({ ticket, customer, storeName }) => toAdminTicket(ticket, customer, storeName));
   }
+}
+
+/** A review as the store page and آراء العملاء show it: the customer's first name only, and the store's reply. */
+function toStoreReview(rating: typeof ratings.$inferSelect, name: string): StoreReview {
+  return { id: rating.id, name, stars: rating.stars, text: rating.text, createdAt: rating.createdAt.toISOString(), reply: rating.reply };
 }
 
 function toAdminTicket(t: TicketRow, customer: { id: number; firstName: string; lastName: string; phone: string; role: Role }, storeName: string | null): AdminTicket {

@@ -16,7 +16,8 @@ import { PhoneScreen } from '@/features/auth/screens/PhoneScreen';
 import { SignInScreen } from '@/features/auth/screens/SignInScreen';
 import { WelcomeScreen } from '@/features/auth/screens/WelcomeScreen';
 import { cartApi } from '@/features/cart/api/cart';
-import { useGuestCarts } from '@/features/cart/api/guest-cart';
+import { mergeGuestCarts, useGuestCarts } from '@/features/cart/api/guest-cart';
+import { ApiRequestError } from '@/core/api/client';
 import { CartScreen } from '@/features/cart/screens/CartScreen';
 import { MyCartsScreen } from '@/features/cart/screens/MyCartsScreen';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
@@ -113,6 +114,37 @@ describe('browsing without an account (L8 #17; real API)', () => {
     expect(await screen.findByText('سجّل دخولك عشان تشوف حسابك ومحفظتك ونقاطك.')).toBeTruthy();
     await press('سجّل دخول');
     expect(await screen.findByRole('header', { name: 'أهلاً بيك' })).toBeTruthy();
+  });
+
+  it('a cart read still on its way never brings back a cart deleted or changed meanwhile', async () => {
+    await cartApi.add({ productId: chicken, quantity: 1, optionIds: [], removedIngredientIds: [], note: '' });
+    const reading = cartApi.get(shawarma);
+    await cartApi.clearStore(shawarma);
+    expect((await reading).cart?.lines).toHaveLength(1);
+    expect(useGuestCarts.getState().carts[shawarma]).toBeUndefined();
+
+    await cartApi.add({ productId: chicken, quantity: 1, optionIds: [], removedIngredientIds: [], note: '' });
+    const again = cartApi.get(shawarma);
+    await cartApi.adjust(shawarma * 1000 + 1, 1);
+    await again;
+    expect(useGuestCarts.getState().carts[shawarma]?.lines[0]?.quantity).toBe(2);
+  });
+
+  it('joining the account: a line the store refused is left out, one that failed for now stays on the phone for the next try', async () => {
+    const line = (productId: number) => ({ productId, quantity: 1, optionIds: [], removedIngredientIds: [], note: '' });
+    useGuestCarts.setState({
+      carts: { [shawarma]: { store: { id: shawarma, name: 'شاورما الساقية', logo: null }, lines: [line(1), line(2), line(3)], note: '', mode: 'delivery', at: 1 } },
+    });
+    const add = async (l: { productId: number }) => {
+      if (l.productId === 2) throw new ApiRequestError(409, 'gone', 'CART_ITEM_UNAVAILABLE');
+      if (l.productId === 3) throw new ApiRequestError(503, 'busy');
+      return { cart: null };
+    };
+    expect(await mergeGuestCarts(add as never, async () => ({ cart: null }))).toBe(1);
+    expect(useGuestCarts.getState().carts[shawarma]?.lines.map((l) => l.productId)).toEqual([3]);
+
+    expect(await mergeGuestCarts(async () => ({ cart: null }), async () => ({ cart: null }))).toBe(0);
+    expect(useGuestCarts.getState().carts).toEqual({});
   });
 
   it("a guest's cart lives on the phone; at checkout they sign in, and it joins the account's cart", async () => {

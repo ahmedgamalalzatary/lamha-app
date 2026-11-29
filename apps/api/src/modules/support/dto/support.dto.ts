@@ -4,6 +4,7 @@ import {
   RATING_TEXT_LIMIT,
   type RatingTag,
   REQUEST_IMAGE_PATTERN,
+  REVIEW_REPLY,
   TICKET_PHOTOS_MAX,
   TICKET_STATUSES,
   TICKET_TEXT_LIMIT,
@@ -126,6 +127,16 @@ export class SupportPhonesDto {
   @ValidateNested({ each: true })
   @Type(() => SupportPhoneDto)
   phones: SupportPhoneDto[];
+}
+
+/** PUT /v1/partner/reviews/:id/reply (L10 #23): trimmed, 2 to 500 letters. */
+export class ReviewReplyDto {
+  @ApiProperty({ minLength: REVIEW_REPLY.min, maxLength: REVIEW_REPLY.max })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(REVIEW_REPLY.min)
+  @MaxLength(REVIEW_REPLY.max)
+  reply: string;
 }
 
 /** GET /v1/catalog/stores/:id/reviews: `before` is the last page's `next`. */

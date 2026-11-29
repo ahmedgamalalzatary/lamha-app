@@ -35,9 +35,10 @@ export const orderDate = (iso: string) => new Date(iso).toLocaleDateString('en-U
 export const orderTime = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { timeZone: CAIRO, hour: 'numeric', minute: '2-digit' });
 
 /**
- * A card of الطلبات الجديده and طلباتى (partner/partner-home-new-orders-accept-reject-popup.png): the
- * dark-orange corner badge "#506898 - قيد المراجعة", "منذ 1 دقيقة" with a clock, an outlined
- * "احصل على مساعدة" with a headset and a light-orange "التفاصيل".
+ * A card of الطلبات الجديده and طلباتى (partner/partner-home-new-orders-accept-reject-popup.png) in lamha's
+ * parts (L10): a white card with the "#506898 - قيد المراجعة" tag in pen, "منذ 1 دقيقة" with a clock, an
+ * outlined "احصل على مساعدة" with a headset and the ink "التفاصيل". The words stay Tawsilty's: lamha has
+ * no twin for the store's orders.
  */
 export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
   const t = useT();
@@ -45,14 +46,18 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
   const ago = useAgo();
   return (
     <View accessibilityLabel={t('orders.code', { code: order.code })} style={styles.card}>
-      <View style={styles.badge}>
-        <AppText weight="semibold" size={15} color={colors.bg}>
-          {t('partner.cardTitle', { code: order.code, status: orderStatusLabel(order.status, locale) })}
-        </AppText>
-      </View>
-      <View style={styles.ago}>
-        <Clock size={18} color={colors.ink} />
-        <AppText>{ago(order.createdAt)}</AppText>
+      <View style={styles.cardHead}>
+        <View style={styles.badge}>
+          <AppText weight="semibold" size={14} color={colors.primary700}>
+            {t('partner.cardTitle', { code: order.code, status: orderStatusLabel(order.status, locale) })}
+          </AppText>
+        </View>
+        <View style={styles.ago}>
+          <Clock size={15} color={colors.ink3} />
+          <AppText size={13} color={colors.ink3}>
+            {ago(order.createdAt)}
+          </AppText>
+        </View>
       </View>
       <View style={styles.actions}>
         <PressableScale
@@ -62,8 +67,8 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
           onPress={() => toast.show(t('partner.helpSoon'))}
           style={styles.help}
         >
-          <Headset size={22} color={colors.primary} />
-          <AppText weight="semibold" size={15}>
+          <Headset size={18} color={colors.primary} />
+          <AppText weight="medium" size={14}>
             {t('partner.help')}
           </AppText>
         </PressableScale>
@@ -73,7 +78,7 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
           onPress={() => router.push(`/partner-order/${order.id}`)}
           style={styles.details}
         >
-          <AppText weight="semibold" size={15} color={colors.primary700}>
+          <AppText weight="semibold" size={14} color={colors.sheet}>
             {t('partner.details')}
           </AppText>
         </PressableScale>
@@ -113,45 +118,23 @@ export function LineChoices({ line }: { line: OrderLine }) {
 export const STATUS_TABS = ['pending_review', 'awaiting_approval', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'rejected', 'cancelled'] as const;
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.bg,
-    borderRadius: radius.md,
-    paddingBottom: spacing.lg,
-    gap: spacing.md,
-    overflow: 'hidden',
-    ...shadows.card,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primary700,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderBottomEndRadius: radius.lg,
-  },
-  ago: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.lg },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 4, padding: spacing.lg, gap: spacing.md, ...shadows.sheet },
+  cardHead: { gap: spacing.sm },
+  badge: { alignSelf: 'flex-start', backgroundColor: colors.primary50, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill },
+  ago: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   help: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+    height: 44,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
+    borderRadius: radius.pill,
   },
-  details: {
-    backgroundColor: colors.primary50,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
-  photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.input, overflow: 'hidden' },
+  details: { height: 44, justifyContent: 'center', backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: spacing.xl },
+  photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.paper, overflow: 'hidden' },
   photoImage: { width: '100%', height: '100%' },
 });
