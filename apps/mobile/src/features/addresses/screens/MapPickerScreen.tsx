@@ -60,7 +60,7 @@ export function MapPickerScreen() {
   const zoomedIn = zoomOf(region.longitudeDelta) >= PIN_ZOOM;
   // "8RCP+FJM، Qesm Al Fayoum": the plus code always from the pin itself, the area once named (review F80).
   const area = place?.key === keyOf(spot) ? place.area : '';
-  const label = area ? `${shortPlusCode(spot.lat, spot.lng)}، ${area}` : shortPlusCode(spot.lat, spot.lng);
+  const label = area ? `${shortPlusCode(spot.lat, spot.lng)}${t('common.comma')}${area}` : shortPlusCode(spot.lat, spot.lng);
 
   const nameArea = useCallback((p: LatLng) => {
     void areaOf(p).then((name) => setPlace({ key: keyOf(p), area: name }));

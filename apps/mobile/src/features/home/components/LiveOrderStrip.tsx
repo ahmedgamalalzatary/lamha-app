@@ -48,7 +48,7 @@ export function LiveOrderStrip() {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${t('live.order', { code: order.code, store: order.store.name })}، ${t(title)}`}
+      accessibilityLabel={`${t('live.order', { code: order.code, store: order.store.name })}${t('common.comma')}${t(title)}`}
       onPress={() => router.push(`/order/${order.id}` as Href)}
       scaleTo={0.98}
       style={styles.wrap}

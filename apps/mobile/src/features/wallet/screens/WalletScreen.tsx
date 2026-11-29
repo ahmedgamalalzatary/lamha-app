@@ -104,7 +104,7 @@ function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
   const amount = `${add ? '+' : '-'}${formatMoney(e.amount, locale)}`;
   const Icon = add ? ArrowDownLeft : ArrowUpRight;
   return (
-    <View accessible accessibilityLabel={`${title}، ${amount}`} style={[styles.row, !first && styles.rule]}>
+    <View accessible accessibilityLabel={`${title}${t('common.comma')}${amount}`} style={[styles.row, !first && styles.rule]}>
       <View style={[styles.rowIcon, { backgroundColor: add ? colors.success50 : colors.paper }]}>
         <Icon size={18} color={add ? colors.success : colors.ink2} />
       </View>

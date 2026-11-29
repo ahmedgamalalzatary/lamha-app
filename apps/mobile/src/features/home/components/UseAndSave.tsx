@@ -23,7 +23,7 @@ export function UseAndSave() {
     <View style={styles.row}>
       <Shortcut
         icon={Sparkles}
-        label={t('points.title')}
+        label={t('home.points')}
         value={points.data ? t('points.count', { count: points.data.balance }) : ''}
         onPress={() => router.push('/points')}
       />
@@ -38,8 +38,9 @@ export function UseAndSave() {
 }
 
 function Shortcut({ icon: Icon, label, value, onPress }: { icon: LucideIcon; label: string; value: string; onPress: () => void }) {
+  const t = useT();
   return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={value ? `${label}، ${value}` : label} onPress={onPress} style={styles.card}>
+    <PressableScale accessibilityRole="button" accessibilityLabel={value ? `${label}${t('common.comma')}${value}` : label} onPress={onPress} style={styles.card}>
       <View style={styles.icon}>
         <Icon size={20} color={colors.primary} />
       </View>

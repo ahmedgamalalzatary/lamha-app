@@ -92,7 +92,7 @@ function Row({ entry: e }: { entry: DriverPointsEntry }) {
   const title = earned && e.order ? t('driver.speedOrder', { code: e.order.code }) : t('driver.speedPayout', { amount: formatMoney(e.value ?? 0, locale) });
   const amount = `${earned ? '+' : '-'}${t('points.count', { count: e.points })}`;
   return (
-    <View accessible accessibilityLabel={`${title}، ${amount}`} style={styles.row}>
+    <View accessible accessibilityLabel={`${title}${t('common.comma')}${amount}`} style={styles.row}>
       <View style={[styles.rowIcon, { backgroundColor: earned ? colors.success50 : colors.primary50 }]}>
         {earned ? <Gauge size={20} color={colors.success} /> : <Banknote size={20} color={colors.primary} />}
       </View>

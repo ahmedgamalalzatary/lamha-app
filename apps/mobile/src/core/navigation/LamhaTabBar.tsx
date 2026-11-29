@@ -1,6 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
+import { useT } from '../i18n';
 import { colors, radius, spacing } from '../theme';
 import type { TabSpec } from './tabs';
 
@@ -16,6 +17,7 @@ interface Props extends BottomTabBarProps {
  * icon as a pen circle with a white ring.
  */
 export function LamhaTabBar({ state, emitter, navigateToTab, insets, tabs, labels, badges }: Props) {
+  const t = useT();
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
       {state.routes.map((route, index) => {
@@ -30,7 +32,7 @@ export function LamhaTabBar({ state, emitter, navigateToTab, insets, tabs, label
           <Pressable
             key={route.key}
             accessibilityRole="tab"
-            accessibilityLabel={badge ? `${label}، ${badge}` : label}
+            accessibilityLabel={badge ? `${label}${t('common.comma')}${badge}` : label}
             accessibilityState={{ selected: on }}
             onPress={() => {
               const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
