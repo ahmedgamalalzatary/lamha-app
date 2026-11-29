@@ -2,10 +2,11 @@ import type { HomeTile } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
 import { Store } from 'lucide-react-native';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
 
@@ -80,11 +81,11 @@ export function HomeTiles({ tiles }: { tiles: HomeTile[] }) {
         </View>
       ) : null}
       {scroll.length ? (
-        <ScrollView testID="tiles-scroll" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <SideScroll testID="tiles-scroll" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {scroll.map((t) => (
             <Tile key={t.id} tile={t} size={size} />
           ))}
-        </ScrollView>
+        </SideScroll>
       ) : null}
     </View>
   );

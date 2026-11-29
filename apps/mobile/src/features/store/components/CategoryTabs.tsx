@@ -1,8 +1,9 @@
 import type { Category } from '@tawsela/shared';
 import { Menu } from 'lucide-react-native';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
+import { SideScroll } from '@/components/SideScroll';
 import { useT } from '@/core/i18n';
 import { colors, spacing } from '@/core/theme';
 
@@ -27,7 +28,7 @@ export function CategoryTabs({
         <Menu size={22} color={colors.ink2} />
       </PressableScale>
       <View style={styles.divider} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={styles.tabs}>
+      <SideScroll showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={styles.tabs}>
         {categories.map((c) => {
           const on = c.id === active;
           return (
@@ -46,7 +47,7 @@ export function CategoryTabs({
             </PressableScale>
           );
         })}
-      </ScrollView>
+      </SideScroll>
     </View>
   );
 }

@@ -11,6 +11,7 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { SideScroll } from '@/components/SideScroll';
 import { errorMessage } from '@/core/api/error-message';
 import { mediaUrl } from '@/core/api/client';
 import { useT, useTextStart } from '@/core/i18n';
@@ -135,7 +136,7 @@ function Circles({ parent, items, selected, onSelect }: { parent: Category; item
   const t = useT();
   const all = [{ id: null, name: t('store.all'), image: parent.image }, ...items.map((c) => ({ id: c.id as number | null, name: c.name, image: c.image }))];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={styles.circles}>
+    <SideScroll showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={styles.circles}>
       {all.map((c) => {
         const on = c.id === selected;
         const uri = mediaUrl(c.image);
@@ -158,7 +159,7 @@ function Circles({ parent, items, selected, onSelect }: { parent: Category; item
           </PressableScale>
         );
       })}
-    </ScrollView>
+    </SideScroll>
   );
 }
 

@@ -12,6 +12,7 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { type TranslationKey, useLocale, useT, useTextStart } from '@/core/i18n';
@@ -128,11 +129,11 @@ function Result({ result }: { result: SearchResult }) {
         </View>
       </PressableScale>
       {products.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.products}>
+        <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.products}>
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
-        </ScrollView>
+        </SideScroll>
       ) : null}
     </View>
   );

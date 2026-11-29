@@ -1,10 +1,11 @@
 import type { HomeBanner } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
+import { SideScroll, type SideScrollHandle } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
 import { colors, fontSizes, spacing } from '@/core/theme';
@@ -36,7 +37,7 @@ export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
   const t = useT();
   const { width } = useWindowDimensions();
   const slide = width - spacing.lg * 2;
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scroll = useRef<SideScrollHandle>(null);
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
     const id = setInterval(() => {
       setIndex((i) => {
         const next = (i + 1) % banners.length;
-        scroll.current?.scrollTo({ x: next * (slide + spacing.md), animated: true });
+        scroll.current?.scrollFromStart(next * (slide + spacing.md));
         return next;
       });
     }, SLIDE_MS);
@@ -52,20 +53,19 @@ export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
   }, [banners.length, slide]);
 
   if (!banners.length) return null;
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setIndex(Math.round(e.nativeEvent.contentOffset.x / (slide + spacing.md)));
+  const onSettle = (fromStart: number) => setIndex(Math.round(fromStart / (slide + spacing.md)));
 
   return (
     <View style={styles.section}>
       <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle} style={styles.title}>
         {t('home.banners')}
       </AppText>
-      <ScrollView
+      <SideScroll
         ref={scroll}
-        horizontal
         showsHorizontalScrollIndicator={false}
         snapToInterval={slide + spacing.md}
         decelerationRate="fast"
-        onMomentumScrollEnd={onScroll}
+        onSettle={onSettle}
         contentContainerStyle={styles.row}
       >
         {banners.map((b) => (
@@ -73,7 +73,7 @@ export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
             <BannerImage banner={b} height={slide * 0.62} />
           </View>
         ))}
-      </ScrollView>
+      </SideScroll>
       {banners.length > 1 ? (
         <View style={styles.dots}>
           {banners.map((b, i) => (
@@ -98,11 +98,11 @@ export function BannerRail({ banner }: { banner: HomeBanner }) {
         <BannerImage banner={banner} height={(width - spacing.lg * 2) * 0.4} />
       </View>
       {banner.products.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {banner.products.map((p) => (
             <ProductCard key={p.id} product={p} actions={actions} width={RAIL_CARD} />
           ))}
-        </ScrollView>
+        </SideScroll>
       ) : null}
       <ProductSheet product={sheet} menu={banner.products} countOf={cart.countOf} onAdd={cart.add} onOpen={setSheet} onClose={() => setSheet(null)} />
     </View>

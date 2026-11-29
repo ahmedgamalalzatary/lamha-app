@@ -17,6 +17,7 @@ import { Segmented } from '@/components/Segmented';
 import { Skeleton } from '@/components/Skeleton';
 import { StoreLogo } from '@/components/StoreLogo';
 import { TopBar } from '@/components/TopBar';
+import { SideScroll } from '@/components/SideScroll';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { signInFor } from '@/features/auth/finish';
@@ -291,7 +292,7 @@ function CartSuggestions({ cart }: { cart: CustomerCart }) {
       {suggestions.length ? (
         <>
           <AppText accessibilityRole="header" weight="semibold" size={16} style={styles.upsellTitle}>{t('cart.upsell')}</AppText>
-          <ScrollView horizontal contentContainerStyle={styles.upsellRail} showsHorizontalScrollIndicator={false}>
+          <SideScroll contentContainerStyle={styles.upsellRail} showsHorizontalScrollIndicator={false}>
             {suggestions.map((product) => (
               <View key={product.id} style={styles.suggestion}>
                 <PressableScale accessibilityRole="button" accessibilityLabel={product.name} onPress={() => actions.open(product)} style={styles.suggestionMain}>
@@ -304,7 +305,7 @@ function CartSuggestions({ cart }: { cart: CustomerCart }) {
                 <AddButton product={product} count={0} onPress={() => actions.add(product)} />
               </View>
             ))}
-          </ScrollView>
+          </SideScroll>
         </>
       ) : null}
       <ProductSheet product={sheet} menu={menu} countOf={actions.countOf} onAdd={actionsCart.add} onOpen={setSheet} onClose={() => setSheet(null)} />

@@ -117,7 +117,7 @@ describe('offers on stores (contract §8.3, §8.4, §8.10; real API)', () => {
     const deals = screen.getByTestId('store-deals');
     expect(within(deals).getByText('عرض الطماطم')).toBeTruthy();
     expect(within(deals).getByText('وفر 5.00 ج.م')).toBeTruthy();
-    expect(within(deals).getByText('20.00 ج.م')).toBeTruthy();
+    expect(within(deals).getByLabelText('السعر قبل الخصم 20.00 ج.م')).toBeTruthy();
     expect(within(deals).queryByText('خيار')).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'عرض الكل' }));

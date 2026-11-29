@@ -2,11 +2,12 @@ import { CHAT, type ChatMessage, type ChatSender } from '@tawsela/shared';
 import * as ImagePicker from 'expo-image-picker';
 import { ImagePlus, ReceiptText, SendHorizontal, X } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Photo } from '@/components/Photo';
 import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
+import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT, useTextStart } from '@/core/i18n';
 import { colors, fonts, radius, shadows, sizes, spacing } from '@/core/theme';
@@ -129,7 +130,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
   return (
     <View style={styles.composer}>
       {quick?.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick} keyboardShouldPersistTaps="handled">
+        <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick} keyboardShouldPersistTaps="handled">
           {quick.map((q) => (
             <PressableScale key={q} accessibilityRole="button" accessibilityLabel={q} disabled={sending} onPress={() => void send(q, [])} style={styles.chip}>
               <AppText size={14} color={colors.primary}>
@@ -137,7 +138,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
               </AppText>
             </PressableScale>
           ))}
-        </ScrollView>
+        </SideScroll>
       ) : null}
       {attached ? (
         <View style={styles.attached}>

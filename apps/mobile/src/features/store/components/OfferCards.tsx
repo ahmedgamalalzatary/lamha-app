@@ -3,12 +3,12 @@ import { type Href, router } from "expo-router";
 import { Bike, type LucideIcon, Tag, Ticket } from "lucide-react-native";
 import type { ReactNode } from "react";
 import {
-  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
 import { AppText } from "@/components/AppText";
+import { SideScroll } from "@/components/SideScroll";
 import { PressableScale } from "@/components/PressableScale";
 import { toast } from "@/components/Toast";
 import { useLocale, useT } from "@/core/i18n";
@@ -95,8 +95,7 @@ export function OfferCards({
   // One card spans the page; more scroll sideways, the next one peeking in.
   const cardWidth = cards.length === 1 ? width - spacing.lg * 2 : width * 0.78;
   return (
-    <ScrollView
-      horizontal
+    <SideScroll
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
     >
@@ -105,7 +104,7 @@ export function OfferCards({
           {card.node}
         </View>
       ))}
-    </ScrollView>
+    </SideScroll>
   );
 }
 
