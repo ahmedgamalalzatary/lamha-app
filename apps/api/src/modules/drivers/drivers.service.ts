@@ -38,6 +38,7 @@ import { SessionsRepository } from '../auth/sessions.repository.js';
 import type { Tx } from '../catalog/catalog.repository.js';
 import { stores } from '../catalog/catalog.schema.js';
 import { locationOf } from '../catalog/store-view.js';
+import { sendOf } from '../orders/orders.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
@@ -212,8 +213,10 @@ export class DriversService {
     return rows.map(({ order, store, storeArea, area }) => ({
       id: order.id,
       code: codeOf(order.id),
-      store: { name: store.name, area: storeArea },
-      area,
+      // "ابعت أي حاجة" (L7 #18): picked up in its from-zone, dropped in its to-zone.
+      store: { name: store.name, area: order.sendFromZone ?? storeArea },
+      area: order.sendToZone ?? area,
+      send: sendOf(order),
       count: counts.get(order.id) ?? 0,
       itemsTotal: order.itemsTotal,
       storeFromDriver: order.storeFromDriver,
@@ -324,7 +327,9 @@ export class DriversService {
       mode: order.mode,
       scheduledFor: iso(order.scheduledFor),
       note: order.note,
-      store: { name: store.name, area: storeArea, location: locationOf(store) },
+      send: sendOf(order),
+      // A send order's pickup is the place the customer wrote, not the store's spot (L7 #18).
+      store: { name: store.name, area: order.sendFromZone ?? storeArea, location: order.sendWhat ? null : locationOf(store) },
       customer: {
         name: nameOf(customer),
         phone: order.phone ?? customer.phone,
@@ -597,7 +602,7 @@ function toDriverOrder(order: OrderRow, store: { name: string }, area: string | 
     status: order.status,
     atStore: order.atStoreAt !== null,
     store: { name: store.name },
-    area,
+    area: order.sendToZone ?? area,
     // تحصيل النقود: what the wallet did not pay.
     total: cashDue(order),
     createdAt: order.createdAt.toISOString(),

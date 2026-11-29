@@ -10,6 +10,9 @@ export const ordersApi = {
   list: () => api<MyOrder[]>('/me/orders'),
   details: (id: number) => api<CustomerOrderDetails>(`/me/orders/${id}`),
   reorder: (id: number) => api<ReorderResult>(`/me/orders/${id}/reorder`, { method: 'POST' }),
+  /** "موافق" / "مش موافق" on a priced pharmacy request (L7 #19). */
+  approve: (id: number) => api<CustomerOrderDetails>(`/me/orders/${id}/approve`, { method: 'POST' }),
+  decline: (id: number) => api<CustomerOrderDetails>(`/me/orders/${id}/decline`, { method: 'POST' }),
 };
 
 /** "تفاصيل الطلب" (§8.8). */

@@ -196,7 +196,7 @@ describe('/partner/products and /partner/store (contract §11.1; real API)', () 
     expect(await within(row).findByText('2')).toBeInTheDocument();
   });
 
-  it('a pharmacy request shows its text; قبول waits for the price, which fixes the bill (§8.11)', async () => {
+  it('a pharmacy request shows its text; قبول waits for the price, which fixes the bill and waits for the customer (§8.11, L7 #19)', async () => {
     const res = await sql<ResultSetHeader>(
       `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, phone, note, items_total, delivery_fee, total,
          payout_option, app_percent, app_share, store_gets, store_from_driver, request_kind, request_text)
@@ -213,9 +213,16 @@ describe('/partner/products and /partner/store (contract §11.1; real API)', () 
     await userEvent.type(within(popup).getByLabelText(/سعر الطلب/), '55.5');
     expect(accept).toBeEnabled();
     await userEvent.click(accept);
-    await waitFor(async () => expect(await statusOf(res.insertId)).toBe('preparing'));
+    await waitFor(async () => expect(await statusOf(res.insertId)).toBe('awaiting_approval'));
     const [row] = await sql<Record<string, string>[]>('SELECT items_total, total FROM orders WHERE id = ?', [res.insertId]);
     expect(row).toMatchObject({ items_total: '55.50', total: '85.50' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(screen.getByRole('tab', { name: 'بانتظار موافقة العميل' }));
+    await userEvent.click(within((await screen.findByText(`#${100000 + res.insertId}`)).closest('tr')!).getByRole('button', { name: 'التفاصيل' }));
+    const waiting = await screen.findByRole('dialog', { name: `الطلب # ${100000 + res.insertId}` });
+    expect(within(waiting).getByRole('status')).toHaveTextContent('مستني موافقة العميل على السعر (30 دقيقة)');
+    await userEvent.click(within(waiting).getByRole('button', { name: 'رفض' }));
+    await waitFor(async () => expect(await statusOf(res.insertId)).toBe('rejected'));
   });
 });

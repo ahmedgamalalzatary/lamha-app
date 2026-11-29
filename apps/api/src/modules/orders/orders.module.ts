@@ -8,15 +8,16 @@ import { WalletModule } from '../wallet/wallet.module.js';
 import { PointsModule } from '../points/points.module.js';
 import { InvitesModule } from '../invites/invites.module.js';
 import { OffersModule } from '../offers/offers.module.js';
-import { AdminOrdersController, OrdersController, PartnerOrdersController } from './orders.controller.js';
+import { AdminOrdersController, AdminSendPricesController, OrdersController, PartnerOrdersController, SendController } from './orders.controller.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { OrdersService } from './orders.service.js';
+import { SendService } from './send.service.js';
 
 @Module({
   // Users and Catalog for the partner store guard and the live socket's account check.
   imports: [CartModule, AddressesModule, SettingsModule, UsersModule, CatalogModule, WalletModule, PointsModule, InvitesModule, OffersModule],
-  controllers: [OrdersController, PartnerOrdersController, AdminOrdersController],
-  providers: [OrdersService, OrdersGateway],
+  controllers: [OrdersController, PartnerOrdersController, AdminOrdersController, SendController, AdminSendPricesController],
+  providers: [OrdersService, OrdersGateway, SendService],
   exports: [OrdersService, OrdersGateway],
 })
 export class OrdersModule {}

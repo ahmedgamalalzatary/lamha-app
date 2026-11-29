@@ -327,6 +327,15 @@ function Details({ order: o, busy, onStep, error }: { order: PartnerOrderDetails
             رفض
           </button>
         </div>
+      ) : o.status === 'awaiting_approval' ? (
+        <>
+          <p role="status" className="text-center font-semibold text-tw-ink-2">
+            مستني موافقة العميل على السعر (30 دقيقة)
+          </p>
+          <button type="button" disabled={busy} onClick={() => onStep('reject')} className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50">
+            رفض
+          </button>
+        </>
       ) : o.status === 'preparing' ? (
         <>
           <p className="text-center text-sm text-tw-ink-2">يرجى إرسال تجهيز الطلب قبل ٥ دقائق من موعد الاستلام ليتسنى للكابتن استلامه في الوقت المحدد.</p>

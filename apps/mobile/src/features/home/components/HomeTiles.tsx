@@ -12,13 +12,18 @@ import { colors, fontSizes, radius, spacing } from '@/core/theme';
 const PER_ROW = 4;
 const GAP = spacing.md;
 
-/** Where a tile goes: its vertical's store list (Phase 6) or its pinned store's page (Phase 7). */
+/**
+ * Where a tile goes: its vertical's store list (Phase 6) or its pinned store's page (Phase 7). The
+ * "اطلب دليفري" type opens the "ابعت أي حاجة" form (L7 #18).
+ */
 const hrefOf = (tile: HomeTile): Href | null =>
   tile.targetStoreId !== null
     ? (`/store/${tile.targetStoreId}` as Href)
-    : tile.targetVertical
-      ? (`/stores/${tile.targetVertical}?title=${encodeURIComponent(tile.label)}` as Href)
-      : null;
+    : tile.targetVertical === 'courier'
+      ? ('/send' as Href)
+      : tile.targetVertical
+        ? (`/stores/${tile.targetVertical}?title=${encodeURIComponent(tile.label)}` as Href)
+        : null;
 
 /** A tile's width: four across the screen, as in Tawsilty's first row. */
 function useTileSize() {

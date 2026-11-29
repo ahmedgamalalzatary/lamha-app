@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
+import { SendPlaces } from '@/features/send/components/SendPlaces';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
 import { LineChoices, LineImage } from '@/features/partner/components/parts';
 import { useDriverOrder, useDriverStep } from '../api/driver';
@@ -137,6 +138,7 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
             <ShowLocation at={o.customer.location} />
           </View>
           {o.note.trim() ? <AppText color={colors.danger}>{o.note}</AppText> : null}
+          {o.send ? <SendPlaces send={o.send} /> : null}
         </Card>
 
         <Card>

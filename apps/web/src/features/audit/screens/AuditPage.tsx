@@ -39,6 +39,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'customer.points': 'تعديل نقاط عميل',
   'settings.points': 'تعديل إعدادات النقاط',
   'settings.invites': 'تعديل مكافآت الدعوة',
+  'settings.send_price': 'تعديل سعر ابعت أي حاجة',
   'coupon.create': 'إضافة كوبون',
   'coupon.update': 'تعديل كوبون',
   'coupon.delete': 'حذف كوبون',

@@ -1,5 +1,5 @@
 // Pharmacy requests (contract §8.11): a prescription or a product photo, or a written request, sent to
-// one pharmacy and paid for at checkout before its price is known.
+// one pharmacy. The pharmacy prices it and the customer approves the price before it is prepared (L7 #19).
 
 /** "روشتة طبية" and "صورة المنتج": the two cards of "سهلنا الطلب عليك". */
 export const PHARMACY_REQUEST_KINDS = ['prescription', 'product'] as const;
@@ -18,10 +18,24 @@ export interface PharmacyRequest {
   text: string;
 }
 
-/** A request on a placed order: priced once the pharmacy accepts it with its price. */
+/** A request on a placed order: priced by the pharmacy, then approved by the customer (L7 #19). */
 export interface OrderRequest extends PharmacyRequest {
   /** False until the pharmacy sets the price: "سيتم إعلامك بسعر الطلب من قبل الصيدلية". */
   priced: boolean;
+  /** While it waits for the customer's OK: the time it is cancelled without one. */
+  approveBy: string | null;
+}
+
+/** The customer has this long from the pharmacy's price to approve it (owner, 2026-11-28). */
+export const APPROVAL_MINUTES = 30;
+
+export const approveBy = (pricedAt: Date) => new Date(pricedAt.getTime() + APPROVAL_MINUTES * 60_000);
+
+export const approvalExpired = (pricedAt: Date, now: Date) => now.getTime() >= approveBy(pricedAt).getTime();
+
+/** "باقي <n> دقيقة": whole minutes left, rounded up while any time is left. */
+export function minutesLeft(until: string, now: Date): number {
+  return Math.max(0, Math.ceil((new Date(until).getTime() - now.getTime()) / 60_000));
 }
 
 /** "يرجى رفع صورة او كتابة طلبك" until there is a photo or some text. */

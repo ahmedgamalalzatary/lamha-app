@@ -4,6 +4,7 @@
 import type { CartMode } from './cart.js';
 import type { OrderStatus } from './enums.js';
 import { formatMoney, type Locale } from './format.js';
+import { APPROVAL_MINUTES } from './pharmacy.js';
 
 export const NOTICE_KINDS = [
   'order_accepted',
@@ -18,6 +19,11 @@ export const NOTICE_KINDS = [
   'skip_block',
   'driver_fine',
   'campaign',
+  // L7 #19: a priced pharmacy request, its lapse, and the customer's answer to the pharmacy.
+  'order_priced',
+  'order_expired',
+  'order_approved',
+  'order_declined',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -42,6 +48,14 @@ const TEXTS: Texts = {
   skip_warning: { ar: { title: 'تنبيه', body: 'تخطيت {count} طلبات متتالية. التخطي مرة أخرى يوقف حسابك مؤقتاً' }, en: { title: 'Warning', body: 'You skipped {count} orders in a row. One more pauses your account' } },
   skip_block: { ar: { title: 'تم إيقافك مؤقتاً', body: 'لن تصلك طلبات حتى {time}' }, en: { title: 'Paused', body: 'No offers until {time}' } },
   driver_fine: { ar: { title: 'خصم جديد', body: 'تم خصم {amount}: {reason}' }, en: { title: 'New deduction', body: '{amount} deducted: {reason}' } },
+  // Filled by requestPricedNotice; kept here so every kind has words.
+  order_priced: { ar: { title: 'الصيدلية سعّرت طلبك', body: 'طلبك #{code} مستني موافقتك' }, en: { title: 'The pharmacy priced your order', body: 'Order #{code} is waiting for your OK' } },
+  order_expired: {
+    ar: { title: 'اتلغى طلبك', body: 'عدّت 30 دقيقة من غير موافقة على سعر طلبك #{code}. تقدر تبعته لصيدلية تانية' },
+    en: { title: 'Your order was cancelled', body: '30 minutes passed without approving the price of order #{code}. You can send it to another pharmacy' },
+  },
+  order_approved: { ar: { title: 'العميل وافق', body: 'العميل وافق على سعر الطلب #{code}، جهّزه' }, en: { title: 'The customer approved', body: 'The customer approved the price of order #{code}; prepare it' } },
+  order_declined: { ar: { title: 'اتلغى الطلب', body: 'اتلغى الطلب #{code} من غير موافقة العميل على السعر' }, en: { title: 'Order cancelled', body: 'Order #{code} was cancelled without the customer approving the price' } },
 };
 
 export function notice(kind: Exclude<NoticeKind, 'campaign'>, locale: Locale, params: Record<string, string> = {}): Notice {
@@ -73,14 +87,14 @@ export function customerStatusNotice(status: OrderStatus, mode: CartMode, code: 
 }
 
 /**
- * "تم قبول طلبك" for a pharmacy request (§8.11): it now carries the price the pharmacy set and the
- * total with the delivery [Open: Tawsilty's wording is not captured].
+ * A pharmacy priced a request (§8.11, L7 #19): the price, the total with the delivery, and the
+ * 30 minutes the customer has to approve it [Open: Tawsilty's wording is not captured].
  */
 export function requestPricedNotice(code: string, price: number, total: number, locale: Locale): Notice {
   const money = (n: number) => formatMoney(n, locale);
   return locale === 'ar'
-    ? { kind: 'order_accepted', title: 'تم قبول طلبك', body: `سعر طلبك #${code} من الصيدلية ${money(price)}، والإجمالي مع التوصيل ${money(total)}` }
-    : { kind: 'order_accepted', title: 'Your order was accepted', body: `The pharmacy priced order #${code} at ${money(price)}; ${money(total)} with the delivery` };
+    ? { kind: 'order_priced', title: 'الصيدلية سعّرت طلبك', body: `طلبك #${code} بـ ${money(price)}، والإجمالي مع التوصيل ${money(total)}. وافق عليه خلال ${APPROVAL_MINUTES} دقيقة` }
+    : { kind: 'order_priced', title: 'The pharmacy priced your order', body: `Order #${code} is ${money(price)}; ${money(total)} with the delivery. Approve it within ${APPROVAL_MINUTES} minutes` };
 }
 
 export const isExpoPushToken = (token: string) => /^Expo(nent)?PushToken\[.+\]$/.test(token);

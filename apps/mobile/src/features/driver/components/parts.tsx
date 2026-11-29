@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
+import { SendPlaces } from '@/features/send/components/SendPlaces';
 import { colors, radius, shadows, spacing } from '@/core/theme';
 import { useAcceptOffer, useSkipOffer } from '../api/driver';
 
@@ -97,6 +98,8 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
         </AppText>
         <AppText color={colors.ink2}>{formatMoney(offer.deliveryFee, locale)}</AppText>
       </View>
+      {/* "ابعت أي حاجة" (L7 #18): the places and the item; he collects the cash at pickup. */}
+      {offer.send ? <SendPlaces send={offer.send} /> : null}
       {/* For "اطلب دليفري" the note is the job: what to pick up and where (§8.12). */}
       {offer.note.trim() ? (
         <View>

@@ -20,13 +20,15 @@ const PICKUP_STEPS: OrderStatus[] = ['pending_review', 'preparing', 'ready', 'de
  */
 export function customerSteps(status: OrderStatus, mode: CartMode): OrderStep[] | null {
   const steps = mode === 'pickup' ? PICKUP_STEPS : DELIVERY_STEPS;
-  const at = steps.indexOf(status);
+  // A priced request waiting for the customer's OK is still on the first step (L7 #19).
+  const at = steps.indexOf(status === 'awaiting_approval' ? 'pending_review' : status);
   if (at < 0) return null;
   return steps.map((s, i) => ({ status: s, state: i < at || status === 'delivered' ? 'done' : i === at ? 'current' : 'next' }));
 }
 
 /** The status as the customer reads it: a pickup is "ready to pick up" and then "picked up" [Derived]. */
 export function customerStatusLabel(status: OrderStatus, mode: CartMode, locale: Locale = 'ar'): string {
+  if (status === 'awaiting_approval') return locale === 'ar' ? 'مستني موافقتك' : 'Waiting for your OK';
   if (mode === 'pickup' && status === 'ready') return locale === 'ar' ? 'جاهز للاستلام' : 'Ready to pick up';
   if (mode === 'pickup' && status === 'delivered') return locale === 'ar' ? 'تم الاستلام' : 'Picked up';
   return orderStatusLabel(status, locale);

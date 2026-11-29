@@ -25,7 +25,7 @@ export function RequestBlock({ request }: { request: OrderRequest }) {
           <p className="whitespace-pre-wrap">{request.text}</p>
         </div>
       ) : null}
-      {request.priced ? null : <p className="text-sm text-tw-danger">سيتم إعلام العميل بالسعر عند القبول</p>}
+      {request.priced ? null : <p className="text-sm text-tw-danger">العميل هيوصله السعر ويوافق عليه خلال 30 دقيقة قبل التجهيز</p>}
     </div>
   );
 }
@@ -42,7 +42,7 @@ export function PriceInput({ value, onChange }: { value: string; onChange: (text
         placeholder="مثال: 120"
         className="h-11 rounded-md border border-tw-line px-3"
       />
-      <span className="text-xs text-tw-ink-2">سعر الأدوية بدون التوصيل، يصل للعميل مع القبول</span>
+      <span className="text-xs text-tw-ink-2">سعر الأدوية بدون التوصيل، يصل للعميل مع القبول ويوافق عليه</span>
     </label>
   );
 }

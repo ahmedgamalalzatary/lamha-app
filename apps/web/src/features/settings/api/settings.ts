@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DeliverySettings, PointsSettings } from '@tawsela/shared';
+import type { AdminSendPrices, DeliverySettings, PointsSettings, SendPriceInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'settings', 'delivery'] as const;
@@ -17,6 +17,20 @@ export function useSavePointsSettings() {
   return useMutation({
     mutationFn: (body: PointsSettings) => api.request<PointsSettings>('/admin/settings/points', { method: 'PATCH', body }),
     onSuccess: (saved) => client.setQueryData(POINTS_KEY, saved),
+  });
+}
+
+const SEND_KEY = ['admin', 'send-prices'] as const;
+
+/** الإعدادات › أسعار ابعت أي حاجة (L7 #18). */
+export const useSendPrices = () => useQuery({ queryKey: SEND_KEY, queryFn: () => api.request<AdminSendPrices>('/admin/send-prices') });
+
+export function useSaveSendPrice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SendPriceInput) => api.request<AdminSendPrices>('/admin/send-prices', { method: 'PUT', body }),
+    // The rows keep their own drafts, so only the table's prices change under them.
+    onSuccess: (table) => client.setQueryData(SEND_KEY, table),
   });
 }
 

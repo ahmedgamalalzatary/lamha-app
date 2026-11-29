@@ -8,10 +8,17 @@ import {
   type PharmacyRequestKind,
   REQUEST_IMAGE_PATTERN,
   REQUEST_PRICE_MAX,
+  SEND_PRICE_MAX,
+  SEND_SIZES,
+  SEND_TEXT_MAX,
+  SEND_TEXT_MIN,
+  SEND_WHATS,
+  type SendSize,
+  type SendWhat,
   TIP_MAX,
 } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { LatLngDto } from '../../addresses/dto/addresses.dto.js';
 
 /** A pharmacy request (contract §8.11): a photo from POST /v1/me/uploads, a text, or both. */
@@ -122,4 +129,66 @@ export class PartnerStepDto {
   @Min(0.01)
   @Max(REQUEST_PRICE_MAX)
   price?: number;
+}
+
+/** One place of "ابعت أي حاجة" (L7 #18): its zone and what the rider needs to find it. */
+export class SendPlaceDto {
+  @ApiProperty()
+  @IsInt()
+  zoneId: number;
+
+  @ApiProperty({ minLength: SEND_TEXT_MIN, maxLength: SEND_TEXT_MAX, example: 'شارع الجيش، عمارة 12، الدور 3' })
+  @IsString()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @MinLength(SEND_TEXT_MIN)
+  @MaxLength(SEND_TEXT_MAX)
+  text: string;
+}
+
+/** POST /v1/me/send */
+export class SendDto {
+  @ApiProperty({ format: 'uuid', description: 'One per tap of "اطلب طيار"' })
+  @IsUUID()
+  requestId: string;
+
+  @ApiProperty({ type: SendPlaceDto, description: '"هيستلم من"' })
+  @ValidateNested()
+  @Type(() => SendPlaceDto)
+  from: SendPlaceDto;
+
+  @ApiProperty({ type: SendPlaceDto, description: '"هيسلم في"' })
+  @ValidateNested()
+  @Type(() => SendPlaceDto)
+  to: SendPlaceDto;
+
+  @ApiProperty({ enum: SEND_WHATS })
+  @IsIn(SEND_WHATS)
+  what: SendWhat;
+
+  @ApiProperty({ enum: SEND_SIZES })
+  @IsIn(SEND_SIZES)
+  size: SendSize;
+
+  @ApiProperty({ description: 'The total the customer saw' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  expectedTotal: number;
+}
+
+/** PUT /v1/admin/send-prices: one pair's price, either way round; null takes it off. */
+export class SendPriceDto {
+  @ApiProperty()
+  @IsInt()
+  zoneA: number;
+
+  @ApiProperty()
+  @IsInt()
+  zoneB: number;
+
+  @ApiProperty({ type: Number, nullable: true, maximum: SEND_PRICE_MAX })
+  @ValidateIf((_, value) => value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(SEND_PRICE_MAX)
+  price: number | null;
 }

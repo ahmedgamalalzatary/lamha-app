@@ -15,15 +15,17 @@ import { useMyOrders } from '@/features/checkout/api/checkout';
 
 /** The statuses of an order still on its way, in order: the bar fills one step at a time. */
 export const LIVE_STEPS = ['pending_review', 'preparing', 'ready', 'out_for_delivery'] as const satisfies readonly OrderStatus[];
-type LiveStatus = (typeof LIVE_STEPS)[number];
+/** A priced pharmacy request waiting for the customer's OK is live too, on the first step (L7 #19). */
+type LiveStatus = (typeof LIVE_STEPS)[number] | 'awaiting_approval';
 
-export const isLive = (s: OrderStatus): s is LiveStatus => (LIVE_STEPS as readonly OrderStatus[]).includes(s);
+export const isLive = (s: OrderStatus): s is LiveStatus => s === 'awaiting_approval' || (LIVE_STEPS as readonly OrderStatus[]).includes(s);
 
 /** The newest order still on its way, if any (the list comes newest first). */
 export const liveOrder = (orders: CustomerOrder[] | undefined): CustomerOrder | undefined => orders?.find((o) => isLive(o.status));
 
 /** How far along it is, 0–1: a quarter for each step reached. */
-export const liveProgress = (status: OrderStatus): number => (isLive(status) ? (LIVE_STEPS.indexOf(status) + 1) / LIVE_STEPS.length : 1);
+export const liveProgress = (status: OrderStatus): number =>
+  isLive(status) ? (LIVE_STEPS.indexOf(status === 'awaiting_approval' ? 'pending_review' : status) + 1) / LIVE_STEPS.length : 1;
 
 /** The title and stamp words of an order on its way (also طلباتي's live rows and the order, L4). */
 export function liveWords(o: Pick<CustomerOrder, 'status' | 'mode'>): { title: TranslationKey; stamp: TranslationKey } {
@@ -62,7 +64,7 @@ export function LiveOrderStrip() {
               {t(title)}
             </AppText>
           </View>
-          <Stamp key={order.status} label={t(stamp)} tone={order.status === 'pending_review' ? 'primary' : 'success'} size="sm" animate />
+          <Stamp key={order.status} label={t(stamp)} tone={order.status === 'pending_review' || order.status === 'awaiting_approval' ? 'primary' : 'success'} size="sm" animate />
         </View>
         <View style={styles.footer}>
           <AppText weight="medium" size={13} color={colors.primary}>

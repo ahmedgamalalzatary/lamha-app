@@ -27,6 +27,8 @@ const VERTICAL_LABELS: Labels<Vertical> = {
 /** Order flow as the store and the admin see it (contract §9), plus the cancelled pill from the driver history (§10). */
 export const ORDER_STATUSES = [
   'pending_review',
+  /** A priced pharmacy request waiting for the customer's OK (L7 #19). */
+  'awaiting_approval',
   'preparing',
   'ready',
   'out_for_delivery',
@@ -38,6 +40,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 const ORDER_STATUS_LABELS: Labels<OrderStatus> = {
   pending_review: { ar: 'قيد المراجعة', en: 'Under review' },
+  awaiting_approval: { ar: 'بانتظار موافقة العميل', en: 'Waiting for the customer' },
   preparing: { ar: 'قيد التجهيز', en: 'Preparing' },
   ready: { ar: 'تم التجهيز', en: 'Ready' },
   out_for_delivery: { ar: 'جارية التوصيل', en: 'Out for delivery' },

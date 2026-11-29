@@ -204,7 +204,7 @@ describe('the store\'s orders, products and hours (e2e, contract §9, §11.1)', 
     await step(refused, 'accept').expect(409);
 
     const counts = (await http().get('/v1/partner/orders/counts').set(partner).expect(200)).body;
-    expect(counts).toEqual({ pending_review: 0, preparing: 0, ready: 0, out_for_delivery: 0, delivered: 1, rejected: 1, cancelled: 0 });
+    expect(counts).toEqual({ pending_review: 0, awaiting_approval: 0, preparing: 0, ready: 0, out_for_delivery: 0, delivered: 1, rejected: 1, cancelled: 0 });
   });
 
   it('racing taps on two phones move the order once', async () => {

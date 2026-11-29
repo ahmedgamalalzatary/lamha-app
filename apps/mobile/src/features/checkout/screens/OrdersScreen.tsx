@@ -111,7 +111,7 @@ function LiveCard({ order: o }: { order: MyOrder }) {
               {formatMoney(o.total, locale)}
             </AppText>
           </View>
-          <Stamp key={o.status} label={t(stamp)} tone={o.status === 'pending_review' ? 'primary' : 'success'} size="sm" animate />
+          <Stamp key={o.status} label={t(stamp)} tone={o.status === 'pending_review' || o.status === 'awaiting_approval' ? 'primary' : 'success'} size="sm" animate />
         </View>
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${Math.max(3, progress * 100)}%` }]} />

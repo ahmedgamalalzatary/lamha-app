@@ -5,6 +5,7 @@ import { type DeliveredBy, isOpenAt, minuteOfDay, type StoreHours } from './cata
 import type { OrderStatus } from './enums.js';
 import type { OrderRequest, PharmacyRequest } from './pharmacy.js';
 import type { PointsSettings } from './points.js';
+import type { SendDetails } from './send.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -185,6 +186,8 @@ export interface CustomerOrder {
   createdAt: string;
   /** A pharmacy request (§8.11): its photo and text; null for an order of products. */
   request: OrderRequest | null;
+  /** "ابعت أي حاجة" (L7 #18): its places and item, paid in cash at pickup; null otherwise. */
+  send: SendDetails | null;
 }
 
 /** A row of طلباتي (L4): the order and its items' names. */
@@ -233,6 +236,8 @@ export interface PartnerStepInput {
  */
 export function nextStatus(status: OrderStatus, action: PartnerAction, mode: CartMode, deliveredBy: DeliveredBy = 'platform'): OrderStatus | null {
   if (status === 'pending_review') return action === 'accept' ? 'preparing' : action === 'reject' ? 'rejected' : null;
+  // A priced pharmacy request waits for the customer; the pharmacy may still turn it down (L7 #19).
+  if (status === 'awaiting_approval') return action === 'reject' ? 'rejected' : null;
   if (status === 'preparing') return action === 'ready' ? 'ready' : null;
   if (mode === 'pickup') return status === 'ready' && action === 'collected' ? 'delivered' : null;
   if (deliveredBy !== 'store') return null;

@@ -2,6 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import sharp from 'sharp';
+import type { WeekSchedule } from '@tawsela/shared';
+import { OrdersService } from '../../src/modules/orders/orders.service.js';
 import { createTestApp } from '../utils/app.js';
 import { insertCategory, insertProduct, insertStore, linkPartner } from '../utils/catalog.js';
 import { insertUser, resetDb, sql } from '../utils/db.js';
@@ -14,6 +16,10 @@ const FAYOUM = [
   { lat: 29.25, lng: 30.9 },
 ];
 const ADDRESS = { type: 'apartment', building: 'مبنى 2', apartment: 'شقه 2', street: 'شارع 2', landmark: 'temp', phone: '01554459196', isDefault: false, lat: 29.3205, lng: 30.8364 };
+const CAIRO = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const clock = (minutes: number) => CAIRO.format(new Date(Date.now() + minutes * 60_000));
+/** Every day a 4-hour shift that started 10 minutes ago. */
+const everyDay: WeekSchedule = Array.from({ length: 7 }, () => ({ start: clock(-10), end: clock(230) }));
 
 describe('pharmacy requests (e2e, contract §8.11)', () => {
   let app: INestApplication<App>;
@@ -84,39 +90,95 @@ describe('pharmacy requests (e2e, contract §8.11)', () => {
     await quote().expect(409).expect(({ body }) => expect(body.code).toBe('CART_STORE_CLOSED'));
   });
 
-  it('places the request; the pharmacy accepts it with its price, which fixes the bill and tells the customer', async () => {
+  it('places the request; the pharmacy prices it, which fixes the bill and asks the customer to approve it (L7 #19)', async () => {
     const image = (await upload().expect(201)).body.url as string;
     const req = ask({ image, text: '' });
     const bill = (await quote(req).expect(200)).body;
     await place(bill, req, { expectedPointsSpent: 10 }).expect(400);
     const { order } = (await place(bill, req).expect(201)).body;
-    expect(order).toMatchObject({ status: 'pending_review', itemsTotal: 0, deliveryFee: 30, total: 30, count: 0, request: { kind: 'prescription', image, text: '', priced: false } });
+    expect(order).toMatchObject({ status: 'pending_review', itemsTotal: 0, deliveryFee: 30, total: 30, count: 0, send: null, request: { kind: 'prescription', image, text: '', priced: false, approveBy: null } });
 
     const card = (await http().get(`/v1/partner/orders/${order.id}`).set(partner).expect(200)).body;
     expect(card).toMatchObject({ itemsTotal: 0, lines: [], request: { image, priced: false } });
     await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({}).expect(422)
       .expect(({ body }) => expect(body.code).toBe('ORDER_PRICE_REQUIRED'));
     await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: -1 }).expect(400);
-    const accepted = (await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 120 }).expect(200)).body;
-    expect(accepted).toMatchObject({ status: 'preparing', itemsTotal: 120, total: 150, storeFromDriver: 108, request: { priced: true } });
+    const before = Date.now();
+    const priced = (await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 120 }).expect(200)).body;
+    expect(priced).toMatchObject({ status: 'awaiting_approval', itemsTotal: 120, total: 150, storeFromDriver: 108, request: { priced: true } });
+    // Once priced, it is not priced again.
+    await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 90 }).expect(409);
 
     const mine = (await http().get(`/v1/me/orders/${order.id}`).set(customer).expect(200)).body;
-    expect(mine).toMatchObject({ itemsTotal: 120, total: 150, request: { priced: true } });
+    expect(mine).toMatchObject({ status: 'awaiting_approval', itemsTotal: 120, total: 150, request: { priced: true } });
+    const left = new Date(mine.request.approveBy).getTime() - before;
+    expect(left).toBeGreaterThan(29 * 60_000);
+    expect(left).toBeLessThanOrEqual(30 * 60_000 + 1000);
     const [row] = await sql<Record<string, unknown>[]>('SELECT app_share, store_gets, points_earned FROM orders WHERE id = ?', [order.id]);
     expect(row).toMatchObject({ app_share: '12.00', store_gets: '108.00' });
     const { items } = (await http().get('/v1/me/notifications').set(customer).expect(200)).body;
-    expect(items[0]).toMatchObject({ kind: 'order_accepted', body: `سعر طلبك #${order.code} من الصيدلية 120.00 ج.م، والإجمالي مع التوصيل 150.00 ج.م` });
+    expect(items[0]).toMatchObject({ kind: 'order_priced', path: `/order/${order.id}`, body: `طلبك #${order.code} بـ 120.00 ج.م، والإجمالي مع التوصيل 150.00 ج.م. وافق عليه خلال 30 دقيقة` });
   });
 
-  it('the wallet pays the fee only; the medicine is paid in cash on delivery', async () => {
+  it('the customer approves the price: the pharmacy is told to prepare it and the riders get the offer only then', async () => {
+    await http().patch('/v1/admin/settings/drivers').set(admin).send({ schedule: everyDay }).expect(200);
+    const made = (await http().post('/v1/admin/drivers').set(admin).send({ firstName: 'كريم', lastName: 'سعيد', phone: '01011111111' }).expect(201)).body;
+    const driver = (await http().post('/v1/auth/login').send({ phone: '01011111111', password: made.password }).expect(201)).body.accessToken as string;
+    const rider = { Authorization: `Bearer ${driver}` };
+    await http().post('/v1/driver/shift/start').set(rider).expect(200);
+
+    const { order } = (await place((await quote().expect(200)).body).expect(201)).body;
+    await http().post(`/v1/me/orders/${order.id}/approve`).set(customer).expect(409)
+      .expect(({ body }) => expect(body.code).toBe('ORDER_STATUS'));
+    await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 120 }).expect(200);
+    expect((await http().get('/v1/driver/offers').set(rider).expect(200)).body).toEqual([]);
+    await http().post(`/v1/me/orders/${order.id}/approve`).set(partner).expect(403);
+
+    const approved = (await http().post(`/v1/me/orders/${order.id}/approve`).set(customer).expect(200)).body;
+    expect(approved).toMatchObject({ id: order.id, status: 'preparing', total: 150, request: { priced: true, approveBy: null } });
+    await http().post(`/v1/me/orders/${order.id}/approve`).set(customer).expect(409);
+    expect((await http().get('/v1/driver/offers').set(rider).expect(200)).body).toMatchObject([{ id: order.id }]);
+    const { items } = (await http().get('/v1/me/notifications').set(partner).expect(200)).body;
+    expect(items[0]).toMatchObject({ kind: 'order_approved', path: `/partner-order/${order.id}`, body: `العميل وافق على سعر الطلب #${order.code}، جهّزه` });
+  });
+
+  it('declining cancels it, gives the wallet money back and tells the pharmacy; the pharmacy may still reject a priced one', async () => {
     const customerId = (await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'"))[0]!.id;
     await http().post(`/v1/admin/customers/${customerId}/wallet`).set(admin).send({ kind: 'add', amount: 100, note: 'هدية' }).expect(201);
-    const bill = (await quote().expect(200)).body;
-    expect(bill.walletBalance).toBe(100);
-    const { order } = (await place(bill, ask(), { expectedWalletPaid: 30 }).expect(201)).body;
-    expect(order.walletPaid).toBe(30);
-    const accepted = (await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 55.5 }).expect(200)).body;
-    expect(accepted).toMatchObject({ itemsTotal: 55.5, total: 85.5, walletPaid: 30 });
+    const { order } = (await place((await quote().expect(200)).body, ask(), { expectedWalletPaid: 30 }).expect(201)).body;
+    await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 55.5 }).expect(200);
+    expect((await http().post(`/v1/me/orders/${order.id}/decline`).set(customer).expect(200)).body).toMatchObject({ status: 'cancelled' });
+    expect((await http().get('/v1/me/wallet').set(customer).expect(200)).body.balance).toBe(100);
+    const { items } = (await http().get('/v1/me/notifications').set(partner).expect(200)).body;
+    expect(items[0]).toMatchObject({ kind: 'order_declined', body: `اتلغى الطلب #${order.code} من غير موافقة العميل على السعر` });
+    await http().post(`/v1/me/orders/${order.id}/decline`).set(customer).expect(409);
+
+    const second = (await place((await quote().expect(200)).body).expect(201)).body.order;
+    await http().post(`/v1/partner/orders/${second.id}/accept`).set(partner).send({ price: 40 }).expect(200);
+    expect((await http().post(`/v1/partner/orders/${second.id}/reject`).set(partner).expect(200)).body.status).toBe('rejected');
+    await http().post(`/v1/me/orders/${second.id}/approve`).set(customer).expect(409);
+  });
+
+  it('30 minutes after the price without an OK it is cancelled, and the customer is told they can send it elsewhere', async () => {
+    const { order } = (await place((await quote().expect(200)).body).expect(201)).body;
+    await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 120 }).expect(200);
+    await app.get(OrdersService).expireApprovals();
+    expect((await http().get(`/v1/me/orders/${order.id}`).set(customer).expect(200)).body.status).toBe('awaiting_approval');
+
+    await sql('UPDATE orders SET priced_at = DATE_SUB(priced_at, INTERVAL 31 MINUTE) WHERE id = ?', [order.id]);
+    await app.get(OrdersService).expireApprovals();
+    expect((await http().get(`/v1/me/orders/${order.id}`).set(customer).expect(200)).body).toMatchObject({ status: 'cancelled', request: { approveBy: null } });
+    const { items } = (await http().get('/v1/me/notifications').set(customer).expect(200)).body;
+    expect(items[0]).toMatchObject({ kind: 'order_expired', path: `/order/${order.id}`, body: `عدّت 30 دقيقة من غير موافقة على سعر طلبك #${order.code}. تقدر تبعته لصيدلية تانية` });
+    expect((await http().get('/v1/me/notifications').set(partner).expect(200)).body.items[0]).toMatchObject({ kind: 'order_declined' });
+
+    // An OK that comes after the 30 minutes, before the sweep, is too late too.
+    const late = (await place((await quote().expect(200)).body).expect(201)).body.order;
+    await http().post(`/v1/partner/orders/${late.id}/accept`).set(partner).send({ price: 120 }).expect(200);
+    await sql('UPDATE orders SET priced_at = DATE_SUB(priced_at, INTERVAL 31 MINUTE) WHERE id = ?', [late.id]);
+    await http().post(`/v1/me/orders/${late.id}/approve`).set(customer).expect(409)
+      .expect(({ body }) => expect(body.code).toBe('ORDER_APPROVAL_EXPIRED'));
+    expect((await http().get(`/v1/me/orders/${late.id}`).set(customer).expect(200)).body.status).toBe('cancelled');
   });
 
   it("a pharmacy's products still go through its cart, accepted without a price; a price sent with them is refused", async () => {

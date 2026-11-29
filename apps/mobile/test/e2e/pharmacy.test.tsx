@@ -70,6 +70,19 @@ const FAYOUM = '[{"lat":29.25,"lng":30.78},{"lat":29.36,"lng":30.78},{"lat":29.3
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 let pharmacy: number;
 
+/** A product request the pharmacy priced at 120 (150 with the delivery) this many minutes ago. */
+async function pricedRequest(minutesAgo: number): Promise<number> {
+  const [{ id: customer }] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");
+  const res = await sql<ResultSetHeader>(
+    `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, note, items_total, delivery_fee, total,
+       payout_option, app_percent, app_share, store_gets, store_from_driver, request_kind, request_text, priced_at)
+     VALUES (?, ?, UUID(), 'awaiting_approval', 'delivery', 'شارع 2', '', 120, 30, 150, 'app_share', 10, 12, 108, 108, 'product', 'علبة بنادول',
+       DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? SECOND))`,
+    [customer, pharmacy, minutesAgo * 60 + 5],
+  );
+  return res.insertId;
+}
+
 beforeEach(async () => {
   client = testQueryClient();
   await AsyncStorage.clear();
@@ -138,6 +151,35 @@ describe('pharmacy requests (contract §8.11; real API)', () => {
       'SELECT id, request_kind, request_text, items_total, total FROM orders',
     );
     expect(order).toMatchObject({ request_kind: 'prescription', request_text: 'علبة بنادول', items_total: '0.00', total: '30.00' });
+  });
+
+  it('a priced request asks for the OK with the price and the minutes left; موافق sends it to be prepared (L7 #19)', async () => {
+    const id = await pricedRequest(7);
+    await renderApp(ROUTES, { initialUrl: `/order/${id}` });
+    expect(await screen.findByText('الصيدلية سعّرت طلبك')).toBeTruthy();
+    expect(screen.getByText('وافق على السعر عشان الصيدلية تجهزه')).toBeTruthy();
+    expect(screen.getByText('سعر الصيدلية')).toBeTruthy();
+    expect(screen.getAllByText('120.00 ج.م').length).toBeGreaterThan(0);
+    expect(screen.getByText('باقي 23 دقيقة، وبعدها الطلب بيتلغي')).toBeTruthy();
+    await press('موافق');
+    expect(await screen.findByText('طلبك بيتجهز')).toBeTruthy();
+    const [row] = await sql<{ status: string }[]>('SELECT status FROM orders WHERE id = ?', [id]);
+    expect(row!.status).toBe('preparing');
+  });
+
+  it('مش موافق cancels it; a cancelled request can go to another pharmacy with the same text (L7 #19)', async () => {
+    const id = await pricedRequest(0);
+    await renderApp(ROUTES, { initialUrl: `/order/${id}` });
+    await fireEvent.press(await screen.findByRole('button', { name: 'مش موافق' }));
+    expect(await screen.findByText('اتلغى')).toBeTruthy();
+    const [row] = await sql<{ status: string }[]>('SELECT status FROM orders WHERE id = ?', [id]);
+    expect(row!.status).toBe('cancelled');
+
+    await press('ابعته لصيدلية تانية');
+    expect(await screen.findByText('اختر صيدلية (1)')).toBeTruthy();
+    await press('التالي صيدلية علاجي');
+    expect(await screen.findByRole('header', { name: 'صورة المنتج' })).toBeTruthy();
+    expect(screen.getByPlaceholderText('مثال: علبة بنادول').props.value).toBe('علبة بنادول');
   });
 
   it('the order shows the request and that the price comes from the pharmacy, with no "اطلبه تاني"', async () => {
