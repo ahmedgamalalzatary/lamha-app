@@ -22,18 +22,17 @@ export function appBuild(): { build: number; platform: AppPlatform } | null {
 }
 
 interface UpdateState {
-  /** Below the minimum: the whole app is the update screen. */
+  /** Below the lowest working build: the whole app is the update screen. */
   blocked: boolean;
-  /** A newer build exists and this one has not been asked about it yet. */
+  /** A newer build exists and this one has not been told about it yet. */
   offered: boolean;
-  storeUrl: string;
-  /** The latest build the prompt is about, to remember "بعدين" for it. */
+  /** The latest build the prompt is about, to remember "تمام" for it. */
   latest: number;
 }
 
-export const useAppUpdate = create<UpdateState>(() => ({ blocked: false, offered: false, storeUrl: '', latest: 0 }));
+export const useAppUpdate = create<UpdateState>(() => ({ blocked: false, offered: false, latest: 0 }));
 
-/** "بعدين" is remembered per latest build: the prompt comes back only for a newer one. */
+/** The prompt is remembered per latest build: it comes back only for a newer one. */
 const seenKey = (latest: number) => `app-update-seen:${latest}`;
 
 /** Any call answered 426 UPGRADE_REQUIRED: the API refuses this build, so the app locks at once. */
@@ -47,14 +46,14 @@ export async function checkAppVersion(read: () => Promise<VersionPolicy>, me = a
   const p = (await read())[me.platform];
   const status = versionStatus(me.build, p);
   if (status === 'blocked') {
-    useAppUpdate.setState({ blocked: true, offered: false, storeUrl: p.storeUrl, latest: p.latestBuild });
+    useAppUpdate.setState({ blocked: true, offered: false, latest: p.latestBuild });
     return;
   }
   const seen = status === 'update' ? await AsyncStorage.getItem(seenKey(p.latestBuild)).catch(() => null) : null;
-  useAppUpdate.setState({ blocked: false, offered: status === 'update' && !seen, storeUrl: p.storeUrl, latest: p.latestBuild });
+  useAppUpdate.setState({ blocked: false, offered: status === 'update' && !seen, latest: p.latestBuild });
 }
 
-/** "بعدين" on the prompt. */
+/** "تمام" on the prompt. */
 export async function dismissUpdate(): Promise<void> {
   const { latest } = useAppUpdate.getState();
   useAppUpdate.setState({ offered: false });

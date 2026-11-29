@@ -1032,11 +1032,10 @@ export const en: Record<TranslationKey, string> = {
   'inbox.reopen': 'Reopen',
   'inbox.closedNote': 'Closed • any new message reopens it',
   'update.title': 'Update the app',
-  'update.body': 'This version no longer works. Get the latest one to keep using Wassal.',
-  'update.now': 'Update now',
+  'update.body': 'This version no longer works. Update Wassal from the store you got it from to keep using it.',
   'update.newTitle': 'A new version is out',
-  'update.newBody': 'Get the latest version for the newest features and fixes.',
-  'update.later': 'Later',
+  'update.newBody': 'A newer version of Wassal is out. Update it from the store when you like.',
+  'update.ok': 'OK',
   /** Between the items of a list or label (L13 English pass). */
   'common.comma': ', ',
 };

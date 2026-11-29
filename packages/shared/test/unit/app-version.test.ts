@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { appVersionProblem, readAppBuild, versionStatus } from '../../src/app-version.js';
+import { policyProblem, readAppBuild, versionStatus } from '../../src/app-version.js';
 
-const policy = { minBuild: 10, latestBuild: 14, storeUrl: 'https://play.google.com/store/apps/details?id=com.wassal.app' };
+const policy = { minBuild: 10, latestBuild: 14 };
 
 describe('the app version check (L13)', () => {
-  it('below the minimum is blocked, below the latest asks to update, else fine', () => {
+  it('below the lowest is blocked, below the latest is told to update, else fine', () => {
     expect(versionStatus(9, policy)).toBe('blocked');
     expect(versionStatus(10, policy)).toBe('update');
     expect(versionStatus(13, policy)).toBe('update');
@@ -21,11 +21,10 @@ describe('the app version check (L13)', () => {
     expect(readAppBuild('abc')).toBeNull();
   });
 
-  it('the latest is never below the minimum, and a link is needed once anyone is asked to update', () => {
-    expect(appVersionProblem(policy)).toBeNull();
-    expect(appVersionProblem({ ...policy, latestBuild: 9 })).toBe('order');
-    expect(appVersionProblem({ minBuild: 1, latestBuild: 1, storeUrl: '' })).toBeNull();
-    expect(appVersionProblem({ ...policy, storeUrl: '' })).toBe('link');
-    expect(appVersionProblem({ ...policy, storeUrl: 'ftp://x' })).toBe('link');
+  it('a policy in code has whole builds from 1 and the latest never below the lowest', () => {
+    const ios = { minBuild: 1, latestBuild: 1 };
+    expect(policyProblem({ android: policy, ios })).toBeNull();
+    expect(policyProblem({ android: { minBuild: 10, latestBuild: 9 }, ios })).toMatch(/android/);
+    expect(policyProblem({ android: policy, ios: { minBuild: 0, latestBuild: 1 } })).toMatch(/ios/);
   });
 });
