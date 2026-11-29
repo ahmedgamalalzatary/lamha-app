@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AdminRating, AdminTicket, RatePrompt, StoreReviews, SupportPhone } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RatingDto, StoreReviewsQuery, SupportPhonesDto, TicketDto, TicketStatusDto, TicketsQuery } from './dto/support.dto.js';
@@ -45,6 +46,18 @@ export class SupportController {
   phones(): Promise<SupportPhone[]> {
     return this.support.phones();
   }
+}
+
+/**
+ * The store page's reviews (L2 #5): read by anyone the store page is open to, guests too (L8 #17), as
+ * the rest of the catalog is; customers-only would turn a guest's reviews sheet into an error.
+ */
+@GuestAllowed()
+@ApiTags('catalog')
+@ApiBearerAuth()
+@Controller()
+export class StoreReviewsController {
+  constructor(private readonly support: SupportService) {}
 
   @Get('catalog/stores/:id/reviews')
   @ApiOperation({ summary: "The store page's reviews (L2 #5): the stars per level, then the ones with words, newest first, 20 a page" })

@@ -105,15 +105,17 @@ describe('pharmacy requests (e2e, contract §8.11)', () => {
     await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: -1 }).expect(400);
     const before = Date.now();
     const priced = (await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 120 }).expect(200)).body;
+    const pricedBy = Date.now();
     expect(priced).toMatchObject({ status: 'awaiting_approval', itemsTotal: 120, total: 150, storeFromDriver: 108, request: { priced: true } });
     // Once priced, it is not priced again.
     await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 90 }).expect(409);
 
     const mine = (await http().get(`/v1/me/orders/${order.id}`).set(customer).expect(200)).body;
     expect(mine).toMatchObject({ status: 'awaiting_approval', itemsTotal: 120, total: 150, request: { priced: true } });
-    const left = new Date(mine.request.approveBy).getTime() - before;
-    expect(left).toBeGreaterThan(29 * 60_000);
-    expect(left).toBeLessThanOrEqual(30 * 60_000 + 1000);
+    // 30 minutes from when it was priced, however long the request took (the database rounds to the second).
+    const approveBy = new Date(mine.request.approveBy).getTime();
+    expect(approveBy).toBeGreaterThanOrEqual(before - 1000 + 30 * 60_000);
+    expect(approveBy).toBeLessThanOrEqual(pricedBy + 1000 + 30 * 60_000);
     const [row] = await sql<Record<string, unknown>[]>('SELECT app_share, store_gets, points_earned FROM orders WHERE id = ?', [order.id]);
     expect(row).toMatchObject({ app_share: '12.00', store_gets: '108.00' });
     const { items } = (await http().get('/v1/me/notifications').set(customer).expect(200)).body;

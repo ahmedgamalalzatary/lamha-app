@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { PUSH_CHANNELS } from '@tawsela/shared';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -54,7 +55,8 @@ export function PushSetup() {
     void trackRegistration(
       phoneToken().then(async (token) => {
         if (!token || session.generation() !== generation) return;
-        await notificationsApi.register(token);
+        // The channels made above, so the API sends "silent" only to a phone that has it.
+        await notificationsApi.register(token, [...PUSH_CHANNELS]);
         await rememberPushToken(token);
       }),
     ).catch(() => undefined);

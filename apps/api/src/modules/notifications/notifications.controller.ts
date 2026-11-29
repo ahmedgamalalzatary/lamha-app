@@ -19,7 +19,7 @@ export class NotificationsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: "This phone's Expo push token; it moves to whoever signed in on the phone last" })
   register(@CurrentUser() me: AuthUser, @Body() body: PushTokenDto): Promise<void> {
-    return this.notifications.registerToken(me.id, body.token);
+    return this.notifications.registerToken(me.id, body.token, body.channels);
   }
 
   @Delete('push-tokens')

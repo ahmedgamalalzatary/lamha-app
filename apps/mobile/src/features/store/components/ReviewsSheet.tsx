@@ -1,5 +1,6 @@
 import type { StorePage, StoreReview } from '@tawsela/shared';
 import { Star } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -73,7 +74,11 @@ export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePag
   );
 }
 
-function Review({ review }: { review: StoreReview }) {
+/**
+ * One review: the first name, the stars, the words, its age and the store's reply. The partner's آراء
+ * العملاء (L10 #23) shows the same row with its reply button under it (`children`), and its own label.
+ */
+export function Review({ review, replyLabel, children }: { review: StoreReview; replyLabel?: string; children?: ReactNode }) {
   const t = useT();
   const days = daysAgo(review.createdAt);
   return (
@@ -93,13 +98,14 @@ function Review({ review }: { review: StoreReview }) {
       {review.reply ? (
         <View style={styles.reply}>
           <AppText weight="semibold" size={fontSizes.caption}>
-            {t('reviews.reply')}
+            {replyLabel ?? t('reviews.reply')}
           </AppText>
           <AppText size={fontSizes.caption} color={colors.ink2}>
             {review.reply}
           </AppText>
         </View>
       ) : null}
+      {children}
     </View>
   );
 }

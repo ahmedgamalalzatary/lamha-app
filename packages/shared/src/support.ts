@@ -139,6 +139,14 @@ export interface StoreReviews {
 
 export const STORE_REVIEWS_PAGE = 20;
 
+/** "ردك على العميل" (L10 #23): the store's reply under a review, shown to everyone; 2 to 500 letters. */
+export const REVIEW_REPLY = { min: 2, max: RATING_TEXT_LIMIT } as const;
+
+/** PUT /v1/partner/reviews/:id/reply: a new reply replaces the old one. */
+export interface ReviewReplyInput {
+  reply: string;
+}
+
 /** "تواصل معنا": "هاتف 1" and its number; the admin keeps the list [Owner]. */
 export interface SupportPhone {
   label: string;

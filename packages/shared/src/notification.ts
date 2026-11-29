@@ -99,6 +99,14 @@ export function requestPricedNotice(code: string, price: number, total: number, 
 
 export const isExpoPushToken = (token: string) => /^Expo(nent)?PushToken\[.+\]$/.test(token);
 
+/**
+ * The Android channels a phone made, which it names when it registers its token. A push names a
+ * channel the phone has, or Android drops it: a phone that never named "silent" (an older build)
+ * gets "default" even with the sound off.
+ */
+export const PUSH_CHANNELS = ['default', 'silent'] as const;
+export type PushChannel = (typeof PUSH_CHANNELS)[number];
+
 /** POST /v1/me/push-tokens and DELETE /v1/me/push-tokens */
 export interface PushTokenInput {
   token: string;

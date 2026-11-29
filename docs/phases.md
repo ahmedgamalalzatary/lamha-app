@@ -52,7 +52,7 @@ The order in which the real product is built. Each phase points at the contract 
 | 25 | Admin: overview and reports | ⬜ | 9 (waiting on the admin screens and the scope) |
 | 26 | Release: hand the owner a signed IPA and AAB | ⬜ | none (the owner takes the builds from there) |
 | 27 | Codebase folder layout | ✅ done | none |
-| L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L8 done; L9 built and green (2026-11-29); L10 next | none to start; Google/Apple keys (L8, hidden until then) |
+| L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L9 done; L10 built and green (2026-11-29); L11 next | none to start; Google/Apple keys (L8, hidden until then) |
 
 ---
 
@@ -717,7 +717,7 @@ Owner's answers before the phase (2026-11-26):
 
 ## Phase 25: Admin: overview and reports
 
-Contract §11: الرئيسية overview and التقارير.
+Contract §11: الرئيسية overview and التقارير. Also the partner reports (demo #22, moved here from L10 on 2026-11-29): the web partner التقارير page and the app's. Needs its own thinking pass first (which numbers, periods, commission source).
 
 ## Phase 26: Release
 
@@ -766,7 +766,7 @@ The client saw the APK and said the lamha demo looks far better (2026-11-28). Th
 | L10 | Partner | `partner/*`, `partner-order/[id]` | `p03`–`p05` (orders have no lamha twin) |
 | L11 | Admin mobile | `admin/*` | none: built from lamha's parts |
 | L12 | Live support chat and FAQ (#15) | a new chat screen from الدعم; the admin's chat inbox (web dashboard and admin mobile) | lamha's support screen (`c17`) and parts |
-| L13 | English LTR pass, APK, phone check | every screen | |
+| L13 | App version check (first), English LTR pass, APK, phone check | every screen; the version check: the app sends its build (`X-App-Version`), `GET /v1/app/version-policy` with each platform's minimum and latest build and store link set in the dashboard, the API refuses builds below the minimum (426), a blocking "update" screen below it and a dismissible prompt below the latest [Owner, 2026-11-29: must be in the first build users install] | |
 
 **Demo features added (owner's picks, 2026-11-28).** Each is built inside its L phase, in the lamha look, with API, tests and contract entries like any feature.
 
@@ -788,7 +788,7 @@ The client saw the APK and said the lamha demo looks far better (2026-11-28). Th
 | L8 | 17 | Intro slides, browsing without an account, area pick, Google and Apple sign-in | Guests sign in at checkout and keep their cart. Google and Apple are built but hidden until the owner provides the Google OAuth client and Apple developer access |
 | L9 | 26 | Rider earnings | Today's statement and tips only (no bonus, no cash pay-in) |
 | L10 | 21 | "Busy" store status | The partner types the extra minutes added to the delivery time |
-| L10 | 22 | Partner reports | Order counts, top items, peak hours, reviews; statement per day/week/month: sales, the 10% commission, net already received from drivers (no bank payouts) |
+| Phase 25 | 22 | Partner reports | Order counts, top items, peak hours; statement: sales, the commission, net already received from drivers (no bank payouts). [Owner, 2026-11-29] Moved out of L10 to Phase 25, built with the admin reports after its own thinking pass; L10 keeps the reviews and replies (#23) |
 | L10 | 23 | Reply to reviews | Shown under the review on the store page |
 | L10 | 24 | Edit a product's price from the app | Live at once; each change logged for the admin |
 

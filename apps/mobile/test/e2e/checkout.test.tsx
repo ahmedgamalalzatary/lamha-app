@@ -305,6 +305,9 @@ describe('the rider tip (L3 #8)', () => {
     expect(screen.getByRole('button', { name: 'أكّد الطلب • 210.00 ج.م' })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('radio', { name: 'مبلغ تاني' }));
+    // An Arabic keyboard types ٢٠: it counts as 20.
+    await fireEvent.changeText(screen.getByLabelText('اكتب الإكرامية بالجنيه'), '٢٠');
+    expect(screen.getByRole('button', { name: 'أكّد الطلب • 220.00 ج.م' })).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('اكتب الإكرامية بالجنيه'), '15');
     expect(screen.getByRole('button', { name: 'أكّد الطلب • 215.00 ج.م' })).toBeTruthy();
 

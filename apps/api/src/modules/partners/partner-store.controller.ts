@@ -5,7 +5,8 @@ import { ApiException } from '../../common/api-exception.js';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { AdminCatalogService } from '../catalog/admin-catalog.service.js';
 import { CatalogRepository } from '../catalog/catalog.repository.js';
-import type { StoreRow } from '../catalog/catalog.schema.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { ProductRow, StoreRow } from '../catalog/catalog.schema.js';
 import { CategoryDto, CreateProductDto, OrderDto, UpdateCategoryDto, UpdateProductDto } from '../catalog/dto/catalog.dto.js';
 import { PartnerStoreDto } from './dto/partner-store.dto.js';
 import { CurrentStore, PartnerArea } from './guards/partner-store.guard.js';
@@ -25,6 +26,7 @@ export class PartnerStoreController {
   constructor(
     private readonly admin: AdminCatalogService,
     private readonly catalog: CatalogRepository,
+    private readonly audit: AuditService,
   ) {}
 
   @Get('store')
@@ -77,9 +79,19 @@ export class PartnerStoreController {
   }
 
   @Patch('products/:id')
-  async updateProduct(@CurrentStore() store: StoreRow, @Param('id', ParseIntPipe) id: number, @Body() body: UpdateProductDto): Promise<Product> {
-    await this.ownProduct(store.id, id);
-    return this.admin.updateProduct(id, body);
+  async updateProduct(
+    @CurrentUser() me: AuthUser,
+    @CurrentStore() store: StoreRow,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: UpdateProductDto,
+  ): Promise<Product> {
+    const before = await this.ownProduct(store.id, id);
+    const saved = await this.admin.updateProduct(id, body);
+    // L10 #24: a price the partner changes is live at once and logged for the admin (التغييرات).
+    if (saved.price !== before.price) {
+      await this.audit.record(me.id, 'product.price', { type: 'product', id, name: before.name }, { store: store.name, from: before.price, to: saved.price });
+    }
+    return saved;
   }
 
   @Delete('products/:id')
@@ -91,14 +103,22 @@ export class PartnerStoreController {
 
   private async own(meId: number, storeId: number): Promise<PartnerStore> {
     const { partners: _partners, ...own } = await this.admin.getStore(meId, storeId);
-    return own;
+    const row = (await this.catalog.findStore(storeId))!;
+    return {
+      ...own,
+      rating: row.ratingCount ? Math.round((row.ratingSum / row.ratingCount) * 100) / 100 : null,
+      ratingCount: row.ratingCount,
+      area: await this.catalog.zoneName(row.zoneId),
+    };
   }
 
   private async ownCategory(storeId: number, id: number): Promise<void> {
     if ((await this.catalog.findCategory(id))?.storeId !== storeId) throw notFound('category');
   }
 
-  private async ownProduct(storeId: number, id: number): Promise<void> {
-    if ((await this.catalog.findProduct(id))?.storeId !== storeId) throw notFound('product');
+  private async ownProduct(storeId: number, id: number): Promise<ProductRow> {
+    const product = await this.catalog.findProduct(id);
+    if (product?.storeId !== storeId) throw notFound('product');
+    return product;
   }
 }

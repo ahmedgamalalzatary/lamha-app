@@ -1,34 +1,37 @@
-import { ReceiptText } from 'lucide-react-native';
+import { Clock } from 'lucide-react-native';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
-import { usePartnerOrders } from '../api/partner';
+import { colors, radius, spacing } from '@/core/theme';
+import { usePartnerOrders, usePartnerStore } from '../api/partner';
 import { useLiveConnected } from '../hooks/live';
 import { PartnerOrderCard } from '../components/parts';
 
 /**
- * الرئيسية = "الطلبات الجديده" (contract §9, partner/partner-home-new-orders-accept-reject-popup.png):
- * a centred title over a thin line, then a card per new order. [Open] The connection dot is ours.
+ * الرئيسية = "الطلبات الجديده" (contract §9, partner/partner-home-new-orders-accept-reject-popup.png) in
+ * lamha's parts (L10): the top bar, a card per new order on paper, and the demo's empty state ("أول ما
+ * يوصل طلب هتسمع جرس", or "المحل مقفول" while the store is closed). [Open] The connection dot is ours.
  */
 export function PartnerHomeScreen() {
   const t = useT();
   const orders = usePartnerOrders('pending_review');
+  const store = usePartnerStore();
   const connected = useLiveConnected();
   const label = t(connected ? 'partner.connected' : 'partner.disconnected');
+  const closed = store.data?.closedNow === true;
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle + 2}>
-          {t('partner.newOrders')}
-        </AppText>
-        <View accessible accessibilityLabel={label} style={[styles.dot, { backgroundColor: connected ? colors.success : colors.ink2 }]} />
-      </View>
+      <TopBar
+        title={t('partner.newOrders')}
+        back={false}
+        actions={<View accessible accessibilityLabel={label} style={[styles.dot, { backgroundColor: connected ? colors.success : colors.ink3 }]} />}
+      />
       {orders.isPending ? (
         <View style={styles.list}>
           {[0, 1].map((i) => (
@@ -38,11 +41,15 @@ export function PartnerHomeScreen() {
       ) : orders.isError ? (
         <View style={styles.center}>
           <AppText color={colors.danger}>{t('orders.loadFailed')}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void orders.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void orders.refetch()} />
         </View>
       ) : orders.data.length === 0 ? (
         <View style={styles.center}>
-          <EmptyState icon={ReceiptText} title={t('partner.noNewOrders')} />
+          <EmptyState
+            icon={Clock}
+            title={t(closed ? 'partner.closedEmpty' : 'partner.noNewOrders')}
+            message={t(closed ? 'partner.closedEmptyNote' : 'partner.newEmptyNote')}
+          />
         </View>
       ) : (
         <FlatList
@@ -58,18 +65,9 @@ export function PartnerHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  dot: { width: 10, height: 10, borderRadius: 5, marginHorizontal: spacing.sm },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
-  list: { padding: spacing.lg, gap: spacing.lg },
-  skeleton: { height: 150, borderRadius: radius.md },
+  list: { padding: spacing.lg, gap: spacing.md },
+  skeleton: { height: 130, borderRadius: radius.card },
 });

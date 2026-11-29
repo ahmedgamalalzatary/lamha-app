@@ -243,6 +243,15 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(screen.queryByRole('tab', { name: 'Store pickup' })).toBeNull();
   });
 
+  it('a busy store shows the longer delivery time and "زحمة" (L10 #21)', async () => {
+    const busy = await insertStore('شاورما الساقية');
+    await insertMenuItem(busy, await insertCategory(busy, 'سندوتشات'), 'شاورما فراخ', 85);
+    await sql('UPDATE stores SET busy_minutes = 20 WHERE id = ?', [busy]);
+    await renderApp(ROUTES, { initialUrl: `/store/${busy}` });
+    expect(await screen.findByText('45 دقيقة')).toBeTruthy();
+    expect(screen.getByText('زحمة')).toBeTruthy();
+  });
+
   it('restaurant: info row, menu list, categories sheet, quick add, the sheet with a required choice and ingredients; the bar follows the cart', async () => {
     const sara = await insertStore('سارة سوشي - Sara sushi');
     const sushi = await insertCategory(sara, 'السوشي', 0);

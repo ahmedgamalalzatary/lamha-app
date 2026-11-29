@@ -1,51 +1,72 @@
-import { formatMoney, type Product } from '@tawsela/shared';
-import { Package, Search } from 'lucide-react-native';
+import { type Category, formatMoney, parseRequestPrice, type Product } from '@tawsela/shared';
+import { Package, Pencil, Search } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, Image, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { Photo } from '@/components/Photo';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { Switch } from '@/components/Switch';
 import { TextField } from '@/components/TextField';
 import { toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
-import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
-import { useProductAvailability, usePartnerMenu } from '../api/partner';
+import { useLocale, useT, useTextStart } from '@/core/i18n';
+import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { usePartnerMenu, useProductAvailability, useProductPrice } from '../api/partner';
 
 const ALL = 0;
 
+/** A main category with the products under it and under its sub-categories. */
+const mainOf = (categories: Category[], categoryId: number) => {
+  const own = categories.find((c) => c.id === categoryId);
+  return own?.parentId ?? categoryId;
+};
+
 /**
- * منتجات (contract §9): search, category tabs, and each product with its image, name, price and the
- * availability switch. Adding and editing products is on /partner (§11.1). [Open] Tawsilty's screen is
- * not captured.
+ * منتجات in lamha's look (L10, p03): the top bar with "9 صنف • 1 خلصان", "دوّر على صنف", the note that a
+ * switched-off item disappears for customers at once, the category chips, then a white card per category:
+ * photo, name, the price with a pencil (L10 #24: a sheet, live at once, logged for the admin), "متاح" or
+ * "خلصان النهارده" and the switch. Adding and editing products stays on /partner (§11.1).
  */
 export function PartnerProductsScreen() {
   const t = useT();
   const { categories, products } = usePartnerMenu();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(ALL);
-  const mains = categories.data?.filter((c) => c.parentId === null) ?? [];
-  const inTab = (p: Product) => {
-    if (category === ALL || p.categoryId === category) return true;
-    return categories.data?.find((c) => c.id === p.categoryId)?.parentId === category;
-  };
+  const [editing, setEditing] = useState<Product | null>(null);
+  const all = products.data ?? [];
+  const cats = categories.data ?? [];
+  const mains = cats.filter((c) => c.parentId === null);
+  const off = all.filter((p) => !p.active).length;
   const q = query.trim();
-  const shown = products.data?.filter((p) => inTab(p) && (!q || p.name.includes(q))) ?? [];
+  const sections = mains
+    .filter((c) => category === ALL || c.id === category)
+    .map((c) => ({ category: c, items: all.filter((p) => mainOf(cats, p.categoryId) === c.id && (!q || p.name.includes(q))) }))
+    .filter((s) => s.items.length > 0);
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle} style={styles.title}>
-        {t('tabs.products')}
-      </AppText>
-      <View style={styles.search}>
+      <TopBar
+        title={t('tabs.products')}
+        subtitle={products.data ? t('partner.menuCount', { count: all.length, off: off ? t('partner.soldOutCount', { count: off }) : t('partner.allAvailable') }) : undefined}
+        back={false}
+      />
+      <View style={styles.head}>
         <TextField icon={Search} value={query} onChangeText={setQuery} placeholder={t('partner.searchProducts')} accessibilityLabel={t('partner.searchProducts')} clearable />
+        <View style={styles.note}>
+          <AppText size={13} color={colors.ink2}>
+            {t('partner.menuNote')}
+          </AppText>
+        </View>
       </View>
       <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {[{ id: ALL, name: t('partner.all') }, ...mains].map((c) => {
             const on = c.id === category;
             return (
@@ -55,9 +76,9 @@ export function PartnerProductsScreen() {
                 accessibilityLabel={c.name}
                 accessibilityState={{ selected: on }}
                 onPress={() => setCategory(c.id)}
-                style={[styles.tab, on && styles.tabOn]}
+                style={[styles.chip, on && styles.chipOn]}
               >
-                <AppText weight="semibold" color={on ? colors.bg : colors.ink2}>
+                <AppText size={14} weight={on ? 'semibold' : 'regular'} color={on ? colors.sheet : colors.ink}>
                   {c.name}
                 </AppText>
               </PressableScale>
@@ -76,66 +97,153 @@ export function PartnerProductsScreen() {
           <AppText color={colors.danger}>{errorMessage(products.error ?? categories.error)}</AppText>
           <Button
             label={t('common.retry')}
-            variant="soft"
+            variant="secondary"
             onPress={() => {
               void products.refetch();
               void categories.refetch();
             }}
           />
         </View>
-      ) : shown.length === 0 ? (
+      ) : sections.length === 0 ? (
         <View style={styles.center}>
           <EmptyState icon={Package} title={t('partner.noProducts')} />
         </View>
       ) : (
-        <FlatList data={shown} keyExtractor={(p) => String(p.id)} contentContainerStyle={styles.list} renderItem={({ item }) => <ProductRow product={item} />} />
+        <ScrollView contentContainerStyle={styles.list}>
+          {sections.map((s) => (
+            <View key={s.category.id} style={styles.section}>
+              <AppText weight="semibold" size={15} color={colors.ink2}>
+                {s.category.name}
+              </AppText>
+              <View style={styles.card}>
+                {s.items.map((p, i) => (
+                  <ProductRow key={p.id} product={p} first={i === 0} onPrice={() => setEditing(p)} />
+                ))}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
       )}
+      <PriceSheet product={editing} onClose={() => setEditing(null)} />
     </SafeAreaView>
   );
 }
 
-function ProductRow({ product: p }: { product: Product }) {
+function ProductRow({ product: p, first, onPrice }: { product: Product; first: boolean; onPrice: () => void }) {
   const t = useT();
   const locale = useLocale();
   const availability = useProductAvailability();
-  const uri = mediaUrl(p.image);
   return (
-    <View style={styles.row}>
-      <View style={styles.photo}>{uri ? <Image source={{ uri }} style={styles.photoImage} accessibilityIgnoresInvertColors /> : null}</View>
+    <View style={[styles.row, !first && styles.rowLine]}>
+      <Photo uri={mediaUrl(p.image)} grey={!p.active} style={styles.photo} />
       <View style={styles.grow}>
-        <AppText weight="semibold" size={fontSizes.listTitle} color={p.active ? colors.ink : colors.ink2}>
+        <AppText weight="medium" size={15} numberOfLines={1} color={p.active ? colors.ink : colors.ink3}>
           {p.name}
         </AppText>
-        <AppText weight="semibold" color={colors.primary}>
-          {formatMoney(p.price, locale)}
+        <PressableScale accessibilityRole="button" accessibilityLabel={t('partner.editPrice', { name: p.name })} onPress={onPrice} scaleTo={0.95} style={styles.price}>
+          <AppText weight="semibold" size={14} color={colors.primary}>
+            {formatMoney(p.price, locale)}
+          </AppText>
+          <Pencil size={14} color={colors.primary} />
+        </PressableScale>
+        <AppText weight={p.active ? 'regular' : 'medium'} size={12} color={p.active ? colors.success : colors.danger}>
+          {p.active ? t('partner.inStock') : t('partner.soldOut')}
         </AppText>
       </View>
       <Switch
-        accessibilityRole="switch"
-        accessibilityLabel={t('partner.available', { name: p.name })}
         value={p.active}
-        trackColor={{ true: colors.primary, false: colors.line }}
-        thumbColor={colors.bg}
-        onValueChange={(active) =>
-          availability.mutate({ productId: p.id, active }, { onError: (e) => toast.show(errorMessage(e), 'error') })
+        label={t('partner.available', { name: p.name })}
+        onChange={(active) =>
+          availability.mutate(
+            { productId: p.id, active },
+            {
+              onSuccess: () => toast.show(t(active ? 'partner.backOn' : 'partner.turnedOff', { name: p.name })),
+              onError: (e) => toast.show(errorMessage(e), 'error'),
+            },
+          )
         }
       />
     </View>
   );
 }
 
+/** "سعر <item>" (p03's sheet): the new price, live for customers at once (L10 #24). */
+function PriceSheet({ product, onClose }: { product: Product | null; onClose: () => void }) {
+  const t = useT();
+  const textAlign = useTextStart();
+  const save = useProductPrice();
+  const [typed, setTyped] = useState<{ id: number; text: string } | null>(null);
+  const text = product && typed?.id === product.id ? typed.text : product ? String(product.price) : '';
+  const price = parseRequestPrice(text);
+  const close = () => {
+    setTyped(null);
+    save.reset();
+    onClose();
+  };
+  return (
+    <BottomSheet visible={product !== null} title={product ? t('partner.priceTitle', { name: product.name }) : ''} description={t('partner.priceNote')} onClose={close}>
+      {product ? (
+        <View style={styles.sheet}>
+          <View style={styles.priceBox}>
+            <TextInput
+              accessibilityLabel={t('partner.priceLabel')}
+              value={text}
+              onChangeText={(v) => setTyped({ id: product.id, text: v })}
+              keyboardType="decimal-pad"
+              autoFocus
+              style={[styles.priceInput, { textAlign }]}
+            />
+            <AppText size={16} color={colors.ink2}>
+              {t('partner.currency')}
+            </AppText>
+          </View>
+          {save.error ? (
+            <AppText accessibilityRole="alert" color={colors.danger}>
+              {errorMessage(save.error)}
+            </AppText>
+          ) : null}
+          <Button
+            label={t('partner.savePrice')}
+            size="lg"
+            disabled={price === null}
+            loading={save.isPending}
+            onPress={() =>
+              price !== null &&
+              save.mutate(
+                { productId: product.id, price },
+                {
+                  onSuccess: () => {
+                    toast.show(t('partner.priceSaved'), 'success');
+                    close();
+                  },
+                },
+              )
+            }
+          />
+        </View>
+      ) : null}
+    </BottomSheet>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  title: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  search: { paddingHorizontal: spacing.lg },
-  tabs: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
-  tab: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.input },
-  tabOn: { backgroundColor: colors.primary },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  grow: { flex: 1, gap: 2 },
+  head: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  note: { backgroundColor: colors.primary50, borderRadius: radius.lg, padding: spacing.md },
+  chips: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
+  chip: { height: 36, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
+  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
-  skeleton: { height: 72, borderRadius: radius.md, marginBottom: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.line },
-  photo: { width: 56, height: 56, borderRadius: radius.sm, backgroundColor: colors.input, overflow: 'hidden' },
-  photoImage: { width: '100%', height: '100%' },
-  grow: { flex: 1 },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
+  skeleton: { height: 80, borderRadius: radius.card },
+  section: { gap: spacing.sm },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 4, overflow: 'hidden', ...shadows.sheet },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  photo: { width: 56, height: 56, borderRadius: radius.lg },
+  price: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  sheet: { gap: spacing.lg, paddingBottom: spacing.md },
+  priceBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 64, paddingHorizontal: spacing.lg, borderRadius: radius.lg + 4, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
+  priceInput: { flex: 1, height: '100%', fontFamily: fonts.bold, fontSize: 26, color: colors.ink },
 });

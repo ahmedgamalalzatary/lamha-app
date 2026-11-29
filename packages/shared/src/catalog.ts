@@ -101,19 +101,33 @@ export interface StoreInput extends StoreHours {
   location: LatLng | null;
 }
 
+/** "زحمة" (L10 #21): the extra minutes a partner may add, whole minutes from 5 to 120 [Derived]. */
+export const BUSY_MINUTES = { min: 5, max: 120 } as const;
+
 /** A store as the admin dashboard sees it. */
 export interface AdminStore extends StoreInput {
   id: number;
   /** Open at this moment (hours and the "closed now" switch). */
   isOpen: boolean;
+  /** "زحمة" (L10 #21): the minutes the partner adds to the delivery time; null when not busy. */
+  busyMinutes: number | null;
   /** The store's partner accounts (contract §2). */
   partners: StaffAccount[];
   productCount: number;
   createdAt: string;
 }
 
-/** GET /v1/partner/store: the signed-in partner's own store (contract §11.1). */
-export type PartnerStore = Omit<AdminStore, 'partners'>;
+/**
+ * GET /v1/partner/store: the signed-in partner's own store (contract §11.1), with what حسابي's header
+ * shows (L10, p05): the stars as customers see them, and the store's area.
+ */
+export type PartnerStore = Omit<AdminStore, 'partners'> & {
+  /** null until the store has ratings. */
+  rating: number | null;
+  ratingCount: number;
+  /** The zone's name; null without one. */
+  area: string | null;
+};
 
 /** POST /v1/admin/stores: the store and its generated partner account, password shown once. */
 export interface CreatedStore {
@@ -133,7 +147,10 @@ export interface CatalogStore {
   name: string;
   logo: string | null;
   cover: string | null;
+  /** With the minutes a busy store adds (L10 #21). */
   deliveryMinutes: number;
+  /** "زحمة" (L10 #21): the partner said the store is busy; deliveryMinutes already counts it. */
+  busy: boolean;
   /** For the chosen address (§8.7), or the base fee without one or without the store's location. */
   deliveryFee: number;
   minimumOrder: number;

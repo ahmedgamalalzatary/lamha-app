@@ -51,6 +51,8 @@ export function MyCartsScreen() {
       toast.show(errorMessage(e), 'error');
     }
   });
+  // One delete at a time: a late answer to one must not bring back carts the other just emptied.
+  const deletingAny = clearAll.busy || clearStore.busy;
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -62,7 +64,7 @@ export function MyCartsScreen() {
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel={t('cart.deleteAll')}
-              disabled={clearAll.busy}
+              disabled={deletingAny}
               onPress={() => setConfirming(true)}
               style={styles.trash}
             >
@@ -77,7 +79,7 @@ export function MyCartsScreen() {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
         >
-          {carts.map((cart) => <CartCard key={cart.id} cart={cart} busy={clearStore.busy} onDelete={() => setDeleting(cart)} />)}
+          {carts.map((cart) => <CartCard key={cart.id} cart={cart} busy={deletingAny} onDelete={() => setDeleting(cart)} />)}
         </ScrollView>
       ) : query.isPending ? (
         <View style={styles.list}>

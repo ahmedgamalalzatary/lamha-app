@@ -6,7 +6,7 @@ import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
 import { usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
 import { LineChoices, LineImage } from './parts';
@@ -142,14 +142,15 @@ function NewOrderPopup() {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: spacing.lg },
-  card: { backgroundColor: colors.bg, borderRadius: 4, maxHeight: '85%', paddingBottom: spacing.xl },
+  // lamha's sheet card (L10); the content stays Tawsilty's popup.
+  card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, maxHeight: '85%', paddingBottom: spacing.xl, ...shadows.lift },
   close: { position: 'absolute', top: spacing.sm, end: spacing.sm, zIndex: 1, width: sizes.icon, height: sizes.icon, alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing.xl, gap: spacing.lg },
   note: { gap: spacing.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   grow: { flex: 1 },
   pieces: { borderWidth: 1, borderColor: colors.ink2, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  pay: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.input, borderRadius: radius.sm, padding: spacing.md },
+  pay: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.paper, borderRadius: radius.md, padding: spacing.md },
   buttons: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.xl },
-  button: { flex: 1, alignItems: 'center', paddingVertical: spacing.md + 2, borderRadius: 4 },
+  button: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: radius.pill },
 });

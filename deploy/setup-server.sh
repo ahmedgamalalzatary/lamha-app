@@ -39,21 +39,30 @@ EOF
   echo "Created $ENV_FILE: fill SMTP_HOST, SMTP_USER and SMTP_PASS in it before the first deploy"
 fi
 
-# Installs a site file; a config nginx refuses is taken out again, so nginx stays up.
+# Installs the just-written file $2 as site $1 and links it. If nginx refuses it or does not
+# reload, the previous file and link are put back (or taken out when there were none), so a rerun
+# with a bad file leaves nginx as it was.
 install_site() {
-  ln -sf "$1" /etc/nginx/sites-enabled/zz-tawsela
-  if ! nginx -t 2>/dev/null; then
-    rm -f /etc/nginx/sites-enabled/zz-tawsela
-    nginx -t
-    echo "nginx refused the Wassal site; removed it" >&2
-    exit 1
+  site="/etc/nginx/sites-available/$1"
+  link=/etc/nginx/sites-enabled/zz-tawsela
+  had_link="$(readlink "$link" 2>/dev/null || true)"
+  [ ! -f "$site" ] || cp "$site" "$site.previous"
+  mv "$2" "$site"
+  ln -sf "$site" "$link"
+  if nginx -t 2>/dev/null && systemctl reload nginx; then
+    rm -f "$site.previous"
+    return 0
   fi
-  systemctl reload nginx
+  if [ -f "$site.previous" ]; then mv "$site.previous" "$site"; else rm -f "$site"; fi
+  if [ -n "$had_link" ]; then ln -sf "$had_link" "$link"; else rm -f "$link"; fi
+  nginx -t
+  echo "nginx refused the Wassal site or did not reload; the previous setup is back" >&2
+  exit 1
 }
 
 if [ ! -f "/etc/letsencrypt/live/$API_HOST/fullchain.pem" ]; then
   # Port 80 only, just long enough to prove both names for the certificate.
-  cat > /etc/nginx/sites-available/tawsela-acme <<EOF
+  cat > /etc/nginx/sites-available/tawsela-acme.new <<EOF
 server {
     listen 80;
     listen [::]:80;
@@ -62,12 +71,12 @@ server {
     location / { return 404; }
 }
 EOF
-  install_site /etc/nginx/sites-available/tawsela-acme
+  install_site tawsela-acme /etc/nginx/sites-available/tawsela-acme.new
   certbot certonly --webroot -w /var/www/tawsela-acme -d "$API_HOST" -d "$ADMIN_HOST" --cert-name "$API_HOST" \
     --non-interactive --agree-tos --register-unsafely-without-email --deploy-hook 'nginx -t && systemctl reload nginx'
 fi
-sed "s/__DOMAIN__/$DOMAIN/g" "$SRC/deploy/nginx-tawsela.conf" > /etc/nginx/sites-available/tawsela
-install_site /etc/nginx/sites-available/tawsela
+sed "s/__DOMAIN__/$DOMAIN/g" "$SRC/deploy/nginx-tawsela.conf" > /etc/nginx/sites-available/tawsela.new
+install_site tawsela /etc/nginx/sites-available/tawsela.new
 rm -f /etc/nginx/sites-available/tawsela-acme
 
 echo "Server ready"

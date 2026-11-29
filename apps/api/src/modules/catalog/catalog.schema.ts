@@ -39,6 +39,8 @@ export const stores = mysqlTable('stores', {
   opensAt: time('opens_at').notNull(),
   closesAt: time('closes_at').notNull(),
   closedNow: boolean('closed_now').notNull().default(false),
+  /** "زحمة" (L10 #21): minutes the partner adds to the delivery time; null when not busy. */
+  busyMinutes: smallint('busy_minutes', { unsigned: true }),
   active: boolean('active').notNull().default(true),
   // Customers see the store only when their chosen address is in this zone (§8.9).
   zoneId: int('zone_id', { unsigned: true }).references(() => zones.id),

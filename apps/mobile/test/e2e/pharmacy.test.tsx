@@ -142,6 +142,8 @@ describe('pharmacy requests (contract §8.11; real API)', () => {
     expect(screen.queryByText('مجموع المنتجات')).toBeNull();
     expect(await screen.findAllByText('التوصيل')).not.toHaveLength(0);
     expect((await screen.findAllByText('30.00 ج.م')).length).toBeGreaterThan(0);
+    // The price comes later, so the bill never says it is the final amount.
+    expect(screen.queryByText('ده المبلغ النهائي. مفيش أي رسوم هتظهر بعد التأكيد.')).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: /^أكّد الطلب/ }));
     expect(await screen.findByText('موقع التوصيل')).toBeTruthy();

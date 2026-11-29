@@ -1,6 +1,6 @@
 import { isEgyptianMobile, normalizePhone } from '@tawsela/shared';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -11,7 +11,7 @@ import { colors, spacing } from '@/core/theme';
 import { authApi } from '../api/auth';
 import { AuthLayout } from '../components/AuthLayout';
 import { PhoneField } from '../components/PhoneField';
-import { SocialButtons } from '../social';
+import { SocialButtons, useSocialSignUp } from '../social';
 
 /**
  * The phone step in lamha's look (L8, c01b): "أهلاً بيك", the phone, "كمّل". A phone with an account goes
@@ -26,6 +26,10 @@ export function PhoneScreen() {
   const zone = useOnboarding((s) => s.zone);
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // The plain phone step: a Google or Apple account left half-way must not join this sign-up.
+  useEffect(() => {
+    if (!social) useSocialSignUp.setState({ pending: null });
+  }, [social]);
 
   const { run, busy } = useSubmit(async (p: string) => {
     const { registered } = await authApi.checkPhone(p);

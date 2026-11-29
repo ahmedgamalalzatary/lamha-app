@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import type { AppNotification, Campaign, CampaignInput, Locale, Notice, NotificationsPage } from '@tawsela/shared';
+import { type AppNotification, type Campaign, type CampaignInput, type Locale, type Notice, type NotificationsPage, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
 import { and, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -62,11 +62,13 @@ export class NotificationsService {
     return rows.map((r) => r.id);
   }
 
-  async registerToken(userId: number, token: string): Promise<void> {
+  async registerToken(userId: number, token: string, named: PushChannel[] = []): Promise<void> {
+    // "default" always: every build made it. The phone says again on each launch, so an update counts.
+    const channels = PUSH_CHANNELS.filter((c) => c === 'default' || named.includes(c)).join(',');
     await this.db
       .insert(pushTokens)
-      .values({ userId, token })
-      .onDuplicateKeyUpdate({ set: { userId, updatedAt: sql`CURRENT_TIMESTAMP` } });
+      .values({ userId, token, channels })
+      .onDuplicateKeyUpdate({ set: { userId, channels, updatedAt: sql`CURRENT_TIMESTAMP` } });
   }
 
   async removeToken(userId: number, token: string): Promise<void> {
@@ -190,7 +192,7 @@ export class NotificationsService {
     const pushed = told.filter((p) => p.enabled);
     if (!pushed.length) return;
     const tokens = await this.db
-      .select({ userId: pushTokens.userId, token: pushTokens.token })
+      .select({ userId: pushTokens.userId, token: pushTokens.token, channels: pushTokens.channels })
       .from(pushTokens)
       .where(
         inArray(
@@ -201,8 +203,10 @@ export class NotificationsService {
     const byUser = new Map(pushed.map((p) => [p.id, p]));
     const messages: PushMessage[] = tokens.map((t) => {
       const { notice: n, sound } = byUser.get(t.userId)!;
-      // "صوت الإشعار" off (L5 #20): no sound on iOS, and Android's channel without one.
-      return { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: sound ? 'default' : null, channelId: sound ? 'default' : 'silent' };
+      // "صوت الإشعار" off (L5 #20): no sound on iOS, and Android's channel without one when the phone
+      // made it; a phone that never did gets "default", which rings but still shows.
+      const silent = !sound && t.channels.split(',').includes('silent');
+      return { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: sound ? 'default' : null, channelId: silent ? 'silent' : 'default' };
     });
     const tickets = await this.expo.send(messages);
     const gone = messages.filter((_, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((m) => m.to);

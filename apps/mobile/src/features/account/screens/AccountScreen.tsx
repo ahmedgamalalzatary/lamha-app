@@ -21,27 +21,13 @@ import { colors, spacing } from '@/core/theme';
 import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { meApi } from '../api/me';
 import { AccountRow } from '../components/AccountRow';
-import { usePartnerOrderCounts } from '@/features/partner/api/partner';
+import { PartnerStoreCard } from '@/features/partner/components/PartnerStoreCard';
 import { ComplaintTypeMenu, SupportRows } from '@/features/support/components/SupportRows';
 import { useNotifications } from '@/features/notifications/api/notifications';
 import { useWallet } from '@/features/wallet/api/wallet';
 import { usePoints } from '@/features/points/api/points';
 import { useDriverMoney, useDriverPoints } from '@/features/driver/api/driver';
 import { AccountInviteCard } from '@/features/invite/components/AccountInviteCard';
-
-/** [Client] A partner's "الطلبات اللي اتعملت": the orders the store completed (§9), opening طلباتى. */
-function OrdersMadeRow() {
-  const t = useT();
-  const counts = usePartnerOrderCounts();
-  return (
-    <AccountRow
-      icon={ReceiptText}
-      label={t('partner.ordersMade')}
-      value={counts.data ? String(counts.data.delivered) : undefined}
-      onPress={() => router.push('/partner/orders')}
-    />
-  );
-}
 
 /**
  * محفظتي and نقاطي (customer/account/account-top-wallet-points-invite.png): two tiles, each with its
@@ -236,6 +222,9 @@ export function AccountScreen() {
           </>
         ) : null}
 
+        {/* L10, lamha p05: the store, its hours, استقبال الطلبات, آراء العملاء and the orders it made. */}
+        {user.role === 'partner' ? <PartnerStoreCard /> : null}
+
         <View style={styles.language}>
           <View style={styles.languageHead}>
             <Languages size={18} color={colors.ink3} />
@@ -276,8 +265,6 @@ export function AccountScreen() {
           </>
         ) : null}
         <AccountRow icon={BellRing} label={t('notifications.settingsRow')} onPress={() => router.push('/notification-settings')} />
-
-        {user.role === 'partner' ? <OrdersMadeRow /> : null}
 
         {user.role === 'customer' ? (
           <>

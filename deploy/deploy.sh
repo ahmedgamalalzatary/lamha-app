@@ -39,14 +39,20 @@ fi
 
 STEP=checks
 BACKUP=
+# One deploy at a time on the server, from the checkout to the live check: a second one would
+# check out its own commit under the first one's build, migrations and restart.
+LOCK=/root/tawsela-deploy.lock
+LOCKED=
 finish() {
   code=$?
   echo "$code" > "$LOG.status"
+  if [ -n "$LOCKED" ]; then $SSH "rm -rf $LOCK" || echo "Could not free the deploy lock: remove $LOCK on the server" >&2; fi
   [ "$code" -eq 0 ] && return
   echo ""
   echo "DEPLOY FAILED at step: $STEP (exit $code)"
   case "$STEP" in
     checks) echo "Nothing was sent to the server." ;;
+    lock) echo "Another deploy holds the server (see above); nothing was changed. If none is running, remove $LOCK on the server." ;;
     checkout) echo "The server's clone may be on the new commit, but nothing was built or restarted." ;;
     setup) echo "The server setup stopped (see above); nothing was built or restarted." ;;
     server) echo "See the SERVER STEP FAILED block above for what the server did and what still runs." ;;
@@ -71,6 +77,11 @@ if [ "$COMMIT" != "$(git rev-parse origin/main)" ]; then
 fi
 BACKUP="/root/tawsela-backups/pre-deploy-$TAG.sql.gz"
 echo "== Deploying $TAG"
+
+# mkdir is all-or-nothing: only one deploy can make the folder. It says who holds it and since when.
+STEP=lock
+$SSH "if mkdir $LOCK 2>/dev/null; then echo '$TAG' > $LOCK/commit; date -u +%FT%TZ > $LOCK/since; else echo \"Deploy of \$(cat $LOCK/commit 2>/dev/null) running since \$(cat $LOCK/since 2>/dev/null)\" >&2; exit 1; fi"
+LOCKED=1
 
 # The project is the folder itself. .env.production sits in it too: Git ignores it, so it stays.
 STEP=checkout
@@ -101,14 +112,15 @@ $SSH "set -eu
   else
     [ ! -f \"\$LIVE\" ] || cp \"\$LIVE\" \"\$LIVE.previous\"
     mv \"\$LIVE.new\" \"\$LIVE\"
-    if nginx -t 2>/dev/null; then
-      systemctl reload nginx
+    # A failed reload puts the previous file back too, or the next deploy would find the new file
+    # already in place and skip the reload.
+    if nginx -t 2>/dev/null && systemctl reload nginx; then
       rm -f \"\$LIVE.previous\"
       echo 'nginx: site updated'
     else
       if [ -f \"\$LIVE.previous\" ]; then mv \"\$LIVE.previous\" \"\$LIVE\"; else rm -f \"\$LIVE\"; fi
       nginx -t
-      echo 'nginx refused the new site; the previous one is back and nothing was reloaded' >&2
+      echo 'nginx refused the new site or did not reload; the previous file is back' >&2
       exit 1
     fi
   fi"

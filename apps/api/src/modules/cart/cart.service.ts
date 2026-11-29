@@ -264,8 +264,8 @@ export class CartService {
 
   /**
    * A guest's cart (L8 #17), kept on the phone: priced as the account's cart would be, saving nothing.
-   * Every line must be of one store (400) and a known product (404) with choices it offers (400); a
-   * product switched off since is marked unavailable, as in a saved cart.
+   * Every line must be of one store (400) and a known product (404); a product switched off since, or
+   * a choice it no longer offers, is marked unavailable, as in a saved cart.
    */
   async preview(input: CartPreviewInput): Promise<CartResponse> {
     if (!input.lines.length) return { cart: null };
@@ -281,8 +281,9 @@ export class CartService {
       const byId = new Map(rows.map((r) => [r.id, toProduct(r, choices.get(r.id))]));
       const lines = input.lines.map((line, i) => {
         const product = byId.get(line.productId)!;
+        // A choice no longer offered (the store changed its options since) marks the line unavailable,
+        // as in a saved cart, rather than refusing the whole cart the guest must open to take it out.
         const valid = validSelection(product, line.optionIds, line.removedIngredientIds);
-        if (product.active && !valid) throw new BadRequestException('Invalid options or ingredients');
         const note = lineNote(line.note);
         return {
           id: i + 1,

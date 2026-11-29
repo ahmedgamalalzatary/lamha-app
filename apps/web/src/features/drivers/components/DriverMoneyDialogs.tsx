@@ -30,7 +30,9 @@ export function DriverMoneyDialog({ driver, onClose }: { driver: DriverAccount; 
   const [reason, setReason] = useState('');
   const [order, setOrder] = useState('');
   const [removing, setRemoving] = useState<DriverFine | null>(null);
-  const [paying, setPaying] = useState(false);
+  // The points the question asks about, kept as they were when it opened: a refresh meanwhile
+  // must not change what the admin confirms paying.
+  const [paying, setPaying] = useState<{ balance: number; value: number } | null>(null);
 
   const orderId = orderIdOf(order);
   const fine = { amount: Number(amount), reason };
@@ -58,7 +60,7 @@ export function DriverMoneyDialog({ driver, onClose }: { driver: DriverAccount; 
             <p className="text-sm">
               نقاط لم تُصرف: <span className="font-bold">{money.data.points.balance}</span> نقطة ({formatMoney(money.data.points.value)})
             </p>
-            <Button tone="soft" disabled={money.data.points.balance <= 0} onClick={() => setPaying(true)}>
+            <Button tone="soft" disabled={money.data.points.balance <= 0} onClick={() => setPaying({ ...money.data.points })}>
               تم الصرف
             </Button>
           </div>
@@ -127,13 +129,13 @@ export function DriverMoneyDialog({ driver, onClose }: { driver: DriverAccount; 
           onClose={() => setRemoving(null)}
         />
       ) : null}
-      {paying && money.data ? (
+      {paying ? (
         <ConfirmDialog
           title="تم الصرف"
-          message={`صرفت لـ ${fullName(driver)} ${formatMoney(money.data.points.value)} نقداً عن ${money.data.points.balance} نقطة؟ يبدأ رصيد نقاطه من الصفر.`}
+          message={`صرفت لـ ${fullName(driver)} ${formatMoney(paying.value)} نقداً عن ${paying.balance} نقطة؟ يبدأ رصيد نقاطه من الصفر.`}
           busy={payOut.isPending}
-          onConfirm={() => payOut.mutate(money.data!.points.balance, { onSettled: () => setPaying(false) })}
-          onClose={() => setPaying(false)}
+          onConfirm={() => payOut.mutate(paying.balance, { onSettled: () => setPaying(null) })}
+          onClose={() => setPaying(null)}
         />
       ) : null}
     </Dialog>

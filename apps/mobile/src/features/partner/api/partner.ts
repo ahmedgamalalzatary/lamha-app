@@ -1,5 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Category, OrderStatus, PartnerAction, PartnerOrder, PartnerOrderCounts, PartnerOrderDetails, Product } from '@tawsela/shared';
+import type {
+  Category,
+  OrderStatus,
+  PartnerAction,
+  PartnerOrder,
+  PartnerOrderCounts,
+  PartnerOrderDetails,
+  PartnerStore,
+  Product,
+  StoreReview,
+  StoreReviews,
+} from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
 
@@ -57,6 +68,54 @@ export function usePartnerMenu() {
   const categories = useQuery({ queryKey: ['partner', 'menu', id, 'categories'], queryFn: () => api<Category[]>('/partner/categories'), enabled: id !== undefined });
   const products = useQuery({ queryKey: ['partner', 'menu', id, 'products'], queryFn: () => api<Product[]>('/partner/products'), enabled: id !== undefined });
   return { categories, products };
+}
+
+/** حسابي's store block (L10, p05): the store, its hours and whether it takes orders. */
+export function usePartnerStore() {
+  const id = usePartnerId();
+  return useQuery({ queryKey: ['partner', 'store', id], queryFn: () => api<PartnerStore>('/partner/store'), enabled: id !== undefined });
+}
+
+/** مواعيد العمل and استقبال الطلبات (مفتوح · زحمة · مقفول, L10 #21): the saved store comes back. */
+export function useUpdatePartnerStore() {
+  const queries = useQueryClient();
+  const id = usePartnerId();
+  return useMutation({
+    mutationFn: (body: Partial<Pick<PartnerStore, 'opensAt' | 'closesAt' | 'closedNow' | 'busyMinutes'>>) =>
+      api<PartnerStore>('/partner/store', { method: 'PATCH', body }),
+    onSuccess: (store) => queries.setQueryData(['partner', 'store', id], store),
+  });
+}
+
+/** The pencil on منتجات (L10 #24): live for customers at once; the API logs it for the admin. */
+export function useProductPrice() {
+  const queries = useQueryClient();
+  const id = usePartnerId();
+  return useMutation({
+    mutationFn: ({ productId, price }: { productId: number; price: number }) => api<Product>(`/partner/products/${productId}`, { method: 'PATCH', body: { price } }),
+    onSuccess: (saved) =>
+      queries.setQueryData<Product[]>(['partner', 'menu', id, 'products'], (list) => list?.map((p) => (p.id === saved.id ? saved : p))),
+  });
+}
+
+/** آراء العملاء (L10 #23): the store's reviews with words, newest first. */
+export function usePartnerReviews() {
+  const id = usePartnerId();
+  return useQuery({ queryKey: ['partner', 'reviews', id], queryFn: () => api<StoreReviews>('/partner/reviews'), enabled: id !== undefined });
+}
+
+/** "انشر الرد": a new reply replaces the old one, and everyone sees it under the review. */
+export function useReplyReview() {
+  const queries = useQueryClient();
+  const id = usePartnerId();
+  return useMutation({
+    mutationFn: ({ reviewId, reply }: { reviewId: number; reply: string }) =>
+      api<StoreReview>(`/partner/reviews/${reviewId}/reply`, { method: 'PUT', body: { reply } }),
+    onSuccess: (saved) =>
+      queries.setQueryData<StoreReviews>(['partner', 'reviews', id], (page) =>
+        page ? { ...page, reviews: page.reviews.map((r) => (r.id === saved.id ? saved : r)) } : page,
+      ),
+  });
 }
 
 /** The متاح switch: shown at once, put back if the server refuses. */

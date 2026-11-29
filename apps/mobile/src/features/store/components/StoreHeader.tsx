@@ -12,6 +12,7 @@ import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { closedLook, GREYSCALE } from '@/features/stores/components/closed-look';
+import { BusyTag } from '@/features/stores/components/BusyTag';
 
 export const COVER_HEIGHT = 270;
 
@@ -64,7 +65,23 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
 
       <View style={styles.sheet}>
         <View style={styles.card}>
-          <Info icon={Clock} label={t('store.deliveryTime')} value={formatMinutes(store.deliveryMinutes, locale)} color={colors.primary} />
+          <Info
+            icon={Clock}
+            label={t('store.deliveryTime')}
+            value={
+              store.busy ? (
+                <View style={styles.busyRow}>
+                  <AppText weight="bold" size={15} color={colors.primary}>
+                    {formatMinutes(store.deliveryMinutes, locale)}
+                  </AppText>
+                  <BusyTag />
+                </View>
+              ) : (
+                formatMinutes(store.deliveryMinutes, locale)
+              )
+            }
+            color={colors.primary}
+          />
           <View style={styles.divider} />
           <Info
             icon={Bike}
@@ -155,6 +172,7 @@ const styles = StyleSheet.create({
   },
   card: { flexDirection: 'row', paddingVertical: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
   infoItem: { flex: 1, alignItems: 'center', gap: 2 },
+  busyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   infoLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   freeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   struck: { textDecorationLine: 'line-through' },

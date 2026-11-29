@@ -96,7 +96,10 @@ describe('browsing without an account (e2e, L8 #17)', () => {
     expect((await http().post('/v1/catalog/cart-preview').send({ lines: [] }).expect(200)).body).toEqual({ cart: null });
     await http().post('/v1/catalog/cart-preview').send({ lines: [body.lines[0], { productId: plate, quantity: 1, optionIds: [], removedIngredientIds: [] }] }).expect(400);
     await http().post('/v1/catalog/cart-preview').send({ lines: [{ productId: 99999, quantity: 1, optionIds: [], removedIngredientIds: [] }] }).expect(404);
-    await http().post('/v1/catalog/cart-preview').send({ lines: [{ productId: chicken, quantity: 1, optionIds: [12345], removedIngredientIds: [] }] }).expect(400);
+    // A choice the product no longer offers (the store changed its options since): the line is marked
+    // unavailable, as in a saved cart, so the guest can still open the cart and take it out.
+    const changed = (await http().post('/v1/catalog/cart-preview').send({ lines: [{ productId: chicken, quantity: 1, optionIds: [12345], removedIngredientIds: [] }] }).expect(200)).body;
+    expect(changed.cart.lines).toEqual([expect.objectContaining({ id: 1, available: false })]);
     await http().post('/v1/catalog/cart-preview').send({ lines: [{ productId: chicken, quantity: 100, optionIds: [], removedIngredientIds: [] }] }).expect(400);
   });
 

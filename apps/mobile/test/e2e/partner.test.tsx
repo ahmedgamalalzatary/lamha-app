@@ -12,6 +12,7 @@ import { PartnerLive } from '@/features/partner/components/PartnerLive';
 import { PartnerOrderScreen } from '@/features/partner/screens/PartnerOrderScreen';
 import { PartnerOrdersScreen } from '@/features/partner/screens/PartnerOrdersScreen';
 import { PartnerProductsScreen } from '@/features/partner/screens/PartnerProductsScreen';
+import { PartnerReviewsScreen } from '@/features/partner/screens/PartnerReviewsScreen';
 import { insertCategory, insertMenuItem, insertStore } from '../utils/catalog';
 import { insertUser, PASSWORD, resetDb, signInAs, sql } from '../utils/db';
 import { API_URL } from '../utils/env';
@@ -34,6 +35,7 @@ const ROUTES = {
   'partner/products': PartnerProductsScreen,
   'partner/account': AccountScreen,
   'partner-order/[id]': PartnerOrderScreen,
+  'partner-reviews': PartnerReviewsScreen,
 };
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -181,25 +183,104 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     await waitFor(async () => expect(await statusOf(id)).toBe('delivered'));
   });
 
-  it('منتجات: search, category tabs and the availability switch', async () => {
+  it('منتجات (L10, p03): the count, search, category chips and the availability switch', async () => {
     await renderApp(ROUTES, { initialUrl: '/partner/products' });
     expect(await screen.findByText('شاورما فراخ')).toBeTruthy();
-    expect(screen.getByText('كولا')).toBeTruthy();
+    expect(screen.getByText('2 صنف • كله متاح')).toBeTruthy();
+    expect(screen.getByText('أي صنف تقفله بيختفي من عند العملاء في نفس اللحظة.')).toBeTruthy();
+    expect(screen.getAllByText('متاح')).toHaveLength(2);
     await press('مشروبات');
     await waitFor(() => expect(screen.queryByText('شاورما فراخ')).toBeNull());
     await press('الكل');
-    await fireEvent.changeText(screen.getByPlaceholderText('ابحث عن منتج'), 'شاورما');
+    await fireEvent.changeText(screen.getByPlaceholderText('دوّر على صنف'), 'شاورما');
     await waitFor(() => expect(screen.queryByText('كولا')).toBeNull());
-    await fireEvent(screen.getByRole('switch', { name: 'شاورما فراخ متاح' }), 'valueChange', false);
+    await fireEvent.press(screen.getByRole('switch', { name: 'شاورما فراخ متاح' }));
     await waitFor(async () => expect((await sql<{ active: number }[]>('SELECT active FROM products WHERE id = ?', [shawarma]))[0]!.active).toBe(0));
+    expect(await screen.findByText('خلصان النهارده')).toBeTruthy();
+    expect(screen.getByText('2 صنف • 1 خلصان')).toBeTruthy();
   });
 
-  it('حسابي shows how many orders the store has made', async () => {
+  it('منتجات: the pencil changes a price, live at once (L10 #24)', async () => {
+    await renderApp(ROUTES, { initialUrl: '/partner/products' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'غيّر سعر شاورما فراخ' }));
+    expect(await screen.findByText('سعر شاورما فراخ')).toBeTruthy();
+    expect(screen.getByText('السعر الجديد بيظهر للعملاء على طول.')).toBeTruthy();
+    const input = screen.getByLabelText('السعر');
+    await fireEvent.changeText(input, '');
+    expect(screen.getByRole('button', { name: 'احفظ السعر' })).toBeDisabled();
+    await fireEvent.changeText(input, '٩٥');
+    await press('احفظ السعر');
+    await waitFor(async () => expect((await sql<{ price: string }[]>('SELECT price FROM products WHERE id = ?', [shawarma]))[0]!.price).toBe('95.00'));
+    expect(await screen.findByText('95.00 ج.م')).toBeTruthy();
+    expect(await sql('SELECT action FROM audit_log')).toEqual([{ action: 'product.price' }]);
+  });
+
+  it('حسابي (L10, p05): the store with its stars and area, and how many orders it made', async () => {
+    const zone = (await sql<ResultSetHeader>("INSERT INTO zones (name, polygon) VALUES ('الحادقة', '[]')")).insertId;
+    await sql('UPDATE stores SET zone_id = ?, rating_sum = 9, rating_count = 2 WHERE id = ?', [zone, store]);
     await insertOrder('delivered');
     await insertOrder('delivered', 'pickup');
     await insertOrder('rejected');
     await renderApp(ROUTES, { initialUrl: '/partner/account' });
+    expect(await screen.findByRole('header', { name: 'شاورما الساقية' })).toBeTruthy();
+    expect(screen.getByLabelText('تقييم 4.5 من 5، 2 تقييم')).toBeTruthy();
+    expect(screen.getByText('الحادقة')).toBeTruthy();
     expect(await screen.findByLabelText('الطلبات اللي اتعملت: 2')).toBeTruthy();
+  });
+
+  it('استقبال الطلبات: زحمة asks for the extra minutes; مقفول and مفتوح switch it (L10 #21)', async () => {
+    const row = async () => (await sql<{ busy_minutes: number | null; closed_now: number }[]>('SELECT busy_minutes, closed_now FROM stores WHERE id = ?', [store]))[0]!;
+    await renderApp(ROUTES, { initialUrl: '/partner/account' });
+    expect((await screen.findByRole('radio', { name: 'مفتوح' })).props.accessibilityState).toMatchObject({ checked: true });
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'زحمة' }));
+    expect(await screen.findByText('العملاء هيشوفوا وقت التوصيل أطول بالدقايق دي.')).toBeTruthy();
+    const minutes = screen.getByLabelText('الدقايق الزيادة');
+    await fireEvent.changeText(minutes, '200');
+    expect(screen.getByRole('button', { name: 'تمام' })).toBeDisabled();
+    await fireEvent.changeText(minutes, '٢٠');
+    await press('تمام');
+    await waitFor(async () => expect(await row()).toEqual({ busy_minutes: 20, closed_now: 0 }));
+    expect(await screen.findByText('زحمة: +20 دقيقة')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'مقفول' }));
+    await waitFor(async () => expect(await row()).toEqual({ busy_minutes: null, closed_now: 1 }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'مفتوح' }));
+    await waitFor(async () => expect(await row()).toEqual({ busy_minutes: null, closed_now: 0 }));
+  });
+
+  it('مواعيد العمل shows the hours and changes them', async () => {
+    await renderApp(ROUTES, { initialUrl: '/partner/account' });
+    await fireEvent.press(await screen.findByRole('button', { name: /^مواعيد العمل/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^بيفتح / }));
+    await fireEvent(await screen.findByTestId('store-hours-time'), 'onValueChange', {}, new Date(2026, 0, 1, 12, 0));
+    await fireEvent.press(screen.getByRole('button', { name: /^بيقفل / }));
+    await fireEvent(await screen.findByTestId('store-hours-time'), 'onValueChange', {}, new Date(2026, 0, 1, 2, 0));
+    await press('احفظ المواعيد');
+    await waitFor(async () =>
+      expect((await sql<{ opens_at: string; closes_at: string }[]>('SELECT opens_at, closes_at FROM stores WHERE id = ?', [store]))[0]).toEqual({ opens_at: '12:00:00', closes_at: '02:00:00' }),
+    );
+  });
+
+  it('آراء العملاء: the reviews with words, and the reply that customers see under one (L10 #23)', async () => {
+    const id = await insertOrder('delivered');
+    const rating = (
+      await sql<ResultSetHeader>("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text) VALUES (?, ?, ?, 4, '[]', 'حلوة بس البطاطس ساقعة')", [id, customer, store])
+    ).insertId;
+    await renderApp(ROUTES, { initialUrl: '/partner/account' });
+    await fireEvent.press(await screen.findByRole('button', { name: /^آراء العملاء/ }));
+    expect(await screen.findByText('حلوة بس البطاطس ساقعة')).toBeTruthy();
+    expect(screen.getByText('منى')).toBeTruthy();
+    await press('رد على التقييم');
+    expect(await screen.findByText('الرد بيظهر للكل تحت التقييم.')).toBeTruthy();
+    const text = screen.getByLabelText('ردك على العميل');
+    await fireEvent.changeText(text, 'ش');
+    expect(screen.getByRole('button', { name: 'انشر الرد' })).toBeDisabled();
+    await fireEvent.changeText(text, 'شكراً لتقييمك، هنظبط البطاطس');
+    await press('انشر الرد');
+    await waitFor(async () => expect((await sql<{ reply: string }[]>('SELECT reply FROM ratings WHERE id = ?', [rating]))[0]!.reply).toBe('شكراً لتقييمك، هنظبط البطاطس'));
+    expect(await screen.findByText('شكراً لتقييمك، هنظبط البطاطس')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'عدّل الرد' })).toBeTruthy();
   });
 
   it('a pharmacy request shows its text, and قبول waits for the price, which fixes the bill (§8.11)', async () => {

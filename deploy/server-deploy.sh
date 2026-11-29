@@ -71,20 +71,27 @@ $COMPOSE up -d --wait mysql
 # The dump runs inside the database container with its own root password; nothing is printed.
 # A dump is trusted only if gzip reads it back and mysqldump wrote its closing line.
 STEP=backup
-echo "== Backing up the database to $BACKUP"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-rm -f "$BACKUP.part"
-docker exec tawsela-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' > "$BACKUP.sql.part"
-gzip -c "$BACKUP.sql.part" > "$BACKUP.part"
-rm -f "$BACKUP.sql.part"
-if ! gzip -t "$BACKUP.part" || ! gunzip -c "$BACKUP.part" | tail -n 1 | grep -q 'Dump completed'; then
+# A successful deploy deletes its backup, so one already here is from an earlier try of this commit
+# that failed: it is the copy from before any migration ran. Keep it; a new dump could hold a
+# half-migrated database.
+if [ -f "$BACKUP" ]; then
+  echo "== Keeping the backup from the earlier try of $TAG: $BACKUP"
+else
+  echo "== Backing up the database to $BACKUP"
   rm -f "$BACKUP.part"
-  echo "The database dump is incomplete" >&2
-  exit 1
+  docker exec tawsela-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' > "$BACKUP.sql.part"
+  gzip -c "$BACKUP.sql.part" > "$BACKUP.part"
+  rm -f "$BACKUP.sql.part"
+  if ! gzip -t "$BACKUP.part" || ! gunzip -c "$BACKUP.part" | tail -n 1 | grep -q 'Dump completed'; then
+    rm -f "$BACKUP.part"
+    echo "The database dump is incomplete" >&2
+    exit 1
+  fi
+  mv "$BACKUP.part" "$BACKUP"
+  echo "Backup ready ($(du -h "$BACKUP" | cut -f1))"
 fi
-mv "$BACKUP.part" "$BACKUP"
-echo "Backup ready ($(du -h "$BACKUP" | cut -f1))"
 
 # A failed migration stops here, and the old API keeps running.
 STEP=migrate
