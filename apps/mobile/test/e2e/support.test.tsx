@@ -8,6 +8,7 @@ import { Linking } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
+import { HelpScreen } from '@/features/chat/screens/HelpScreen';
 import { OrdersScreen } from '@/features/checkout/screens/OrdersScreen';
 import { CustomerOrderScreen } from '@/features/orders/screens/CustomerOrderScreen';
 import { supportApi } from '@/features/support/api/support';
@@ -37,6 +38,7 @@ const routes = (prompt = false) => ({
   'rate/[id]': RatingScreen,
   'support/[type]': TicketScreen,
   'support-orders': PickOrderScreen,
+  help: HelpScreen,
 });
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -119,9 +121,10 @@ describe('rating a delivered order (contract §8.8; real API)', () => {
 });
 
 describe('الدعم والمساعدة (contract §8.14; real API)', () => {
-  it('a general complaint: تقديم شكوى › عامة, then the form', async () => {
+  it('a general complaint: حسابي › المساعدة › قدّم شكوى › عامة, then the form', async () => {
     await renderApp(routes(), { initialUrl: '/customer/account' });
-    fireEvent.press(await screen.findByRole('button', { name: 'تقديم شكوى' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'المساعدة' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'قدّم شكوى' }));
     expect(await screen.findByText('نوع الشكوى')).toBeTruthy();
     press('عامة');
 
@@ -136,8 +139,8 @@ describe('الدعم والمساعدة (contract §8.14; real API)', () => {
 
   it('a complaint about a past order: طلب سابق picks it from طلباتي', async () => {
     const id = await insertOrder();
-    await renderApp(routes(), { initialUrl: '/customer/account' });
-    fireEvent.press(await screen.findByRole('button', { name: 'تقديم شكوى' }));
+    await renderApp(routes(), { initialUrl: '/help' });
+    fireEvent.press(await screen.findByRole('button', { name: 'قدّم شكوى' }));
     fireEvent.press(await screen.findByRole('button', { name: 'طلب سابق' }));
     fireEvent.press(await screen.findByRole('button', { name: `طلب رقم #${100000 + id}` }));
 
@@ -178,9 +181,9 @@ describe('الدعم والمساعدة (contract §8.14; real API)', () => {
     expect(ticket!.photos).toEqual(['/uploads/requests/0b6f7f2e-1c1d-4c55-9a31-2b8f0d9c7e11.jpg']);
   });
 
-  it('a suggestion: تقديم مقترح, then the form', async () => {
-    await renderApp(routes(), { initialUrl: '/customer/account' });
-    fireEvent.press(await screen.findByRole('button', { name: 'تقديم مقترح' }));
+  it('a suggestion: المساعدة › قدّم اقتراح, then the form', async () => {
+    await renderApp(routes(), { initialUrl: '/help' });
+    fireEvent.press(await screen.findByRole('button', { name: 'قدّم اقتراح' }));
     expect(await screen.findByText('اقتراحك إيه؟')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('الاقتراح'), 'ضيفوا الدفع بالفيزا');
     await waitFor(() => expect(screen.getByRole('button', { name: 'ابعت' }).props.accessibilityState).toMatchObject({ disabled: false }));
@@ -189,11 +192,11 @@ describe('الدعم والمساعدة (contract §8.14; real API)', () => {
     expect(await sql('SELECT type, text FROM tickets')).toEqual([{ type: 'suggestion', text: 'ضيفوا الدفع بالفيزا' }]);
   });
 
-  it('"التواصل معنا" lists the admin\'s numbers and calls one', async () => {
+  it('المساعدة lists the admin\'s numbers under "تواصل معنا" and calls one', async () => {
     await sql("INSERT INTO support_phones (label, phone, sort_order) VALUES ('هاتف 1', '01021846434', 0)");
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await renderApp(routes(), { initialUrl: '/customer/account' });
-    fireEvent.press(await screen.findByRole('button', { name: 'التواصل معنا' }));
+    await renderApp(routes(), { initialUrl: '/help' });
+    expect(await screen.findByText('تواصل معنا')).toBeTruthy();
     const row = await screen.findByRole('button', { name: 'هاتف 1 01021846434' });
     expect(within(row).getByText('01021846434')).toBeTruthy();
     fireEvent.press(row);

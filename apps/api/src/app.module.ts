@@ -20,6 +20,7 @@ import { OrdersModule } from './modules/orders/orders.module.js';
 import { PartnersModule } from './modules/partners/partners.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { SupportModule } from './modules/support/support.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
 import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WalletModule } from './modules/wallet/wallet.module.js';
@@ -66,6 +67,7 @@ import { OffersModule } from './modules/offers/offers.module.js';
     DriversModule,
     SettingsModule,
     SupportModule,
+    ChatModule,
     WalletModule,
     PointsModule,
     InvitesModule,

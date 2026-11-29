@@ -1,6 +1,6 @@
 import { canReorder, cashDue, type CustomerOrderDetails, customerStatusLabel, customerSteps, formatMoney } from '@tawsela/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, CircleCheck, IdCard, MapPin, RotateCcw, Star } from 'lucide-react-native';
+import { Check, CircleCheck, Headset, IdCard, MapPin, RotateCcw, Star } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -77,6 +77,19 @@ function useProblem(order: CustomerOrderDetails) {
   );
   const sheet = <ProblemSheet key={round} order={order} visible={open} onClose={() => setOpen(false)} />;
   return { button, sheet };
+}
+
+/** "كلّم الدعم" (L12 #15): the live chat, with this order attached to the next message. */
+function ChatLink({ order }: { order: CustomerOrderDetails }) {
+  const t = useT();
+  return (
+    <Button
+      label={t('chat.orderLink')}
+      variant="ghost"
+      icon={Headset}
+      onPress={() => router.push({ pathname: '/support-chat', params: { orderId: String(order.id), code: order.code } })}
+    />
+  );
 }
 
 /** A titled block of the delivered page, under a rule, with its icon on the far side. */
@@ -190,6 +203,7 @@ function Delivered({ order: o }: { order: CustomerOrderDetails }) {
           {canReorder(o.status) && !o.request && !o.send ? <Reorder order={o} /> : null}
           {problem.button}
         </View>
+        <ChatLink order={o} />
         {o.rating ? (
           <View accessible accessibilityLabel={t('rating.yours', { count: o.rating.stars })} style={styles.rated}>
             <AppText weight="semibold" style={styles.grow}>
@@ -331,6 +345,7 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
         {canReorder(o.status) && !o.request && !o.send ? <Reorder order={o} /> : null}
         {problem.button}
       </View>
+      <ChatLink order={o} />
       {problem.sheet}
     </ScrollView>
   );

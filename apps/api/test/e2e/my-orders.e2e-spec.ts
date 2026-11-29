@@ -185,11 +185,13 @@ describe('the customer\'s orders: status, details and "اطلب تاني" (e2e, 
   });
 
   it("tells only the order's customer, live, when its status or captain changes", async () => {
-    await expect(connect(admin)).rejects.toThrow();
+    // Admins connect for the support inbox (L12 #15), but hear no order's status.
+    const team = await connect(admin);
     const mine = await connect(customer);
     const theirs = await connect(other);
     const heard: unknown[] = [];
     theirs.on(ORDER_SOCKET_EVENTS.status, (e) => heard.push(e));
+    team.on(ORDER_SOCKET_EVENTS.status, (e) => heard.push(e));
     await add(shawarma, 1);
     const id = await place();
 

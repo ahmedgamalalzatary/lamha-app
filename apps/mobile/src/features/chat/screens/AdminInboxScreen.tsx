@@ -1,0 +1,127 @@
+import type { AdminChat, ChatStatus } from '@tawsela/shared';
+import { router } from 'expo-router';
+import { MessagesSquare } from 'lucide-react-native';
+import { useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { PressableScale } from '@/components/PressableScale';
+import { Segmented } from '@/components/Segmented';
+import { Skeleton } from '@/components/Skeleton';
+import { StoreLogo } from '@/components/StoreLogo';
+import { TopBar } from '@/components/TopBar';
+import { errorMessage } from '@/core/api/error-message';
+import { useT } from '@/core/i18n';
+import { colors, radius, shadows, spacing } from '@/core/theme';
+import { cairoTime } from '@/features/driver/components/parts';
+import { useInbox } from '../api/chat';
+
+/**
+ * The admin app's الدعم (L12 #15): the customers' threads, open or closed, the latest first, each with
+ * its last message and the customer's unread count; live through the admins' socket (useAdminLive).
+ * Built from lamha's parts, like الحسابات (L11).
+ */
+export function AdminInboxScreen() {
+  const t = useT();
+  const [status, setStatus] = useState<ChatStatus>('open');
+  const inbox = useInbox(status);
+  const waiting = inbox.data?.filter((c) => c.unread > 0).length ?? 0;
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.screen}>
+      <TopBar title={t('inbox.title')} subtitle={inbox.data && status === 'open' ? t('inbox.waiting', { count: waiting }) : undefined} back={false} />
+      <View style={styles.head}>
+        <Segmented
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: 'open', label: t('inbox.open') },
+            { value: 'closed', label: t('inbox.closed') },
+          ]}
+        />
+      </View>
+      {inbox.isPending ? (
+        <View style={styles.list}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} style={styles.skeleton} />
+          ))}
+        </View>
+      ) : inbox.isError ? (
+        <View style={styles.center}>
+          <AppText color={colors.danger}>{errorMessage(inbox.error)}</AppText>
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void inbox.refetch()} />
+        </View>
+      ) : (
+        <FlatList
+          data={inbox.data}
+          keyExtractor={(c) => String(c.id)}
+          contentContainerStyle={[styles.list, inbox.data.length === 0 && styles.grow]}
+          refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => void inbox.refetch()} />}
+          ListEmptyComponent={
+            <View style={styles.center}>
+              <EmptyState icon={MessagesSquare} title={t(status === 'open' ? 'inbox.emptyOpen' : 'inbox.emptyClosed')} />
+            </View>
+          }
+          renderItem={({ item }) => <ChatRow chat={item} />}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+function ChatRow({ chat }: { chat: AdminChat }) {
+  const t = useT();
+  const last = chat.last.text || (chat.last.photos ? t('inbox.photo') : '');
+  const preview = chat.last.from === 'admin' ? t('inbox.you', { text: last }) : last;
+  return (
+    <PressableScale
+      testID={`chat-${chat.customer.name}`}
+      accessibilityRole="button"
+      accessibilityLabel={chat.unread ? `${chat.customer.name}، ${t('help.unread', { count: chat.unread })}` : chat.customer.name}
+      onPress={() => router.push({ pathname: '/admin-chat/[id]', params: { id: String(chat.id) } })}
+      scaleTo={0.98}
+      style={styles.card}
+    >
+      <StoreLogo name={chat.customer.name} logo={null} size={48} />
+      <View style={styles.text}>
+        <View style={styles.row}>
+          <AppText weight={chat.unread ? 'bold' : 'semibold'} size={16} numberOfLines={1} style={styles.shrink}>
+            {chat.customer.name}
+          </AppText>
+          <AppText size={12} color={colors.ink3} style={styles.time}>
+            {cairoTime(chat.last.at)}
+          </AppText>
+        </View>
+        <View style={styles.row}>
+          <AppText size={14} color={chat.unread ? colors.ink : colors.ink2} numberOfLines={1} style={styles.shrink}>
+            {preview}
+          </AppText>
+          {chat.unread ? (
+            <View style={styles.badge}>
+              <AppText size={12} weight="bold" color={colors.sheet}>
+                {chat.unread}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </PressableScale>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.paper },
+  head: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
+  grow: { flexGrow: 1 },
+  center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
+  skeleton: { height: 76, borderRadius: radius.lg + 4 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg + 4, backgroundColor: colors.sheet, ...shadows.sheet },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flex: 1 },
+  time: { flexShrink: 0 },
+  badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+});

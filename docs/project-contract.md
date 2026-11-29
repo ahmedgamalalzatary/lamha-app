@@ -76,6 +76,7 @@ Every feature module of the product. Each one is detailed in the section shown a
 | C19 | Send anything | A normal store with a 1 ج.م "اطلب دليفري" product; the need goes in the note | 8.12 | Tawsilty | 23 |
 | C20 | Favourites | Favourite stores | 8.14 | Tawsilty | 7 |
 | C21 | Account and profile | Account screen, profile, language, about, terms, privacy, share app, delete account, sign out | 8.14 | Tawsilty, Client | 1 |
+| C22 | Help and live chat | المساعدة: live chat with the team (photos, an attached order), complaint and suggestion, أسئلة بتتكرر, contact numbers | 8.14 | Demo (#15), Owner | L12 |
 
 **Mobile app: partner (store)**
 
@@ -107,6 +108,7 @@ Every feature module of the product. Each one is detailed in the section shown a
 |---|---|---|---|---|---|
 | M1 | Sign-in | Admin phone + password; lands on accounts | 2 | Client | 1 |
 | M2 | Accounts | List and search partner and driver accounts; create (password shown once, copy, share), reset password, disable | 11.2 | Client | 4, 13 |
+| M3 | Support inbox | الدعم: the customers' chats, open or closed, answer, close or reopen | 11.2 | Demo (#15), Owner | L12 |
 
 **Shared across the mobile app**
 
@@ -154,6 +156,8 @@ Every feature module of the product. Each one is detailed in the section shown a
 | A21 | الإعدادات | Points rules | Earn rate, value, minimum to redeem | Needed | 18 |
 | A22 | الإعدادات | App content | About text, terms, privacy, contact numbers, WhatsApp, social links | Needed | 15 |
 | A23 | الإعدادات | Admins | Admin accounts and sign-in | Needed | 3 |
+| A24 | العملاء | المحادثات | The customers' live support chats: answer, close or reopen, see an attached order | Demo (#15), Owner | L12 |
+| A25 | الإعدادات | الأسئلة المتكررة | The app's أسئلة بتتكرر: add, edit, show or hide, order, delete | Demo (#15), Owner | L12 |
 
 ---
 
@@ -667,6 +671,15 @@ Rebuilt in L6 in the lamha look and words (2026-11-28), together with §8.16, §
 - **العروض** (c08): "العروض والكوبونات" in the top bar, the kinds خصومات · كوبونات · عروض التوصيل and the scopes الكل · مطاعم · متاجر أخرى as lamha's tabs, the kind's title and line between them, then lamha's store rows.
 - **قدّم شكوى / قدّم اقتراح**: the top bar, a white card with the kind's icon, "احكيلنا حصل إيه" ("احكيلنا حصل إيه في طلب #<code>" about a past order) or "اقتراحك إيه؟", a line on what happens next, the text box on paper and "ابعت". Sent: "الشكوى اتسجلت وهنتواصل معاك" / "شكراً على اقتراحك!". Delivery men share the form. "اختر الطلب" lists the orders like طلباتي's past rows. The help hub with the live chat and FAQ comes in L12 (#15).
 
+[Demo, L12 #15] **المساعدة and the live chat** [Owner, 2026-11-29: customers only; the questions managed in the dashboard; one help page like c17; an attached order, photos, ready messages, and the admin closes a chat]:
+- حسابي's الدعم والمساعدة is one row, **المساعدة** (c17): the pen card "كلّم الدعم دلوقتي" ("فريق وصّل بيرد عليك هنا", with the count of unread answers), the cards قدّم شكوى (Tawsilty's طلب سابق / عامة menu) and قدّم اقتراح, **أسئلة بتتكرر** (one answer open at a time, the first to start), then تواصل معنا's numbers. The demo's promises ("أقل من دقيقة", "بنرد خلال ساعة") are left out: nothing in the app keeps them.
+- **دعم وصّل** (the chat, lamha's chat sheet as a page): one thread per customer, newest at the bottom, 50 messages a page. The customer's messages on the start side in pen, the team's in white, each with its time. Over the box: the demo's ready messages "فين طلبي؟", "عايز أغير العنوان", "في مشكلة في الدفع", "عايز أكلم حد". A message has words, up to 3 photos, or both (1,000 letters). "كلّم الدعم عن الطلب ده" on an order's page opens it with "عن طلب #<code>" over the box; the next message carries that order (removable with ✕). Opening the page marks the team's answers read. Live through the customer's socket.
+- **Closing** [Owner]: an admin closes a solved chat; the customer sees "المحادثة دي اتقفلت. لو محتاج حاجة تانية اكتبلنا."; their next message, or the team's next answer, opens it again.
+- **Push**: the customer is pushed when the team answers ("دعم وصّل" and the answer; tapping opens the chat; not kept in الإشعارات). Admins are pushed when a customer writes to a chat with nothing unread ("رسالة جديدة للدعم", "<name>: <text>"), so a burst rings once.
+- **The team** answers from the dashboard's العملاء › المحادثات and the admin app's الدعم tab (§11.2), in words only. Every admin sees every chat; the replies show as the team, not by name.
+- **أسئلة بتتكرر** come from الإعدادات › الأسئلة المتكررة (question up to 200 letters, answer up to 1,000; shown or hidden; in order; every change in سجل التغييرات). Guests can read them. Migration 0033 starts it with five [Derived] questions from the demo's, corrected to what the app does (no service fee; a wrong or missing item through "في مشكلة؟"; free delivery past a store's amount; cash or the wallet; points), for the owner to edit.
+- API: `GET /v1/me/support/chat`, `POST /v1/me/support/chat/messages`, `POST /v1/me/support/chat/read`; `GET /v1/support/faqs`; `GET /v1/admin/support/chats?status=`, `GET /v1/admin/support/chats/:id`, `POST …/:id/messages`, `POST …/:id/read`, `PATCH …/:id`; `GET|POST /v1/admin/faqs`, `PATCH|DELETE /v1/admin/faqs/:id`, `PUT /v1/admin/faqs/order`. Socket: `support:message` to the customer, `support:chat` to every admin (admins now join an `admins` room). Tables `support_chats`, `support_messages`, `faqs` (migration 0033, which also adds the notice kinds `support_reply` and `support_message`).
+
 ### 8.16 Points (نقاطي) [Tawsilty]
 
 Orange card: balance, progress bar, "باقي <n> نقطة للاستبدال", قيمة نقاطك (EGP value) and الحد الأدنى للاستبدال (240 نقطة). Tabs المكتسبة / المنفقة. Points are earned per order.
@@ -860,6 +873,8 @@ The restaurant's own part of the web dashboard. Same look as the admin area, its
 
 An admin who signs in to the mobile app gets one area only: **accounts**. It lists partner and driver accounts with search, and offers the same actions as the dashboard: create a partner or driver account (name, phone, and for a partner the store it belongs to), show the generated password once with copy and share, reset the password, disable or enable. Everything else stays on the web dashboard.
 
+L12 (#15): a **الدعم** tab between الحسابات and حسابي, with the count of chats waiting on an answer: the customers' chats (مفتوحة · مغلقة), each with its last message and unread count; a chat shows the customer's name and phone, the messages live, the answer box, and إغلاق المحادثة / إعادة فتح (§8.14). The dashboard's العملاء › المحادثات does the same, with the customer's phone and WhatsApp and an attached order's store, status and total.
+
 Built in Phase 4 (partners; drivers join in Phase 13): "الحسابات" with a search by name, phone or store; cards with the name, store, phone, "موقوف", and the reset and disable/enable icons (both confirm first in the address-delete look). "إضافة حساب" opens a sheet: pick the store (searchable radio list), name, phone. The password sheet has "نسخ" and "مشاركة" (the phone and password as a message). [Open] Tawsilty has no such screen; it uses the account screen's cards and sheets.
 
 Rebuilt in L11 in the lamha look (2026-11-29). lamha has no admin screen, so it is made from lamha's parts and keeps the words above: the top bar "الحسابات" with the count of the listed accounts ("3 حساب", or "3 حساب • 1 موقوف", like p03's "9 صنف • 1 خلصان"), the segmented tabs الموردين · المندوبين, p03's search, a white card per account on paper (a letter logo, the name, the store, the phone, the "موقوف" or "في الشفت" tag, the reset and disable/enable buttons), and "إضافة حساب" at the bottom. The new-account sheet lists the stores as a white radio list with their logos; the password sheet shows the phone and the password in a dashed box. حسابي is the shared account screen (L5).
@@ -880,6 +895,7 @@ First draft; each phase finalises its tables.
 - `orders` (customer, store, driver, address, mode delivery/pickup, scheduled time, status, items total, delivery fee (no service fee: owner, 2026-11-25), payment-method fee, discount and its source (coupon or invite credit), customer total, payment method, store commission and the amount the store collects from the captain, note), `order_lines`, `order_events` (status history)
 - `ratings` (stars, tags, text)
 - `tickets` (complaints, suggestions, order problems)
+- `support_chats` (one per customer: status, unread on each side, last message), `support_messages` (sender, text, photos, attached order), `faqs` (question, answer, shown, order) (L12)
 - `wallet_transactions` (add/deduct, reason), `points_transactions`, `invites`
 - `coupons`, `offers`, `banners`, `wheel_prizes`, `wheel_spins`
 - `prescriptions` (pharmacy uploads)
@@ -994,6 +1010,7 @@ REST under `/v1`, Swagger at `/docs`, socket.io for live order status (no driver
 | 2026-11-26 | §6, §15.1 #8: the app is وصّل / Wassal, `com.wassal.app`; the owner's logo and its rust replace Tawsilty's orange in the app and the dashboard. The English logo and a vector file are still to come (owner). |
 | 2026-11-26 | §10: captured Tawsilty's driver side from a Fayoum delivery man's account, off shift: home (location off, نشط, empty), current orders, account, notifications, نقاطي, shifts, history and details, complaint and suggestion forms, profile with documents, notification settings. The offer card and the in-shift screens stay [Open]. |
 | 2026-11-28 | Rule 4 and §6: the mobile app's look moves to the lamha demo (client: the demo looks far better than the APK). §6 now lists lamha's colours with the rust as pen, Noto Sans Arabic, and lamha's parts (receipt, stamp, top bar, tab bar, stepper, segmented tabs, switch, sheet, toast, empty state). Flows and rules still follow Tawsilty; the web dashboard keeps its look. Plan: `docs/phases.md` L0–L12. |
+| 2026-11-29 | L12: the live support chat and أسئلة بتتكرر (Demo #15): المساعدة in حسابي, the chat with photos, an attached order and the ready messages, the team's inbox in the dashboard (العملاء › المحادثات) and the admin app (الدعم), closing and reopening, pushes both ways; the questions managed in الإعدادات › الأسئلة المتكررة. Migration 0033 (§8.14, §11.2, A24, A25, C22, M3). |
 | 2026-11-29 | Ports [Owner]: API 4000, dashboard 3000, mobile 3001 (was 3002), demo 3002 (was 3001). The app's web build (`pnpm --filter @tawsela/mobile web`) runs for screenshots, with web stand-ins for the map and the secure store. |
 | 2026-11-29 | L11: the admin's الحسابات in the app rebuilt from lamha's parts, with the count of accounts in the top bar (§11.2). |
 | 2026-11-29 | L10: the partner screens in the lamha look (orders in lamha's parts with Tawsilty's words; منتجات and حسابي as p03 and p05); Demo #21 زحمة (migration 0032), #23 review replies, #24 price edits from the app, logged for the admin; #22 reports moved to Phase 25 (§9). |

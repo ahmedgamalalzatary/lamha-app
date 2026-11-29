@@ -1,0 +1,117 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CHAT, CHAT_STATUSES, type ChatStatus, FAQ_LIMITS, REQUEST_IMAGE_PATTERN } from '@tawsela/shared';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/** POST /v1/me/support/chat/messages: words, photos or both (chatMessageProblem). */
+export class ChatMessageDto {
+  @ApiProperty({ maxLength: CHAT.textMax, description: 'May be empty when photos are sent' })
+  @Transform(trim)
+  @IsString()
+  @MaxLength(CHAT.textMax)
+  text: string;
+
+  @ApiPropertyOptional({ type: [String], description: `Up to ${CHAT.photosMax} photo paths from POST /v1/me/uploads` })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(CHAT.photosMax)
+  @Matches(REQUEST_IMAGE_PATTERN, { each: true })
+  photos?: string[];
+
+  @ApiPropertyOptional({ description: 'One of the customer\'s orders ("كلّم الدعم" on its page)' })
+  @IsOptional()
+  @IsInt()
+  orderId?: number;
+}
+
+/** POST /v1/admin/support/chats/:id/messages: the team answers in words. */
+export class ChatReplyDto {
+  @ApiProperty({ minLength: 1, maxLength: CHAT.textMax })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(CHAT.textMax)
+  text: string;
+}
+
+/** `before` is the last page's `next`. */
+export class ChatPageQuery {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  before?: number;
+}
+
+export class ChatsQuery {
+  @ApiPropertyOptional({ enum: CHAT_STATUSES, default: 'open' })
+  @IsOptional()
+  @IsIn(CHAT_STATUSES)
+  status?: ChatStatus;
+}
+
+/** PATCH /v1/admin/support/chats/:id */
+export class ChatStatusDto {
+  @ApiProperty({ enum: CHAT_STATUSES })
+  @IsIn(CHAT_STATUSES)
+  status: ChatStatus;
+}
+
+/** POST /v1/admin/faqs */
+export class FaqDto {
+  @ApiProperty({ maxLength: FAQ_LIMITS.question })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(FAQ_LIMITS.question)
+  question: string;
+
+  @ApiProperty({ maxLength: FAQ_LIMITS.answer })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(FAQ_LIMITS.answer)
+  answer: string;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+/** PATCH /v1/admin/faqs/:id: any of the fields. */
+export class FaqPatchDto {
+  @ApiPropertyOptional({ maxLength: FAQ_LIMITS.question })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(FAQ_LIMITS.question)
+  question?: string;
+
+  @ApiPropertyOptional({ maxLength: FAQ_LIMITS.answer })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(FAQ_LIMITS.answer)
+  answer?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+/** PUT /v1/admin/faqs/order: every question's id, in the new order. */
+export class FaqOrderDto {
+  @ApiProperty({ type: [Number] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  ids: number[];
+}

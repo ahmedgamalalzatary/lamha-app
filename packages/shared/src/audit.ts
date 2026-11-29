@@ -44,6 +44,8 @@ export const AUDIT_ACTIONS = [
   'settings.send_price',
   /** A partner changed a product's price from the app or /partner (L10 #24). */
   'product.price',
+  /** أسئلة بتتكرر added, changed, hidden or deleted (L12 #15). */
+  'settings.faq',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

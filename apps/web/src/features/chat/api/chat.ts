@@ -1,0 +1,53 @@
+'use client';
+
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AdminChat, AdminChatThread, AdminFaq, ChatMessage, ChatStatus, FaqInput } from '@tawsela/shared';
+import { api } from '@/core/api/client';
+
+/** The support inbox (L12 #15); the admins' socket refreshes it (useChatLive). */
+export const CHATS = ['admin', 'support'] as const;
+const FAQS = ['admin', 'faqs'] as const;
+
+export const useChats = (status: ChatStatus) =>
+  useQuery({ queryKey: [...CHATS, 'list', status], queryFn: () => api.request<AdminChat[]>(`/admin/support/chats?status=${status}`) });
+
+export function useThread(id: number | null) {
+  return useInfiniteQuery({
+    queryKey: [...CHATS, 'thread', id],
+    queryFn: ({ pageParam }) => api.request<AdminChatThread>(`/admin/support/chats/${id}${pageParam ? `?before=${pageParam}` : ''}`),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+    enabled: id !== null,
+  });
+}
+
+export function useReply(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => api.request<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: CHATS }),
+  });
+}
+
+export const markRead = (id: number) => api.request<void>(`/admin/support/chats/${id}/read`, { method: 'POST' });
+
+export function useChatStatus(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (status: ChatStatus) => api.request<AdminChat>(`/admin/support/chats/${id}`, { method: 'PATCH', body: { status } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: CHATS }),
+  });
+}
+
+export const useFaqs = () => useQuery({ queryKey: FAQS, queryFn: () => api.request<AdminFaq[]>('/admin/faqs') });
+
+function useFaqChange<T>(fn: (input: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => client.invalidateQueries({ queryKey: FAQS }) });
+}
+
+export const useCreateFaq = () => useFaqChange((input: FaqInput) => api.request<AdminFaq>('/admin/faqs', { method: 'POST', body: input }));
+export const useUpdateFaq = () =>
+  useFaqChange(({ id, ...patch }: { id: number } & Partial<FaqInput>) => api.request<AdminFaq>(`/admin/faqs/${id}`, { method: 'PATCH', body: patch }));
+export const useDeleteFaq = () => useFaqChange((id: number) => api.request<void>(`/admin/faqs/${id}`, { method: 'DELETE' }));
+export const useOrderFaqs = () => useFaqChange((ids: number[]) => api.request<AdminFaq[]>('/admin/faqs/order', { method: 'PUT', body: { ids } }));

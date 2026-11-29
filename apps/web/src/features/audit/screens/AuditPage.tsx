@@ -48,6 +48,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'banner.delete': 'حذف بنر',
   'product.discount': 'خصم منتج',
   'product.price': 'المحل غيّر سعر منتج',
+  'settings.faq': 'تعديل الأسئلة المتكررة',
 };
 
 /** The fields' names as the forms show them; any other field keeps its own name. */
@@ -78,6 +79,8 @@ const FIELDS: Record<string, string> = {
   store: 'المحل',
   from: 'من',
   to: 'إلى',
+  question: 'السؤال',
+  answer: 'الإجابة',
 };
 
 const show = (v: unknown) => (v === true ? 'نعم' : v === false ? 'لا' : v === null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));

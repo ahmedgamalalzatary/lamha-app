@@ -17,7 +17,7 @@ import { TopBar } from '@/components/TopBar';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { colors, fonts, radius, shadows, spacing } from '@/core/theme';
 import { usePartnerMenu, useProductAvailability, useProductPrice } from '../api/partner';
 
 const ALL = 0;

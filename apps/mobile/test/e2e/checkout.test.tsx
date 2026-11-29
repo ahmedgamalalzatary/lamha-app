@@ -228,7 +228,8 @@ describe('checkout (contract §8.7; real API)', () => {
     await cartApi.edit({ cartId: cart!.id, mode: 'pickup' });
     await openCheckout();
     expect(await screen.findByText('الاستلام من شاورما الساقية')).toBeTruthy();
-    expect(screen.getByText('هتستلم بنفسك من المحل')).toBeTruthy();
+    // The bill loads apart from the heading: wait for it.
+    expect(await screen.findByText('هتستلم بنفسك من المحل')).toBeTruthy();
     // No tip on a pickup (L3 #8).
     expect(screen.queryByText('إكرامية للطيار')).toBeNull();
     // The items total and the total; the button reads "أكّد الطلب • 170.00 ج.م".

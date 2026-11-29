@@ -27,6 +27,8 @@ export const ADMIN_NAV: NavGroup[] = [
       // Phase 17: the list with each wallet, add and deduct (§11 A3, A5) [Open: layout ours].
       { label: 'العملاء', href: '/customers' },
       { label: 'الشكاوى والاقتراحات', href: '/customers/complaints' },
+      // L12 #15: the customers' live support chats [Open: name and layout ours].
+      { label: 'المحادثات', href: '/customers/chats' },
     ],
   },
   { label: 'الموردين', icon: Store, items: [{ label: 'الموردين', href: '/stores' }] },
@@ -80,6 +82,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'النقاط', href: '/settings/points' },
       // Phase 15: the numbers "تواصل معنا" shows (§8.14) [Open: name and layout ours].
       { label: 'أرقام التواصل', href: '/settings/support' },
+      // L12 #15: أسئلة بتتكرر in the app's المساعدة [Open: name and layout ours].
+      { label: 'الأسئلة المتكررة', href: '/settings/faq' },
       { label: 'حسابات الإدارة', href: '/settings/admins' },
       // Review F70: who changed accounts, stores and zones [Open: not in Tawsilty's captures].
       { label: 'سجل التغييرات', href: '/settings/audit' },
