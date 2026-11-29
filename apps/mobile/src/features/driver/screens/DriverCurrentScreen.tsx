@@ -1,33 +1,30 @@
 import { type DriverOrder, formatMoney, orderStatusLabel } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { MapPin, Store } from 'lucide-react-native';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
+import { StoreLogo } from '@/components/StoreLogo';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useDriverOrders } from '../api/driver';
 import { NoOrdersNow } from '../components/NoOrdersNow';
-import { cardShadow } from '../components/parts';
 
 /**
- * الطلبات الحالية (contract §10): the orders he took and has not delivered, oldest first, under the
- * centred title; with none "لا يوجد طلبات حاليا" and "اعادة التحميل"
- * (driver/driver-current-orders-empty-reload.jpg). [Open] Tawsilty's cards with orders are not
- * captured: they follow the store's order cards.
+ * الطلبات الحالية (contract §10): the orders he took and has not delivered, oldest first; with none
+ * "مفيش طلبات دلوقتي" and "حدّث". L9: lamha's top bar and white cards (the code and status, the store
+ * ← the area, the cash to collect on the soft yellow); lamha has no twin, it holds one trip at a time.
  */
 export function DriverCurrentScreen() {
   const t = useT();
   const orders = useDriverOrders();
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <AppText accessibilityRole="header" weight="bold" size={fontSizes.screenTitle + 4} style={styles.title}>
-        {t('tabs.currentOrders')}
-      </AppText>
+      <TopBar back={false} title={t('tabs.currentOrders')} />
       {orders.isPending ? (
         <View style={styles.list}>
           {[0, 1].map((i) => (
@@ -56,6 +53,7 @@ export function DriverCurrentScreen() {
 function CurrentCard({ order }: { order: DriverOrder }) {
   const t = useT();
   const locale = useLocale();
+  const delivering = order.status === 'out_for_delivery';
   return (
     <PressableScale
       accessibilityRole="button"
@@ -64,44 +62,43 @@ function CurrentCard({ order }: { order: DriverOrder }) {
       scaleTo={0.98}
       style={styles.card}
     >
-      <View style={styles.badge}>
-        <AppText weight="semibold" size={15} color={colors.bg}>
-          {t('partner.cardTitle', { code: order.code, status: orderStatusLabel(order.status, locale) })}
+      <View style={styles.row}>
+        <AppText weight="bold" size={fontSizes.listTitle + 1} style={styles.flex}>
+          #{order.code}
+        </AppText>
+        <View style={[styles.pill, delivering && styles.pillOn]}>
+          <AppText weight="semibold" size={12.5} color={delivering ? colors.success : colors.primary}>
+            {orderStatusLabel(order.status, locale)}
+          </AppText>
+        </View>
+      </View>
+      <View style={styles.row}>
+        <StoreLogo name={order.store.name} size={34} />
+        <AppText weight="medium" style={styles.flex}>
+          {order.area ? `${order.store.name} ← ${order.area}` : order.store.name}
         </AppText>
       </View>
-      <View style={styles.body}>
-        <View style={styles.row}>
-          <Store size={18} color={colors.primary} />
-          <AppText weight="semibold" style={styles.flex}>
-            {order.store.name}
-          </AppText>
-          <AppText weight="bold">{formatMoney(order.total, locale)}</AppText>
-        </View>
-        <View style={styles.row}>
-          <MapPin size={18} color={colors.primary} />
-          <AppText color={colors.ink2}>{order.area ?? '—'}</AppText>
-        </View>
+      <View style={[styles.box, order.total > 0 ? styles.collect : styles.paid]}>
+        <AppText size={13.5} color={order.total > 0 ? colors.ink : colors.success}>
+          {order.total > 0 ? t('driver.collect', { amount: formatMoney(order.total, locale) }) : t('driver.paidNoCollect')}
+        </AppText>
       </View>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  title: { textAlign: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  list: { padding: spacing.lg, gap: spacing.lg },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  list: { padding: spacing.lg, gap: spacing.md },
   grow: { flexGrow: 1 },
-  skeleton: { height: 110, borderRadius: radius.md },
+  skeleton: { height: 110, borderRadius: radius.card },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
-  card: { backgroundColor: colors.bg, borderRadius: radius.md, overflow: 'hidden', ...cardShadow },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primary700,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderBottomEndRadius: radius.lg,
-  },
-  body: { padding: spacing.lg, gap: spacing.sm },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 2, padding: spacing.lg, gap: spacing.md, ...shadows.sheet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2, backgroundColor: colors.primary50 },
+  pillOn: { backgroundColor: colors.success50 },
+  box: { borderRadius: radius.md, padding: 10 },
+  collect: { backgroundColor: colors.markerSoft },
+  paid: { backgroundColor: colors.success50 },
   flex: { flex: 1 },
 });

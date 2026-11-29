@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cairoDay,
   cairoDayRange,
   driverEarning,
+  earningsStatement,
   fineProblem,
   isDayString,
   isFeeRuleOrNull,
@@ -10,6 +12,7 @@ import {
   minutesPerKm,
   netEarnings,
   speedPoints,
+  weekDays,
 } from '../../src/driver-money.js';
 
 describe('minutesPerKm', () => {
@@ -123,5 +126,43 @@ describe('fineProblem', () => {
     expect(fineProblem({ amount: 20_000, reason: 'x' })).toBe('amount');
     expect(fineProblem({ amount: 10, reason: '   ' })).toBe('reason');
     expect(fineProblem({ amount: 10, reason: 'x'.repeat(201) })).toBe('reason');
+  });
+});
+
+describe('أرباحي (L9 #26): cairoDay, weekDays and earningsStatement', () => {
+  it('names the Cairo day of an instant, past midnight in Cairo while still the day before in UTC', () => {
+    expect(cairoDay(new Date('2026-11-28T21:30:00Z'))).toBe('2026-11-28');
+    expect(cairoDay(new Date('2026-11-28T22:30:00Z'))).toBe('2026-11-29');
+  });
+
+  it('lists the seven days ending today, oldest first, across a month end', () => {
+    expect(weekDays('2026-12-02')).toEqual(['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);
+  });
+
+  it("adds today's trips, fees and tips, and a total per day of the week", () => {
+    const trip = (deliveredAt: string, fee: number, tip: number) => ({ deliveredAt, fee, tip });
+    const statement = earningsStatement(
+      [
+        trip('2026-11-29T08:00:00Z', 26, 10),
+        trip('2026-11-29T09:00:00Z', 24.5, 0),
+        trip('2026-11-28T21:30:00Z', 30, 5), // 23:30 on the 28th in Cairo
+        trip('2026-11-20T10:00:00Z', 99, 0), // older than the week
+      ],
+      '2026-11-29',
+    );
+    expect(statement).toMatchObject({ trips: 2, fees: 50.5, tips: 10, total: 60.5 });
+    expect(statement.week).toEqual([
+      { day: '2026-11-23', total: 0 },
+      { day: '2026-11-24', total: 0 },
+      { day: '2026-11-25', total: 0 },
+      { day: '2026-11-26', total: 0 },
+      { day: '2026-11-27', total: 0 },
+      { day: '2026-11-28', total: 35 },
+      { day: '2026-11-29', total: 60.5 },
+    ]);
+  });
+
+  it('is all zeros on a day without trips', () => {
+    expect(earningsStatement([], '2026-11-29')).toMatchObject({ trips: 0, fees: 0, tips: 0, total: 0 });
   });
 });

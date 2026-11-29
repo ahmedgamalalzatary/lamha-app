@@ -131,24 +131,23 @@ afterEach(async () => {
 });
 
 describe('the delivery man\'s app (contract §10; real API and live socket)', () => {
-  it('starts the shift from الرئيسية, extends it and ends it', async () => {
+  it('starts the shift from الشغل, extends it and ends it', async () => {
     await renderApp(ROUTES, { initialUrl: '/driver' });
     expect(await screen.findByText('نوبة عمل محجوزة')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'طلباتى' })).toBeTruthy();
-    expect(screen.getByLabelText('الحالة: غير نشط')).toBeTruthy();
-    expect(screen.getByText('لا يوجد طلبات حاليا')).toBeTruthy();
-    expect(screen.getByText('ابدأ نوبة العمل لتصلك الطلبات')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'الحالة: لا يعمل' })).toBeTruthy();
+    expect(screen.getByText('مفيش طلبات دلوقتي')).toBeTruthy();
+    expect(screen.getByText('ابدأ النوبة عشان توصلك الطلبات')).toBeTruthy();
 
     await press('بدء نوبة العمل');
-    expect(await screen.findByText('نوبة العمل الحالية')).toBeTruthy();
-    expect(screen.getByLabelText('الحالة: نشط')).toBeTruthy();
-    expect(screen.getByText('متبقي 3 تمديد')).toBeTruthy();
-    await press('تمديد 60 دقيقة');
-    expect(await screen.findByText('متبقي 2 تمديد')).toBeTruthy();
+    expect(await screen.findByText('بندوّرلك على مشوار قريب')).toBeTruthy();
+    expect(screen.getByLabelText('الحالة: متاح، بندوّرلك على طلب')).toBeTruthy();
+    expect(screen.getByText('فاضل 3 مرات مد')).toBeTruthy();
+    await press('مد النوبة 60 دقيقة');
+    expect(await screen.findByText('فاضل 2 مرات مد')).toBeTruthy();
 
-    await press('إنهاء نوبة العمل');
-    expect(await screen.findByText('لن تصلك طلبات جديدة بعد الإنهاء، وتبقى طلباتك الحالية معك.')).toBeTruthy();
-    await fireEvent.press(screen.getAllByRole('button', { name: 'إنهاء نوبة العمل' }).at(-1)!);
+    await press('إنهاء النوبة');
+    expect(await screen.findByText('مش هيوصلك طلبات جديدة، وطلباتك الحالية فاضلة معاك.')).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'إنهاء النوبة' }).at(-1)!);
     await waitFor(async () => {
       const [shift] = await sql<{ extensions: number; ended_at: Date | null }[]>('SELECT extensions, ended_at FROM shifts WHERE driver_id = ?', [driver]);
       expect(shift).toMatchObject({ extensions: 1, ended_at: expect.any(Date) });
@@ -179,7 +178,7 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
   it('late: the start button stays locked and says to ask the admin', async () => {
     await everyDay(-30);
     await renderApp(ROUTES, { initialUrl: '/driver' });
-    expect(await screen.findByText('انتهى وقت بدء النوبة، تواصل مع الإدارة لبدئها')).toBeTruthy();
+    expect(await screen.findByText('فات وقت بدء النوبة، كلّم الإدارة تبدأهالك')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'بدء نوبة العمل' })).toBeDisabled();
   });
 
@@ -187,17 +186,17 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     const vibrate = jest.spyOn(Vibration, 'vibrate');
     await call('/driver/shift/start', driverToken);
     await renderApp(ROUTES, { initialUrl: '/driver' });
-    expect(await screen.findByText('لا يوجد طلبات حاليا')).toBeTruthy();
+    expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
     await waitFor(() => expect(useDriverConnected.getState()).toBe(true));
 
     const id = await insertOrder('pending_review');
     await call(`/partner/orders/${id}/accept`, partnerToken);
-    expect(await screen.findByText(`طلب جديد #${code(id)}`, {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findAllByText(`مشوار جديد #${code(id)}`, {}, { timeout: 5000 })).toBeTruthy();
     expect(vibrate).toHaveBeenCalled();
     expect(screen.getAllByText('153.00 ج.م').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('تحصيل النقود').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('هتحصّل كاش 200.00 ج.م من العميل').length).toBeGreaterThan(0);
 
-    await pressFirst(`قبول #${code(id)}`);
+    await pressFirst(`اقبل المشوار #${code(id)}`);
     expect(await screen.findByText(`تفاصيل الطلب #${code(id)}`)).toBeTruthy();
     const [row] = await sql<{ driver_id: number }[]>('SELECT driver_id FROM orders WHERE id = ?', [id]);
     expect(row!.driver_id).toBe(driver);
@@ -215,10 +214,10 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     await sql("INSERT INTO order_lines (order_id, product_id, name, options, removed_ingredients, unit_price, quantity) VALUES (?, ?, 'اطلب دليفري', '[]', '[]', 1, 1)", [res.insertId, service]);
     await call('/driver/shift/start', driverToken);
     await renderApp(ROUTES, { initialUrl: '/driver' });
-    expect(await screen.findByText(`طلب جديد #${code(res.insertId)}`, {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findAllByText(`مشوار جديد #${code(res.insertId)}`, {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getAllByText(note).length).toBeGreaterThan(0);
 
-    await pressFirst(`قبول #${code(res.insertId)}`);
+    await pressFirst(`اقبل المشوار #${code(res.insertId)}`);
     expect(await screen.findByText(`تفاصيل الطلب #${code(res.insertId)}`)).toBeTruthy();
     expect(screen.getAllByText(note).length).toBeGreaterThan(0);
   });
@@ -234,12 +233,12 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     );
     await call('/driver/shift/start', driverToken);
     await renderApp(ROUTES, { initialUrl: '/driver' });
-    expect(await screen.findByText(`طلب جديد #${code(res.insertId)}`, {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findAllByText(`مشوار جديد #${code(res.insertId)}`, {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getAllByText('الحادقة، محل الخياطة').length).toBeGreaterThan(0);
     expect(screen.getAllByText('طرد • متوسط').length).toBeGreaterThan(0);
     expect(screen.getAllByText('كاش للطيار عند الاستلام').length).toBeGreaterThan(0);
 
-    await pressFirst(`قبول #${code(res.insertId)}`);
+    await pressFirst(`اقبل المشوار #${code(res.insertId)}`);
     expect(await screen.findByText(`تفاصيل الطلب #${code(res.insertId)}`)).toBeTruthy();
     expect(screen.getAllByText('المسلة، شارع الجيش').length).toBeGreaterThan(0);
   });
@@ -249,16 +248,16 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     const ids = [await insertOrder('preparing'), await insertOrder('preparing'), await insertOrder('preparing')];
     await renderApp(ROUTES, { initialUrl: '/driver' });
 
-    await screen.findByText(`طلب جديد #${code(ids[0]!)}`);
-    await pressFirst(`تخطي #${code(ids[0]!)}`);
-    await screen.findByText(`طلب جديد #${code(ids[1]!)}`);
-    await pressFirst(`تخطي #${code(ids[1]!)}`);
-    expect(await screen.findByText('تحذير: تخطيت 2 طلبات متتالية، وسيتم إيقافك مؤقتاً إذا تخطيت المزيد')).toBeTruthy();
-    await screen.findByText(`طلب جديد #${code(ids[2]!)}`);
-    await pressFirst(`تخطي #${code(ids[2]!)}`);
+    await screen.findAllByText(`مشوار جديد #${code(ids[0]!)}`);
+    await pressFirst(`تخطّي #${code(ids[0]!)}`);
+    await screen.findAllByText(`مشوار جديد #${code(ids[1]!)}`);
+    await pressFirst(`تخطّي #${code(ids[1]!)}`);
+    expect(await screen.findByText('تخطيت 2 طلب ورا بعض، لو تخطيت تاني هيتوقف استقبالك للطلبات مؤقتاً')).toBeTruthy();
+    await screen.findAllByText(`مشوار جديد #${code(ids[2]!)}`);
+    await pressFirst(`تخطّي #${code(ids[2]!)}`);
 
-    expect((await screen.findAllByText(/^تم إيقافك عن استقبال الطلبات حتى/)).length).toBeGreaterThan(0);
-    expect(await screen.findByText('لا يوجد طلبات حاليا')).toBeTruthy();
+    expect((await screen.findAllByText(/^إيقاف مؤقت بسبب تخطي الطلبات، هترجع تستقبل طلبات الساعة /)).length).toBeGreaterThan(0);
+    expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
     const [me] = await sql<{ blocked_until: Date | null }[]>('SELECT blocked_until FROM drivers WHERE user_id = ?', [driver]);
     expect(me!.blocked_until).toEqual(expect.any(Date));
   });
@@ -268,7 +267,7 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     await renderApp(ROUTES, { initialUrl: '/driver/current' });
     await fireEvent.press(await screen.findByRole('button', { name: `تفاصيل الطلب #${code(id)}` }));
 
-    expect(await screen.findByText('البائع')).toBeTruthy();
+    expect(await screen.findByText('روح استلم من')).toBeTruthy();
     expect(screen.getByText('شاورما الساقية')).toBeTruthy();
     expect(screen.getByText('منى علي')).toBeTruthy();
     expect(screen.getByText('شارع 2، مبنى 2')).toBeTruthy();
@@ -281,23 +280,23 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     expect(screen.getByText('2× شاورما فراخ')).toBeTruthy();
 
     await waitFor(() => expect(useDriverConnected.getState()).toBe(true));
-    await press('وصلت للمتجر');
-    expect(await screen.findByText('في انتظار تجهيز الطلب من المتجر')).toBeTruthy();
+    await press('وصلت المحل');
+    expect(await screen.findByText('مستني المحل يجهّز الطلب')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'خارج للتوصيل' })).toBeDisabled();
     await call(`/partner/orders/${id}/ready`, partnerToken);
     await waitFor(() => expect(screen.getByRole('button', { name: 'خارج للتوصيل' })).toBeEnabled(), { timeout: 5000 });
 
     await press('خارج للتوصيل');
-    await fireEvent.press(await screen.findByRole('button', { name: 'تم التوصيل' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'سلّمت الطلب' }));
     await waitFor(async () => expect((await sql<{ status: string }[]>('SELECT status FROM orders WHERE id = ?', [id]))[0]!.status).toBe('delivered'));
-    expect(await screen.findByText('لا يوجد طلبات حاليا')).toBeTruthy();
+    expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
   });
 
-  it('الطلبات الحالية with none: "لا يوجد طلبات حاليا" and اعادة التحميل', async () => {
+  it('الطلبات الحالية with none: "مفيش طلبات دلوقتي" and حدّث', async () => {
     await renderApp(ROUTES, { initialUrl: '/driver/current' });
-    expect(await screen.findByText('لا يوجد طلبات حاليا')).toBeTruthy();
+    expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
     const id = await insertOrder('preparing', driver);
-    await press('اعادة التحميل');
+    await press('حدّث');
     expect(await screen.findByRole('button', { name: `تفاصيل الطلب #${code(id)}` })).toBeTruthy();
   });
 

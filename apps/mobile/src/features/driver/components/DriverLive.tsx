@@ -1,9 +1,10 @@
 import type { DriverOffer } from '@tawsela/shared';
 import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Vibration, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { AppText } from '@/components/AppText';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useDriverOffers, useDriverShift } from '../api/driver';
 import { useDriverLive } from '../hooks/live';
 import { OfferButtons, OfferFacts, useAnswerOffer, useNow } from './parts';
@@ -21,7 +22,7 @@ export function DriverLive() {
  * A new order pops up for every working delivery man at once [Owner, 2026-11-25]; the first to
  * accept takes it. It counts down the offer time (60 s); when nobody took it, it rings and shows
  * again, and ignoring it is never a skip. Closing it (back button) leaves it on الرئيسية until the
- * next round. [Open] Tawsilty's offer screen is not captured: it uses the store's popup look.
+ * next round. In lamha's offer card (r01b) at the bottom, with the countdown ring.
  */
 function OfferPopup() {
   const t = useT();
@@ -47,14 +48,22 @@ function OfferPopup() {
   const left = Math.ceil(seconds - ((now - Date.parse(offer.offeredAt)) / 1000 - round * seconds));
   const close = () => setClosed((m) => new Map(m).set(offer.id, round));
 
+  const shownLeft = Math.max(1, left);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={close}>
+    <Modal visible transparent animationType="slide" onRequestClose={close}>
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
-          <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 1}>
-            {t('driver.offerTitle', { code: offer.code })}
-          </AppText>
-          <AppText color={colors.ink2}>{t('driver.offerEnds', { seconds: Math.max(1, left) })}</AppText>
+          <View style={styles.head}>
+            <View style={styles.grow}>
+              <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 1}>
+                {t('driver.offerTitle', { code: offer.code })}
+              </AppText>
+              <AppText size={12.5} color={colors.ink2}>
+                {t('driver.offerEnds', { seconds: shownLeft })}
+              </AppText>
+            </View>
+            <Countdown left={shownLeft} of={seconds} />
+          </View>
           <OfferFacts offer={offer} />
           <OfferButtons
             offer={offer}
@@ -71,7 +80,39 @@ function OfferPopup() {
   );
 }
 
+const R = 16;
+const ROUND = 2 * Math.PI * R;
+
+/** lamha's countdown ring: the pen arc shrinks as the offer's seconds run out. */
+function Countdown({ left, of }: { left: number; of: number }) {
+  return (
+    <View style={styles.ring} accessible={false} importantForAccessibility="no-hide-descendants">
+      <Svg width={56} height={56} viewBox="0 0 36 36" style={StyleSheet.absoluteFill}>
+        <Circle cx={18} cy={18} r={R} fill="none" stroke={colors.line} strokeWidth={3} />
+        <Circle
+          cx={18}
+          cy={18}
+          r={R}
+          fill="none"
+          stroke={colors.primary}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeDasharray={ROUND}
+          strokeDashoffset={ROUND * (1 - Math.min(1, left / of))}
+          transform="rotate(-90 18 18)"
+        />
+      </Svg>
+      <AppText weight="bold" size={17}>
+        {left}
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: spacing.lg },
-  card: { backgroundColor: colors.bg, borderRadius: 4, padding: spacing.xl, gap: spacing.lg },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'flex-end', padding: spacing.md },
+  card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, padding: 20, gap: spacing.md, ...shadows.lift },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  grow: { flex: 1 },
+  ring: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
 });

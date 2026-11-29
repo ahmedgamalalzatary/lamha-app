@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DriverAction, DriverHistory, DriverMoney, DriverOffer, DriverOrder, DriverOrderDetails, DriverPoints, DriverShiftState, SkipResult } from '@tawsela/shared';
+import type { DriverAction, DriverEarnings, DriverHistory, DriverMoney, DriverOffer, DriverOrder, DriverOrderDetails, DriverPoints, DriverShiftState, SkipResult } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
 
@@ -97,6 +97,12 @@ export function useDriverHistory(from: string, to: string) {
     queryFn: () => api<DriverHistory>(`/driver/history?from=${from}&to=${to}`),
     enabled: id !== undefined,
   });
+}
+
+/** أرباحي (L9 #26): today's statement, the week's bars and today's trips; the home's status line reads it too. */
+export function useDriverEarnings() {
+  const id = useDriverId();
+  return useQuery({ queryKey: [...driverKey, id, 'earnings'], queryFn: () => api<DriverEarnings>('/driver/earnings'), enabled: id !== undefined });
 }
 
 /** فواتيري: his net earnings, and the fines. */

@@ -3,12 +3,12 @@ import { Banknote, Gauge, Star } from 'lucide-react-native';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { Skeleton } from '@/components/Skeleton';
+import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
 import { useAgo } from '@/features/partner/components/parts';
 import { useDriverPoints } from '../api/driver';
 
@@ -23,13 +23,7 @@ export function DriverPointsScreen() {
   const points = useDriverPoints();
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={fontSizes.sectionTitle + 1}>
-          {t('points.title')}
-        </AppText>
-        <View style={styles.side} />
-      </View>
+      <TopBar title={t('points.title')} />
       {points.isPending ? (
         <View style={styles.list}>
           <Skeleton style={styles.cardSkeleton} />
@@ -37,7 +31,7 @@ export function DriverPointsScreen() {
       ) : points.isError ? (
         <View style={styles.list}>
           <AppText color={colors.danger}>{errorMessage(points.error)}</AppText>
-          <Button label={t('common.retry')} variant="soft" onPress={() => void points.refetch()} />
+          <Button label={t('common.retry')} variant="secondary" onPress={() => void points.refetch()} />
         </View>
       ) : (
         <FlatList
@@ -116,18 +110,16 @@ function Row({ entry: e }: { entry: DriverPointsEntry }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  side: { width: sizes.icon, height: sizes.icon, alignItems: 'center', justifyContent: 'center' },
   list: { padding: spacing.lg, gap: spacing.md },
   top: { gap: spacing.lg, marginBottom: spacing.xs },
   cardSkeleton: { height: 220, borderRadius: radius.xl },
   card: { borderRadius: radius.xl, backgroundColor: colors.primary, padding: spacing.xl, gap: spacing.sm },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   starCircle: { width: sizes.iconLg, height: sizes.iconLg, borderRadius: sizes.iconLg / 2, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
-  levels: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md },
+  levels: { backgroundColor: colors.sheet, borderRadius: radius.lg + 2, padding: spacing.lg, gap: spacing.md, ...shadows.sheet },
   level: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface, padding: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.lg + 2, backgroundColor: colors.sheet, padding: spacing.md, ...shadows.sheet },
   rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: sizes.icon / 2, alignItems: 'center', justifyContent: 'center' },
 });
