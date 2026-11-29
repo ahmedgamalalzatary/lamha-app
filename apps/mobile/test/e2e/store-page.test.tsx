@@ -366,7 +366,9 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .format(new Date()).split(':').map(Number) as [number, number];
     const opens = (h + 2) % 24;
-    await sql('UPDATE stores SET opens_at = ?, closes_at = ? WHERE id = ?', [`${opens}:${m}`, `${opens}:${(m + 1) % 60}`, later]);
+    // Closes a minute later, counted in minutes of the day: 23:59 + 1 is 00:00, not 23:00 (open all day).
+    const close = (opens * 60 + m + 1) % (24 * 60);
+    await sql('UPDATE stores SET opens_at = ?, closes_at = ? WHERE id = ?', [`${opens}:${m}`, `${Math.floor(close / 60)}:${close % 60}`, later]);
     await renderApp(ROUTES, { initialUrl: `/store/${later}` });
     const clock = `${opens % 12 || 12}:${String(m).padStart(2, '0')} ${opens < 12 ? 'ص' : 'م'}`;
     expect(await screen.findByText(`المحل مقفول دلوقتي وبيفتح الساعة ${clock}.`)).toBeTruthy();

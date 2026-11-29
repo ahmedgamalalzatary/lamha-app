@@ -120,10 +120,12 @@ describe('/v1/me (e2e, contract §8.14 profile)', () => {
     await http().post('/v1/auth/signup/code').send({ phone: '01554459196', email: 'ahmed@gmail.com' }).expect(201);
   });
 
-  it.each(['partner', 'driver', 'admin'] as const)('does not let a %s delete their account', async (role) => {
-    await insertUser(role, '01011111111', PASSWORD);
-    const { accessToken } = await signIn('01011111111');
-    await http().delete('/v1/me').set('Authorization', `Bearer ${accessToken}`).send({ password: PASSWORD }).expect(403);
+  it('does not let a partner, a driver or an admin delete their account', async () => {
+    for (const [i, role] of (['partner', 'driver', 'admin'] as const).entries()) {
+      await insertUser(role, `0101111111${i}`, PASSWORD);
+      const { accessToken } = await signIn(`0101111111${i}`);
+      await http().delete('/v1/me').set('Authorization', `Bearer ${accessToken}`).send({ password: PASSWORD }).expect(403);
+    }
   });
 
   it('changes the phone ("تغيير" sheet): the code for the new number goes to the account email, never by SMS', async () => {

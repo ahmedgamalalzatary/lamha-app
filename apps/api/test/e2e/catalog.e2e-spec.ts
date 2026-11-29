@@ -56,9 +56,13 @@ describe('/v1/catalog (e2e, what the apps read; contract §8.2–§8.4)', () => 
     // Opens two hours from now in Cairo, for one minute, so it is closed whenever the test runs.
     const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .format(new Date()).split(':').map(Number) as [number, number];
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const opensAt = `${pad((h + 2) % 24)}:${pad(m)}`;
-    const closesAt = `${pad((h + 2) % 24)}:${pad((m + 1) % 60)}`;
+    // Count in minutes of the day, so 23:59 + 1 minute is 00:00, not 23:00 (which read as open all day).
+    const at = (minutes: number) => {
+      const t = minutes % (24 * 60);
+      return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    };
+    const opensAt = at(h * 60 + m + 120);
+    const closesAt = at(h * 60 + m + 121);
     const later = await insertStore({ name: 'لاحقاً', opensAt, closesAt });
     const switched = await insertStore({ name: 'مقفول', closedNow: true });
     const open = await insertStore({ name: 'مفتوح' });
