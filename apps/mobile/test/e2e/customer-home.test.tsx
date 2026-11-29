@@ -105,6 +105,15 @@ describe('customer home (contract §8.2; real API)', () => {
     await waitFor(() => expect(screen).toHavePathname(`/store/${maky}`));
   });
 
+  it('says so when "كل المطاعم" has no restaurants, keeping its chips (H5)', async () => {
+    await sql("UPDATE stores SET vertical = 'market' WHERE id = ?", [maky]);
+    await sql("INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('stores', 0, true)");
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    const list = await screen.findByTestId('home-block-stores', {}, { timeout: 5000 });
+    expect(await within(list).findByText('مفيش محلات هنا لسه')).toBeTruthy();
+    expect(within(list).getAllByRole('button').length).toBeGreaterThan(0);
+  });
+
   it('shows the floating "شوف الفاتورة" bar with what is in the cart once switched on; it opens that cart (H5)', async () => {
     await sql("INSERT INTO home_layout (block_key, sort_order, visible) VALUES ('cartbar', 0, true)");
     const burger = await insertMenuItem(maky, await insertCategory(maky, 'ساندوتشات'), 'برجر', 120);

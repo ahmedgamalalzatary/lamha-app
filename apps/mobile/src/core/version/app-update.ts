@@ -35,27 +35,37 @@ export const useAppUpdate = create<UpdateState>(() => ({ blocked: false, offered
 /** The prompt is remembered per latest build: it comes back only for a newer one. */
 const seenKey = (latest: number) => `app-update-seen:${latest}`;
 
+/** Bumped by every check and every lock: a check that finishes after a newer one (or a lock) is dropped. */
+let generation = 0;
+/** Builds the user dismissed in this run, so a check still reading storage cannot reopen the prompt. */
+const dismissed = new Set<number>();
+
 /** Any call answered 426 UPGRADE_REQUIRED: the API refuses this build, so the app locks at once. */
 export function blockApp(): void {
+  generation += 1;
   useAppUpdate.setState({ blocked: true, offered: false });
 }
 
 /** Reads the policy and sets the screen: blocked, the one-time prompt, or nothing. */
 export async function checkAppVersion(read: () => Promise<VersionPolicy>, me = appBuild()): Promise<void> {
   if (!me) return;
+  const mine = ++generation;
   const p = (await read())[me.platform];
+  if (mine !== generation) return;
   const status = versionStatus(me.build, p);
   if (status === 'blocked') {
     useAppUpdate.setState({ blocked: true, offered: false, latest: p.latestBuild });
     return;
   }
   const seen = status === 'update' ? await AsyncStorage.getItem(seenKey(p.latestBuild)).catch(() => null) : null;
-  useAppUpdate.setState({ blocked: false, offered: status === 'update' && !seen, latest: p.latestBuild });
+  if (mine !== generation) return;
+  useAppUpdate.setState({ blocked: false, offered: status === 'update' && !seen && !dismissed.has(p.latestBuild), latest: p.latestBuild });
 }
 
 /** "تمام" on the prompt. */
 export async function dismissUpdate(): Promise<void> {
   const { latest } = useAppUpdate.getState();
+  dismissed.add(latest);
   useAppUpdate.setState({ offered: false });
   await AsyncStorage.setItem(seenKey(latest), '1').catch(() => undefined);
 }

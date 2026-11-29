@@ -174,12 +174,12 @@ export class CatalogService {
     const picks = await this.offers.homeRailPicks(rows.filter((r) => r.banner.place === 'rail').map((r) => r.banner.id));
     const banners = await Promise.all(
       rows.map(async ({ banner, store: { logo, ...store } }) => {
-        // H4: the admin's picks from any stores, or else the banner's store's first products.
-        const picked = picks.get(banner.id) ?? [];
+        // H4: the admin's picks from any stores (only those customers can see now), or, with none picked, the banner's store's first products.
+        const picked = picks.get(banner.id);
         const chosen =
           banner.place !== 'rail'
             ? []
-            : picked.length
+            : picked
               ? picked
               : (await this.offers.railProducts(store.id)).map((product) => ({ product, store: { id: store.id, name: store.name, logo }, sticker: null }));
         const withChoices = await this.catalog.withChoices(chosen.map((c) => c.product));
@@ -202,7 +202,7 @@ export class CatalogService {
       if (kind === 'tiles') return tiles.length > 0;
       if (kind === 'carousel') return banners.some((b) => b.place === 'carousel');
       if (kind === 'section') return sections.some((s) => s.id === id);
-      if (kind === 'rail') return banners.some((b) => b.place === 'rail' && b.id === id);
+      if (kind === 'rail') return banners.some((b) => b.place === 'rail' && b.id === id && b.items.length > 0);
       return true;
     }, zoneId);
     return { tiles, invite: await this.invites.rewards(), banners, sections, layout, texts: await this.layout.texts() };

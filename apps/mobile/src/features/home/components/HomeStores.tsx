@@ -1,8 +1,9 @@
 import { RATING_FLOORS, type StoreFilter, type StoreSort, STORE_SORTS } from '@tawsela/shared';
-import { Star } from 'lucide-react-native';
+import { SearchX, Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
+import { EmptyState } from '@/components/EmptyState';
 import { Section } from '@/components/Section';
 import { useT } from '@/core/i18n';
 import { colors, fontSizes, spacing } from '@/core/theme';
@@ -38,9 +39,11 @@ export function HomeStores() {
             <StoreRowSkeleton />
             <StoreRowSkeleton />
           </>
-        ) : (
+        ) : count ? (
           (stores.data ?? []).map((s) => <StoreRow key={s.id} store={s} />)
-        )}
+        ) : stores.isSuccess ? (
+          <EmptyState icon={SearchX} title={t('stores.emptyTitle')} message={t('stores.emptyText')} />
+        ) : null}
       </View>
       <RadioSheet<StoreSort>
         visible={sheet === 'sort'}

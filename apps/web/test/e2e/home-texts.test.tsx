@@ -62,4 +62,21 @@ describe('نصوص وصور الرئيسية (H3; real API)', () => {
     await user.click(screen.getByRole('button', { name: 'حفظ' }));
     await vi.waitFor(async () => expect((await sql<Row[]>('SELECT points_title FROM home_texts'))[0]!.points_title).toBeNull());
   });
+
+  it('locks the fields while saving, so nothing typed then is lost', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText('عنوان نقاطي والمحفظة');
+    await user.type(field, 'استخدم ووفر');
+    const real = globalThis.fetch;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (...args) => (await gate, real(...args)));
+    await user.click(screen.getByRole('button', { name: 'حفظ' }));
+    expect(field).toBeDisabled();
+    release();
+    expect(await screen.findByText('تم الحفظ')).toBeInTheDocument();
+    expect(field).toBeEnabled();
+    vi.restoreAllMocks();
+  });
 });

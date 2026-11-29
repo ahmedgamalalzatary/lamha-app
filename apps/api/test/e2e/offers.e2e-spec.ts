@@ -346,5 +346,20 @@ describe('offers, codes and banners (e2e, contract §8.2, §8.4, §8.7, §8.10, 
       const [home] = ((await http().get('/v1/catalog/home').set(customer).expect(200)).body as HomeScreen).banners;
       expect(home!.items.map((i) => [i.product.id, i.store.id, i.sticker])).toEqual([[shawarma, store, null]]);
     });
+
+    it("a rail whose picks are all unavailable shows none of its store's products, and leaves the home layout (H4)", async () => {
+      const hidden = await insertStore({ name: 'مقفول', active: false });
+      const gone = await insertProduct(hidden, await insertCategory(hidden), 'مخفي', 10);
+      const rail = (
+        await http()
+          .post('/v1/admin/banners')
+          .set(admin)
+          .send({ image: '/uploads/catalog/b.jpg', place: 'rail', storeId: store, opens: 'products', sortOrder: 0, active: true, picks: [{ productId: gone, sticker: null }] })
+          .expect(201)
+      ).body;
+      const res = (await http().get('/v1/catalog/home').set(customer).expect(200)).body as HomeScreen;
+      expect(res.banners.find((b) => b.id === rail.id)!.items).toEqual([]);
+      expect(res.layout).not.toContainEqual({ kind: 'rail', id: rail.id });
+    });
   });
 });

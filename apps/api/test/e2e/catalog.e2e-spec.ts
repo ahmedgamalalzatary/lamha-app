@@ -221,6 +221,7 @@ describe('/v1/catalog (e2e, what the apps read; contract §8.2–§8.4)', () => 
   it("gives the home blocks in the admin's order, only the shown ones with something in them (H2)", async () => {
     const store = await insertStore({ name: 'توصيلة ماركت' });
     const hidden = await insertStore({ active: false });
+    await insertProduct(store, await insertCategory(store));
     await sql("INSERT INTO home_tiles (label, tile_row, sort_order, target_vertical) VALUES ('المطاعم', 'fixed', 0, 'restaurant')");
     await sql(
       "INSERT INTO home_sections (id, title, background, ink, sort_order) VALUES (1, 'الأكثر طلباً', '#E8A33D', '#262626', 0), (2, 'الجديد', '#4E9A82', '#FFFFFF', 1), (3, 'فاضي', '#000000', '#FFFFFF', 2)",

@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { api } from '@/core/api/client';
-import { appBuild, checkAppVersion, dismissUpdate, useAppUpdate } from '@/core/version/app-update';
+import { appBuild, blockApp, checkAppVersion, dismissUpdate, useAppUpdate } from '@/core/version/app-update';
 import { ForceUpdateScreen, UpdatePrompt } from '@/core/version/VersionGate';
 
 // This install's app config, as app.config.ts would build it; each test sets what it needs.
@@ -51,6 +51,27 @@ describe('the app version check (L13)', () => {
 
     await checkAppVersion(policy(10, 15), android(15));
     expect(useAppUpdate.getState()).toMatchObject({ blocked: false, offered: false });
+  });
+
+  it('a check still reading what the user has seen neither reopens a dismissed prompt nor clears a newer lock', async () => {
+    useAppUpdate.setState({ offered: true, latest: 14 });
+    let release!: () => void;
+    const slow = () => new Promise<null>((resolve) => (release = () => resolve(null)));
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementationOnce(slow);
+    const pending = checkAppVersion(policy(10, 14), android(12));
+    await Promise.resolve();
+    await dismissUpdate();
+    release();
+    await pending;
+    expect(useAppUpdate.getState().offered).toBe(false);
+
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementationOnce(slow);
+    const older = checkAppVersion(policy(10, 15), android(12));
+    await Promise.resolve();
+    blockApp();
+    release();
+    await older;
+    expect(useAppUpdate.getState().blocked).toBe(true);
   });
 
   it('sends the build on every call, and a 426 answer locks the app', async () => {
