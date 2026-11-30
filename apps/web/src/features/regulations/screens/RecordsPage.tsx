@@ -75,12 +75,19 @@ export function RecordsPage({ initialQuery = '' }: { initialQuery?: string }) {
           <Button tone="soft" aria-label={`تفاصيل رقم ${r.id}`} onClick={() => setShowing(r)}>
             تفاصيل
           </Button>
-          <Button tone="soft" aria-label={`تعديل رقم ${r.id}`} onClick={() => setEditing(r)}>
-            تعديل
-          </Button>
-          <Button tone="soft" aria-label={`حذف رقم ${r.id}`} onClick={() => setRemoving(r)}>
-            حذف
-          </Button>
+          {r.settled ? (
+            // D6: settled with the courier by التصفير: it stays as it was.
+            <Pill tone="muted">اتصفّت</Pill>
+          ) : (
+            <>
+              <Button tone="soft" aria-label={`تعديل رقم ${r.id}`} onClick={() => setEditing(r)}>
+                تعديل
+              </Button>
+              <Button tone="soft" aria-label={`حذف رقم ${r.id}`} onClick={() => setRemoving(r)}>
+                حذف
+              </Button>
+            </>
+          )}
         </div>
       ),
     },

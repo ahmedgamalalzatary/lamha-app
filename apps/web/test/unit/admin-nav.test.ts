@@ -55,6 +55,12 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
   });
 });
 
+describe('المندوبين › التصفير (D6)', () => {
+  it('sits after نوبات العمل والقواعد', () => {
+    expect(ADMIN_NAV.find((g) => g.label === 'المندوبين')?.items.map((i) => i.href)).toEqual(['/drivers', '/drivers/rules', '/drivers/settlement']);
+  });
+});
+
 describe('المكافآت والمخالفات (D5)', () => {
   it('has the records and the regulations, after المندوبين', () => {
     expect(ADMIN_NAV.find((g) => g.label === 'المكافآت والمخالفات')?.items).toEqual([

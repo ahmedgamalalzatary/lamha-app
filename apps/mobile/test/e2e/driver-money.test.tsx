@@ -114,28 +114,36 @@ describe("the delivery man's money (contract §10; real API)", () => {
     expect(screen.getByLabelText('ليك النهارده 0.00 ج.م')).toBeTruthy();
   });
 
-  it('حسابي shows فواتيري and نقاطي; فواتيري lists the rewards and penalties (D5), adds and takes them off', async () => {
+  it('حسابي shows فواتيري and نقاطي; فواتيري shows التصفير (D6), the rewards and penalties (D5) and past settlements', async () => {
     const delivered = await insertOrder('delivered', 4);
     const late = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('تأخير', 'penalty', 'driver', 5)")).insertId;
     const fast = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('أسرع مندوب', 'reward', 'driver', 10)")).insertId;
     await sql("INSERT INTO reward_records (regulation_id, kind, audience, driver_id, order_id, amount, reason) VALUES (?, 'penalty', 'driver', ?, ?, 5, 'تأخير في التوصيل')", [late, driver, delivered]);
     await sql("INSERT INTO reward_records (regulation_id, kind, audience, driver_id, amount, reason) VALUES (?, 'reward', 'driver', ?, 10, 'أسرع الأسبوع')", [fast, driver]);
+    // D6: an earlier تصفير, where he paid the app 20.
+    await sql("INSERT INTO driver_settlements (driver_id, orders, owed_to_him, he_holds, difference, payer) VALUES (?, 2, 14, 34, 20, 'driver')", [driver]);
     await renderApp(ROUTES, { initialUrl: '/driver/account' });
 
-    // 25 earned + 4 points × 2.5 + 10 reward − 5 penalty.
-    expect(await screen.findByRole('button', { name: 'فواتيري 40.00 ج.م' })).toBeTruthy();
+    // D6 التصفير: owed 4 points × 2.5 + 10 reward = 20; he holds 22 of the order's cash (200
+    // collected, 153 to the store, 25 his) + 5 penalty = 27: he pays the app 7.
+    expect(await screen.findByRole('button', { name: 'فواتيري - 7.00 ج.م' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'نقاطي 4' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'نوبات عملي' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'تقديم مقترح' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'التواصل معنا' })).toBeNull();
 
-    await press('فواتيري 40.00 ج.م');
-    expect(await screen.findByLabelText('صافي أرباحك 40.00 ج.م')).toBeTruthy();
-    // The receipt's المكافآت row and the reward's own row.
-    expect(screen.getAllByText('+ 10.00 ج.م')).toHaveLength(2);
+    await press('فواتيري - 7.00 ج.م');
+    expect(await screen.findByLabelText('هتدفع للتطبيق 7.00 ج.م')).toBeTruthy();
+    expect(screen.getByText(/^1 طلب من آخر تصفير · /)).toBeTruthy();
+    expect(screen.getByText('فلوس التطبيق معاك')).toBeTruthy();
+    expect(screen.getByText('22.00 ج.م')).toBeTruthy();
+    expect(screen.getByText('نقاط السرعة (4)')).toBeTruthy();
+    expect(screen.getAllByText('+ 10.00 ج.م')).toHaveLength(1);
     // The kind, the regulation, the order and the time are read out with it.
     expect(screen.getByLabelText(new RegExp(`^مخالفة: تأخير، تأخير في التوصيل، - 5.00 ج.م، الطلب #${code(delivered)} · `))).toBeTruthy();
     expect(screen.getByLabelText(/^مكافأة: أسرع مندوب، أسرع الأسبوع، \+ 10.00 ج.م، /)).toBeTruthy();
+    expect(screen.getByText('التصفيرات اللي فاتت')).toBeTruthy();
+    expect(screen.getByLabelText(/^دفعت للتطبيق 20.00 ج.م، 2 طلب، /)).toBeTruthy();
     expect(screen.getByText(new RegExp(`الطلب #${code(delivered)}`))).toBeTruthy();
   });
 

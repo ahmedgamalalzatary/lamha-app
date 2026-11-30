@@ -39,6 +39,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'record.create': 'إضافة مكافأة أو مخالفة',
   'record.update': 'تعديل مكافأة أو مخالفة',
   'record.delete': 'حذف مكافأة أو مخالفة',
+  'driver.settle': 'تصفير حساب مندوب',
   'settings.drivers': 'تعديل نوبات العمل وقواعد المندوبين',
   'ticket.done': 'تغيير حالة شكوى أو اقتراح',
   'settings.support': 'تعديل أرقام التواصل',

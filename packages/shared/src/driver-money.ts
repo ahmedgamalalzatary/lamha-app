@@ -5,6 +5,7 @@ import { fromCairo } from './driver.js';
 import type { OrderStatus } from './enums.js';
 import { type DeliveryFeeRule, deliveryFeeFor } from './order.js';
 import type { OwnRecord } from './regulation.js';
+import type { DriverSettlement, SettlementBalance } from './settlement.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const hasCents = (n: number) => Number.isFinite(n) && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
@@ -153,6 +154,10 @@ export interface DriverMoney {
   list: DriverFine[];
   /** D5: his rewards and penalties together, newest first. */
   records: OwnRecord[];
+  /** D6 التصفير: what is not settled yet, and who would pay whom. */
+  balance: SettlementBalance;
+  /** D6: his past settlements, newest first. */
+  settlements: DriverSettlement[];
 }
 
 /** A line of his نقاطي: points from an order, or a payout. */

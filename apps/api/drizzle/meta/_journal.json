@@ -316,6 +316,13 @@
       "when": 1796041539025,
       "tag": "0044_drop_driver_fines",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "5",
+      "when": 1796043787386,
+      "tag": "0045_courier_settlement",
+      "breakpoints": true
     }
   ]
 }

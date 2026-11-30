@@ -35,6 +35,8 @@ export const NOTICE_KINDS = [
   'driver_reward',
   'store_reward',
   'store_penalty',
+  // D6: the admin settled his account (التصفير).
+  'driver_settled',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -80,6 +82,7 @@ const TEXTS: Texts = {
   },
   driver_reward: { ar: { title: 'مكافأة جديدة', body: 'اتضافلك {amount}: {reason}' }, en: { title: 'New reward', body: '{amount} added: {reason}' } },
   store_reward: { ar: { title: 'مكافأة جديدة', body: 'اتضاف لحساب المتجر {amount}: {reason}' }, en: { title: 'New reward', body: "{amount} added to the store's account: {reason}" } },
+  driver_settled: { ar: { title: 'تم التصفير', body: 'اتصفّى حسابك: {what}' }, en: { title: 'Account settled', body: 'Your account was settled: {what}' } },
   store_penalty: {
     ar: { title: 'مخالفة جديدة', body: 'اتخصم من حساب المتجر {amount}: {reason}' },
     en: { title: 'New penalty', body: "{amount} deducted from the store's account: {reason}" },

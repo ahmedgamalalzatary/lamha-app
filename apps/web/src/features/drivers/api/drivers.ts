@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminDriverMoney, CreatedAccount, DeliveryFeeRule, DriverAccount, DriverSettings, GeneratedPassword, WeekSchedule } from '@tawsela/shared';
+import type { AdminDriverMoney, CreatedAccount, DeliveryFeeRule, DriverAccount, DriverSettings, DriverSettlement, GeneratedPassword, SettleInput, SettlementBalance, WeekSchedule } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'drivers'] as const;
@@ -41,15 +41,19 @@ export const useSetDriverFee = () =>
 /** His فواتيري, rewards and penalties, and speed points balance (المندوبين › الحساب). */
 export const useDriverMoney = (id: number) => useQuery({ queryKey: [...KEY, id, 'money'], queryFn: () => api.request<AdminDriverMoney>(`/admin/drivers/${id}/money`) });
 
-/** A payout: his money is read again. */
-function useMoneyMutation<A, R>(id: number, fn: (args: A) => Promise<R>) {
-  const client = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => client.invalidateQueries({ queryKey: [...KEY, id, 'money'] }) });
-}
+/** التصفير on المندوبين (D6): every courier's open balance. */
+export const useSettlements = () =>
+  useQuery({ queryKey: [...KEY, 'settlements'], queryFn: () => api.request<{ driver: { id: number; name: string; phone: string }; balance: SettlementBalance }[]>('/admin/drivers/settlements') });
 
-/** تم الصرف: pays exactly the points the admin confirmed; later ones stay for the next payout. */
-export const usePayOut = (id: number) =>
-  useMoneyMutation(id, (points: number) => api.request<{ points: number; value: number }>(`/admin/drivers/${id}/payouts`, { method: 'POST', body: { points } }));
+/** "تصفير" (D6): settles exactly the balance the admin saw; anything newer waits for the next one. */
+export const useSettle = (id: number) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (seen: SettleInput) => api.request<DriverSettlement>(`/admin/drivers/${id}/settlements`, { method: 'POST', body: seen }),
+    // His money, the التصفير list, and his records (now settled).
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: KEY }), client.invalidateQueries({ queryKey: ['admin', 'records'] })]),
+  });
+};
 
 export const useStartDriverShift = () => useDriverMutation((id: number) => api.request<DriverAccount>(`/admin/drivers/${id}/shift`, { method: 'POST' }));
 

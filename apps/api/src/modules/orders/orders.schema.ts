@@ -107,6 +107,8 @@ export const orders = mysqlTable(
     /** Once delivered: his minutes per km and the speed points they earned. */
     minutesPerKm: decimal('minutes_per_km', { precision: 7, scale: 2, mode: 'number' }),
     driverPoints: int('driver_points', { unsigned: true }).notNull().default(0),
+    /** D6: the courier's التصفير that settled this order (driver_settlements.id); null until then. */
+    driverSettlementId: int('driver_settlement_id', { unsigned: true }),
     /** When he tapped وصلت للمتجر. */
     atStoreAt: datetime('at_store_at'),
     /**
@@ -125,6 +127,7 @@ export const orders = mysqlTable(
   },
   (t) => [
     index('orders_driver_idx').on(t.driverId, t.status),
+    index('orders_driver_settlement_idx').on(t.driverId, t.driverSettlementId),
     uniqueIndex('orders_request_idx').on(t.customerId, t.requestId),
     index('orders_customer_idx').on(t.customerId, t.createdAt),
     index('orders_store_idx').on(t.storeId, t.createdAt),

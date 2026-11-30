@@ -146,6 +146,18 @@ describe('المكافآت والمخالفات (D5; real API)', () => {
     expect(await sql('SELECT action FROM audit_log ORDER BY id')).toEqual([{ action: 'record.create' }, { action: 'record.update' }, { action: 'record.delete' }]);
   });
 
+  it('a record settled with the courier (D6) can no longer be edited or deleted', async () => {
+    const late = await regulation('تأخير', 'penalty', 'driver', 20);
+    const id = await record(late, 'penalty', 'driver', karim, 20, 'اتأخر');
+    const settled = (await sql<ResultSetHeader>('INSERT INTO driver_settlements (driver_id, orders, owed_to_him, he_holds, difference, payer) VALUES (?, 0, 0, 20, 20, ?)', [karim, 'driver'])).insertId;
+    await sql('UPDATE reward_records SET settlement_id = ? WHERE id = ?', [settled, id]);
+    renderWith(<RecordsPage />);
+    const row = (await screen.findByRole('cell', { name: 'اتأخر' })).closest('tr')!;
+    expect(within(row).getByText('اتصفّت')).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: `تعديل رقم ${id}` })).toBeNull();
+    expect(within(row).queryByRole('button', { name: `حذف رقم ${id}` })).toBeNull();
+  });
+
   it("searches by a courier's phone and a supplier's name, and filters by kind and who", async () => {
     const late = await regulation('تأخير', 'penalty', 'driver', 20);
     const fast = await regulation('أسرع مندوب', 'reward', 'driver', 30);

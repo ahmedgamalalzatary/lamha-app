@@ -8,12 +8,19 @@ import {
   type DriverMoney,
   type DriverPoints,
   type DriverPointsEntry,
+  cashGap,
+  type DriverSettlement,
   earningsStatement,
   netEarnings,
+  recordSum,
+  type SettleInput,
+  settledNotice,
+  type SettlementBalance,
+  settlementBalance,
   type OrderStatus,
   weekDays,
 } from '@tawsela/shared';
-import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -25,7 +32,8 @@ import { users } from '../users/users.schema.js';
 import { DriverSettingsService } from './driver-settings.service.js';
 import { ownRecords } from '../regulations/records.query.js';
 import { rewardRecords } from '../regulations/regulations.schema.js';
-import { driverPayouts, drivers } from './drivers.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { driverPayouts, driverSettlements, drivers } from './drivers.schema.js';
 
 /** طلباتى shows the orders he finished: delivered, or stopped after he had it. */
 const FINISHED: OrderStatus[] = ['delivered', 'cancelled', 'rejected'];
@@ -50,6 +58,7 @@ export class DriverMoneyService {
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly settings: DriverSettingsService,
+    private readonly notices: NotificationsService,
   ) {}
 
   /** طلباتى: his finished orders placed in the Cairo days, newest first, and the grey panel's totals. */
@@ -137,6 +146,8 @@ export class DriverMoneyService {
       fines,
       list: own.list.filter((r) => r.kind === 'penalty'),
       records: own.list,
+      balance: (await this.openBalance(this.db, driverId, false)).balance,
+      settlements: await this.settlementRows(driverId),
     };
   }
 
@@ -169,25 +180,107 @@ export class DriverMoneyService {
   }
 
   /**
-   * "تم الصرف": the points the admin saw and confirmed, at today's value; his row is locked so two
-   * taps pay once. Points earned since he looked stay for the next payout; fewer than he confirmed
-   * means the balance changed under him (409 POINTS_CHANGED).
+   * "تصفير" (D6): settles what the admin saw (409 SETTLEMENT_CHANGED when it changed since, 409
+   * NOTHING_TO_SETTLE with nothing open). His row is locked and the rows settled are the ones counted,
+   * so a delivery meanwhile waits for the next one. His speed points are paid with it ("تم الصرف").
    */
-  async payout(adminId: number, driverId: number, points: number): Promise<{ points: number; value: number }> {
+  async settle(adminId: number, driverId: number, seen: SettleInput): Promise<DriverSettlement> {
     await this.driver(driverId);
-    return this.db.transaction(async (tx) => {
+    const made = await this.db.transaction(async (tx) => {
       await tx.select({ id: drivers.userId }).from(drivers).where(eq(drivers.userId, driverId)).for('update');
-      const { balance } = await this.pointsTotals(tx, driverId);
-      if (balance <= 0) throw new ApiException(HttpStatus.CONFLICT, 'NO_POINTS', 'He has no speed points to pay out');
-      if (points > balance) throw new ApiException(HttpStatus.CONFLICT, 'POINTS_CHANGED', 'His balance changed; look again');
-      const { pointValue } = await this.settings.get(tx);
-      const value = cents(points * pointValue);
-      await tx.insert(driverPayouts).values({ driverId, points, value, byId: adminId });
-      return { points, value };
+      const open = await this.openBalance(tx, driverId, true);
+      const { balance } = open;
+      if (!open.orderIds.length && !open.recordIds.length && balance.owedToHim.points <= 0) {
+        throw new ApiException(HttpStatus.CONFLICT, 'NOTHING_TO_SETTLE', 'Nothing to settle since the last one');
+      }
+      if (balance.difference !== seen.difference || balance.payer !== seen.payer) {
+        throw new ApiException(HttpStatus.CONFLICT, 'SETTLEMENT_CHANGED', 'His balance changed; look again');
+      }
+      const [row] = await tx
+        .insert(driverSettlements)
+        .values({ driverId, orders: balance.orders, owedToHim: balance.owedToHim.total, heHolds: balance.heHolds.total, difference: balance.difference, payer: balance.payer, byId: adminId })
+        .$returningId();
+      const id = row!.id;
+      if (open.orderIds.length) await tx.update(orders).set({ driverSettlementId: id }).where(inArray(orders.id, open.orderIds));
+      if (open.recordIds.length) await tx.update(rewardRecords).set({ settlementId: id }).where(inArray(rewardRecords.id, open.recordIds));
+      if (balance.owedToHim.points > 0) {
+        await tx.insert(driverPayouts).values({ driverId, points: balance.owedToHim.points, value: balance.owedToHim.pointsCash, settlementId: id, byId: adminId });
+      }
+      return id;
     });
+    const [settled] = await this.settlementRows(driverId, made);
+    this.notices.tell([driverId], (locale) => settledNotice(settled!.payer, settled!.difference, locale), { path: '/driver-money', keep: true });
+    return settled!;
+  }
+
+  /** التصفير on المندوبين: every courier's open balance. */
+  async balances(): Promise<{ driver: { id: number; name: string; phone: string }; balance: SettlementBalance }[]> {
+    const list = await this.db
+      .select({ id: users.id, first: users.firstName, last: users.lastName, phone: users.phone })
+      .from(users)
+      .where(and(eq(users.role, 'driver'), isNull(users.deletedAt)))
+      .orderBy(users.id);
+    const out = [];
+    for (const d of list) {
+      const { balance } = await this.openBalance(this.db, d.id, false);
+      out.push({ driver: { id: d.id, name: `${d.first} ${d.last}`.trim(), phone: d.phone }, balance });
+    }
+    return out;
   }
 
   // Helpers.
+
+  /**
+   * What is not settled yet: his delivered orders (the cash gap of each, D6), his rewards and penalties,
+   * and his speed points balance at today's value. `lock` holds the rows until the settlement is saved.
+   */
+  private async openBalance(tx: Db | Tx, driverId: number, lock: boolean): Promise<{ balance: SettlementBalance; orderIds: number[]; recordIds: number[] }> {
+    const ordersQuery = tx
+      .select({ id: orders.id, total: orders.total, walletPaid: orders.walletPaid, pointsPaid: orders.pointsPaid, storeFromDriver: orders.storeFromDriver, earning: earningSql })
+      .from(orders)
+      .where(and(eq(orders.driverId, driverId), eq(orders.status, 'delivered'), isNull(orders.driverSettlementId)));
+    const recordsQuery = tx
+      .select({ id: rewardRecords.id, kind: rewardRecords.kind, amount: rewardRecords.amount })
+      .from(rewardRecords)
+      .where(and(eq(rewardRecords.driverId, driverId), isNull(rewardRecords.settlementId)));
+    const open = lock ? await ordersQuery.for('update') : await ordersQuery;
+    const records = lock ? await recordsQuery.for('update') : await recordsQuery;
+    let held = 0;
+    let uncollected = 0;
+    for (const o of open) {
+      const gap = cashGap({ ...o, earning: Number(o.earning) });
+      if (gap > 0) held += gap;
+      else uncollected -= gap;
+    }
+    const { rewards, penalties } = recordSum(records);
+    const { balance: points } = await this.pointsTotals(tx, driverId);
+    const { pointValue } = await this.settings.get(tx);
+    return {
+      balance: settlementBalance({ orders: open.length, held, uncollected, points, pointValue, rewards, penalties }),
+      orderIds: open.map((o) => o.id),
+      recordIds: records.map((r) => r.id),
+    };
+  }
+
+  private async settlementRows(driverId: number, id?: number): Promise<DriverSettlement[]> {
+    const rows = await this.db
+      .select({ s: driverSettlements, first: users.firstName, last: users.lastName })
+      .from(driverSettlements)
+      .leftJoin(users, eq(users.id, driverSettlements.byId))
+      .where(and(eq(driverSettlements.driverId, driverId), id === undefined ? undefined : eq(driverSettlements.id, id)))
+      .orderBy(desc(driverSettlements.id))
+      .limit(LIST_LIMIT);
+    return rows.map(({ s, first, last }) => ({
+      id: s.id,
+      orders: s.orders,
+      owedToHim: s.owedToHim,
+      heHolds: s.heHolds,
+      difference: s.difference,
+      payer: s.payer,
+      by: s.byId === null ? null : { id: s.byId, name: `${first ?? ''} ${last ?? ''}`.trim() },
+      createdAt: s.createdAt.toISOString(),
+    }));
+  }
 
   /** One statement, so a delivery or a payout between two reads can't make the balance go negative. */
   private async pointsTotals(tx: Db | Tx, driverId: number): Promise<{ balance: number; paidValue: number }> {

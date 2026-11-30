@@ -9,6 +9,8 @@ import {
   type DriverPoints,
   DRIVER_ACTIONS,
   type DriverAccount,
+  type DriverSettlement,
+  type SettlementBalance,
   type DriverAction,
   type DriverOffer,
   type DriverOrder,
@@ -23,7 +25,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CreateAdminDto, SetDisabledDto } from '../admins/dto/admins.dto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DriverMoneyService } from './driver-money.service.js';
-import { AssignDriverDto, DriverFeeDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, PayoutDto } from './dto/drivers.dto.js';
+import { AssignDriverDto, DriverFeeDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, SettleDto } from './dto/drivers.dto.js';
 import { DriversService } from './drivers.service.js';
 
 /** The delivery man's app (contract §10): his shift, the offers, and his orders. */
@@ -182,19 +184,23 @@ export class AdminDriversController {
   }
 
   @Get(':id/money')
-  @ApiOperation({ summary: 'His فواتيري, fines and speed points balance' })
+  @ApiOperation({ summary: 'His فواتيري: rewards and penalties, speed points, the open balance (D6) and past settlements' })
   adminMoney(@Param('id', ParseIntPipe) id: number): Promise<AdminDriverMoney> {
     return this.money.adminMoney(id);
   }
 
-  @Post(':id/payouts')
-  @ApiOperation({
-    summary: 'تم الصرف: pays out the speed points the admin confirmed, in cash (409 NO_POINTS without any, POINTS_CHANGED when he has fewer)',
-  })
-  async payout(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: PayoutDto): Promise<{ points: number; value: number }> {
-    const paid = await this.money.payout(me.id, id, body.points);
-    await this.audit.recordAccount(me.id, 'driver.payout', id, paid);
-    return paid;
+  @Get('settlements')
+  @ApiOperation({ summary: 'D6 التصفير: the open balance of every courier: what the app owes him, what he holds, and who pays whom' })
+  balances(): Promise<{ driver: { id: number; name: string; phone: string }; balance: SettlementBalance }[]> {
+    return this.money.balances();
+  }
+
+  @Post(':id/settlements')
+  @ApiOperation({ summary: 'D6 تصفير: settles the balance the admin saw and pays his speed points (409 SETTLEMENT_CHANGED, NOTHING_TO_SETTLE)' })
+  async settle(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: SettleDto): Promise<DriverSettlement> {
+    const done = await this.money.settle(me.id, id, { difference: body.difference, payer: body.payer ?? null });
+    await this.audit.recordAccount(me.id, 'driver.settle', id, { orders: done.orders, owedToHim: done.owedToHim, heHolds: done.heHolds, difference: done.difference, payer: done.payer });
+    return done;
   }
 
   @Post(':id/shift')

@@ -182,6 +182,12 @@ export type ApiErrorCode =
   | 'REGULATION_SUSPENDED'
   /** D5: a regulation with records keeps its kind and who it is for. */
   | 'REGULATION_USED'
+  /** D6: the courier's balance changed after the admin looked: look again before التصفير. */
+  | 'SETTLEMENT_CHANGED'
+  /** D6: nothing to settle: no orders, records or points since the last تصفير. */
+  | 'NOTHING_TO_SETTLE'
+  /** D6: a courier's reward or penalty already settled by التصفير stays as it was. */
+  | 'RECORD_SETTLED'
   /** The delivery man has no speed points to pay out (§10). */
   | 'NO_POINTS'
   /** He has fewer speed points than the admin confirmed paying out: the balance changed (§10). */

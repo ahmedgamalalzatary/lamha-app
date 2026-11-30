@@ -57,6 +57,8 @@ export const AUDIT_ACTIONS = [
   'record.create',
   'record.update',
   'record.delete',
+  /** D6: التصفير of a courier's account. */
+  'driver.settle',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

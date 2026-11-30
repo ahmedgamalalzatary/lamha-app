@@ -8,7 +8,7 @@ import {
   type SpeedLevel,
   type WeekSchedule,
 } from '@tawsela/shared';
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateBy, type ValidationOptions } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateBy, type ValidationOptions } from 'class-validator';
 
 /** A check from the shared package, as a class-validator decorator. */
 const Checked = (name: string, check: (value: unknown) => boolean, message: string, options?: ValidationOptions) =>
@@ -116,12 +116,17 @@ export class DriverFeeDto {
   fee: DeliveryFeeRule | null;
 }
 
-/** POST /v1/admin/drivers/:id/payouts: the balance the admin saw when he pressed تم الصرف. */
-export class PayoutDto {
-  @ApiProperty({ example: 12 })
-  @IsInt()
-  @Min(1)
-  points: number;
+/** POST /v1/admin/drivers/:id/settlements: the difference and who pays it, as the admin saw them. */
+export class SettleDto {
+  @ApiProperty({ example: 17 })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  difference: number;
+
+  @ApiPropertyOptional({ enum: ['app', 'driver'], nullable: true, description: 'Who pays; null when even' })
+  @IsOptional()
+  @IsIn(['app', 'driver'])
+  payer?: 'app' | 'driver' | null;
 }
 
 

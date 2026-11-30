@@ -201,6 +201,7 @@ export class RegulationsService {
 
   async updateRecord(id: number, input: RecordInput): Promise<RewardRecord> {
     const before = await this.record(id);
+    this.unsettled(before);
     const value = await this.checkRecord(input, before.regulation.id);
     await this.db.update(rewardRecords).set(value).where(eq(rewardRecords.id, id));
     return this.record(id);
@@ -208,11 +209,17 @@ export class RegulationsService {
 
   async removeRecord(id: number): Promise<RewardRecord> {
     const record = await this.record(id);
+    this.unsettled(record);
     await this.db.delete(rewardRecords).where(eq(rewardRecords.id, id));
     return record;
   }
 
   // Helpers.
+
+  /** D6: a courier's record settled by التصفير is part of that settlement and stays as it was. */
+  private unsettled(record: RewardRecord): void {
+    if (record.settled) throw new ApiException(HttpStatus.CONFLICT, 'RECORD_SETTLED', 'This record was settled with the courier');
+  }
 
   private checkRegulation(input: RegulationInput) {
     const problem = regulationProblem(input);
@@ -328,6 +335,7 @@ export class RegulationsService {
       order: r.orderId === null ? null : { id: r.orderId, code: codeOf(r.orderId) },
       ticket: r.ticketId === null ? null : { id: r.ticketId },
       by: r.byId === null ? null : { id: r.byId, name: fullName(byFirst, byLast) },
+      settled: r.settlementId !== null,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     }));

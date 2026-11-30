@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetSession } from '@/core/api/client';
 import { DriverRulesPage } from '@/features/drivers/screens/DriverRulesPage';
 import { DriversPage } from '@/features/drivers/screens/DriversPage';
+import { SettlementsPage } from '@/features/drivers/screens/SettlementsPage';
 import { ComplaintsPage } from '@/features/support/screens/ComplaintsPage';
 import { insertStore } from '../utils/catalog';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
@@ -67,7 +68,7 @@ describe('المندوبين › الحساب and الرسوم (contract §10, �
     expect(await within(row).findByText('رسوم العميل')).toBeInTheDocument();
   });
 
-  it('shows his net with his rewards and penalties (D5), links to them, and pays out his speed points', async () => {
+  it('shows his rewards and penalties (D5), links to them, and settles his balance (D6)', async () => {
     const order = await insertOrder(4);
     const late = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('تأخير', 'penalty', 'driver', 5)")).insertId;
     const fast = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('أسرع مندوب', 'reward', 'driver', 10)")).insertId;
@@ -88,20 +89,49 @@ describe('المندوبين › الحساب and الرسوم (contract §10, �
     expect(within(within(dialog).getByText('أسرع الأسبوع').closest('tr')!).getByText('مكافأة')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'إضافة أو تعديل' })).toHaveAttribute('href', '/rewards-penalties?q=01011111111');
 
-    expect(within(dialog).getByText(/نقاط لم تُصرف/)).toHaveTextContent('نقاط لم تُصرف: 4 نقطة (10.00 ج.م)');
-    await user.click(within(dialog).getByRole('button', { name: 'تم الصرف' }));
-    // He earns 2 more while the admin reads the question, and the page reads his money again:
-    // the question keeps the 4 it asked about, and only those 4 are paid.
-    await insertOrder(2);
+    // D6 التصفير: owed 10 points cash + 10 reward; he holds 22 from the order (200 collected, 153 to
+    // the store, 25 his) + 5 penalty: he pays the app 7.
+    const settle = within(dialog).getByRole('region', { name: 'التصفير' });
+    expect(within(settle).getByLabelText('ليه')).toHaveTextContent('الإجمالي: 20.00 ج.م');
+    expect(within(settle).getByLabelText('عليه')).toHaveTextContent('فلوس التطبيق معاه: 22.00 ج.م');
+    expect(within(settle).getByText('كريم سعيد يدفع للتطبيق 7.00 ج.م')).toBeInTheDocument();
+    expect(within(settle).getByText('لسه متعملش تصفير')).toBeInTheDocument();
+
+    // Another order is delivered while the admin reads the question, and the page reads his money
+    // again: the question keeps what it asked about, and the API refuses the changed balance.
+    await user.click(within(settle).getByRole('button', { name: 'تصفير' }));
+    expect(screen.getByText(/؟ بعد التصفير/)).toHaveTextContent('كريم سعيد يدفع للتطبيق 7.00 ج.م؟');
+    const another = await insertOrder(0);
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
-    await waitFor(() => expect(within(dialog).getByText(/نقاط لم تُصرف/)).toHaveTextContent('نقاط لم تُصرف: 6 نقطة (15.00 ج.م)'));
-    expect(screen.getByText(/نقداً عن 4 نقطة/)).toHaveTextContent('10.00 ج.م نقداً عن 4 نقطة');
+    await waitFor(() => expect(within(settle).getByText('كريم سعيد يدفع للتطبيق 29.00 ج.م')).toBeInTheDocument());
+    expect(screen.getByText(/؟ بعد التصفير/)).toHaveTextContent('7.00 ج.م');
     await user.click(screen.getByRole('button', { name: 'تأكيد' }));
-    await waitFor(() => expect(within(dialog).getByText(/نقاط لم تُصرف/)).toHaveTextContent('نقاط لم تُصرف: 2 نقطة (5.00 ج.م)'));
+    expect(await within(settle).findByText('حساب المندوب اتغير، راجعه تاني قبل التصفير')).toBeInTheDocument();
+
+    await user.click(within(settle).getByRole('button', { name: 'تصفير' }));
+    await user.click(screen.getByRole('button', { name: 'تأكيد' }));
+    expect(await within(settle).findByText('مفيش فرق، محدش يدفع لحد')).toBeInTheDocument();
+    expect(within(settle).getByRole('button', { name: 'تصفير' })).toBeDisabled();
+    const row = within(settle).getByRole('cell', { name: 'المندوب' }).closest('tr')!;
+    expect(within(row).getByText('29.00 ج.م')).toBeInTheDocument();
+    expect(await sql('SELECT driver_settlement_id IS NOT NULL AS settled FROM orders WHERE id IN (?, ?)', [order, another])).toEqual([{ settled: 1 }, { settled: 1 }]);
     expect(await sql('SELECT points, value FROM driver_payouts')).toEqual([{ points: 4, value: '10.00' }]);
+  });
+});
+
+describe('المندوبين › التصفير (D6; real API)', () => {
+  it("lists each courier's open balance and opens his account", async () => {
+    await insertOrder(0);
+    renderWith(<SettlementsPage />);
+    const user = userEvent.setup();
+    const row = (await screen.findByRole('cell', { name: 'كريم سعيد' })).closest('tr')!;
+    // 200 collected, 153 to the store, 25 his: he holds 22 of the app's.
+    expect(within(row).getByText('كريم سعيد يدفع للتطبيق 22.00 ج.م')).toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'حساب كريم سعيد' }));
+    expect(await screen.findByRole('region', { name: 'التصفير' })).toBeInTheDocument();
   });
 });
 

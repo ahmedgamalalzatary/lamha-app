@@ -1,6 +1,7 @@
 import { RECORD_AUDIENCES, RECORD_KINDS, RECORD_NOTES_LIMIT, RECORD_REASON_LIMIT, REGULATION_NAME_LIMIT } from '@tawsela/shared';
 import { boolean, decimal, index, int, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { stores } from '../catalog/catalog.schema.js';
+import { driverSettlements } from '../drivers/drivers.schema.js';
 import { orders } from '../orders/orders.schema.js';
 import { tickets } from '../support/support.schema.js';
 import { users } from '../users/users.schema.js';
@@ -42,6 +43,8 @@ export const rewardRecords = mysqlTable(
     notes: varchar('notes', { length: RECORD_NOTES_LIMIT }),
     orderId: id('order_id').references(() => orders.id, { onDelete: 'set null' }),
     ticketId: id('ticket_id').references(() => tickets.id, { onDelete: 'set null' }),
+    /** D6: the courier's التصفير that settled it; a supplier's stays null. */
+    settlementId: id('settlement_id').references(() => driverSettlements.id),
     byId: id('by_id').references(() => users.id),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),

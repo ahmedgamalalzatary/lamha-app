@@ -122,6 +122,8 @@ export interface RewardRecord {
   ticket: { id: number } | null;
   /** The admin who added it; null for a fine moved from Phase 24 without one. */
   by: { id: number; name: string } | null;
+  /** D6: settled by the courier's التصفير: it can no longer change. */
+  settled: boolean;
   createdAt: string;
   updatedAt: string;
 }

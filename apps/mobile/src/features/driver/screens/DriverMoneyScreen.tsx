@@ -1,4 +1,4 @@
-import { formatMoney, type OwnRecord } from '@tawsela/shared';
+import { type DriverSettlement, formatMoney, type OwnRecord, type SettlementBalance } from '@tawsela/shared';
 import { Award, TriangleAlert } from 'lucide-react-native';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,9 +16,9 @@ import { useDriverMoney } from '../api/driver';
 
 /**
  * فواتيري (the tile on حسابي, driver/driver-account-invoices-points-shifts-history.jpg) [Open: the
- * screen behind it is not captured]. Owner's answer (2026-11-26): his net earnings, so the card adds
- * his delivery earnings, speed points cash and rewards and takes off the penalties, and below it
- * المكافآت والمخالفات lists each with its regulation, amount, reason, date and order (§10, D5).
+ * screen behind it is not captured]. D6: التصفير on top, what the app owes him against the app money
+ * he holds since the last settlement and who pays whom; then المكافآت والمخالفات, each with its
+ * regulation, amount, reason, date and order (§10, D5); then his past settlements.
  */
 export function DriverMoneyScreen() {
   const t = useT();
@@ -43,7 +43,10 @@ export function DriverMoneyScreen() {
           refreshControl={<RefreshControl refreshing={money.isRefetching} onRefresh={() => void money.refetch()} />}
           ListHeaderComponent={
             <View style={styles.top}>
-              <Summary net={money.data.net} earnings={money.data.earnings} pointsCash={money.data.pointsCash} rewards={money.data.rewards} fines={money.data.fines} />
+              <AppText accessibilityRole="header" weight="semibold" size={fontSizes.listTitle}>
+                {t('driver.settle')}
+              </AppText>
+              <Settlement balance={money.data.balance} />
               <View>
                 <AppText accessibilityRole="header" weight="semibold" size={fontSizes.listTitle}>
                   {t('driver.fines')}
@@ -55,6 +58,18 @@ export function DriverMoneyScreen() {
             </View>
           }
           ListEmptyComponent={<AppText color={colors.ink2}>{t('driver.noFines')}</AppText>}
+          ListFooterComponent={
+            money.data.settlements.length ? (
+              <View style={styles.past}>
+                <AppText accessibilityRole="header" weight="semibold" size={fontSizes.listTitle}>
+                  {t('driver.settlePast')}
+                </AppText>
+                {money.data.settlements.map((x) => (
+                  <PastSettlement key={x.id} settlement={x} />
+                ))}
+              </View>
+            ) : undefined
+          }
           renderItem={({ item }) => <RecordRow record={item} />}
         />
       )}
@@ -62,28 +77,65 @@ export function DriverMoneyScreen() {
   );
 }
 
-/** lamha's receipt: the delivery earnings, speed points and rewards, the penalties taken off, and the net highlighted. */
-function Summary({ net, earnings, pointsCash, rewards, fines }: { net: number; earnings: number; pointsCash: number; rewards: number; fines: number }) {
+/** "هتدفع للتطبيق 7.00 ج.م", "التطبيق هيدفعلك …" or "مفيش فرق". */
+export function useBalanceText() {
   const t = useT();
   const locale = useLocale();
+  return (b: Pick<SettlementBalance, 'difference' | 'payer'>) =>
+    b.payer === 'app'
+      ? t('driver.settleAppPays', { amount: formatMoney(b.difference, locale) })
+      : b.payer === 'driver'
+        ? t('driver.settleYouPay', { amount: formatMoney(b.difference, locale) })
+        : t('driver.settleEven');
+}
+
+/** التصفير (D6) on lamha's receipt: what the app owes him, what he holds, and who pays whom. */
+function Settlement({ balance: b }: { balance: SettlementBalance }) {
+  const t = useT();
+  const text = useBalanceText();
+  const result = text(b);
   return (
     <Receipt>
-      <ReceiptRow label={t('driver.earnings')} amount={earnings} />
-      <ReceiptRow label={t('driver.pointsCash')} amount={pointsCash} />
-      <ReceiptRow label={t('driver.rewardsTotal')} value={`+ ${formatMoney(rewards, locale)}`} tone="success" />
-      <ReceiptRow label={t('driver.finesTotal')} value={`- ${formatMoney(fines, locale)}`} tone="danger" />
+      <AppText weight="semibold">{t('driver.settleOwed')}</AppText>
+      <ReceiptRow label={t('driver.settleUncollected')} amount={b.owedToHim.earnings} />
+      <ReceiptRow label={t('driver.settlePoints', { count: b.owedToHim.points })} amount={b.owedToHim.pointsCash} />
+      <ReceiptRow label={t('driver.settleRewards')} amount={b.owedToHim.rewards} tone="success" />
       <Perforation />
-      <View accessible accessibilityLabel={`${t('driver.net')} ${formatMoney(net, locale)}`} style={styles.net}>
+      <AppText weight="semibold">{t('driver.settleHolds')}</AppText>
+      <ReceiptRow label={t('driver.settleAppCash')} amount={b.heHolds.appCash} />
+      <ReceiptRow label={t('driver.settlePenalties')} amount={b.heHolds.penalties} tone="danger" />
+      <Perforation />
+      <View accessible accessibilityLabel={result} style={styles.net}>
         <Marked>
-          <AppText weight="bold" size={fontSizes.listTitle}>
-            {t('driver.net')}
+          <AppText weight="bold" size={fontSizes.listTitle} color={b.payer === 'driver' ? colors.danger : colors.success}>
+            {result}
           </AppText>
         </Marked>
-        <AppText weight="bold" size={28} color={colors.success}>
-          {formatMoney(net, locale)}
+      </View>
+      <AppText size={fontSizes.caption} color={colors.ink3}>
+        {t('driver.settleOrders', { count: b.orders })} · {t('driver.settleNote')}
+      </AppText>
+    </Receipt>
+  );
+}
+
+/** A past تصفير: who paid whom, for how many orders, and when. */
+function PastSettlement({ settlement: x }: { settlement: DriverSettlement }) {
+  const t = useT();
+  const locale = useLocale();
+  const ago = useAgo();
+  const amount = formatMoney(x.difference, locale);
+  const what = x.payer === 'app' ? t('driver.settlePaidYou', { amount }) : x.payer === 'driver' ? t('driver.settleYouPaid', { amount }) : t('driver.settleNone');
+  const count = t('driver.settleCount', { count: x.orders });
+  return (
+    <View accessible accessibilityLabel={[what, count, ago(x.createdAt)].join(t('common.comma'))} style={styles.row}>
+      <View style={styles.grow}>
+        <AppText weight="semibold">{what}</AppText>
+        <AppText size={fontSizes.caption} color={colors.ink2}>
+          {count} · {ago(x.createdAt)}
         </AppText>
       </View>
-    </Receipt>
+    </View>
   );
 }
 
@@ -119,6 +171,7 @@ function RecordRow({ record: r }: { record: OwnRecord }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
+  past: { gap: spacing.md, marginTop: spacing.lg },
   list: { padding: spacing.lg, gap: spacing.md },
   top: { gap: spacing.lg, marginBottom: spacing.xs },
   cardSkeleton: { height: 220, borderRadius: radius.card },

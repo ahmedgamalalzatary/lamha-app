@@ -39,6 +39,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'المندوبين', href: '/drivers' },
       // Phase 13: the global week and the shift, offer and skip numbers (§15.1 #5) [Open: name and layout ours].
       { label: 'نوبات العمل والقواعد', href: '/drivers/rules' },
+      // D6: each courier's balance and "تصفير" (replaces تم الصرف) [Open: name and layout ours].
+      { label: 'التصفير', href: '/drivers/settlement' },
     ],
   },
   {

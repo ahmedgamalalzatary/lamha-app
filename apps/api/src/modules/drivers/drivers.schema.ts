@@ -1,5 +1,5 @@
 import { type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
-import { datetime, decimal, index, int, json, mysqlTable, primaryKey, smallint, timestamp } from 'drizzle-orm/mysql-core';
+import { datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, timestamp } from 'drizzle-orm/mysql-core';
 import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 
@@ -78,6 +78,28 @@ export const orderSkips = mysqlTable(
 );
 
 /** "تم الصرف": speed points the admin paid him in cash, at that day's point value. */
+/**
+ * التصفير (D6): one settlement of a courier's account: what the app owed him, what he held, the
+ * difference and who paid it. The orders, records and points it settled point back to it.
+ */
+export const driverSettlements = mysqlTable(
+  'driver_settlements',
+  {
+    id: id('id').autoincrement().primaryKey(),
+    driverId: id('driver_id')
+      .notNull()
+      .references(() => users.id),
+    orders: int('orders', { unsigned: true }).notNull(),
+    owedToHim: money('owed_to_him').notNull(),
+    heHolds: money('he_holds').notNull(),
+    difference: money('difference').notNull(),
+    payer: mysqlEnum('payer', ['app', 'driver']),
+    byId: id('by_id').references(() => users.id),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('driver_settlements_driver_idx').on(t.driverId, t.createdAt)],
+);
+
 export const driverPayouts = mysqlTable(
   'driver_payouts',
   {
@@ -87,6 +109,8 @@ export const driverPayouts = mysqlTable(
       .references(() => users.id),
     points: int('points', { unsigned: true }).notNull(),
     value: money('value').notNull(),
+    /** D6: the التصفير that paid these points; null for a "تم الصرف" from before it. */
+    settlementId: id('settlement_id').references(() => driverSettlements.id),
     byId: id('by_id').references(() => users.id),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },

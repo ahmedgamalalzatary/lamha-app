@@ -34,6 +34,9 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   RECORD_WHO: 'اختار المندوب أو المورد اللي اللائحة دي ليه',
   REGULATION_SUSPENDED: 'اللائحة دي موقوفة، فعّلها أو اختار لائحة تانية',
   REGULATION_USED: 'اللائحة دي مستخدمة، متقدرش تغيّر نوعها أو لمين',
+  SETTLEMENT_CHANGED: 'حساب المندوب اتغير، راجعه تاني قبل التصفير',
+  NOTHING_TO_SETTLE: 'مفيش حاجة تتصفّى من آخر تصفير',
+  RECORD_SETTLED: 'دي اتصفّت مع المندوب، متقدرش تعدلها أو تحذفها',
 };
 
 export const GENERIC_ERROR = 'حدث خطأ، حاول مرة أخرى';

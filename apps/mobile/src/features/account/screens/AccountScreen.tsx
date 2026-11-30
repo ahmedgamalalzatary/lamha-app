@@ -50,7 +50,10 @@ function MoneyTiles() {
   );
 }
 
-/** The delivery man's فواتيري (his net earnings, in green) and نقاطي (speed points not yet paid out). */
+/**
+ * The delivery man's فواتيري (D6: his التصفير balance, green when the app owes him, red with a minus
+ * when he owes it) and نقاطي (speed points not yet paid out).
+ */
 function DriverTiles() {
   const t = useT();
   const locale = useLocale();
@@ -60,8 +63,8 @@ function DriverTiles() {
     <View style={styles.tiles}>
       <Tile
         label={t('driver.money')}
-        value={money.data ? formatMoney(money.data.net, locale) : ''}
-        valueColor={colors.success}
+        value={money.data ? `${money.data.balance.payer === 'driver' ? '- ' : ''}${formatMoney(money.data.balance.difference, locale)}` : ''}
+        valueColor={money.data?.balance.payer === 'driver' ? colors.danger : colors.success}
         onPress={() => router.push('/driver-money')}
       >
         <Wallet size={20} color={colors.primary} />
@@ -95,7 +98,7 @@ function DriverRows() {
       <AccountRow
         icon={TriangleAlert}
         label={t('driver.fines')}
-        value={money.data ? String(money.data.list.length) : undefined}
+        value={money.data ? String(money.data.records.length) : undefined}
         onPress={() => router.push('/driver-money')}
       />
       <GroupTitle label={t('support.group')} />
