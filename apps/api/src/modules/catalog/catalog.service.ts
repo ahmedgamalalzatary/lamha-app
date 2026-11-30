@@ -111,8 +111,8 @@ export class CatalogService {
   }
 
   /** These stores as the apps list them, in the given order; hidden ones are left out. */
-  async storesByIds(ids: number[]): Promise<CatalogStore[]> {
-    const stores = await this.toStores(await this.catalog.listStores({ ids, activeOnly: true }));
+  async storesByIds(ids: number[], zoneId?: number): Promise<CatalogStore[]> {
+    const stores = await this.toStores(await this.catalog.listStores({ ids, zoneId, activeOnly: true }));
     const byId = new Map(stores.map((s) => [s.id, s]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   }
@@ -197,7 +197,7 @@ export class CatalogService {
         };
       }),
     );
-    const sections = await this.homeSections();
+    const sections = await this.homeSections(zoneId);
     const layout = await this.layout.forCustomer(({ kind, id }) => {
       if (kind === 'tiles') return tiles.length > 0;
       if (kind === 'carousel') return banners.some((b) => b.place === 'carousel');
@@ -208,11 +208,14 @@ export class CatalogService {
     return { tiles, invite: await this.invites.rewards(), banners, sections, layout, texts: await this.layout.texts() };
   }
 
-  /** The coloured sections (L1 #2), each with its stores customers can see, in order; empty ones are left out. */
-  private async homeSections(): Promise<HomeSection[]> {
+  /**
+   * The coloured sections (L1 #2), each with its stores customers can see, in order; empty ones are left
+   * out. With a zone known, only the stores that deliver to it, as every store list (§8.9).
+   */
+  private async homeSections(zoneId?: number): Promise<HomeSection[]> {
     const rows = await this.catalog.listHomeSections();
     const storeIds = await this.catalog.homeSectionStoreIds(rows.map((r) => r.id));
-    const all = await this.storesByIds([...new Set([...storeIds.values()].flat())]);
+    const all = await this.storesByIds([...new Set([...storeIds.values()].flat())], zoneId);
     const byId = new Map(all.map((s) => [s.id, s]));
     return rows
       .map((r) => ({

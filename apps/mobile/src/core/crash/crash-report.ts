@@ -57,6 +57,17 @@ export function deviceInfo(): CrashDevice {
   return Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined)) as CrashDevice;
 }
 
+/** Something thrown that is not an Error, as text; one JSON cannot write (a loop, a bigint) still says what it is. */
+function describe(thrown: unknown): string {
+  if (typeof thrown === 'string') return thrown;
+  try {
+    return JSON.stringify(thrown) ?? String(thrown);
+  } catch {
+    // "[object Object]": never throws, unlike String() on an object without a prototype.
+    return Object.prototype.toString.call(thrown);
+  }
+}
+
 /** The report for one failure, or null without a store build (the web preview) to report it under. */
 export function buildReport(
   error: unknown,
@@ -65,7 +76,7 @@ export function buildReport(
   now = new Date(),
 ): CrashReportInput | null {
   if (!me) return null;
-  const e = error instanceof Error ? error : new Error(typeof error === 'string' ? error : JSON.stringify(error) ?? String(error));
+  const e = error instanceof Error ? error : new Error(describe(error));
   const report: CrashReportInput = {
     name: cut(e.name, CRASH_REPORT_LIMITS.short) || 'Error',
     message: cut(e.message, CRASH_REPORT_LIMITS.message) ?? '',
@@ -95,27 +106,41 @@ async function readQueue(): Promise<CrashReportInput[]> {
 const writeQueue = (list: CrashReportInput[]) =>
   (list.length ? AsyncStorage.setItem(CRASH_QUEUE_KEY, JSON.stringify(list)) : AsyncStorage.removeItem(CRASH_QUEUE_KEY)).catch(() => undefined);
 
+/** Every change to the saved list runs after the one before, so two never write over each other. */
+let queueTail: Promise<unknown> = Promise.resolve();
+function changeQueue(change: (list: CrashReportInput[]) => CrashReportInput[]): Promise<void> {
+  const run = queueTail.then(async () => writeQueue(change(await readQueue())));
+  queueTail = run.catch(() => undefined);
+  return run;
+}
+
 /** One send at a time, so a report is never sent twice. */
 let flushing: Promise<void> | null = null;
 
 /**
  * Sends the saved reports, oldest first. A sent one, or one the API refuses as malformed (it never
- * would be taken), leaves the queue; one that cannot get through now (offline, server down, too many)
- * waits for the next try.
+ * would be taken), leaves the list; one that cannot get through now (offline, server down, too many)
+ * waits for the next try. Reports saved meanwhile are sent in the same run.
  */
 export function flushCrashReports(): Promise<void> {
   flushing ??= (async () => {
     try {
-      const queue = await readQueue();
-      while (queue.length) {
+      for (;;) {
+        await queueTail;
+        const [next] = await readQueue();
+        if (!next) return;
         try {
-          await api('/crash-reports', { method: 'POST', body: queue[0] });
+          await api('/crash-reports', { method: 'POST', body: next });
         } catch (e) {
           const refused = e instanceof ApiRequestError && e.status >= 400 && e.status < 500 && e.status !== 429;
-          if (!refused) break;
+          if (!refused) return;
         }
-        queue.shift();
-        await writeQueue(queue);
+        // Only that report leaves: the list may have taken new ones (or dropped old ones) during the send.
+        const sent = JSON.stringify(next);
+        await changeQueue((list) => {
+          const at = list.findIndex((r) => JSON.stringify(r) === sent);
+          return at < 0 ? list : [...list.slice(0, at), ...list.slice(at + 1)];
+        });
       }
     } finally {
       flushing = null;
@@ -124,14 +149,17 @@ export function flushCrashReports(): Promise<void> {
   return flushing;
 }
 
-/** Saves the failure's report, then tries to send it. Never throws: reporting must not fail the app again. */
+/**
+ * Saves the failure's report at once (a reset soon after must not lose it, even while an earlier send
+ * waits on the network), then tries to send it. Never throws: reporting must not fail the app again.
+ */
 export async function reportCrash(error: unknown, opts: { fatal: boolean; componentStack?: string | null }): Promise<void> {
   try {
     const report = buildReport(error, opts);
     if (!report) return;
-    // Wait for a send under way, so this report is not written over a queue it is shortening.
+    await changeQueue((list) => [...list, report].slice(-QUEUE_MAX));
+    // A send under way may have read the list before this report: let it end, then send again.
     await flushing;
-    await writeQueue([...(await readQueue()), report].slice(-QUEUE_MAX));
     await flushCrashReports();
   } catch {
     // Nothing more to do: the app is already showing the reset screen.

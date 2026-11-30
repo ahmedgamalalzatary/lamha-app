@@ -15,7 +15,8 @@ const SIGN_OUT_WAIT_MS = 3_000;
 export async function resetApp(): Promise<void> {
   await Promise.race([session.signOut().catch(() => undefined), new Promise((r) => setTimeout(r, SIGN_OUT_WAIT_MS))]);
   await session.signOutLocally();
-  const keys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
-  await AsyncStorage.multiRemove(keys.filter((k) => k !== CRASH_QUEUE_KEY)).catch(() => undefined);
+  // A failure here stops the reset (the screen says so), rather than starting again with the old data.
+  const keys = await AsyncStorage.getAllKeys();
+  await AsyncStorage.multiRemove(keys.filter((k) => k !== CRASH_QUEUE_KEY));
   await reloadAppAsync('Reset after a crash');
 }

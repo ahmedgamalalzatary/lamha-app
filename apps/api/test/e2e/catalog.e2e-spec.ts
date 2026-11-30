@@ -212,6 +212,26 @@ describe('/v1/catalog (e2e, what the apps read; contract §8.2–§8.4)', () => 
     expect(res.body.sections[0].stores[0]).toHaveProperty('rating');
   });
 
+  it("a section shows only the stores that deliver to the customer's zone; with no zone known, all of them", async () => {
+    const fayoum = (await sql<{ insertId: number }>("INSERT INTO zones (name, polygon) VALUES ('الفيوم', '[]')")).insertId;
+    const giza = (await sql<{ insertId: number }>("INSERT INTO zones (name, polygon) VALUES ('الجيزة', '[]')")).insertId;
+    const [inFayoum, inGiza] = [await insertStore({ name: 'شاورما الساقية' }), await insertStore({ name: 'كشري الحادقة' })];
+    await sql('UPDATE stores SET zone_id = ? WHERE id = ?', [fayoum, inFayoum]);
+    await sql('UPDATE stores SET zone_id = ? WHERE id = ?', [giza, inGiza]);
+    await sql("INSERT INTO home_sections (id, title, background, ink, sort_order) VALUES (1, 'الأكثر طلباً', '#E8A33D', '#262626', 0), (2, 'الجيزة بس', '#4E9A82', '#FFFFFF', 1)");
+    await sql('INSERT INTO home_section_stores (section_id, store_id, sort_order) VALUES (1, ?, 0), (1, ?, 1), (2, ?, 0)', [inFayoum, inGiza, inGiza]);
+    const sections = async (url: string) =>
+      ((await get(url).expect(200)).body.sections as { title: string; stores: { name: string }[] }[]).map((s) => [s.title, s.stores.map((st) => st.name)]);
+
+    // A section left with no store in this zone is left out, and so is its block.
+    expect(await sections(`/v1/catalog/home?zoneId=${fayoum}`)).toEqual([['الأكثر طلباً', ['شاورما الساقية']]]);
+    expect((await get(`/v1/catalog/home?zoneId=${fayoum}`)).body.layout).not.toContainEqual({ kind: 'section', id: 2 });
+    expect(await sections('/v1/catalog/home')).toEqual([
+      ['الأكثر طلباً', ['شاورما الساقية', 'كشري الحادقة']],
+      ['الجيزة بس', ['كشري الحادقة']],
+    ]);
+  });
+
   it('gives the home blocks in the app\'s first order, leaving out empty ones (H2)', async () => {
     const res = await get('/v1/catalog/home').expect(200);
     // No tiles, banners or sections yet.
