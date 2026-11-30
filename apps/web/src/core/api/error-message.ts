@@ -37,6 +37,8 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   SETTLEMENT_CHANGED: 'حساب المندوب اتغير، راجعه تاني قبل التصفير',
   NOTHING_TO_SETTLE: 'مفيش حاجة تتصفّى من آخر تصفير',
   RECORD_SETTLED: 'دي اتصفّت مع المندوب، متقدرش تعدلها أو تحذفها',
+  EXPENSE_CATEGORY_USED: 'القسم ده عليه مصاريف، متقدرش تحذفه',
+  EXPENSE_CATEGORY_TAKEN: 'فيه قسم مصاريف بنفس الاسم',
 };
 
 export const GENERIC_ERROR = 'حدث خطأ، حاول مرة أخرى';

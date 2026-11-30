@@ -16,6 +16,15 @@ import { ReportArea, ReportStore } from './report-scope.guard.js';
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 const TOP_ITEMS = 10;
 
+/** An order delivered in the period, by when it was delivered (D4; the expenses report's commission, D7). */
+export function deliveredIn(range: Pick<ReportRange, 'from' | 'to'>, storeId?: number) {
+  return and(
+    eq(orders.status, 'delivered'),
+    sql`exists (select 1 from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.status} = 'delivered' and ${orderEvents.at} >= ${range.from} and ${orderEvents.at} < ${range.to})`,
+    storeId === undefined ? undefined : eq(orders.storeId, storeId),
+  );
+}
+
 /** `?storeId=`: the store the admin picks; a partner's is always its own (ReportScopeGuard). */
 export class StoreReportQuery extends ReportPeriodQuery {
   @ApiPropertyOptional({ description: 'The admin only: which store' })
@@ -33,13 +42,8 @@ export class StoreReportQuery extends ReportPeriodQuery {
 export class RevenueReportService {
   constructor(@InjectDb() private readonly db: Db) {}
 
-  /** Delivered in the period, by when it was delivered. */
   private delivered(range: ReportRange, storeId?: number) {
-    return and(
-      eq(orders.status, 'delivered'),
-      sql`exists (select 1 from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.status} = 'delivered' and ${orderEvents.at} >= ${range.from} and ${orderEvents.at} < ${range.to})`,
-      storeId === undefined ? undefined : eq(orders.storeId, storeId),
-    );
+    return deliveredIn(range, storeId);
   }
 
   async revenue(query: ReportPeriodQuery): Promise<RevenueReport> {

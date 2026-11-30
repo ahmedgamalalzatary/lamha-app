@@ -188,6 +188,10 @@ export type ApiErrorCode =
   | 'NOTHING_TO_SETTLE'
   /** D6: a courier's reward or penalty already settled by التصفير stays as it was. */
   | 'RECORD_SETTLED'
+  /** D7: an expense category with expenses is not deleted. */
+  | 'EXPENSE_CATEGORY_USED'
+  /** D7: another expense category has this name. */
+  | 'EXPENSE_CATEGORY_TAKEN'
   /** The delivery man has no speed points to pay out (§10). */
   | 'NO_POINTS'
   /** He has fewer speed points than the admin confirmed paying out: the balance changed (§10). */

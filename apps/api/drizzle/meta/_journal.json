@@ -323,6 +323,13 @@
       "when": 1796043787386,
       "tag": "0045_courier_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "5",
+      "when": 1796044866407,
+      "tag": "0046_expenses",
+      "breakpoints": true
     }
   ]
 }

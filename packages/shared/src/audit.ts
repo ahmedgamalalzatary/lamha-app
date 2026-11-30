@@ -59,10 +59,17 @@ export const AUDIT_ACTIONS = [
   'record.delete',
   /** D6: التصفير of a courier's account. */
   'driver.settle',
+  /** D7: المصاريف and their categories. */
+  'expense.create',
+  'expense.update',
+  'expense.delete',
+  'expense_category.create',
+  'expense_category.update',
+  'expense_category.delete',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditTargetType = 'account' | 'store' | 'zone' | 'settings' | 'order' | 'ticket' | 'campaign' | 'coupon' | 'banner' | 'product' | 'category' | 'regulation' | 'record';
+export type AuditTargetType = 'account' | 'store' | 'zone' | 'settings' | 'order' | 'ticket' | 'campaign' | 'coupon' | 'banner' | 'product' | 'category' | 'regulation' | 'record' | 'expense' | 'expense_category';
 
 export interface AuditEntry {
   id: number;

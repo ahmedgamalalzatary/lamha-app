@@ -1,4 +1,4 @@
-import { Bike, ChartLine, ClipboardList, House, LayoutTemplate, type LucideIcon, Megaphone, Package, Scale, Settings, Store, UserRound, Users } from 'lucide-react';
+import { Bike, ChartLine, ClipboardList, House, LayoutTemplate, type LucideIcon, Megaphone, Package, Scale, Settings, Store, UserRound, Users, Wallet } from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -92,12 +92,23 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
+    // D7: what the app spends, in the Admin's categories [Open: names and layout ours].
+    label: 'المصاريف',
+    icon: Wallet,
+    items: [
+      { label: 'المصاريف', href: '/expenses' },
+      { label: 'أقسام المصاريف', href: '/expenses/categories' },
+    ],
+  },
+  {
     label: 'التقارير',
     icon: ChartLine,
     // D0: one page per report, added with its phase.
     items: [
       // D4: per supplier, the app's commission and the supplier's net.
       { label: 'تقرير الإيرادات', href: '/reports/revenue' },
+      // D7: by category and month, and the app's net after them.
+      { label: 'تقرير المصاريف', href: '/reports/expenses' },
     ],
   },
   {

@@ -30,3 +30,4 @@ export * from './cancel.js';
 export * from './commission.js';
 export * from './regulation.js';
 export * from './settlement.js';
+export * from './expense.js';

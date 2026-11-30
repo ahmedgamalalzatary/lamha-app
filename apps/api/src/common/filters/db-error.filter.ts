@@ -29,6 +29,9 @@ export function dbConflict(err: unknown): ApiException | undefined {
   if (found.code === 'ER_DUP_ENTRY' && /coupons_code_idx/.test(found.message)) {
     return new ApiException(HttpStatus.CONFLICT, 'COUPON_CODE_TAKEN', 'This code is already in use');
   }
+  if (found.code === 'ER_DUP_ENTRY' && /expense_categories_name_idx/.test(found.message)) {
+    return new ApiException(HttpStatus.CONFLICT, 'EXPENSE_CATEGORY_TAKEN', 'Another expense category has this name');
+  }
   return new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'This changed at the same moment; try again');
 }
 

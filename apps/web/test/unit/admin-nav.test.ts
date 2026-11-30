@@ -16,6 +16,7 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       'المنتجات والكتالوج',
       'الشاشة الرئيسية',
       'التسويق والعروض',
+      'المصاريف',
       'التقارير',
       'الإعدادات',
     ]);
@@ -73,7 +74,11 @@ describe('المكافآت والمخالفات (D5)', () => {
 
 describe('التقارير (D0: one page per report, as each arrives)', () => {
   it('lists the reports that exist', () => {
-    expect(ADMIN_NAV.find((g) => g.label === 'التقارير')?.items).toEqual([{ label: 'تقرير الإيرادات', href: '/reports/revenue' }]);
+    expect(ADMIN_NAV.find((g) => g.label === 'التقارير')?.items).toEqual([
+      { label: 'تقرير الإيرادات', href: '/reports/revenue' },
+      { label: 'تقرير المصاريف', href: '/reports/expenses' },
+    ]);
+    expect(ADMIN_NAV.find((g) => g.label === 'المصاريف')?.items.map((i) => i.href)).toEqual(['/expenses', '/expenses/categories']);
   });
 });
 
