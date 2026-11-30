@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { ActiveAfterWeekReport, CustomerPurchases, InactiveReport, NeverOrderedReport, ReportPeriod, TopCustomersReport } from '@tawsela/shared';
+import type { ActiveAfterWeekReport, ActivityReport, CustomerPurchases, InactiveReport, NeverOrderedReport, ReportPeriod, TopCustomersReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -20,3 +20,4 @@ export const useTopCustomers = (p: ReportPeriod) => useReport<TopCustomersReport
 export const useActiveAfterWeek = (p: ReportPeriod) => useReport<ActiveAfterWeekReport>(`active-after-week?${reportSearch(p)}`, ['active', p.from, p.to]);
 export const useCustomerPurchases = (id: number | null, p: ReportPeriod) =>
   useReport<CustomerPurchases>(`${id}/purchases?${reportSearch(p)}`, ['purchases', id, p.from, p.to], id !== null);
+export const useCustomerActivity = (p: ReportPeriod) => useReport<ActivityReport>(`activity?${reportSearch(p)}`, ['activity', p.from, p.to]);

@@ -3,6 +3,10 @@ import { ApiBearerAuth, ApiOperation, ApiPropertyOptional, ApiTags } from '@nest
 import {
   type ActiveAfterWeekReport,
   activeFrom,
+  activityAction,
+  activityKpis,
+  type ActivityReport,
+  type ActivityRow,
   cairoDay,
   type CustomerPurchases,
   daysBetween,
@@ -14,7 +18,7 @@ import {
   type TopCustomersReport,
 } from '@tawsela/shared';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
-import { and, count, desc, eq, inArray, isNull, max, type SQL, sql, sum } from 'drizzle-orm';
+import { and, between, count, desc, eq, inArray, isNull, max, type SQL, sql, sum } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -171,6 +175,49 @@ export class CustomerReportsService {
     return { days: range.days, signUps: joined.length, active: rows.length, ordered: rows.filter((r) => r.orders > 0).length, rows: rows.slice(0, ROWS_MAX) };
   }
 
+  /**
+   * D14 نشاط العملاء: live customers who opened the app on a day of the period or placed an order in
+   * it, with their orders and a suggested action; those who ordered first, most orders first.
+   */
+  async activity(query: ReportPeriodQuery): Promise<ActivityReport> {
+    const range = reportPeriod(query);
+    const [opens, placed] = await Promise.all([
+      this.db
+        .select({ id: appOpens.userId, days: count(), last: max(appOpens.day) })
+        .from(appOpens)
+        .where(between(appOpens.day, range.days.from, range.days.to))
+        .groupBy(appOpens.userId),
+      this.db
+        .select({ id: orders.customerId, orders: count(), delivered: deliveredSql, cancelled: stoppedSql, spent: spentSql, last: max(orders.createdAt) })
+        .from(orders)
+        .where(inPeriod(orders.createdAt, range))
+        .groupBy(orders.customerId),
+    ]);
+    const opened = new Map(opens.map((o) => [o.id, o]));
+    const ordered = new Map(placed.map((o) => [o.id, o]));
+    const ids = [...new Set([...opened.keys(), ...ordered.keys()])];
+    const people: CustomerColumns[] = [];
+    for (let i = 0; i < ids.length; i += 1000) {
+      people.push(...(await this.db.select(customerColumns).from(users).where(and(liveCustomer, inArray(users.id, ids.slice(i, i + 1000))))));
+    }
+    const rows: ActivityRow[] = people.map((u) => {
+      const o = opened.get(u.id);
+      const p = ordered.get(u.id);
+      const counts = { orders: p?.orders ?? 0, delivered: Number(p?.delivered ?? 0), cancelled: Number(p?.cancelled ?? 0) };
+      return {
+        ...toCustomer(u),
+        openDays: o?.days ?? 0,
+        lastOpened: o?.last ? String(o.last).slice(0, 10) : null,
+        ...counts,
+        spent: cents(p?.spent),
+        lastOrder: p?.last ? cairoDay(new Date(p.last as unknown as string | Date)) : null,
+        action: activityAction(counts),
+      };
+    });
+    rows.sort((a, b) => b.orders - a.orders || b.openDays - a.openDays || a.id - b.id);
+    return { days: range.days, kpis: activityKpis(rows), rows: rows.slice(0, ROWS_MAX) };
+  }
+
   /** One customer's orders placed in the period and what the delivered ones held. */
   async purchases(customerId: number, query: ReportPeriodQuery): Promise<CustomerPurchases> {
     const range = reportPeriod(query);
@@ -236,6 +283,12 @@ export class AdminCustomerReportsController {
   @ApiOperation({ summary: 'D11 النشطين بعد أسبوع: signed up in the period and opened the app from day 8, and whether they ordered' })
   activeAfterWeek(@Query() query: ReportPeriodQuery): Promise<ActiveAfterWeekReport> {
     return this.reports.activeAfterWeek(query);
+  }
+
+  @Get('activity')
+  @ApiOperation({ summary: 'D14 نشاط العملاء: who opened the app or ordered in the period, their orders and a suggested action' })
+  activity(@Query() query: ReportPeriodQuery): Promise<ActivityReport> {
+    return this.reports.activity(query);
   }
 
   @Get(':id/purchases')

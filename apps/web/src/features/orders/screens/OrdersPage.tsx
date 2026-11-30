@@ -15,6 +15,7 @@ import {
 } from '@tawsela/shared';
 import { Ban, Bike, ClipboardList } from 'lucide-react';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
+import Link from 'next/link';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Table, TextField } from '@/components/ui';
@@ -34,15 +35,24 @@ export const ORDER_TABS: OrderStatus[] = ['pending_review', 'awaiting_approval',
  * beside a flagged row. [Open] The middle columns are hidden in the capture; these follow the demo.
  * 🛵 gives an accepted delivery to a delivery man (Phase 13); notifying waits for push (Phase 16).
  */
-export function OrdersPage({ initialTab = 'pending_review' }: { initialTab?: OrderStatus }) {
+export function OrdersPage({ initialTab = 'pending_review', customerId }: { initialTab?: OrderStatus; customerId?: number }) {
   const [tab, setTab] = useState<OrderStatus>(initialTab);
-  const orders = useAdminOrders(tab);
+  const orders = useAdminOrders(tab, customerId);
+  const customerName = orders.data?.[0]?.customer.name;
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
 
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold">الطلبات</h1>
+      {customerId !== undefined ? (
+        <p className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-semibold">{customerName ? `طلبات عميل واحد: ${customerName}` : 'طلبات عميل واحد'}</span>
+          <Link href={`/orders?status=${tab}`} className="font-semibold text-tw-700 hover:underline">
+            كل العملاء
+          </Link>
+        </p>
+      ) : null}
       <div role="tablist" className="flex flex-wrap gap-6 border-b border-tw-line">
         {ORDER_TABS.map((t) => (
           <button

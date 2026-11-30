@@ -1,8 +1,15 @@
 'use client';
 
 import {
+  ACTIVITY_ACTION_LABELS,
+  ACTIVITY_FILTERS,
+  ACTIVITY_RULES,
+  type ActivityFilter,
+  type ActivityRow,
+  activityShown,
   type ActiveAfterWeekReport,
   ACTIVE_FROM_DAY,
+  formatMoney,
   cairoDay,
   CUSTOMER_REPORT_TABS,
   type CustomerPurchases,
@@ -18,11 +25,12 @@ import {
   type TopCustomersReport,
 } from '@tawsela/shared';
 import { Bell, BellOff } from 'lucide-react';
-import { useState } from 'react';
-import { TextField } from '@/components/ui';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { Button, Dialog, SelectField, TextField } from '@/components/ui';
 import { useCustomers } from '@/features/customers/api/customers';
-import { SendButton } from '@/features/outreach/components/SendWindow';
-import { useActiveAfterWeek, useCustomerPurchases, useInactiveCustomers, useNeverOrdered, useTopCustomers } from '../api/customer-reports';
+import { SendButton, SendWindow } from '@/features/outreach/components/SendWindow';
+import { useActiveAfterWeek, useCustomerActivity, useCustomerPurchases, useInactiveCustomers, useNeverOrdered, useTopCustomers } from '../api/customer-reports';
 import { KpiCards } from '../components/KpiCards';
 import { PeriodPicker } from '../components/PeriodPicker';
 import { ReportBody } from '../components/ReportBody';
@@ -233,6 +241,139 @@ function Active({ today }: { today: string }) {
   );
 }
 
+const NOTIFY_LABEL = (c: ActivityRow) => (c.canNotify ? 'يوصله إشعارات' : 'لا يوصله إشعارات');
+
+/** A customer's details in نشاط العملاء: the numbers, the suggested action and links to their orders. */
+function ActivityDetails({ row, onSend, onClose }: { row: ActivityRow; onSend: () => void; onClose: () => void }) {
+  const facts: [string, string | number][] = [
+    ['رقم الموبايل', row.phone],
+    ['🔔', NOTIFY_LABEL(row)],
+    ['أيام فتح فيها', row.openDays],
+    ['آخر فتح', row.lastOpened ?? '—'],
+    ['الطلبات', row.orders],
+    ['المشتريات', formatMoney(row.spent)],
+  ];
+  const link = 'font-semibold text-tw-700 hover:underline';
+  return (
+    <Dialog title={row.name} onClose={onClose}>
+      <dl className="grid grid-cols-2 gap-2 text-sm">
+        {facts.map(([k, v]) => (
+          <div key={k} className="flex flex-col">
+            <dt className="text-tw-ink-2">{k}</dt>
+            <dd className="font-semibold" dir="auto">
+              {v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="rounded-xl bg-tw-50 p-3 text-sm font-semibold text-tw-700">الإجراء المقترح: {ACTIVITY_ACTION_LABELS[row.action]}</p>
+      <div className="flex flex-wrap gap-4 text-sm">
+        <Link href={`/orders?status=delivered&customer=${row.id}`} className={link}>
+          الطلبات المكتملة ({row.delivered})
+        </Link>
+        <Link href={`/orders?status=cancelled&customer=${row.id}`} className={link}>
+          الطلبات الملغية ({row.cancelled})
+        </Link>
+      </div>
+      <div className="flex items-center gap-3">
+        <Button onClick={onSend} className="flex-1">
+          إرسال إشعار
+        </Button>
+        <button type="button" onClick={onClose} className="h-11 flex-1 rounded-full text-sm font-semibold text-tw-ink-2">
+          إغلاق
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function Activity({ today }: { today: string }) {
+  const [period, setPeriod] = usePeriod(today);
+  const [picked, setPicked] = useState<Key[]>([]);
+  const [filter, setFilter] = useState<ActivityFilter>('all');
+  const [detail, setDetail] = useState<ActivityRow | null>(null);
+  const [sendTo, setSendTo] = useState<number | null>(null);
+  const report = useCustomerActivity(period);
+  const r = report.data;
+  const rows = useMemo(() => (r ? activityShown(r.rows, filter) : []), [r, filter]);
+  const columns = useMemo<ReportColumn<ActivityRow>[]>(() => {
+    const [name, ...rest] = customerColumns<ActivityRow>();
+    return [
+      {
+        ...name!,
+        render: (c) => (
+          <button type="button" aria-label={`تفاصيل ${c.name}`} onClick={() => setDetail(c)} className="font-semibold text-tw-700 hover:underline">
+            {c.name}
+          </button>
+        ),
+      },
+      ...rest,
+      { key: 'openDays', label: 'أيام فتح فيها', kind: 'number', value: (c) => c.openDays },
+      { key: 'lastOpened', label: 'آخر فتح', value: (c) => c.lastOpened },
+      { key: 'orders', label: 'الطلبات', kind: 'number', value: (c) => c.orders },
+      { key: 'delivered', label: 'اتسلمت', kind: 'number', value: (c) => c.delivered },
+      { key: 'cancelled', label: 'اتلغت', kind: 'number', value: (c) => c.cancelled },
+      { key: 'spent', label: 'المشتريات', kind: 'money', value: (c) => c.spent },
+      { key: 'lastOrder', label: 'آخر طلب', value: (c) => c.lastOrder },
+      { key: 'action', label: 'الإجراء المقترح', value: (c) => ACTIVITY_ACTION_LABELS[c.action] },
+    ];
+  }, []);
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-4">
+        <PeriodPicker value={period} onChange={setPeriod} today={today} />
+        <SelectField label="عرض" value={filter} options={ACTIVITY_FILTERS} onChange={setFilter} />
+      </div>
+      <ReportBody query={report}>
+        {r ? (
+          <>
+            <KpiCards
+              items={[
+                { label: 'فتحوا التطبيق', value: r.kpis.opened },
+                { label: 'طلبوا', value: r.kpis.ordered, hint: r.kpis.orderedUnseen ? `منهم ${r.kpis.orderedUnseen} من غير فتح متسجل` : undefined },
+                { label: 'فتحوا ومطلبوش', value: r.kpis.browsed },
+                { label: 'نسبة اللي طلبوا', value: `${r.kpis.conversion}٪`, kind: 'text', hint: 'من اللي فتحوا التطبيق' },
+                { label: 'الطلبات', value: r.kpis.orders },
+              ]}
+            />
+            <p className="text-xs text-tw-ink-2">أيام فتح التطبيق بتتسجل من تحديث التطبيق الأخير بس. اللي طلب في الفترة بيفضل مع اللي طلبوا حتى لو فتح التطبيق تاني بعدها.</p>
+            <details className="text-xs text-tw-ink-2">
+              <summary className="cursor-pointer">قواعد الإجراء المقترح</summary>
+              <ul className="list-disc ps-5 leading-6">
+                {ACTIVITY_RULES.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+            </details>
+            <Section
+              id="c-activity"
+              title="نشاط العملاء"
+              period={period}
+              columns={columns}
+              rows={rows}
+              rowKey={(c) => c.id}
+              selected={picked}
+              onSelectedChange={setPicked}
+              actions={<SendButton all={rows.map((c) => c.id)} picked={picked} />}
+            />
+          </>
+        ) : null}
+      </ReportBody>
+      {detail ? (
+        <ActivityDetails
+          row={detail}
+          onClose={() => setDetail(null)}
+          onSend={() => {
+            setSendTo(detail.id);
+            setDetail(null);
+          }}
+        />
+      ) : null}
+      {sendTo !== null ? <SendWindow userIds={[sendTo]} onClose={() => setSendTo(null)} /> : null}
+    </>
+  );
+}
+
 function Purchases({ today }: { today: string }) {
   const [period, setPeriod] = usePeriod(today);
   const [q, setQ] = useState('');
@@ -325,6 +466,7 @@ export function CustomerReportsPage() {
         {tab === 'top' ? <Top today={today} /> : null}
         {tab === 'purchases' ? <Purchases today={today} /> : null}
         {tab === 'active' ? <Active today={today} /> : null}
+        {tab === 'activity' ? <Activity today={today} /> : null}
       </div>
     </div>
   );

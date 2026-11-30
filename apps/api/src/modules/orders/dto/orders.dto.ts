@@ -121,6 +121,13 @@ export class AdminOrdersQuery {
   @IsOptional()
   @IsIn(ORDER_STATUSES)
   status?: OrderStatus;
+
+  /** D14: one customer's orders (from نشاط العملاء). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  customerId?: number;
 }
 
 /** POST /v1/partner/orders/:id/:action */

@@ -757,9 +757,9 @@ export class OrdersService {
     return { cart, skipped: skipped + lines.length - items.length };
   }
 
-  /** The dashboard's الطلبات table: newest first, optionally one status tab. */
-  adminList(status?: OrderStatus): Promise<AdminOrder[]> {
-    return this.adminRows(status ? eq(orders.status, status) : undefined);
+  /** The dashboard's الطلبات table: newest first, optionally one status tab and one customer (D14). */
+  adminList(status?: OrderStatus, customerId?: number): Promise<AdminOrder[]> {
+    return this.adminRows(and(status ? eq(orders.status, status) : undefined, customerId === undefined ? undefined : eq(orders.customerId, customerId)));
   }
 
   private async adminRows(where: SQL | undefined): Promise<AdminOrder[]> {

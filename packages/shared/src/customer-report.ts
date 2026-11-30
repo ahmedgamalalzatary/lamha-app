@@ -15,6 +15,8 @@ export const CUSTOMER_REPORT_TABS = [
   { key: 'top', label: 'الأكثر طلباً' },
   { key: 'purchases', label: 'العملاء ومشترياتهم' },
   { key: 'active', label: 'النشطين بعد أسبوع' },
+  /** D14 (activity-report.ts). */
+  { key: 'activity', label: 'نشاط العملاء' },
 ] as const;
 export type CustomerReportTab = (typeof CUSTOMER_REPORT_TABS)[number]['key'];
 

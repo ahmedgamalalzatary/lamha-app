@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ACTIVE_FROM_DAY, activeFrom, CUSTOMER_REPORT_TABS, daysBetween, defaultInactiveSince, inactiveSinceProblem } from '../../src/customer-report.js';
 
 describe('the customer reports (D11)', () => {
-  it('has five tabs', () => {
+  it('has five tabs, and D14 adds نشاط العملاء', () => {
     expect(CUSTOMER_REPORT_TABS.map((t) => t.label)).toEqual([
       'العملاء غير النشطين',
       'العملاء اللي لم يطلبوا',
       'الأكثر طلباً',
       'العملاء ومشترياتهم',
       'النشطين بعد أسبوع',
+      'نشاط العملاء',
     ]);
   });
 
