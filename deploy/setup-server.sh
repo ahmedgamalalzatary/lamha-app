@@ -1,9 +1,12 @@
 #!/bin/sh
-# One-time setup on the server, safe to run again: `sh deploy/setup-server.sh <domain>`, run by
-# `sh deploy/deploy.sh --setup`. It adds only Wassal's own folders, secrets, build helper and site.
+# One-time setup on the server, safe to run again: `sh deploy/setup-server.sh <domain> [old domain]`,
+# run by `sh deploy/deploy.sh --setup`. It adds only Wassal's own folders, secrets, build helper and site.
 # The API answers at api.<domain>, the dashboard at admin.<domain> (like Tawsilty's admin.* host).
+# Moving to a new domain: pass the old one too. Its names join the certificate, api.<old> keeps
+# answering (app builds made with it) and admin.<old> sends people to admin.<domain>.
 set -eu
-DOMAIN="${1:?usage: setup-server.sh <domain>}"
+DOMAIN="${1:?usage: setup-server.sh <domain> [old domain]}"
+OLD="${2:-}"
 API_HOST="api.$DOMAIN"
 ADMIN_HOST="admin.$DOMAIN"
 SRC=/root/tawsela
@@ -38,6 +41,12 @@ EXPO_ACCESS_TOKEN=
 EOF
   echo "Created $ENV_FILE: fill SMTP_HOST, SMTP_USER and SMTP_PASS in it before the first deploy"
 fi
+# The API lets only the dashboard's own address call it from a browser: after a move, that is the
+# new one (the old admin address only redirects).
+if ! grep -qx "CORS_ORIGINS=https://$ADMIN_HOST" "$ENV_FILE"; then
+  sed -i "s|^CORS_ORIGINS=.*|CORS_ORIGINS=https://$ADMIN_HOST|" "$ENV_FILE"
+  echo "CORS_ORIGINS set to https://$ADMIN_HOST"
+fi
 
 # Installs the just-written file $2 as site $1 and links it. If nginx refuses it or does not
 # reload, the previous file and link are put back (or taken out when there were none), so a rerun
@@ -60,9 +69,21 @@ install_site() {
   exit 1
 }
 
-if [ ! -f "/etc/letsencrypt/live/$API_HOST/fullchain.pem" ]; then
-  # Port 80 only, just long enough to prove both names for the certificate.
-  cat > /etc/nginx/sites-available/tawsela-acme.new <<EOF
+NAMES="-d $API_HOST -d $ADMIN_HOST"
+[ -z "$OLD" ] || NAMES="$NAMES -d api.$OLD -d admin.$OLD"
+CERT="/etc/letsencrypt/live/$API_HOST/cert.pem"
+covered=1
+for name in $NAMES; do
+  [ "$name" = -d ] && continue
+  [ -f "$CERT" ] && openssl x509 -in "$CERT" -noout -ext subjectAltName | grep -q "DNS:$name\(,\|$\)" || covered=
+done
+if [ -z "$covered" ]; then
+  # Port 80 only, just long enough to prove the new names, beside whatever site is live (its own
+  # link, so a live site keeps serving). The old names, if any, are served by the live site, whose
+  # port 80 answers the same challenge folder.
+  acme=/etc/nginx/sites-available/tawsela-acme
+  acme_link=/etc/nginx/sites-enabled/zz-tawsela-acme
+  cat > "$acme" <<EOF
 server {
     listen 80;
     listen [::]:80;
@@ -71,12 +92,24 @@ server {
     location / { return 404; }
 }
 EOF
-  install_site tawsela-acme /etc/nginx/sites-available/tawsela-acme.new
-  certbot certonly --webroot -w /var/www/tawsela-acme -d "$API_HOST" -d "$ADMIN_HOST" --cert-name "$API_HOST" \
-    --non-interactive --agree-tos --register-unsafely-without-email --deploy-hook 'nginx -t && systemctl reload nginx'
+  ln -sf "$acme" "$acme_link"
+  if ! { nginx -t 2>/dev/null && systemctl reload nginx; }; then
+    rm -f "$acme_link" "$acme"
+    nginx -t
+    echo "nginx refused the certificate check site; nothing else changed" >&2
+    exit 1
+  fi
+  # shellcheck disable=SC2086 # NAMES is a list of -d flags
+  if ! certbot certonly --webroot -w /var/www/tawsela-acme $NAMES --cert-name "$API_HOST" --expand \
+    --non-interactive --agree-tos --register-unsafely-without-email --deploy-hook 'nginx -t && systemctl reload nginx'; then
+    rm -f "$acme_link" "$acme"
+    systemctl reload nginx
+    echo "certbot could not prove the names: do they all point at this server yet?" >&2
+    exit 1
+  fi
+  rm -f "$acme_link" "$acme"
 fi
-sed "s/__DOMAIN__/$DOMAIN/g" "$SRC/deploy/nginx-tawsela.conf" > /etc/nginx/sites-available/tawsela.new
+sh "$SRC/deploy/render-nginx.sh" "$DOMAIN" "$OLD" > /etc/nginx/sites-available/tawsela.new
 install_site tawsela /etc/nginx/sites-available/tawsela.new
-rm -f /etc/nginx/sites-available/tawsela-acme
 
 echo "Server ready"

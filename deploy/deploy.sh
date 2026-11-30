@@ -9,6 +9,9 @@
 #   DEPLOY_SSH_KEY=path to the private key that opens it
 #   DEPLOY_DOMAIN=the domain (the API answers at api.<domain>, the dashboard at admin.<domain>;
 #                 both names must point at the server before the first --setup)
+# and, after moving to a new domain, a fourth (optional) one, followed by one `--setup` run:
+#   DEPLOY_OLD_DOMAIN=the domain before (api.<old> keeps answering for app builds made with it;
+#                 admin.<old> sends people to the new dashboard address)
 #
 # Everything it prints also goes to .dev-logs/deploy.log. A failed deploy ends with a
 # "DEPLOY FAILED" block naming the step, the reason, what is still running and where the backup is.
@@ -23,6 +26,7 @@ if [ ! -f .env.deploy ]; then
 fi
 . ./.env.deploy
 : "${DEPLOY_SERVER:?set DEPLOY_SERVER in .env.deploy}" "${DEPLOY_SSH_KEY:?set DEPLOY_SSH_KEY in .env.deploy}" "${DEPLOY_DOMAIN:?set DEPLOY_DOMAIN in .env.deploy}"
+DEPLOY_OLD_DOMAIN="${DEPLOY_OLD_DOMAIN:-}"
 REPO=https://github.com/ahmedgamalalzatary/lamha-app.git
 DIR=/root/tawsela
 SSH="ssh -i $DEPLOY_SSH_KEY -o IdentitiesOnly=yes -o BatchMode=yes $DEPLOY_SERVER"
@@ -94,7 +98,7 @@ $SSH "set -eu
 
 if [ "${1:-}" = "--setup" ]; then
   STEP=setup
-  $SSH "sh $DIR/deploy/setup-server.sh $DEPLOY_DOMAIN"
+  $SSH "sh $DIR/deploy/setup-server.sh $DEPLOY_DOMAIN $DEPLOY_OLD_DOMAIN"
 fi
 
 # Build, back up, migrate, start and health-check, with rollback (deploy/server-deploy.sh).
@@ -106,7 +110,7 @@ $SSH "sh $DIR/deploy/server-deploy.sh $TAG $DEPLOY_DOMAIN"
 STEP=nginx
 $SSH "set -eu
   LIVE=/etc/nginx/sites-available/tawsela
-  sed 's/__DOMAIN__/$DEPLOY_DOMAIN/g' $DIR/deploy/nginx-tawsela.conf > \"\$LIVE.new\"
+  sh $DIR/deploy/render-nginx.sh $DEPLOY_DOMAIN $DEPLOY_OLD_DOMAIN > \"\$LIVE.new\"
   if cmp -s \"\$LIVE.new\" \"\$LIVE\"; then
     rm -f \"\$LIVE.new\"
   else
@@ -128,11 +132,16 @@ $SSH "set -eu
 # The live check goes through nginx from outside, as a phone or a browser would.
 STEP=live-check
 echo "== Checking the live site"
-for url in "https://api.$DEPLOY_DOMAIN/v1/health" "https://admin.$DEPLOY_DOMAIN/sign-in"; do
+URLS="200 https://api.$DEPLOY_DOMAIN/v1/health 200 https://admin.$DEPLOY_DOMAIN/sign-in"
+[ -z "$DEPLOY_OLD_DOMAIN" ] || URLS="$URLS 200 https://api.$DEPLOY_OLD_DOMAIN/v1/health 301 https://admin.$DEPLOY_OLD_DOMAIN/sign-in"
+set -- $URLS
+while [ $# -gt 0 ]; do
+  want="$1" url="$2"
+  shift 2
   status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)"
   echo "$status $url"
-  if [ "$status" != 200 ]; then
-    echo "$url answered $status, not 200" >&2
+  if [ "$status" != "$want" ]; then
+    echo "$url answered $status, not $want" >&2
     exit 1
   fi
 done
