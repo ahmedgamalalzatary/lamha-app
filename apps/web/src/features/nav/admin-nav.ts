@@ -117,6 +117,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'تقرير سرعة القبول والتجهيز', href: '/reports/speed' },
       // D11: five customer lists in tabs, each row with the 🔔 and a selection box.
       { label: 'تقارير العملاء', href: '/reports/customers' },
+      // D15: one supplier's customers in segments (جديد، متكرر، VIP، متعثر، متسرب).
+      { label: 'العملاء الأوفياء لكل مورد', href: '/reports/loyal-customers' },
     ],
   },
   {

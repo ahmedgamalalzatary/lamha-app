@@ -20,11 +20,9 @@ import {
   type NeverOrderedReport,
   orderStatusLabel,
   presetPeriod,
-  type ReportCustomer,
   type ReportPeriod,
   type TopCustomersReport,
 } from '@tawsela/shared';
-import { Bell, BellOff } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Button, Dialog, SelectField, TextField } from '@/components/ui';
@@ -35,30 +33,10 @@ import { KpiCards } from '../components/KpiCards';
 import { PeriodPicker } from '../components/PeriodPicker';
 import { ReportBody } from '../components/ReportBody';
 import { Grid, Section } from '../components/ReportSection';
+import { customerColumns } from '../components/customer-columns';
 import { cairoDateTime, type ReportColumn } from '../components/ReportTable';
 
 type Key = string | number;
-
-/** The name (first: the selection box reads it), the 🔔 and the phone of every customer table. */
-function customerColumns<T extends ReportCustomer>(): ReportColumn<T>[] {
-  return [
-    { key: 'name', label: 'الاسم', value: (c) => c.name },
-    {
-      key: 'bell',
-      label: '🔔',
-      value: (c) => (c.canNotify ? 'يوصله إشعارات' : 'لا يوصله إشعارات'),
-      render: (c) =>
-        c.canNotify ? (
-          <Bell role="img" aria-label="يوصله إشعارات" className="size-4 text-tw-ok" />
-        ) : (
-          <BellOff role="img" aria-label="لا يوصله إشعارات" className="size-4 text-tw-ink-2" />
-        ),
-    },
-    { key: 'phone', label: 'رقم الموبايل', value: (c) => c.phone },
-    { key: 'state', label: 'الحساب', value: (c) => (c.disabled ? 'موقوف' : 'شغال') },
-    { key: 'signedUp', label: 'تاريخ التسجيل', value: (c) => c.signedUp },
-  ];
-}
 
 type InactiveRow = InactiveReport['rows'][number];
 const INACTIVE_COLUMNS: ReportColumn<InactiveRow>[] = [

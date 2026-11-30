@@ -4,6 +4,7 @@ import { UsersModule } from '../users/users.module.js';
 import { AdminCancelReportController, CancelReportService } from './cancel-report.js';
 import { AdminCustomerReportsController, CustomerReportsService } from './customer-reports.js';
 import { AdminHomeReportController, HomeReportService } from './home-report.js';
+import { AdminLoyaltyReportController, LoyaltyReportService } from './loyalty-report.js';
 import { AdminPeakReportController, PeakReportService } from './peak-report.js';
 import { ReportScopeGuard } from './report-scope.guard.js';
 import { AdminRevenueReportController, RevenueReportService, StoreReportController } from './revenue-report.js';
@@ -18,9 +19,10 @@ import { AdminSpeedReportController, SpeedReportService } from './speed-report.j
     AdminCustomerReportsController,
     AdminPeakReportController,
     AdminSpeedReportController,
+    AdminLoyaltyReportController,
     AdminRevenueReportController,
     StoreReportController,
   ],
-  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService],
+  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService, LoyaltyReportService],
 })
 export class ReportsModule {}

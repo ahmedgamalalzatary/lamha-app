@@ -190,7 +190,7 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
   });
 
   it("a coupon's reminder goes to its linked customers who have not used it, once a day, and shows beside it", async () => {
-    const mona = await customer('01000000011', 'منى');
+    await customer('01000000011', 'منى');
     const omar = await customer('01000000012', 'عمر');
     const sara = await customer('01000000013', 'سارة', false);
     const listed = await coupon();

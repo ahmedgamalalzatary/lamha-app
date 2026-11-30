@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { CancelsReport, HomeReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
+import type { CancelsReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -53,4 +53,13 @@ export const useStoreReport = (period: ReportPeriod) =>
     queryKey: ['partner', 'reports', period.from, period.to],
     queryFn: () => api.request<StoreReport>(`/reports/store?${reportSearch(period)}`),
     placeholderData: keepPreviousData,
+  });
+
+/** العملاء الأوفياء لكل مورد (D15): waits for a supplier. */
+export const useLoyaltyReport = (storeId: number | null, period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'loyal-customers', storeId, period.from, period.to],
+    queryFn: () => api.request<LoyaltyReport>(`/admin/reports/loyal-customers?storeId=${storeId}&${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
+    enabled: storeId !== null,
   });
