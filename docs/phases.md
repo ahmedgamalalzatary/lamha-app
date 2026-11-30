@@ -49,11 +49,12 @@ The order in which the real product is built. Each phase points at the contract 
 | 22 | Pharmacy: prescriptions and product photos | 🔍 in-verify | none (the partner side and the notice wording marked [Open]) |
 | 23 | Send anything (اطلب دليفري) | 🔍 in-verify | none (the customer's first status marked [Derived]) |
 | 24 | Driver: history and fines | 🔍 in-verify | none (history rebuilt from the 2026-11-26 captures; the dashboard pages marked [Open]) |
-| 25 | Admin: overview and reports | ⬜ | 9 (waiting on the admin screens and the scope) |
+| 25 | Admin: overview and reports (moved into D0–D19, 2026-11-30) | ➡️ see D0–D19 | none |
 | 26 | Release: hand the owner a signed IPA and AAB | ⬜ | none (the owner takes the builds from there) |
 | 27 | Codebase folder layout | ✅ done | none |
 | H1–H6 | Home screen control: one dashboard category, block order and show/hide, editable blocks, richer rails, new blocks, per-area blocks (see "Home screen control" below) | 🔍 H1–H6 built and green (2026-11-29); phone check waits for an APK | none |
 | L0–L13 | Mobile UI moves to the lamha demo look (see "Lamha UI move" below) | 🟨 L0–L9 done; L10–L12 built and green (2026-11-29); L13 in progress (version check and English pass built; phone check 2026-11-29: the owner confirmed sign-in, home, store lists and search, store page, addresses, order status and rating, offers, pharmacy, support chat, admin in the app and the version check; cart and checkout, partner, driver, notifications, wallet, points, invite, send anything and English still to check) | none to start; Google/Apple keys (L8, hidden until then) |
+| D0–D19 | Dashboard updates: reports, money, coupons, campaigns, couriers, products (see "Dashboard updates" below) | ⬜ planned (2026-11-30) | none (owner's answers 2026-11-30) |
 
 ---
 
@@ -718,7 +719,7 @@ Owner's answers before the phase (2026-11-26):
 
 ## Phase 25: Admin: overview and reports
 
-Contract §11: الرئيسية overview and التقارير. Also the partner reports (demo #22, moved here from L10 on 2026-11-29): the web partner التقارير page and the app's. Needs its own thinking pass first (which numbers, periods, commission source).
+Contract §11: الرئيسية overview and التقارير. Also the partner reports (demo #22, moved here from L10 on 2026-11-29): the web partner التقارير page and the app's. [Owner, 2026-11-30] Moved into the dashboard updates D0–D19 (below): الرئيسية is D2, the admin reports D4 and D8–D17, the partner reports D4.
 
 ## Phase 26: Release
 
@@ -832,6 +833,70 @@ Each phase follows the rules above: tests first, full green, one commit, and the
 | H6 | Per-area blocks | Any block can be limited to chosen zones; a customer sees only their zone's blocks (Tawsilty shows a bare home in Giza). Built: migration 0039 (`home_layout.zone_ids`), `zoneIds` on the layout endpoints (404 for a missing zone), `GET /v1/catalog/home?addressId=…|zoneId=…`, the zone picker on each row of ترتيب الشاشة الرئيسية ("كل المناطق" or the zones' names). With no zone known (no address, nothing picked, or the addresses failed to load) only the every-zone blocks show | API, dashboard, app | 🔍 built and green (2026-11-29); phone check waits for an APK |
 
 The lucky wheel stays out (Phase 21).
+
+## Dashboard updates (D0–D19)
+
+[Owner, 2026-11-30] The owner's list "تحديثات لوحة التحكم" (Arabic, in three parts) and its English "Combined Release Notes". Both list the same items. The notes call most of them done, but in this codebase almost none were built (audit 2026-11-30): الرئيسية, التقارير and partner التقارير are still "قريباً", and no page exports to Excel. Stored today, so the reports can use it at once: order times (`order_events`, `taken_at`), the commission split on each order, the wallet and points movements, push tokens, coupon uses, ratings and complaints.
+
+**Dropped by the owner (2026-11-30):**
+- The ticket system and its two queues, and couriers opening tickets. The live chat and الشكاوى والاقتراحات stay as they are.
+- The Operations Manager role and its permissions, which only served the tickets. The Admin stays the only dashboard role.
+
+**Owner's answers (2026-11-30):**
+- **Cancelling:**
+  - The Admin cancels from الطلبات, picking who is responsible (customer / supplier / courier / operations) and a reason.
+  - The customer cancels in the app only while قيد المراجعة, from a fixed reason list (plus "غير ذلك" with text).
+  - The store must pick a reason when it rejects.
+  - The pharmacy's 30-minute timeout is recorded with its own reason.
+  - Wallet money, points and the code come back, as on a rejection.
+  - "Late" means cancelled at قيد التجهيز or later.
+- **الرئيسية:** الحالية = in progress now; المستلمة = delivered in the period.
+- **Commission (حق التطبيق):** the most specific one wins: product, then category, then supplier, then the global percent. It is worked out per line and fixed on the order when placed.
+- **Courier money:**
+  - On a store with payout option 2, the app's share the courier keeps in cash at delivery is recorded as owed by him.
+  - التصفير shows what the app owes him against the app money he holds. One tap records who pays whom the difference and zeroes both. It replaces "تم الصرف".
+- **Rewards and penalties:**
+  - For couriers and suppliers only.
+  - Money moves: a courier's changes his earnings; a supplier's changes its statement.
+  - Each has a regulation (لائحة), a required reason and optional notes.
+- **Customers:**
+  - "Active one week after sign-up" means opened the app from day 8 onwards. The app starts recording the days it is opened; there is no history before that.
+  - Inactive means ordered before but not since a picked date (default 30 days ago).
+  - "Top-up" means money the Admin added to a wallet. Refunds and invite rewards are not top-ups.
+  - A "new customer" coupon is for customers with no delivered order yet.
+- **Loyal customers:** fixed segment rules, shown on the page (D15).
+- **Late order:** delivered later than the top of the store's promised delivery minutes.
+- **Products:** up to 6 photos (the first is the main one), plus a dashboard photos page. Calories are optional.
+- **Excel:** real .xlsx through `exceljs` on the web app. The install is approved when D0 starts.
+- **Expenses:** the Admin makes the categories.
+- **Partner reports (demo #22):** web and app.
+- **Order:** money first.
+- **Mobile:** one APK at the end (D19), not one per phase. Each phase stays 🔍 until that phone check.
+
+**Shared across D0–D19 [Derived]:** periods are Cairo days. Money is counted from delivered orders unless a report says otherwise. Every new page is in Arabic RTL in the current dashboard look. Every customer table has the selection checkbox as its first column on the right. Deleted and disabled accounts are never counted as reachable.
+
+| # | Phase | What it does | Touches | Status |
+|---|---|---|---|---|
+| D0 | Report foundation | The التقارير sidebar group gets one page per report as each arrives [Owner, 2026-11-30: D0 is the kit only; the "قريباً" page stays until D4 adds the first report]. Shared parts: the period picker (اليوم، أمس، آخر 7 أيام، آخر 30 يوم، الشهر ده، الشهر اللي فات، or two dates; it ends today by default), KPI cards, a table sorted by clicking a header with quick search and the selection checkbox first on the right, an "تصدير Excel" button (`exceljs`: Arabic headers, an RTL sheet, numbers as numbers), and loading, empty and error states. API: a Cairo-range query helper and a report guard (admin, or the partner's own store). Done: shared `report.ts` (presets, `periodProblem`, a year at most, none past today), API `modules/reports` (`reportPeriod`, `inPeriod`, `ReportScopeGuard` / `ReportArea` / `ReportStore`, error `REPORT_PERIOD`), web `features/reports` (`PeriodPicker`, `KpiCards`, `ReportTable`, `ReportBody`, `ExportButton`, `excel.ts`) | Dashboard, API, shared | ✅ (2026-11-30) |
+| D1 | Data the reports need | **Cancelling:** `cancel_party`, `cancel_reason`, `cancel_note`, `cancelled_at` and `cancel_stage` on orders. Shared reason lists for the customer, the store's reject and the dashboard. The Admin's إلغاء الطلب on الطلبات (party, reason, note, confirm first). The customer's "إلغاء الطلب" in the app while قيد المراجعة. The store's reject asks for a reason (app and `/partner`). The pharmacy timeout records "انتهت مهلة الموافقة". Each is told by a notice. **App opens:** `app_opens` (customer, Cairo day; one row a day), sent by the app on launch and on coming back to the front. **Can be notified (🔔):** has a push token and has not turned notifications off | API, app, partner, dashboard | ⬜ |
+| D2 | الرئيسية | KPI cards for the picked period: الطلبات الحالية (in progress now, by status, each opening الطلبات on that tab) and المستلمة (delivered); new sign-ups; customers whose first order was delivered in the period. Also orders, sales and the app's commission in the period [Derived] | Dashboard, API | ⬜ |
+| D3 | Flexible commission | `app_percent` on products and categories, beside the supplier's and the global one. Set from منتجات الموردين (product, category) and the store page (supplier); empty means "inherit", shown as "يتبع التصنيف ٪…". Each order line keeps its percent and app share; the order's `app_share` is their sum and still drives the payout options. Orders placed before this keep their numbers | API, shared, dashboard | ⬜ |
+| D4 | Revenue and partner reports | **تقرير الإيرادات:** how many suppliers sold; per supplier: orders, sales, the app's commission, the supplier's net, and its rewards and penalties (D5 adds them). Totals: what the app makes, what the suppliers make. Excel. **Partner التقارير** (demo #22), on the web and in the app: order counts, top items, peak hours, and the statement (sales, commission, net already received from couriers, rewards and penalties) | Dashboard, API, partner app | ⬜ |
+| D5 | Rewards, penalties and regulations | **اللوائح:** regulations (name, reward or penalty, for courier or supplier, default amount, active or suspended), with cards for active penalties, active rewards, suspended, never used and most used. **المكافآت والمخالفات:** list, details, and an add / edit screen (who, regulation, amount, required reason, optional notes, optional order and complaint). Search by phone, supplier, notes, regulation, record number and complaint number, and a working period filter. KPIs: totals by user type, the users with most penalties, the most used regulations. Today's courier fines move into it (each becomes a penalty with its reason); the courier still sees them in فواتيري. A supplier's record changes its statement (D4) | API, dashboard, app (driver) | ⬜ |
+| D6 | Courier settlement (التصفير) | At delivery on a payout-option-2 store, the app's share he keeps is recorded as owed by him. التصفير, per courier: what the app owes him (delivery earnings + speed points cash + rewards − penalties) against the app money he holds, the difference and who pays it. "تصفير" records it, zeroes both and lists past settlements. It replaces "تم الصرف" for speed points. The courier sees the same in فواتيري | API, dashboard, app (driver) | ⬜ |
+| D7 | Expenses | المصاريف: categories (the Admin's list), and an expense with category, amount, date, optional zone, notes and optional receipt photo (add, edit, delete, each in سجل التغييرات). Reports: by category, by month, and the app's net (commission − expenses) for the period. Excel | API, dashboard | ⬜ |
+| D8 | Cancelled orders report | KPIs: count and rate, value, commission not earned, average time to cancellation, late cancellations, uncategorized ones. By responsible party, reason, stage and hour of day. Daily cancellations with a running total. The suppliers, customers and couriers with most cancellations. A row per order, automatic notes and suggestions [Derived: fixed rules, e.g. one supplier over a share of the rejects], Excel | Dashboard, API | ⬜ |
+| D9 | Peak hours report | KPIs: the peak hour, the busiest day, average orders, how concentrated the peak is, and late and cancelled orders at peak against the rest of the day. A day × hour heat map, average orders per hour, delivery time and average order value at peak, the suppliers under pressure at peak (slower acceptance and preparing), a row per hour, automatic notes, Excel | Dashboard, API | ⬜ |
+| D10 | Acceptance and preparing times | Per restaurant: the average time to accept (placed → قيد التجهيز) and to prepare (قيد التجهيز → تم التجهيز, the "تم التجهيز" button the store already has; this phase checks every flow passes through it). Per courier: the average time from an order being offered to him taking it. Fastest and slowest, the period picker, Excel | Dashboard, API | ⬜ |
+| D11 | Customer reports | العملاء غير النشطين (enabled accounts with an order before, none since the date). العملاء الذين لم يطلبوا (signed up in the period, no order). الأكثر طلباً (any period, sort by column). العملاء ومشترياتهم (pick a customer or search by phone; preset periods; their orders and what they bought). العملاء النشطين بعد أسبوع (signed up in the period, opened the app from day 8; and whether they ordered). Each customer row shows the 🔔 (can be notified). Excel on each | Dashboard, API | ⬜ |
+| D12 | Coupons | The coupons page rebuilt: summary cards, search and filters, each coupon's status (active, ended, used up, switched off) and a warning on incomplete ones, use against the maximum, linked customers, one-tap copy. Coupon audience: everyone, new customers (no delivered order yet) or specific customers. Specific customers are added by pasting phone numbers from Excel or WhatsApp (up to 2,000; unknown numbers listed). The add / edit page with a side summary. طلبات الكوبون: use and discount totals, search, Excel. The app enforces the audience at checkout | API, dashboard, app | ⬜ |
+| D13 | Unified send window | One window opened from the customer reports (D11, D14, D15) with the selected rows, or the whole report: the title and text (with an optional {الاسم}), an optional coupon (picking one links the customers to it and puts its code in the notice). Before sending, how many will get it, who is left out and why (no push, disabled, deleted, already sent today). A large audience needs one more confirmation, and the same send twice is refused. Coupon reminders use it: the coupon's linked customers who have not used it, the text can be edited, one reminder per coupon per day, and the last reminder's time and count show beside the coupon | API, dashboard | ⬜ |
+| D14 | Customer activity | For the period: who opened the app, who ordered and who did not, and how many orders each placed. A customer who ordered in the period stays in it even after opening the app again later. A customer's details with a suggested action [Derived: fixed rules, e.g. opened without ordering → a coupon] and links to their completed and cancelled orders. The send window, Excel | Dashboard, API | ⬜ |
+| D15 | Loyal customers per supplier | Pick a supplier and a period. Segments, from fixed rules shown on the page: جديد (first order with the supplier in the last 30 days), متكرر (3+ delivered orders), VIP (top 10% by spend with 5+ orders), متعثر (a cancelled or complained-about order, or a rating of 2 or less), متسرب (ordered before, nothing in 60 days). Each customer's rating and complaints. The send window, Excel | Dashboard, API | ⬜ |
+| D16 | Courier statistics | The period picker. Eight KPIs: delivered orders, couriers, delivery value and the app's commission, average delivery fee per order, average time, orders per courier per day, how concentrated the work is, the slowest couriers. Top couriers (most orders, fastest, slowest). Zones compared, couriers grouped by daily orders. A table with sort and quick search; times coloured by speed (theme tokens). The average delivery time is from taking the order to تم التوصيل | Dashboard, API | ⬜ |
+| D17 | Points and wallets | **Points:** who can redeem now (balance at or over the minimum), each balance in cash, Excel for the whole list and for one customer's history. The points settings page rebuilt, with value checks and a preview of the rule ("طلب بـ 200 ج.م يكسب …") before saving. **Wallets:** a wallets page (balances, search, sort), the top customers by top-ups (Admin additions), and the audit log of every movement (customer, kind, reason, amount, order, who did it, when) with filters and Excel | Dashboard, API | ⬜ |
+| D18 | Products | Optional calories on a product (dashboard, `/partner`, partner app), shown on the product sheet. Up to 6 photos per product (add, order, delete; the first is the main one), swiped on the product sheet. صور المنتجات: a grid of every product's photos, filtered by store and "بدون صورة", with replace | API, dashboard, partner, app | ⬜ |
+| D19 | Final APK and phone check | One Android build with every app change in D1–D18 (cancel and reasons, app opens, partner reports, rewards and settlement in the driver app, the coupon audience, calories and photos) for the WhatsApp group. The phone check moves every D phase from 🔍 to ✅. `latestBuild` stays as the owner decides | App | ⬜ |
 
 ## Rework from the capture 2026-11-26
 

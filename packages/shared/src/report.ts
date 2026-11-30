@@ -1,0 +1,75 @@
+// The reports' shared period (D0, docs/phases.md "Dashboard updates"): Cairo days written
+// "YYYY-MM-DD", both ends included. The API turns them into instants with cairoDayRange.
+import { isDayString } from './driver-money.js';
+
+export const REPORT_PRESETS = ['today', 'yesterday', 'last7', 'last30', 'thisMonth', 'lastMonth', 'custom'] as const;
+export type ReportPreset = (typeof REPORT_PRESETS)[number];
+
+export const REPORT_PRESET_LABELS: Record<ReportPreset, string> = {
+  today: 'اليوم',
+  yesterday: 'أمس',
+  last7: 'آخر 7 أيام',
+  last30: 'آخر 30 يوم',
+  thisMonth: 'الشهر ده',
+  lastMonth: 'الشهر اللي فات',
+  custom: 'من تاريخ لتاريخ',
+};
+
+/** A report opens on this one; it ends today [Derived]. */
+export const DEFAULT_REPORT_PRESET = 'last30' satisfies ReportPreset;
+
+/** The longest period a report takes: a year, leap day included [Derived]. */
+export const REPORT_DAYS_MAX = 366;
+
+export interface ReportPeriod {
+  from: string;
+  to: string;
+}
+
+const parts = (day: string) => day.split('-').map(Number) as [number, number, number];
+const dayOf = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+
+/** The days a preset covers, from today ("YYYY-MM-DD" in Cairo). */
+export function presetPeriod(preset: Exclude<ReportPreset, 'custom'>, today: string): ReportPeriod {
+  const [y, m, d] = parts(today);
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'yesterday':
+      return { from: dayOf(y, m, d - 1), to: dayOf(y, m, d - 1) };
+    case 'last7':
+      return { from: dayOf(y, m, d - 6), to: today };
+    case 'last30':
+      return { from: dayOf(y, m, d - 29), to: today };
+    case 'thisMonth':
+      return { from: dayOf(y, m, 1), to: today };
+    case 'lastMonth':
+      return { from: dayOf(y, m - 1, 1), to: dayOf(y, m, 0) };
+  }
+}
+
+/** The first preset (in the list's order) covering exactly these days; 'custom' when none does. */
+export function presetOf(period: ReportPeriod, today: string): ReportPreset {
+  const found = REPORT_PRESETS.find((p) => {
+    if (p === 'custom') return false;
+    const days = presetPeriod(p, today);
+    return days.from === period.from && days.to === period.to;
+  });
+  return found ?? 'custom';
+}
+
+/** How many days, both ends included. */
+export function periodDays(period: ReportPeriod): number {
+  const [fy, fm, fd] = parts(period.from);
+  const [ty, tm, td] = parts(period.to);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000) + 1;
+}
+
+/** What is wrong with a period, or null: real days, the first not after the last, none past today, a year at most. */
+export function periodProblem(period: ReportPeriod, today: string): 'date' | 'order' | 'future' | 'long' | null {
+  if (!isDayString(period.from) || !isDayString(period.to)) return 'date';
+  if (period.from > period.to) return 'order';
+  if (period.to > today) return 'future';
+  if (periodDays(period) > REPORT_DAYS_MAX) return 'long';
+  return null;
+}

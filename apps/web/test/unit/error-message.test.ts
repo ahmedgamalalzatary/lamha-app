@@ -15,6 +15,10 @@ describe('errorMessage (the API sends a code, the dashboard shows Arabic: contra
     expect(errorMessage(new ApiRequestError(400, 'x', 'LAST_ADMIN'))).toBe('يجب أن يبقى مسؤول واحد مفعّل على الأقل');
   });
 
+  it('explains a report period the API refused (D0)', () => {
+    expect(errorMessage(new ApiRequestError(400, 'x', 'REPORT_PERIOD'))).toBe('اختار فترة صحيحة: البداية قبل النهاية، لحد النهارده، وسنة على الأكتر');
+  });
+
   it('explains a network failure and the rate limit', () => {
     expect(errorMessage(new ApiRequestError(0, 'fetch failed'))).toBe('تعذر الاتصال بالخادم');
     expect(errorMessage(new ApiRequestError(429, 'ThrottlerException'))).toBe('محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى');

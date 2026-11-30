@@ -29,6 +29,7 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   POINTS_BALANCE: 'النقاط أقل من عدد الخصم',
   COUPON_CODE_TAKEN: 'هذا الكود مستخدم في كوبون آخر',
   ORDER_PRICE_REQUIRED: 'اكتب سعر الطلب قبل القبول',
+  REPORT_PERIOD: 'اختار فترة صحيحة: البداية قبل النهاية، لحد النهارده، وسنة على الأكتر',
 };
 
 export const GENERIC_ERROR = 'حدث خطأ، حاول مرة أخرى';

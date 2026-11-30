@@ -172,6 +172,8 @@ export type ApiErrorCode =
   | 'OPTION_GROUP'
   /** A partner account with no store (contract §2). */
   | 'NO_STORE'
+  /** D0: a report's days are not real, run backwards, pass today or cover more than a year. */
+  | 'REPORT_PERIOD'
   /** The delivery man has no speed points to pay out (§10). */
   | 'NO_POINTS'
   /** He has fewer speed points than the admin confirmed paying out: the balance changed (§10). */

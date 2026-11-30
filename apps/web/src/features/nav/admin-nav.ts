@@ -129,7 +129,7 @@ export function pageTitle(pathname: string): string {
 }
 
 /** Folds the spellings people mix up when typing Arabic: أ/إ/آ → ا, ة → ه, ى → ي. */
-function fold(text: string): string {
+export function foldArabic(text: string): string {
   return text
     .trim()
     .toLowerCase()
@@ -140,11 +140,11 @@ function fold(text: string): string {
 
 /** The sidebar search: a section whose name matches stays whole; otherwise only its matching pages stay. */
 export function filterNav(groups: NavGroup[], query: string): NavGroup[] {
-  const q = fold(query);
+  const q = foldArabic(query);
   if (!q) return groups;
   return groups.flatMap((group) => {
-    if (fold(group.label).includes(q)) return [group];
-    const items = group.items.filter((item) => fold(item.label).includes(q));
+    if (foldArabic(group.label).includes(q)) return [group];
+    const items = group.items.filter((item) => foldArabic(item.label).includes(q));
     return items.length ? [{ ...group, items }] : [];
   });
 }
