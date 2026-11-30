@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { CancelsReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
+import type { CancelsReport, CourierReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -62,4 +62,12 @@ export const useLoyaltyReport = (storeId: number | null, period: ReportPeriod) =
     queryFn: () => api.request<LoyaltyReport>(`/admin/reports/loyal-customers?storeId=${storeId}&${reportSearch(period)}`),
     placeholderData: keepPreviousData,
     enabled: storeId !== null,
+  });
+
+/** إحصائيات المندوبين (D16). */
+export const useCourierReport = (period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'couriers', period.from, period.to],
+    queryFn: () => api.request<CourierReport>(`/admin/reports/couriers?${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
   });

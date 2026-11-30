@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AdminCancelReportController, CancelReportService } from './cancel-report.js';
+import { AdminCourierReportController, CourierReportService } from './courier-report.js';
 import { AdminCustomerReportsController, CustomerReportsService } from './customer-reports.js';
 import { AdminHomeReportController, HomeReportService } from './home-report.js';
 import { AdminLoyaltyReportController, LoyaltyReportService } from './loyalty-report.js';
@@ -20,9 +21,10 @@ import { AdminSpeedReportController, SpeedReportService } from './speed-report.j
     AdminPeakReportController,
     AdminSpeedReportController,
     AdminLoyaltyReportController,
+    AdminCourierReportController,
     AdminRevenueReportController,
     StoreReportController,
   ],
-  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService, LoyaltyReportService],
+  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService, LoyaltyReportService, CourierReportService],
 })
 export class ReportsModule {}

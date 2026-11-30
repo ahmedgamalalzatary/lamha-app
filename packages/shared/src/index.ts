@@ -39,3 +39,4 @@ export * from './coupon.js';
 export * from './outreach.js';
 export * from './activity-report.js';
 export * from './loyalty-report.js';
+export * from './courier-report.js';

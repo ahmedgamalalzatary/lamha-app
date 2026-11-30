@@ -119,6 +119,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'تقارير العملاء', href: '/reports/customers' },
       // D15: one supplier's customers in segments (جديد، متكرر، VIP، متعثر، متسرب).
       { label: 'العملاء الأوفياء لكل مورد', href: '/reports/loyal-customers' },
+      // D16: the couriers' delivered orders, per courier and zone, times coloured by speed.
+      { label: 'إحصائيات المندوبين', href: '/reports/couriers' },
     ],
   },
   {
