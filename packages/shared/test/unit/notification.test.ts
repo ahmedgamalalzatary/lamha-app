@@ -48,4 +48,14 @@ describe('notification texts (contract §8.14, §9, §10)', () => {
     expect(notice('order_approved', 'ar', { code: '100012' }).body).toBe('العميل وافق على سعر الطلب #100012، جهّزه');
     expect(notice('order_declined', 'ar', { code: '100012' }).body).toBe('اتلغى الطلب #100012 من غير موافقة العميل على السعر');
   });
+
+  it('tells the customer, the store and the courier that an order was cancelled (D1)', () => {
+    expect(notice('order_cancelled', 'ar', { code: '100012' })).toEqual({
+      kind: 'order_cancelled',
+      title: 'اتلغى طلبك',
+      body: 'اتلغى طلبك #100012. أي فلوس دفعتها من المحفظة أو بالنقاط رجعتلك',
+    });
+    expect(notice('order_cancelled_store', 'ar', { code: '100012', reason: 'غيرت رأيي' }).body).toBe('اتلغى الطلب #100012: غيرت رأيي');
+    expect(notice('order_cancelled_driver', 'en', { code: '100012' }).body).toBe('Order #100012 was cancelled; do not carry on with it');
+  });
 });

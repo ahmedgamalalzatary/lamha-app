@@ -29,6 +29,7 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   POINTS_BALANCE: 'النقاط أقل من عدد الخصم',
   COUPON_CODE_TAKEN: 'هذا الكود مستخدم في كوبون آخر',
   ORDER_PRICE_REQUIRED: 'اكتب سعر الطلب قبل القبول',
+  CANCEL_REASON: 'اختار سبب من القائمة، ولو "غير ذلك" اكتب السبب',
   REPORT_PERIOD: 'اختار فترة صحيحة: البداية قبل النهاية، لحد النهارده، وسنة على الأكتر',
 };
 

@@ -6,6 +6,7 @@ import type {
   PartnerOrder,
   PartnerOrderCounts,
   PartnerOrderDetails,
+  PartnerStepInput,
   PartnerStore,
   Product,
   StoreReview,
@@ -53,11 +54,16 @@ export function usePartnerOrderCounts() {
  * قبول, رفض, تم التجهيز, تم الاستلام; قبول of a pharmacy request carries its price (§8.11). Either way the
  * lists are read again: a 409 means it moved on elsewhere.
  */
+/** "رفض" (D1): why, from the store's list; the note when it was "غير ذلك". */
+export type PartnerRejectWhy = Pick<PartnerStepInput, 'reason' | 'note'>;
+
 export function usePartnerStep() {
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, price }: { id: number; action: PartnerAction; price?: number }) =>
-      api<PartnerOrderDetails>(`/partner/orders/${id}/${action}`, { method: 'POST', body: price === undefined ? undefined : { price } }),
+    mutationFn: ({ id, action, price, why }: { id: number; action: PartnerAction; price?: number; why?: PartnerRejectWhy }) => {
+      const body = { ...(price === undefined ? {} : { price }), ...(why ?? {}) };
+      return api<PartnerOrderDetails>(`/partner/orders/${id}/${action}`, { method: 'POST', body: Object.keys(body).length ? body : undefined });
+    },
     onSettled: () => queries.invalidateQueries({ queryKey: partnerOrdersKey }),
   });
 }

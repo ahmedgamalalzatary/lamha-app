@@ -10,7 +10,7 @@ import {
   WALLET_NOTE_LIMIT,
   type WalletKind,
 } from '@tawsela/shared';
-import { Star, Users, Wallet } from 'lucide-react';
+import { Bell, BellOff, Star, Users, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, Table, TextField } from '@/components/ui';
@@ -45,10 +45,18 @@ export function CustomersPage() {
       ) : customers.data.length === 0 ? (
         <EmptyState icon={Users} title="لا يوجد عملاء" />
       ) : (
-        <Table headers={['الاسم', 'رقم الهاتف', 'البريد الإلكتروني', 'رصيد المحفظة', 'النقاط', 'تاريخ التسجيل', 'العمليات']}>
+        <Table headers={['الاسم', '🔔', 'رقم الهاتف', 'البريد الإلكتروني', 'رصيد المحفظة', 'النقاط', 'تاريخ التسجيل', 'العمليات']}>
           {customers.data.map((c) => (
             <tr key={c.id} className="border-t border-tw-line">
               <td className="px-4 py-3 font-semibold">{c.name}</td>
+              <td className="px-4 py-3">
+                {/* D1: a push can reach them (a phone registered, notifications on). */}
+                {c.canNotify ? (
+                  <Bell role="img" aria-label="يوصله إشعارات" className="size-4 text-tw-ok" />
+                ) : (
+                  <BellOff role="img" aria-label="لا يوصله إشعارات" className="size-4 text-tw-ink-2" />
+                )}
+              </td>
               <td className="px-4 py-3" dir="ltr">
                 <span className="block text-end">{c.phone}</span>
               </td>

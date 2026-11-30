@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineScreen } from '@/components/OfflineScreen';
 import { toast, ToastHost } from '@/components/Toast';
 import { PushSetup } from '@/features/notifications/components/PushSetup';
+import { AppOpens } from '@/features/activity/AppOpens';
 import { session, useSession } from '@/core/auth/session';
 import { CrashBoundary } from '@/core/crash/CrashBoundary';
 import { flushCrashReports, installCrashHandler, setCrashScreen } from '@/core/crash/crash-report';
@@ -114,6 +115,7 @@ function App() {
       </LocaleProvider>
       <ToastHost />
       <PushSetup />
+      <AppOpens />
     </QueryClientProvider>
   );
 }

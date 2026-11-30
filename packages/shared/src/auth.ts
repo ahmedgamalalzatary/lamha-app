@@ -172,6 +172,8 @@ export type ApiErrorCode =
   | 'OPTION_GROUP'
   /** A partner account with no store (contract §2). */
   | 'NO_STORE'
+  /** D1: a cancel or reject reason not on its list, or "غير ذلك" without what it was. */
+  | 'CANCEL_REASON'
   /** D0: a report's days are not real, run backwards, pass today or cover more than a year. */
   | 'REPORT_PERIOD'
   /** The delivery man has no speed points to pay out (§10). */

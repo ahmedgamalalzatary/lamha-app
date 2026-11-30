@@ -151,6 +151,10 @@ describe('pharmacy requests (e2e, contract §8.11)', () => {
     await http().post(`/v1/partner/orders/${order.id}/accept`).set(partner).send({ price: 55.5 }).expect(200);
     expect((await http().post(`/v1/me/orders/${order.id}/decline`).set(customer).expect(200)).body).toMatchObject({ status: 'cancelled' });
     expect((await http().get('/v1/me/wallet').set(customer).expect(200)).body.balance).toBe(100);
+    // D1: who and why, for the cancelled orders report.
+    const [declined] = await sql<Record<string, unknown>[]>('SELECT cancel_party, cancel_reason, cancel_stage, cancelled_at FROM orders WHERE id = ?', [order.id]);
+    expect(declined).toMatchObject({ cancel_party: 'customer', cancel_reason: 'price_declined', cancel_stage: 'awaiting_approval' });
+    expect(declined!.cancelled_at).not.toBeNull();
     const { items } = (await http().get('/v1/me/notifications').set(partner).expect(200)).body;
     expect(items[0]).toMatchObject({ kind: 'order_declined', body: `اتلغى الطلب #${order.code} من غير موافقة العميل على السعر` });
     await http().post(`/v1/me/orders/${order.id}/decline`).set(customer).expect(409);
@@ -170,6 +174,8 @@ describe('pharmacy requests (e2e, contract §8.11)', () => {
     await sql('UPDATE orders SET priced_at = DATE_SUB(priced_at, INTERVAL 31 MINUTE) WHERE id = ?', [order.id]);
     await app.get(OrdersService).expireApprovals();
     expect((await http().get(`/v1/me/orders/${order.id}`).set(customer).expect(200)).body).toMatchObject({ status: 'cancelled', request: { approveBy: null } });
+    const [lapsed] = await sql<Record<string, unknown>[]>('SELECT cancel_party, cancel_reason, cancel_stage FROM orders WHERE id = ?', [order.id]);
+    expect(lapsed).toEqual({ cancel_party: 'customer', cancel_reason: 'approval_expired', cancel_stage: 'awaiting_approval' });
     const { items } = (await http().get('/v1/me/notifications').set(customer).expect(200)).body;
     expect(items[0]).toMatchObject({ kind: 'order_expired', path: `/order/${order.id}`, body: `عدّت 30 دقيقة من غير موافقة على سعر طلبك #${order.code}. تقدر تبعته لصيدلية تانية` });
     expect((await http().get('/v1/me/notifications').set(partner).expect(200)).body.items[0]).toMatchObject({ kind: 'order_declined' });

@@ -165,6 +165,36 @@ describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
     expect(screen.getByText('طلبك بيتجهز')).toBeTruthy();
   });
 
+  it('"إلغاء الطلب" while قيد المراجعة asks why, cancels it and tells the store (D1)', async () => {
+    const partner = await insertUser('partner', '01000000002');
+    await linkPartner(partner, store);
+    const id = await insertOrder('pending_review');
+    await renderApp(ROUTES, { initialUrl: `/order/${id}` });
+    await screen.findByRole('button', { name: 'إلغاء الطلب' });
+    await press('إلغاء الطلب');
+
+    expect(await screen.findByText('ليه عايز تلغي الطلب؟')).toBeTruthy();
+    const confirm = () => screen.getByRole('button', { name: 'تأكيد الإلغاء' });
+    expect(confirm().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByRole('radio', { name: 'الطلب اتأخر' }));
+    expect(confirm().props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(confirm());
+
+    expect(await screen.findByText('اتلغى طلبك')).toBeTruthy();
+    const [row] = await sql<Record<string, string>[]>('SELECT status, cancel_party, cancel_reason, cancel_stage FROM orders WHERE id = ?', [id]);
+    expect(row).toEqual({ status: 'cancelled', cancel_party: 'customer', cancel_reason: 'too_slow', cancel_stage: 'pending_review' });
+    const [told] = await sql<{ kind: string }[]>('SELECT kind FROM notifications WHERE user_id = ?', [partner]);
+    expect(told).toEqual({ kind: 'order_cancelled_store' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'إلغاء الطلب' })).toBeNull());
+  });
+
+  it('cannot cancel once the store accepted it', async () => {
+    const id = await insertOrder('preparing');
+    await renderApp(ROUTES, { initialUrl: `/order/${id}` });
+    expect(await screen.findByText('طلبك بيتجهز')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'إلغاء الطلب' })).toBeNull();
+  });
+
   it('"اطلبه تاني" puts the order back in the cart and opens it, saying what was left out', async () => {
     const id = await insertOrder('delivered');
     await sql('UPDATE products SET active = 0 WHERE id = ?', [fries]);

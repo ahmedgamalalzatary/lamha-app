@@ -1,13 +1,26 @@
 'use client';
 
-import { type AdminOrder, cashDue, formatMoney, type OrderStatus, orderStatusLabel } from '@tawsela/shared';
-import { Bike, ClipboardList } from 'lucide-react';
+import {
+  ADMIN_CANCEL_REASONS,
+  type AdminOrder,
+  CANCEL_PARTIES,
+  CANCEL_PARTY_LABELS,
+  type CancelParty,
+  canAdminCancel,
+  cancelReasonLabel,
+  cashDue,
+  formatMoney,
+  type OrderStatus,
+  orderStatusLabel,
+} from '@tawsela/shared';
+import { Ban, Bike, ClipboardList } from 'lucide-react';
+import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, Table, TextField } from '@/components/ui';
+import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Table, TextField } from '@/components/ui';
 import { useAssignDriver, useDrivers } from '@/features/drivers/api/drivers';
 import { ShiftPill } from '@/features/drivers/screens/DriversPage';
-import { useAdminOrders } from '../api/orders';
+import { useAdminOrders, useCancelOrder } from '../api/orders';
 
 /**
  * The tabs in Tawsilty's order: its capture shows the first three; the rest follow the order flow.
@@ -25,6 +38,7 @@ export function OrdersPage() {
   const [tab, setTab] = useState<OrderStatus>('pending_review');
   const orders = useAdminOrders(tab);
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
+  const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -51,11 +65,12 @@ export function OrdersPage() {
       ) : (
         <Table headers={['الكود', 'المتجر', 'العميل', 'الإجمالي', 'طريقة الدفع', 'الكابتن', 'العمليات']}>
           {orders.data.map((o) => (
-            <OrderRow key={o.id} order={o} onAssign={() => setAssigning(o)} />
+            <OrderRow key={o.id} order={o} onAssign={() => setAssigning(o)} onCancel={() => setCancelling(o)} />
           ))}
         </Table>
       )}
       {assigning ? <AssignDriver order={assigning} onClose={() => setAssigning(null)} /> : null}
+      {cancelling ? <CancelOrder order={cancelling} onClose={() => setCancelling(null)} /> : null}
     </div>
   );
 }
@@ -65,7 +80,16 @@ const needsCaptain = (o: AdminOrder) => o.mode === 'delivery' && o.deliveredBy =
 /** The admin may give it to one until it leaves the store. */
 const canAssign = (o: AdminOrder) => needsCaptain(o) && (o.status === 'preparing' || o.status === 'ready');
 
-function OrderRow({ order: o, onAssign }: { order: AdminOrder; onAssign: () => void }) {
+/** "المورد: المحل قفل فجأة": who stopped it and why (D1); what "غير ذلك" was, or the note. */
+function stoppedWhy(o: AdminOrder): string | null {
+  const c = o.cancel;
+  if (!c) return null;
+  const why = c.reason === 'other' && c.note ? c.note : cancelReasonLabel(c.reason);
+  return c.party ? `${CANCEL_PARTY_LABELS[c.party]}: ${why}` : why;
+}
+
+function OrderRow({ order: o, onAssign, onCancel }: { order: AdminOrder; onAssign: () => void; onCancel: () => void }) {
+  const why = stoppedWhy(o);
   const flags = [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : [])];
   return (
     <tr className="border-t border-tw-line">
@@ -83,6 +107,8 @@ function OrderRow({ order: o, onAssign }: { order: AdminOrder; onAssign: () => v
           </div>
         ) : null}
         {o.note.trim() ? <p className="mt-1 max-w-56 text-xs text-tw-danger">{o.note}</p> : null}
+        {why ? <p className="mt-1 max-w-56 text-xs font-semibold text-tw-danger">{why}</p> : null}
+        {why && o.cancel?.reason !== 'other' && o.cancel?.note ? <p className="max-w-56 text-xs text-tw-ink-2">{o.cancel.note}</p> : null}
       </td>
       <td className="px-4 py-3">{o.store.name}</td>
       <td className="px-4 py-3">
@@ -99,13 +125,57 @@ function OrderRow({ order: o, onAssign }: { order: AdminOrder; onAssign: () => v
       <td className="px-4 py-3 whitespace-nowrap">{cashDue(o) === 0 ? 'مدفوع بالكامل' : 'الدفع عند الاستلام'}</td>
       <td className="px-4 py-3">{o.mode === 'pickup' ? 'استلام من المحل' : o.deliveredBy === 'store' ? 'توصيل المتجر' : (o.driver?.name ?? '—')}</td>
       <td className="px-4 py-2">
-        {canAssign(o) ? (
-          <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={onAssign}>
-            <Bike className="size-4" aria-hidden />
-          </IconButton>
-        ) : null}
+        <div className="flex items-center gap-1">
+          {canAssign(o) ? (
+            <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={onAssign}>
+              <Bike className="size-4" aria-hidden />
+            </IconButton>
+          ) : null}
+          {canAdminCancel(o.status) ? (
+            <IconButton label={`إلغاء الطلب #${o.code}`} onClick={onCancel}>
+              <Ban className="size-4" aria-hidden />
+            </IconButton>
+          ) : null}
+        </div>
       </td>
     </tr>
+  );
+}
+
+const PARTY_OPTIONS = [{ value: '' as const, label: 'اختار' }, ...CANCEL_PARTIES.map((p) => ({ value: p, label: CANCEL_PARTY_LABELS[p] }))];
+
+/**
+ * D1 إلغاء الطلب: who is responsible, a reason and a note. The wallet money, points and code go back
+ * to the customer; the customer, the store and its delivery man are told.
+ */
+function CancelOrder({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
+  const cancel = useCancelOrder();
+  const [party, setParty] = useState<CancelParty | ''>('');
+  const [why, setWhy] = useState<ReasonValue>(NO_REASON);
+  const ready = party !== '' && reasonReady(ADMIN_CANCEL_REASONS, why);
+  const send = () => {
+    if (!ready || why.reason === '') return;
+    const note = why.note.trim();
+    cancel.mutate(
+      { orderId: order.id, party, reason: why.reason as (typeof ADMIN_CANCEL_REASONS)[number], ...(note ? { note } : {}) },
+      { onSuccess: onClose },
+    );
+  };
+  return (
+    <Dialog title={`إلغاء الطلب #${order.code}`} onClose={onClose}>
+      <p className="text-sm text-tw-ink-2">فلوس المحفظة والنقاط والكوبون بترجع للعميل، وبيوصل إشعار للعميل والمتجر والكابتن.</p>
+      <SelectField<CancelParty | ''> label="المسؤول عن الإلغاء" value={party} options={PARTY_OPTIONS} onChange={setParty} />
+      <CancelReasonFields reasons={ADMIN_CANCEL_REASONS} value={why} onChange={setWhy} />
+      {cancel.isError ? <ErrorLine>{errorMessage(cancel.error)}</ErrorLine> : null}
+      <div className="flex items-center gap-3">
+        <Button tone="danger" disabled={!ready} loading={cancel.isPending} onClick={send} className="flex-1">
+          إلغاء الطلب
+        </Button>
+        <button type="button" onClick={onClose} className="h-11 flex-1 rounded-full text-sm font-semibold text-tw-ink-2">
+          رجوع
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

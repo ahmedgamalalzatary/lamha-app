@@ -99,12 +99,27 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
     expect(await screen.findByText('لا توجد طلبات')).toBeInTheDocument();
   });
 
-  it('رفض refuses the order', async () => {
+  it("رفض asks why, from the store's list, then refuses the order (D1)", async () => {
     const id = await placePickup();
     renderWith(<PartnerOrdersPage />);
     const popup = await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + id}` });
     await userEvent.click(within(popup).getByRole('button', { name: 'رفض' }));
+    const confirm = within(popup).getByRole('button', { name: 'رفض الطلب' });
+    expect(confirm).toBeDisabled();
+    await userEvent.selectOptions(within(popup).getByLabelText('السبب'), 'other');
+    expect(confirm).toBeDisabled();
+    await userEvent.type(within(popup).getByLabelText('ملاحظات'), 'الفرن عطلان');
+    // Changed their mind: back to accept or reject, nothing sent.
+    await userEvent.click(within(popup).getByRole('button', { name: 'رجوع' }));
+    expect(within(popup).getByRole('button', { name: 'قبول' })).toBeInTheDocument();
+    expect(await statusOf(id)).toBe('pending_review');
+
+    await userEvent.click(within(popup).getByRole('button', { name: 'رفض' }));
+    await userEvent.selectOptions(within(popup).getByLabelText('السبب'), 'item_unavailable');
+    await userEvent.click(within(popup).getByRole('button', { name: 'رفض الطلب' }));
     await waitFor(async () => expect(await statusOf(id)).toBe('rejected'));
+    const [row] = await sql<Record<string, string>[]>('SELECT cancel_party, cancel_reason FROM orders WHERE id = ?', [id]);
+    expect(row).toEqual({ cancel_party: 'supplier', cancel_reason: 'item_unavailable' });
   });
 
   it('the details show what the store collects; تم التجهيز, then a pickup is handed over; print opens the browser\'s print', async () => {
@@ -223,6 +238,8 @@ describe('/partner/products and /partner/store (contract §11.1; real API)', () 
     const waiting = await screen.findByRole('dialog', { name: `الطلب # ${100000 + res.insertId}` });
     expect(within(waiting).getByRole('status')).toHaveTextContent('مستني موافقة العميل على السعر (30 دقيقة)');
     await userEvent.click(within(waiting).getByRole('button', { name: 'رفض' }));
+    await userEvent.selectOptions(within(waiting).getByLabelText('السبب'), 'too_busy');
+    await userEvent.click(within(waiting).getByRole('button', { name: 'رفض الطلب' }));
     await waitFor(async () => expect(await statusOf(res.insertId)).toBe('rejected'));
   });
 });

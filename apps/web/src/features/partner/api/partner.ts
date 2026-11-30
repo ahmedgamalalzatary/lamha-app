@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { OrderStatus, PartnerAction, PartnerOrder, PartnerOrderCounts, PartnerOrderDetails, PartnerStore, PartnerStoreInput } from '@tawsela/shared';
+import type { OrderStatus, PartnerAction, PartnerStepInput, PartnerOrder, PartnerOrderCounts, PartnerOrderDetails, PartnerStore, PartnerStoreInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 /** Every query about the store's orders starts with this key, so one refresh covers them all. */
@@ -26,11 +26,16 @@ export const usePartnerOrderCounts = () =>
   useQuery({ queryKey: [...partnerOrdersKey, 'counts'], queryFn: () => api.request<PartnerOrderCounts>('/partner/orders/counts') });
 
 /** قبول (with the price of a pharmacy request, §8.11), رفض, تم التجهيز, تم الاستلام. Either way the lists are read again. */
+/** "رفض" (D1): why, from the store's list; the note when it was "غير ذلك". */
+export type PartnerRejectWhy = Pick<PartnerStepInput, 'reason' | 'note'>;
+
 export function usePartnerStep() {
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, price }: { id: number; action: PartnerAction; price?: number }) =>
-      api.request<PartnerOrderDetails>(`/partner/orders/${id}/${action}`, { method: 'POST', body: price === undefined ? undefined : { price } }),
+    mutationFn: ({ id, action, price, why }: { id: number; action: PartnerAction; price?: number; why?: PartnerRejectWhy }) => {
+      const body = { ...(price === undefined ? {} : { price }), ...(why ?? {}) };
+      return api.request<PartnerOrderDetails>(`/partner/orders/${id}/${action}`, { method: 'POST', body: Object.keys(body).length ? body : undefined });
+    },
     onSettled: () => queries.invalidateQueries({ queryKey: partnerOrdersKey }),
   });
 }

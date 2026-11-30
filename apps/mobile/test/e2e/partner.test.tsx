@@ -133,12 +133,26 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     expect(await statusOf(id)).toBe('pending_review');
   });
 
-  it('رفض refuses an order waiting when the app opens', async () => {
+  it('رفض asks why, then refuses an order waiting when the app opens (D1)', async () => {
     const id = await placePickup();
     await renderApp(ROUTES, { initialUrl: '/partner' });
     expect(await screen.findByText(`طلب رقم # ${100000 + id}`)).toBeTruthy();
     await press('رفض');
+    expect(screen.getByRole('button', { name: 'رفض الطلب' }).props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByRole('radio', { name: 'غير ذلك' }));
+    expect(screen.getByRole('button', { name: 'رفض الطلب' }).props.accessibilityState).toMatchObject({ disabled: true });
+    // Changed their mind: back to قبول and رفض, nothing sent.
+    await press('رجوع');
+    expect(screen.getByRole('button', { name: 'قبول' })).toBeTruthy();
+    expect(await statusOf(id)).toBe('pending_review');
+
+    await press('رفض');
+    await fireEvent.press(screen.getByRole('radio', { name: 'غير ذلك' }));
+    await fireEvent.changeText(screen.getByLabelText('ملاحظات'), 'الفرن عطلان');
+    await press('رفض الطلب');
     await waitFor(async () => expect(await statusOf(id)).toBe('rejected'));
+    const [row] = await sql<Record<string, string>[]>('SELECT cancel_party, cancel_reason, cancel_note FROM orders WHERE id = ?', [id]);
+    expect(row).toEqual({ cancel_party: 'supplier', cancel_reason: 'other', cancel_note: 'الفرن عطلان' });
   });
 
   it('the details show what the store collects from the delivery man, and تم التجهيز', async () => {
@@ -317,6 +331,10 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     expect(await screen.findByText('مستني موافقة العميل على السعر (30 دقيقة)')).toBeTruthy();
     expect(screen.getByText('بانتظار موافقة العميل')).toBeTruthy();
     await press('رفض');
+    await fireEvent.press(await screen.findByRole('radio', { name: 'صنف أو أكتر مش متاح' }));
+    await press('رفض الطلب');
     await waitFor(async () => expect(await statusOf(res.insertId)).toBe('rejected'));
+    const [why] = await sql<Record<string, string>[]>('SELECT cancel_reason FROM orders WHERE id = ?', [res.insertId]);
+    expect(why).toEqual({ cancel_reason: 'item_unavailable' });
   });
 });

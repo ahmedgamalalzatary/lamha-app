@@ -89,4 +89,36 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     await user.click(screen.getByRole('tab', { name: 'ملغي' }));
     expect(await screen.findByText('لا توجد طلبات')).toBeInTheDocument();
   });
+
+  it('cancels an order with who is responsible, a reason and a note, and shows why on the ملغي tab (D1)', async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const id = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
+    await sql('INSERT INTO order_events (order_id, status) VALUES (?, ?)', [id, 'preparing']);
+    renderWith(<OrdersPage />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'قيد التجهيز' }));
+    await user.click(await screen.findByRole('button', { name: `إلغاء الطلب #${100000 + id}` }));
+
+    const dialog = screen.getByRole('dialog', { name: `إلغاء الطلب #${100000 + id}` });
+    const confirm = within(dialog).getByRole('button', { name: 'إلغاء الطلب' });
+    expect(confirm).toBeDisabled();
+    await user.selectOptions(within(dialog).getByLabelText('المسؤول عن الإلغاء'), 'supplier');
+    await user.selectOptions(within(dialog).getByLabelText('السبب'), 'other');
+    expect(within(dialog).getByText('اكتب السبب')).toBeInTheDocument();
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('ملاحظات'), 'المحل قفل فجأة');
+    await user.click(confirm);
+
+    await vi.waitFor(async () => {
+      const [row] = await sql<Record<string, string>[]>('SELECT status, cancel_party, cancel_reason, cancel_note, cancel_stage FROM orders WHERE id = ?', [id]);
+      expect(row).toEqual({ status: 'cancelled', cancel_party: 'supplier', cancel_reason: 'other', cancel_note: 'المحل قفل فجأة', cancel_stage: 'preparing' });
+    });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('tab', { name: 'ملغي' }));
+    const row = (await screen.findByText(`#${100000 + id}`)).closest('tr')!;
+    expect(within(row).getByText('المورد: المحل قفل فجأة')).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: `إلغاء الطلب #${100000 + id}` })).toBeNull();
+  });
 });

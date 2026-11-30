@@ -9,14 +9,16 @@ import {
   type PartnerAction,
   type PartnerOrderDetails,
   parseRequestPrice,
+  STORE_REJECT_REASONS,
 } from '@tawsela/shared';
 import { CalendarDays, ClipboardList, MapPin, NotebookText, Phone, Printer } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
+import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill, Table } from '@/components/ui';
 import { ORDER_TABS } from '../../orders/screens/OrdersPage';
-import { usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
+import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
 import { PriceInput, RequestBlock } from '../components/RequestBlock';
 
@@ -116,8 +118,8 @@ function NewOrderPopup() {
   const priceText = typed.id === o.id ? typed.text : '';
   const needsPrice = o.request !== null && !o.request.priced;
   const price = needsPrice ? parseRequestPrice(priceText) : null;
-  const answer = (action: PartnerAction) =>
-    step.mutate({ id: o.id, action, price: action === 'accept' && price !== null ? price : undefined }, { onSuccess: () => step.reset() });
+  const answer = (action: PartnerAction, why?: PartnerRejectWhy) =>
+    step.mutate({ id: o.id, action, price: action === 'accept' && price !== null ? price : undefined, why }, { onSuccess: () => step.reset() });
   return (
     <Dialog title={`طلب رقم # ${o.code}`} onClose={() => setDismissed((s) => new Set(s).add(o.id))}>
       <p className="font-medium">هل تريد قبول أو رفض الطلب ?</p>
@@ -148,14 +150,7 @@ function NewOrderPopup() {
         <span className="font-bold">{formatMoney(o.total)}</span>
       </div>
       {step.error ? <ErrorLine>{errorMessage(step.error)}</ErrorLine> : null}
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" disabled={step.isPending || (needsPrice && price === null)} onClick={() => answer('accept')} className="h-12 rounded-md bg-tw-ok font-semibold text-white disabled:opacity-50">
-          قبول
-        </button>
-        <button type="button" disabled={step.isPending} onClick={() => answer('reject')} className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50">
-          رفض
-        </button>
-      </div>
+      <AcceptOrReject key={o.id} busy={step.isPending} acceptReady={!(needsPrice && price === null)} onAccept={() => answer('accept')} onReject={(why) => answer('reject', why)} />
     </Dialog>
   );
 }
@@ -188,7 +183,7 @@ function OrderDetailsDialog({ id, onClose }: { id: number; onClose: () => void }
       {order.isPending || order.isError ? (
         <LoadState error={order.isError ? errorMessage(order.error) : undefined} onRetry={() => void order.refetch()} />
       ) : (
-        <Details order={order.data} busy={step.isPending} onStep={(action, price) => step.mutate({ id, action, price })} error={step.error ? errorMessage(step.error) : undefined} />
+        <Details order={order.data} busy={step.isPending} onStep={(action, price, why) => step.mutate({ id, action, price, why })} error={step.error ? errorMessage(step.error) : undefined} />
       )}
     </Dialog>
   );
@@ -204,7 +199,61 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The order details (partner/partner-order-details-preparing-receive-from-driver.png), and the store's next step. */
-function Details({ order: o, busy, onStep, error }: { order: PartnerOrderDetails; busy: boolean; onStep: (a: PartnerAction, price?: number) => void; error?: string }) {
+/**
+ * قبول and رفض. "رفض" first asks why, from the store's list (D1); "رجوع" goes back without sending.
+ * Without `onAccept`, only رفض (a priced request waiting for the customer).
+ */
+function AcceptOrReject({ busy, acceptReady = true, onAccept, onReject }: { busy: boolean; acceptReady?: boolean; onAccept?: () => void; onReject: (why: PartnerRejectWhy) => void }) {
+  const [why, setWhy] = useState<ReasonValue | null>(null);
+  if (why) {
+    const ready = reasonReady(STORE_REJECT_REASONS, why);
+    const note = why.note.trim();
+    return (
+      <div className="flex flex-col gap-3">
+        <CancelReasonFields reasons={STORE_REJECT_REASONS} value={why} onChange={setWhy} />
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            disabled={busy || !ready}
+            onClick={() => onReject({ reason: why.reason as PartnerRejectWhy['reason'], ...(note ? { note } : {}) })}
+            className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50"
+          >
+            رفض الطلب
+          </button>
+          <button type="button" disabled={busy} onClick={() => setWhy(null)} className="h-12 rounded-md font-semibold text-tw-ink-2">
+            رجوع
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const reject = (
+    <button type="button" disabled={busy} onClick={() => setWhy(NO_REASON)} className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50">
+      رفض
+    </button>
+  );
+  if (!onAccept) return reject;
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <button type="button" disabled={busy || !acceptReady} onClick={onAccept} className="h-12 rounded-md bg-tw-ok font-semibold text-white disabled:opacity-50">
+        قبول
+      </button>
+      {reject}
+    </div>
+  );
+}
+
+function Details({
+  order: o,
+  busy,
+  onStep,
+  error,
+}: {
+  order: PartnerOrderDetails;
+  busy: boolean;
+  onStep: (a: PartnerAction, price?: number, why?: PartnerRejectWhy) => void;
+  error?: string;
+}) {
   const [priceText, setPriceText] = useState('');
   const needsPrice = o.status === 'pending_review' && o.request !== null && !o.request.priced;
   const price = needsPrice ? parseRequestPrice(priceText) : null;
@@ -314,27 +363,13 @@ function Details({ order: o, busy, onStep, error }: { order: PartnerOrderDetails
       {error ? <ErrorLine>{error}</ErrorLine> : null}
       {needsPrice ? <PriceInput value={priceText} onChange={setPriceText} /> : null}
       {o.status === 'pending_review' ? (
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            disabled={busy || (needsPrice && price === null)}
-            onClick={() => onStep('accept', price ?? undefined)}
-            className="h-12 rounded-md bg-tw-ok font-semibold text-white disabled:opacity-50"
-          >
-            قبول
-          </button>
-          <button type="button" disabled={busy} onClick={() => onStep('reject')} className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50">
-            رفض
-          </button>
-        </div>
+        <AcceptOrReject busy={busy} acceptReady={!(needsPrice && price === null)} onAccept={() => onStep('accept', price ?? undefined)} onReject={(why) => onStep('reject', undefined, why)} />
       ) : o.status === 'awaiting_approval' ? (
         <>
           <p role="status" className="text-center font-semibold text-tw-ink-2">
             مستني موافقة العميل على السعر (30 دقيقة)
           </p>
-          <button type="button" disabled={busy} onClick={() => onStep('reject')} className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50">
-            رفض
-          </button>
+          <AcceptOrReject busy={busy} onReject={(why) => onStep('reject', undefined, why)} />
         </>
       ) : o.status === 'preparing' ? (
         <>

@@ -1,4 +1,4 @@
-import { cashDue, formatMoney, orderStatusLabel, type PartnerAction, type PartnerOrderDetails, parseRequestPrice } from '@tawsela/shared';
+import { cashDue, formatMoney, orderStatusLabel, type PartnerAction, type PartnerOrderDetails, parseRequestPrice, STORE_REJECT_REASONS } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Check, IdCard, MapPin, NotebookText, Phone } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
@@ -9,12 +9,13 @@ import { Button } from '@/components/Button';
 import { Marked } from '@/components/Marked';
 import { PressableScale } from '@/components/PressableScale';
 import { Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
+import { NO_REASON, ReasonForm, reasonBody, reasonReady, type ReasonValue } from '@/components/ReasonForm';
 import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
-import { usePartnerOrder, usePartnerStep } from '../api/partner';
+import { type PartnerRejectWhy, usePartnerOrder, usePartnerStep } from '../api/partner';
 import { LineChoices, orderDate, useWhen } from '../components/parts';
 import { PriceField, RequestDetails } from '../components/RequestParts';
 
@@ -48,7 +49,7 @@ export function PartnerOrderScreen() {
           order={order.data}
           busy={step.isPending}
           error={step.error ? errorMessage(step.error) : undefined}
-          onStep={(action, price) => step.mutate({ id: order.data.id, action, price })}
+          onStep={(action, price, why) => step.mutate({ id: order.data.id, action, price, why })}
         />
       )}
     </SafeAreaView>
@@ -80,10 +81,31 @@ function Details({
   order: PartnerOrderDetails;
   busy: boolean;
   error?: string;
-  onStep: (action: PartnerAction, price?: number) => void;
+  onStep: (action: PartnerAction, price?: number, why?: PartnerRejectWhy) => void;
 }) {
   const t = useT();
   const [priceText, setPriceText] = useState('');
+  // D1: "رفض" first asks why; "رجوع" goes back without sending.
+  const [why, setWhy] = useState<ReasonValue | null>(null);
+  const reject = why ? (
+    <Card>
+      <AppText weight="bold" size={fontSizes.listTitle + 1}>
+        {t('cancel.rejectTitle')}
+      </AppText>
+      <ReasonForm reasons={STORE_REJECT_REASONS} value={why} onChange={setWhy} />
+      <View style={styles.answer}>
+        <Button
+          label={t('cancel.rejectConfirm')}
+          variant="danger"
+          loading={busy}
+          disabled={!reasonReady(STORE_REJECT_REASONS, why)}
+          onPress={() => onStep('reject', undefined, reasonBody<NonNullable<PartnerRejectWhy['reason']>>(why))}
+          style={styles.grow}
+        />
+        <Button label={t('common.back')} variant="ghost" disabled={busy} onPress={() => setWhy(null)} style={styles.grow} />
+      </View>
+    </Card>
+  ) : null;
   const needsPrice = o.status === 'pending_review' && o.request !== null && !o.request.priced;
   const price = needsPrice ? parseRequestPrice(priceText) : null;
   const locale = useLocale();
@@ -235,7 +257,9 @@ function Details({
         </Card>
       ) : null}
 
-      {o.status === 'pending_review' ? (
+      {reject ? (
+        reject
+      ) : o.status === 'pending_review' ? (
         <View style={styles.answer}>
           <Button
             label={t('partner.accept')}
@@ -244,14 +268,14 @@ function Details({
             onPress={() => onStep('accept', price ?? undefined)}
             style={[styles.grow, needsPrice && price === null ? null : { backgroundColor: colors.success }]}
           />
-          <Button label={t('partner.reject')} variant="danger" disabled={busy} onPress={() => onStep('reject')} style={styles.grow} />
+          <Button label={t('partner.reject')} variant="danger" disabled={busy} onPress={() => setWhy(NO_REASON)} style={styles.grow} />
         </View>
       ) : o.status === 'awaiting_approval' ? (
         <>
           <AppText accessibilityRole="text" weight="semibold" color={colors.ink2} size={fontSizes.listTitle} style={styles.centred}>
             {t('partner.awaitingApproval')}
           </AppText>
-          <Button label={t('partner.reject')} variant="danger" loading={busy} onPress={() => onStep('reject')} />
+          <Button label={t('partner.reject')} variant="danger" loading={busy} onPress={() => setWhy(NO_REASON)} />
         </>
       ) : o.status === 'preparing' ? (
         <>

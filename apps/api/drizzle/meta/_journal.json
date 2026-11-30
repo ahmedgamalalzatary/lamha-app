@@ -288,6 +288,13 @@
       "when": 1796016625925,
       "tag": "0040_crash_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "5",
+      "when": 1796031612855,
+      "tag": "0041_cancel_and_app_opens",
+      "breakpoints": true
     }
   ]
 }

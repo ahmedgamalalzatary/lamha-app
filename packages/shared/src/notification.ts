@@ -27,6 +27,10 @@ export const NOTICE_KINDS = [
   // L12 #15: the team answered the customer's chat; a customer wrote to an idle chat (to admins).
   'support_reply',
   'support_message',
+  // D1: an order cancelled by the admin or the customer, to the customer, the store and its courier.
+  'order_cancelled',
+  'order_cancelled_store',
+  'order_cancelled_driver',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -61,6 +65,15 @@ const TEXTS: Texts = {
   support_reply: { ar: { title: 'دعم وصّل', body: '{text}' }, en: { title: 'Wassal support', body: '{text}' } },
   support_message: { ar: { title: 'رسالة جديدة للدعم', body: '{name}: {text}' }, en: { title: 'New support message', body: '{name}: {text}' } },
   order_declined: { ar: { title: 'اتلغى الطلب', body: 'اتلغى الطلب #{code} من غير موافقة العميل على السعر' }, en: { title: 'Order cancelled', body: 'Order #{code} was cancelled without the customer approving the price' } },
+  order_cancelled: {
+    ar: { title: 'اتلغى طلبك', body: 'اتلغى طلبك #{code}. أي فلوس دفعتها من المحفظة أو بالنقاط رجعتلك' },
+    en: { title: 'Your order was cancelled', body: 'Order #{code} was cancelled. Any wallet money or points you paid are back' },
+  },
+  order_cancelled_store: { ar: { title: 'اتلغى الطلب', body: 'اتلغى الطلب #{code}: {reason}' }, en: { title: 'Order cancelled', body: 'Order #{code} was cancelled: {reason}' } },
+  order_cancelled_driver: {
+    ar: { title: 'اتلغى الطلب', body: 'الطلب #{code} اتلغى، متكملش فيه' },
+    en: { title: 'Order cancelled', body: 'Order #{code} was cancelled; do not carry on with it' },
+  },
 };
 
 export function notice(kind: Exclude<NoticeKind, 'campaign'>, locale: Locale, params: Record<string, string> = {}): Notice {

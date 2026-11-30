@@ -1,4 +1,7 @@
 import {
+  CANCEL_PARTIES,
+  type CancelReason,
+  CANCEL_NOTE_LIMIT,
   CART_MODES,
   CART_NOTE_LIMIT,
   COUPON,
@@ -106,6 +109,16 @@ export const orders = mysqlTable(
     driverPoints: int('driver_points', { unsigned: true }).notNull().default(0),
     /** When he tapped وصلت للمتجر. */
     atStoreAt: datetime('at_store_at'),
+    /**
+     * D1: how a cancelled or rejected order ended: who is responsible, why (a CancelReason; null for
+     * one stopped before reasons were kept, or rejected from an app built before D1), the note, the
+     * status it had then, and when.
+     */
+    cancelParty: mysqlEnum('cancel_party', CANCEL_PARTIES),
+    cancelReason: varchar('cancel_reason', { length: 40 }).$type<CancelReason>(),
+    cancelNote: varchar('cancel_note', { length: CANCEL_NOTE_LIMIT }),
+    cancelStage: mysqlEnum('cancel_stage', ORDER_STATUSES),
+    cancelledAt: datetime('cancelled_at'),
     /** The customer closed the rating popup (✕): it is not shown again for this order (§8.8). */
     ratingSkippedAt: datetime('rating_skipped_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -116,6 +129,7 @@ export const orders = mysqlTable(
     index('orders_customer_idx').on(t.customerId, t.createdAt),
     index('orders_store_idx').on(t.storeId, t.createdAt),
     index('orders_status_idx').on(t.status, t.createdAt),
+    index('orders_cancelled_idx').on(t.cancelledAt),
   ],
 );
 

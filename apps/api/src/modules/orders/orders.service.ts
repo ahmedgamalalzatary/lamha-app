@@ -1,5 +1,17 @@
 import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
+  type AdminCancelInput,
+  ADMIN_CANCEL_REASONS,
+  type CancelParty,
+  type CancelReason,
+  cancelProblem,
+  cancelReasonLabel,
+  canAdminCancel,
+  canCustomerCancel,
+  type CustomerCancelInput,
+  CUSTOMER_CANCEL_REASONS,
+  type OrderCancel,
+  STORE_REJECT_REASONS,
   type AdminOrder,
   canReorder,
   type CustomerOrderDetails,
@@ -351,7 +363,7 @@ export class OrdersService {
     const { row, expired } = await this.db.transaction(async (tx) => {
       const row = await this.awaiting(tx, userId, id);
       if (approvalExpired(row.pricedAt!, new Date())) {
-        await this.cancelRequest(tx, row, null);
+        await this.stop(tx, row, { status: 'cancelled', party: 'customer', reason: 'approval_expired', byUserId: null });
         return { row, expired: true };
       }
       await tx.update(orders).set({ status: 'preparing' }).where(eq(orders.id, id));
@@ -381,7 +393,7 @@ export class OrdersService {
   async decline(userId: number, id: number): Promise<CustomerOrderDetails> {
     const row = await this.db.transaction(async (tx) => {
       const row = await this.awaiting(tx, userId, id);
-      await this.cancelRequest(tx, row, userId);
+      await this.stop(tx, row, { status: 'cancelled', party: 'customer', reason: 'price_declined', byUserId: userId });
       return row;
     });
     this.afterCancel(row, false);
@@ -404,7 +416,7 @@ export class OrdersService {
       const row = await this.db.transaction(async (tx) => {
         const [found] = await tx.select().from(orders).where(eq(orders.id, id)).for('update');
         if (found?.status !== 'awaiting_approval' || !approvalExpired(found.pricedAt!, new Date())) return null;
-        await this.cancelRequest(tx, found, null);
+        await this.stop(tx, found, { status: 'cancelled', party: 'customer', reason: 'approval_expired', byUserId: null });
         return found;
       });
       if (row) this.afterCancel(row, true);
@@ -421,13 +433,73 @@ export class OrdersService {
     return row;
   }
 
-  /** Cancels a priced request: the wallet money, points and code come back, as on a rejection. */
-  private async cancelRequest(tx: Tx, row: OrderRow, byUserId: number | null): Promise<void> {
-    await tx.update(orders).set({ status: 'cancelled' }).where(eq(orders.id, row.id));
-    await tx.insert(orderEvents).values({ orderId: row.id, status: 'cancelled', byUserId });
+  /**
+   * Stops an order, cancelled or rejected, in the caller's save: who is responsible, why, the stage it
+   * had and when (D1); the wallet money, points and code come back [Owner, 2026-11-26].
+   */
+  private async stop(
+    tx: Tx,
+    row: OrderRow,
+    end: { status: 'cancelled' | 'rejected'; party: CancelParty; reason: CancelReason | null; note?: string | null; byUserId: number | null },
+  ): Promise<void> {
+    const note = end.note?.trim() || null;
+    await tx
+      .update(orders)
+      .set({ status: end.status, cancelParty: end.party, cancelReason: end.reason, cancelNote: note, cancelStage: row.status, cancelledAt: new Date() })
+      .where(eq(orders.id, row.id));
+    await tx.insert(orderEvents).values({ orderId: row.id, status: end.status, byUserId: end.byUserId });
     await this.wallet.refund(tx, row.customerId, row.id, row.walletPaid);
     await this.points.refund(tx, row.customerId, row.id, row.pointsSpent);
     await this.offers.release(tx, row.id);
+  }
+
+  /** "إلغاء الطلب" in the app (D1): only while قيد المراجعة, with a reason from the customer's list. */
+  async customerCancel(userId: number, id: number, input: CustomerCancelInput): Promise<CustomerOrderDetails> {
+    checkReason(CUSTOMER_CANCEL_REASONS, input);
+    const row = await this.db.transaction(async (tx) => {
+      const [found] = await tx.select().from(orders).where(and(eq(orders.id, id), eq(orders.customerId, userId))).for('update');
+      if (!found) throw myOrderNotFound();
+      if (!canCustomerCancel(found.status)) throw new ApiException(HttpStatus.CONFLICT, 'ORDER_STATUS', `The order is ${found.status}; it can be cancelled only while under review`);
+      await this.stop(tx, found, { status: 'cancelled', party: 'customer', reason: input.reason, note: input.note, byUserId: userId });
+      return found;
+    });
+    this.afterStop(row, input.reason, input.note, { customer: false });
+    return this.details(userId, id);
+  }
+
+  /** الطلبات › إلغاء الطلب (D1): any order not over yet, with who is responsible, a reason and a note. */
+  async adminCancel(adminId: number, id: number, input: AdminCancelInput): Promise<AdminOrder> {
+    checkReason(ADMIN_CANCEL_REASONS, input);
+    const row = await this.db.transaction(async (tx) => {
+      const [found] = await tx.select().from(orders).where(eq(orders.id, id)).for('update');
+      if (!found) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order has this id');
+      if (!canAdminCancel(found.status)) throw new ApiException(HttpStatus.CONFLICT, 'ORDER_STATUS', `The order is ${found.status}; it is over`);
+      await this.stop(tx, found, { status: 'cancelled', party: input.party, reason: input.reason, note: input.note, byUserId: adminId });
+      return found;
+    });
+    this.afterStop(row, input.reason, input.note, { customer: true });
+    const [shown] = await this.adminRows(eq(orders.id, id));
+    return shown!;
+  }
+
+  /**
+   * After a cancel by the customer or the admin is saved: the lists, live, and the store's phones; the
+   * customer when someone else cancelled; its delivery man, who must not carry on with it.
+   */
+  private afterStop(row: OrderRow, reason: CancelReason, note: string | undefined, tell: { customer: boolean }): void {
+    const id = row.id;
+    const code = codeOf(id);
+    this.live.orderChanged(row, { id, status: 'cancelled' });
+    const why = (locale: 'ar' | 'en') => (reason === 'other' && note?.trim() ? note.trim() : cancelReasonLabel(reason, locale));
+    void this.notices
+      .storePartners(row.storeId)
+      .then((partners) => this.notices.tell(partners, (locale) => notice('order_cancelled_store', locale, { code, reason: why(locale) }), { path: `/partner-order/${id}`, keep: true }))
+      .catch((err: unknown) => this.log.warn(`Order ${id} cancel not told to the store: ${String(err)}`));
+    if (tell.customer) this.notices.tell([row.customerId], (locale) => notice('order_cancelled', locale, { code }), { path: `/order/${id}`, keep: true });
+    if (row.driverId !== null) {
+      this.live.toDriver(row.driverId, DRIVER_SOCKET_EVENTS.order, { id });
+      this.notices.tell([row.driverId], (locale) => notice('order_cancelled_driver', locale, { code }), { path: `/driver-order/${id}`, keep: true });
+    }
   }
 
   /** After a cancelled request is saved: the pharmacy's lists, its phones, and (on a lapse) the customer. */
@@ -519,7 +591,17 @@ export class OrdersService {
    * ORDER_STATUS and sees the order as it is now. Accepting a delivery the app's captains bring
    * offers it to every delivery man (§10); marking it ready tells its delivery man.
    */
-  async partnerStep(store: Pick<StoreRow, 'id' | 'deliveredBy'>, userId: number, id: number, action: PartnerAction, price?: number): Promise<PartnerOrderDetails> {
+  async partnerStep(
+    store: Pick<StoreRow, 'id' | 'deliveredBy'>,
+    userId: number,
+    id: number,
+    action: PartnerAction,
+    price?: number,
+    why: { reason?: string; note?: string } = {},
+  ): Promise<PartnerOrderDetails> {
+    // D1: "رفض" asks why. An app built before D1 sends none: kept as uncategorized.
+    if (action === 'reject' && why.reason !== undefined) checkReason(STORE_REJECT_REASONS, { reason: why.reason, note: why.note });
+    if (action !== 'reject' && (why.reason !== undefined || why.note !== undefined)) throw new BadRequestException('A reason goes only with "reject"');
     const { status, row } = await this.db.transaction(async (tx) => {
       const [found] = await tx.select().from(orders).where(and(eq(orders.id, id), eq(orders.storeId, store.id))).for('update');
       if (!found) throw orderNotFound();
@@ -534,13 +616,12 @@ export class OrdersService {
         if (price === undefined) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_PRICE_REQUIRED', 'Accepting a pharmacy request needs its price');
         row = { ...row, ...(await this.priced(tx, row, price)) };
       }
-      await tx.update(orders).set({ status: next }).where(eq(orders.id, id));
-      await tx.insert(orderEvents).values({ orderId: id, status: next, byUserId: userId });
-      // A rejected order's wallet money goes back at once [Owner, 2026-11-26].
-      if (next === 'rejected' || next === 'cancelled') {
-        await this.wallet.refund(tx, row.customerId, id, row.walletPaid);
-        await this.points.refund(tx, row.customerId, id, row.pointsSpent);
-        await this.offers.release(tx, id);
+      if (next === 'rejected') {
+        // A rejected order's wallet money goes back at once [Owner, 2026-11-26]; the store is responsible (D1).
+        await this.stop(tx, row, { status: 'rejected', party: 'supplier', reason: (why.reason as CancelReason | undefined) ?? null, note: why.note, byUserId: userId });
+      } else {
+        await tx.update(orders).set({ status: next }).where(eq(orders.id, id));
+        await tx.insert(orderEvents).values({ orderId: id, status: next, byUserId: userId });
       }
       // Points come once the order is delivered (§8.16).
       if (next === 'delivered') await this.delivered(tx, row);
@@ -658,7 +739,11 @@ export class OrdersService {
   }
 
   /** The dashboard's الطلبات table: newest first, optionally one status tab. */
-  async adminList(status?: OrderStatus): Promise<AdminOrder[]> {
+  adminList(status?: OrderStatus): Promise<AdminOrder[]> {
+    return this.adminRows(status ? eq(orders.status, status) : undefined);
+  }
+
+  private async adminRows(where: SQL | undefined): Promise<AdminOrder[]> {
     const rows = await this.db
       .select({
         order: orders,
@@ -671,7 +756,7 @@ export class OrdersService {
       .innerJoin(stores, eq(stores.id, orders.storeId))
       .innerJoin(users, eq(users.id, orders.customerId))
       .leftJoin(driverUsers, eq(driverUsers.id, orders.driverId))
-      .where(status ? eq(orders.status, status) : undefined)
+      .where(where)
       .orderBy(desc(orders.id))
       .limit(200);
     const counts = await this.counts(this.db, rows.map((r) => r.order.id));
@@ -686,6 +771,7 @@ export class OrdersService {
       payoutOption: order.payoutOption,
       appShare: order.appShare,
       storeFromDriver: order.storeFromDriver,
+      cancel: cancelOf(order),
     }));
   }
 
@@ -782,6 +868,18 @@ export class OrdersService {
 /** The address as the store and the delivery man read it: "شارع 2، مبنى 2، الدور 3، شقه 2، temp". */
 const addressText = (a: AddressRow) =>
   [a.street, a.building, a.floor && `الدور ${a.floor}`, a.apartment, a.landmark].filter((part) => part?.trim()).join('، ');
+
+/** A reason from its list, and what "غير ذلك" was (D1). */
+function checkReason(list: readonly CancelReason[], input: { reason: unknown; note?: string | null }): void {
+  const problem = typeof input.reason === 'string' ? cancelProblem(list, { reason: input.reason, note: input.note }) : 'reason';
+  if (problem) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'CANCEL_REASON', problem === 'note' ? 'Say what the reason was (200 characters at most)' : 'Pick a reason from the list');
+}
+
+/** How a stopped order ended (D1); null while it is going or once delivered. */
+function cancelOf(row: OrderRow): OrderCancel | null {
+  if (row.status !== 'cancelled' && row.status !== 'rejected') return null;
+  return { party: row.cancelParty, reason: row.cancelReason, note: row.cancelNote, stage: row.cancelStage, at: row.cancelledAt?.toISOString() ?? null };
+}
 
 const myOrderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
 

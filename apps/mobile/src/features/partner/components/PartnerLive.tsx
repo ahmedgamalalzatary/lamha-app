@@ -1,13 +1,14 @@
-import { formatMoney, type PartnerAction, parseRequestPrice } from '@tawsela/shared';
+import { formatMoney, type PartnerAction, parseRequestPrice, STORE_REJECT_REASONS } from '@tawsela/shared';
 import { useState } from 'react';
 import { X } from 'lucide-react-native';
 import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
+import { NO_REASON, ReasonForm, reasonBody, reasonReady, type ReasonValue } from '@/components/ReasonForm';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
-import { usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
+import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
 import { LineChoices, LineImage } from './parts';
 import { PriceField, RequestDetails } from './RequestParts';
@@ -36,13 +37,16 @@ function NewOrderPopup() {
   const order = usePartnerOrder(next?.id);
   const step = usePartnerStep();
   const [typed, setTyped] = useState<{ id: number; text: string }>({ id: 0, text: '' });
+  // D1: "رفض" first asks why, for this order only.
+  const [rejecting, setRejecting] = useState<{ id: number; why: ReasonValue } | null>(null);
   if (!next || !order.data || order.data.status !== 'pending_review') return null;
   const o = order.data;
   const priceText = typed.id === o.id ? typed.text : '';
   const needsPrice = o.request !== null && !o.request.priced;
   const price = needsPrice ? parseRequestPrice(priceText) : null;
-  const answer = (action: PartnerAction) =>
-    step.mutate({ id: o.id, action, price: action === 'accept' && price !== null ? price : undefined }, { onSuccess: () => step.reset() });
+  const answer = (action: PartnerAction, why?: PartnerRejectWhy) =>
+    step.mutate({ id: o.id, action, price: action === 'accept' && price !== null ? price : undefined, why }, { onSuccess: () => step.reset() });
+  const why = rejecting?.id === o.id ? rejecting.why : null;
   const leave = () => setLater((s) => new Set(s).add(o.id));
 
   return (
@@ -103,12 +107,41 @@ function NewOrderPopup() {
               </AppText>
               <AppText weight="bold">{formatMoney(o.total, locale)}</AppText>
             </View>
+            {why ? (
+              <>
+                <AppText weight="bold" size={fontSizes.sectionTitle}>
+                  {t('cancel.rejectTitle')}
+                </AppText>
+                <ReasonForm reasons={STORE_REJECT_REASONS} value={why} onChange={(v) => setRejecting({ id: o.id, why: v })} />
+              </>
+            ) : null}
             {step.error ? (
               <AppText accessibilityRole="alert" color={colors.danger}>
                 {errorMessage(step.error)}
               </AppText>
             ) : null}
           </ScrollView>
+          {why ? (
+            <View style={styles.buttons}>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={t('cancel.rejectConfirm')}
+                accessibilityState={{ disabled: step.isPending || !reasonReady(STORE_REJECT_REASONS, why) }}
+                disabled={step.isPending || !reasonReady(STORE_REJECT_REASONS, why)}
+                onPress={() => answer('reject', reasonBody<NonNullable<PartnerRejectWhy['reason']>>(why))}
+                style={[styles.button, { backgroundColor: reasonReady(STORE_REJECT_REASONS, why) ? colors.danger : colors.ink2 }]}
+              >
+                <AppText weight="semibold" size={17} color={colors.bg}>
+                  {t('cancel.rejectConfirm')}
+                </AppText>
+              </PressableScale>
+              <PressableScale accessibilityRole="button" accessibilityLabel={t('common.back')} disabled={step.isPending} onPress={() => setRejecting(null)} style={styles.button}>
+                <AppText weight="semibold" size={17} color={colors.ink2}>
+                  {t('common.back')}
+                </AppText>
+              </PressableScale>
+            </View>
+          ) : (
           <View style={styles.buttons}>
             <PressableScale
               accessibilityRole="button"
@@ -126,7 +159,7 @@ function NewOrderPopup() {
               accessibilityRole="button"
               accessibilityLabel={t('partner.reject')}
               disabled={step.isPending}
-              onPress={() => answer('reject')}
+              onPress={() => setRejecting({ id: o.id, why: NO_REASON })}
               style={[styles.button, { backgroundColor: colors.danger }]}
             >
               <AppText weight="semibold" size={17} color={colors.bg}>
@@ -134,6 +167,7 @@ function NewOrderPopup() {
               </AppText>
             </PressableScale>
           </View>
+          )}
         </View>
       </View>
     </Modal>

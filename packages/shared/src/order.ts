@@ -1,5 +1,6 @@
 // Checkout, delivery fee and who pays whom (contract §8.7, §15.1 #3 and #11).
 import type { LatLng } from './address.js';
+import type { OrderCancel, STORE_REJECT_REASONS } from './cancel.js';
 import type { CartMode } from './cart.js';
 import { type DeliveredBy, isOpenAt, minuteOfDay, type StoreHours } from './catalog.js';
 import type { OrderStatus } from './enums.js';
@@ -213,6 +214,8 @@ export interface AdminOrder extends CustomerOrder {
   payoutOption: PayoutOption;
   appShare: number;
   storeFromDriver: number;
+  /** How a cancelled or rejected order ended (D1); null while it is going or once delivered. */
+  cancel: OrderCancel | null;
 }
 
 // The store's side of an order (contract §9, §11.1).
@@ -227,6 +230,9 @@ export type PartnerAction = (typeof PARTNER_ACTIONS)[number];
 /** POST /v1/partner/orders/:id/:action: "قبول" of a pharmacy request carries its items price (§8.11). */
 export interface PartnerStepInput {
   price?: number;
+  /** "رفض" (D1): why, from STORE_REJECT_REASONS; "other" needs the note. */
+  reason?: (typeof STORE_REJECT_REASONS)[number];
+  note?: string;
 }
 
 /**

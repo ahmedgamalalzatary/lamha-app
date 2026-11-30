@@ -1,4 +1,4 @@
-import { canReorder, cashDue, type CustomerOrderDetails, customerStatusLabel, customerSteps, formatMoney } from '@tawsela/shared';
+import { canCustomerCancel, canReorder, cashDue, type CustomerOrderDetails, customerStatusLabel, customerSteps, formatMoney } from '@tawsela/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, CircleCheck, Headset, IdCard, MapPin, RotateCcw, Star } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
@@ -22,6 +22,7 @@ import { RequestDetails } from '@/features/partner/components/RequestParts';
 import { ChoosePharmacy } from '@/features/pharmacy/components/RequestCard';
 import { SendPlaces } from '@/features/send/components/SendPlaces';
 import { useMyOrder } from '../api/orders';
+import { CancelSheet } from '../components/CancelSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
 import { RequestApproval } from '../components/RequestApproval';
 import { useReorder } from '../hooks/useReorder';
@@ -77,6 +78,26 @@ function useProblem(order: CustomerOrderDetails) {
   );
   const sheet = <ProblemSheet key={round} order={order} visible={open} onClose={() => setOpen(false)} />;
   return { button, sheet };
+}
+
+/** "إلغاء الطلب" (D1): only while قيد المراجعة; the sheet opens on an empty form each time. */
+function CancelOrder({ order }: { order: CustomerOrderDetails }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [round, setRound] = useState(0);
+  return (
+    <>
+      <Button
+        label={t('cancel.order')}
+        variant="outline"
+        onPress={() => {
+          setRound((r) => r + 1);
+          setOpen(true);
+        }}
+      />
+      <CancelSheet key={round} order={order} visible={open} onClose={() => setOpen(false)} />
+    </>
+  );
 }
 
 /** "كلّم الدعم" (L12 #15): the live chat, with this order attached to the next message. */
@@ -341,6 +362,7 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
       </Receipt>
 
       {over && o.request ? <Resend order={o} /> : null}
+      {canCustomerCancel(o.status) ? <CancelOrder order={o} /> : null}
       <View style={styles.pair}>
         {canReorder(o.status) && !o.request && !o.send ? <Reorder order={o} /> : null}
         {problem.button}

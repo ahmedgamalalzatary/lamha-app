@@ -4,7 +4,9 @@ import {
   type AdminSendPrices,
   pairOf,
   type SendOptions,
+  type AdminCancelInput,
   type AdminOrder,
+  type CustomerCancelInput,
   type CheckoutQuote,
   type CustomerOrderDetails,
   type MyOrder,
@@ -21,7 +23,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { StoreRow } from '../catalog/catalog.schema.js';
 import { CurrentStore, PartnerArea } from '../partners/guards/partner-store.guard.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminOrdersQuery, CheckoutQuoteDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
+import { AdminCancelDto, AdminOrdersQuery, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
 import { OrdersService } from './orders.service.js';
 import { SendService } from './send.service.js';
 
@@ -77,6 +79,13 @@ export class OrdersController {
     return this.orders.decline(me.id, id);
   }
 
+  @Post('orders/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'D1 إلغاء الطلب: only while pending_review (409 ORDER_STATUS), with a reason (422 CANCEL_REASON)' })
+  cancel(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: CustomerCancelDto): Promise<CustomerOrderDetails> {
+    return this.orders.customerCancel(me.id, id, body as CustomerCancelInput);
+  }
+
   @Post('orders/:id/reorder')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -121,7 +130,7 @@ export class PartnerOrdersController {
     @Body() body: PartnerStepDto,
   ): Promise<PartnerOrderDetails> {
     if (!(PARTNER_ACTIONS as readonly string[]).includes(action)) throw new NotFoundException();
-    return this.orders.partnerStep(store, me.id, id, action as PartnerAction, body.price);
+    return this.orders.partnerStep(store, me.id, id, action as PartnerAction, body.price, { reason: body.reason, note: body.note });
   }
 }
 
@@ -171,10 +180,23 @@ export class AdminSendPricesController {
 @Roles('admin')
 @Controller('admin/orders')
 export class AdminOrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Get()
   list(@Query() query: AdminOrdersQuery): Promise<AdminOrder[]> {
     return this.orders.adminList(query.status);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'D1 إلغاء الطلب: who is responsible, a reason and a note; 409 ORDER_STATUS once it is over, 422 CANCEL_REASON' })
+  async cancel(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: AdminCancelDto): Promise<AdminOrder> {
+    const order = await this.orders.adminCancel(me.id, id, body as AdminCancelInput);
+    const c = order.cancel!;
+    await this.audit.record(me.id, 'order.cancel', { type: 'order', id, name: order.code }, { party: c.party, reason: c.reason, note: c.note, stage: c.stage });
+    return order;
   }
 }

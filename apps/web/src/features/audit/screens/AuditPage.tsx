@@ -31,6 +31,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'driver.fine.delete': 'حذف خصم مندوب',
   'driver.payout': 'صرف نقاط مندوب',
   'order.assign': 'تعيين كابتن لطلب',
+  'order.cancel': 'إلغاء طلب',
   'settings.drivers': 'تعديل نوبات العمل وقواعد المندوبين',
   'ticket.done': 'تغيير حالة شكوى أو اقتراح',
   'settings.support': 'تعديل أرقام التواصل',

@@ -26,3 +26,4 @@ export * from './chat.js';
 export * from './app-version.js';
 export * from './crash-report.js';
 export * from './report.js';
+export * from './cancel.js';

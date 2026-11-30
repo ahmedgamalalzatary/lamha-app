@@ -82,4 +82,6 @@ export interface CustomerAccount {
   walletBalance: number;
   pointsBalance: number;
   createdAt: string;
+  /** 🔔 (D1): a phone to push to, notifications on, the account enabled. */
+  canNotify: boolean;
 }

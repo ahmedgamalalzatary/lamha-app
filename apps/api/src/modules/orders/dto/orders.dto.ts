@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  CANCEL_PARTIES,
+  type CancelParty,
   COUPON,
   ORDER_STATUSES,
   type OrderStatus,
@@ -129,6 +131,40 @@ export class PartnerStepDto {
   @Min(0.01)
   @Max(REQUEST_PRICE_MAX)
   price?: number;
+
+  @ApiPropertyOptional({ description: '"رفض" (D1): a STORE_REJECT_REASONS code; 422 CANCEL_REASON for another, or "other" without a note. Builds before D1 send none' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  reason?: string;
+
+  @ApiPropertyOptional({ description: 'What "other" was (200 characters at most)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+/** POST /v1/me/orders/:id/cancel (D1). The reason is checked against its list: 422 CANCEL_REASON. */
+export class CustomerCancelDto {
+  @ApiProperty({ description: 'A CUSTOMER_CANCEL_REASONS code' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  reason: string;
+
+  @ApiPropertyOptional({ description: 'What "other" was (200 characters at most)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+/** POST /v1/admin/orders/:id/cancel (D1). */
+export class AdminCancelDto extends CustomerCancelDto {
+  @ApiProperty({ enum: CANCEL_PARTIES, description: 'Who is responsible' })
+  @IsIn(CANCEL_PARTIES)
+  party: CancelParty;
 }
 
 /** One place of "ابعت أي حاجة" (L7 #18): its zone and what the rider needs to find it. */

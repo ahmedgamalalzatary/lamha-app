@@ -15,6 +15,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, like, lte, or, sql, type SQL }
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { Tx } from '../catalog/catalog.repository.js';
+import { canNotifySql } from '../notifications/can-notify.js';
 import { users } from '../users/users.schema.js';
 import { inviteCreditUses, inviteCredits, type InviteCreditRow, walletTransactions, type WalletTransactionRow } from './wallet.schema.js';
 
@@ -175,12 +176,12 @@ export class WalletService {
       where.push(or(like(sql`concat(${users.firstName}, ' ', ${users.lastName})`, pattern), like(users.phone, pattern), like(users.email, pattern)));
     }
     const rows = await this.db
-      .select()
+      .select({ user: users, canNotify: canNotifySql })
       .from(users)
       .where(and(...where))
       .orderBy(desc(users.id))
       .limit(50);
-    return rows.map((u) => ({
+    return rows.map(({ user: u, canNotify }) => ({
       id: u.id,
       name: `${u.firstName} ${u.lastName}`.trim(),
       phone: u.phone,
@@ -188,6 +189,7 @@ export class WalletService {
       walletBalance: u.walletBalance,
       pointsBalance: u.pointsBalance,
       createdAt: u.createdAt.toISOString(),
+      canNotify,
     }));
   }
 

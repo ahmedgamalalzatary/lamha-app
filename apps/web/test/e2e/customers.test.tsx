@@ -42,6 +42,15 @@ describe('العملاء and their wallets (contract §11 A3, A5; real API)', ()
     });
   });
 
+  it('marks with 🔔 who a push can reach: a phone registered and notifications on (D1)', async () => {
+    await sql("INSERT INTO push_tokens (user_id, token) VALUES (?, 'ExponentPushToken[mona]')", [mona]);
+    renderWith(<CustomersPage />);
+    const row = (await screen.findByText('منى علي')).closest('tr')!;
+    expect(within(row).getByRole('img', { name: 'يوصله إشعارات' })).toBeInTheDocument();
+    const other = screen.getByText('كريم سعيد').closest('tr')!;
+    expect(within(other).getByRole('img', { name: 'لا يوصله إشعارات' })).toBeInTheDocument();
+  });
+
   it('adds to a wallet and deducts from it with a reason; never below 0 [Owner, 2026-11-26]', async () => {
     renderWith(<CustomersPage />);
     const user = userEvent.setup();

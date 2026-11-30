@@ -46,6 +46,8 @@ export const AUDIT_ACTIONS = [
   'product.price',
   /** أسئلة بتتكرر added, changed, hidden or deleted (L12 #15). */
   'settings.faq',
+  /** D1: the admin cancelled an order from الطلبات. */
+  'order.cancel',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
