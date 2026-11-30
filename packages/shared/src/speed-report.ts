@@ -59,7 +59,11 @@ const round = (n: number) => Math.round(n * 10) / 10;
 
 function groupBy<T>(items: T[], key: (item: T) => number): T[][] {
   const groups = new Map<number, T[]>();
-  for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
+  for (const item of items) {
+    const list = groups.get(key(item));
+    if (list) list.push(item);
+    else groups.set(key(item), [item]);
+  }
   return [...groups.values()];
 }
 

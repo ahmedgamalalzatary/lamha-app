@@ -107,7 +107,7 @@ export class RevenueReportService {
 
   async store(storeId: number, query: ReportPeriodQuery): Promise<StoreReport> {
     const range = reportPeriod(query);
-    const [store] = await this.db.select({ id: stores.id, name: stores.name, deliveredBy: stores.deliveredBy }).from(stores).where(eq(stores.id, storeId));
+    const [store] = await this.db.select({ id: stores.id, name: stores.name }).from(stores).where(eq(stores.id, storeId));
     if (!store) throw new BadRequestException('No store has this id');
 
     const placed = await this.db
@@ -123,8 +123,8 @@ export class RevenueReportService {
         sales: sum(orders.itemsTotal),
         commission: sum(orders.appShare),
         net: sum(orders.storeGets),
-        // Only the app's couriers hand the store cash, on a delivery.
-        fromCouriers: sql<string | null>`sum(case when ${orders.mode} = 'delivery' then ${orders.storeFromDriver} else 0 end)`,
+        // Only the app's couriers hand the store cash: an order one of them carried, whatever the store does now.
+        fromCouriers: sql<string | null>`sum(case when ${orders.driverId} is not null then ${orders.storeFromDriver} else 0 end)`,
       })
       .from(orders)
       .where(this.delivered(range, storeId));
@@ -151,7 +151,7 @@ export class RevenueReportService {
         sales: cents(money?.sales),
         commission: cents(money?.commission),
         net,
-        fromCouriers: store.deliveredBy === 'platform' ? cents(money?.fromCouriers) : 0,
+        fromCouriers: cents(money?.fromCouriers),
         rewards: own.rewards,
         penalties: own.penalties,
         final: cents(net + own.rewards - own.penalties),

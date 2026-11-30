@@ -103,6 +103,27 @@ describe('الكوبونات والقسائم (D12; real API)', () => {
     expect(replace).toHaveBeenCalledWith(`/marketing/coupons/${saved!.id}`);
   });
 
+  it('will not save a limit that is not a number, and leaves pasted numbers out once the audience changes (review)', async () => {
+    await insertUser('customer', '01554459196', 'أحمد');
+    renderWith(<CouponFormPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('الكود'), 'SAVE');
+    await user.type(screen.getByLabelText('الاسم'), 'وفّر');
+    await user.type(screen.getByLabelText('قيمة الخصم (ج.م)'), '10');
+    await user.type(screen.getByLabelText('الحد الإجمالي للاستخدام'), 'abc');
+    expect(screen.getByRole('button', { name: 'حفظ' })).toBeDisabled();
+    await user.clear(screen.getByLabelText('الحد الإجمالي للاستخدام'));
+    await user.type(screen.getByLabelText('الحد الإجمالي للاستخدام'), '100');
+
+    await user.selectOptions(screen.getByLabelText('مين يقدر يستخدمه'), 'عملاء محددين');
+    await user.type(screen.getByLabelText('أرقام العملاء'), '01554459196');
+    await user.selectOptions(screen.getByLabelText('مين يقدر يستخدمه'), 'كل العملاء');
+    await user.click(screen.getByRole('button', { name: 'حفظ' }));
+    expect(await screen.findByText('اتحفظ.')).toBeInTheDocument();
+    expect(await sql('SELECT audience, total_limit FROM coupons')).toEqual([{ audience: 'all', total_limit: 100 }]);
+    expect(await sql('SELECT COUNT(*) AS n FROM coupon_customers')).toEqual([{ n: 0 }]);
+  });
+
   it('edits a code: its linked customers, removing one; a code in use says so', async () => {
     await coupon('WELCOME');
     const id = await coupon('VIP', { audience: 'listed', ends_at: '2030-01-01 00:00:00' });

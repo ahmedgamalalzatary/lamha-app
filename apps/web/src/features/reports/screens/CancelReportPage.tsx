@@ -20,12 +20,9 @@ import { KpiCards } from '../components/KpiCards';
 import { PeriodPicker } from '../components/PeriodPicker';
 import { ReportBody } from '../components/ReportBody';
 import { Grid, ReportNotes, Section } from '../components/ReportSection';
-import type { ReportColumn } from '../components/ReportTable';
+import { cairoDateTime, type ReportColumn } from '../components/ReportTable';
 
 const TITLE = 'تقرير الطلبات الملغية';
-
-const WHEN = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const when = (iso: string) => WHEN.format(new Date(iso));
 
 const GROUP_COLUMNS = (label: string): ReportColumn<CancelGroup>[] => [
   { key: 'label', label, value: (g) => g.label },
@@ -55,7 +52,7 @@ const TOP_COLUMNS = (label: string, phone = false): ReportColumn<Named>[] => [
 
 const ROW_COLUMNS: ReportColumn<CancelRow>[] = [
   { key: 'code', label: 'رقم الطلب', value: (r) => r.code },
-  { key: 'at', label: 'وقت الإلغاء', value: (r) => when(r.cancelledAt) },
+  { key: 'at', label: 'وقت الإلغاء', value: (r) => cairoDateTime(r.cancelledAt) },
   { key: 'store', label: 'المورد', value: (r) => r.store.name },
   { key: 'customer', label: 'العميل', value: (r) => r.customer.name },
   { key: 'phone', label: 'الموبايل', value: (r) => r.customer.phone },

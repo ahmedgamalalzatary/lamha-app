@@ -147,3 +147,8 @@ export function ReportTable<T>({
     </div>
   );
 }
+
+const CAIRO_TIME = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** "2026-11-10 10:30" in Cairo: a time column that sorts and exports in time order (written day first, it would not). */
+export const cairoDateTime = (iso: string) => CAIRO_TIME.format(new Date(iso));

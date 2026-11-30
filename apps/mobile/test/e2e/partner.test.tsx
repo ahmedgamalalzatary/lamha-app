@@ -281,6 +281,8 @@ describe('the partner app (contract §9; real API and live socket)', () => {
   it("التقارير (D4, demo #22): the store's orders, its statement and its top items, by period", async () => {
     const id = await insertOrder('delivered');
     await sql('INSERT INTO order_events (order_id, status) VALUES (?, ?), (?, ?)', [id, 'pending_review', id, 'delivered']);
+    // The app's courier carried it: he handed the store its cash.
+    await sql('UPDATE orders SET driver_id = ? WHERE id = ?', [await insertUser('driver', '01000000077'), id]);
     await insertOrder('rejected');
     // D5: a penalty on the store today.
     const slow = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('تأخير التجهيز', 'penalty', 'store', 30)")).insertId;

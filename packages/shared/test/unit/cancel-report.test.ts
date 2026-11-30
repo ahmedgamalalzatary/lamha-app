@@ -142,6 +142,12 @@ describe('the notes and suggestions (D8; fixed rules)', () => {
     expect(text).toContain('المندوب محمود عليه 3 إلغاءات');
   });
 
+  it('compares the thresholds before rounding (review): 14.99% shows as 15% but is not over it', () => {
+    const r = cancelsReport(PERIOD, many(300, { customer: { id: 0, name: '', phone: '' }, party: null }), 1701);
+    expect(r.kpis.rate).toBe(15);
+    expect(r.notes.join('\n')).not.toContain('نسبة الإلغاء');
+  });
+
   it('has a rule list to show on the page', () => {
     expect(CANCEL_NOTE_RULES.length).toBeGreaterThan(5);
   });

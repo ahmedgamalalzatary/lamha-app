@@ -99,7 +99,7 @@ export function RecordsPage({ initialQuery = '' }: { initialQuery?: string }) {
         <h1 className="text-2xl font-bold">{TITLE}</h1>
         <div className="flex flex-wrap items-end gap-3">
           <PeriodPicker value={period} onChange={setPeriod} today={today} />
-          <ExportButton title={TITLE} period={period} columns={COLUMNS} rows={page?.records ?? []} />
+          <ExportButton title={TITLE} period={period} columns={COLUMNS} rows={page?.records ?? []} stale={records.isPlaceholderData} />
           <Button onClick={() => setEditing('new')}>
             <Plus className="size-4" aria-hidden />
             إضافة مكافأة أو مخالفة

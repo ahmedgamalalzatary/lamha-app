@@ -82,7 +82,7 @@ export function ExpensesPage() {
         <h1 className="text-2xl font-bold">{TITLE}</h1>
         <div className="flex flex-wrap items-end gap-3">
           <PeriodPicker value={period} onChange={setPeriod} today={today} />
-          <ExportButton title={TITLE} period={period} columns={COLUMNS} rows={page?.expenses ?? []} />
+          <ExportButton title={TITLE} period={period} columns={COLUMNS} rows={page?.expenses ?? []} stale={list.isPlaceholderData} />
           <Button disabled={!categories.data?.length} onClick={() => setEditing('new')}>
             <Plus className="size-4" aria-hidden />
             إضافة مصروف

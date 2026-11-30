@@ -26,11 +26,9 @@ import { KpiCards } from '../components/KpiCards';
 import { PeriodPicker } from '../components/PeriodPicker';
 import { ReportBody } from '../components/ReportBody';
 import { Grid, Section } from '../components/ReportSection';
-import type { ReportColumn } from '../components/ReportTable';
+import { cairoDateTime, type ReportColumn } from '../components/ReportTable';
 
 type Key = string | number;
-
-const WHEN = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** The name (first: the selection box reads it), the 🔔 and the phone of every customer table. */
 function customerColumns<T extends ReportCustomer>(): ReportColumn<T>[] {
@@ -88,7 +86,7 @@ const ACTIVE_COLUMNS: ReportColumn<ActiveRow>[] = [
 type PurchaseOrder = CustomerPurchases['orders'][number];
 const ORDER_COLUMNS: ReportColumn<PurchaseOrder>[] = [
   { key: 'code', label: 'رقم الطلب', value: (o) => o.code },
-  { key: 'at', label: 'الوقت', value: (o) => WHEN.format(new Date(o.at)) },
+  { key: 'at', label: 'الوقت', value: (o) => cairoDateTime(o.at) },
   { key: 'store', label: 'المورد', value: (o) => o.store },
   { key: 'status', label: 'الحالة', value: (o) => orderStatusLabel(o.status) },
   { key: 'total', label: 'الإجمالي', kind: 'money', value: (o) => o.total },

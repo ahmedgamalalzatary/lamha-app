@@ -39,7 +39,7 @@ export function RevenuePage() {
         <h1 className="text-2xl font-bold">{TITLE}</h1>
         <div className="flex flex-wrap items-end gap-3">
           <PeriodPicker value={period} onChange={setPeriod} today={today} />
-          <ExportButton title={TITLE} period={period} columns={COLUMNS} rows={r?.rows ?? []} />
+          <ExportButton title={TITLE} period={period} columns={COLUMNS} rows={r?.rows ?? []} stale={report.isPlaceholderData} />
         </div>
       </div>
       <ReportBody query={report}>

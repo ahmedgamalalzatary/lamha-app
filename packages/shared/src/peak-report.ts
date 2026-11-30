@@ -188,9 +188,10 @@ export function peakReport(period: ReportPeriod, orders: PeakOrder[]): PeakRepor
   const atPeak = orders.filter(isPeak);
   const rest = orders.filter((o) => !isPeak(o));
 
-  const perWeekday = heat.map((row, d) => (counts[d] ? Math.round((row.reduce((a, b) => a + b, 0) / counts[d]!) * 10) / 10 : 0));
-  const best = Math.max(...perWeekday);
-  const busiestDay = orders.length ? perWeekday.indexOf(best) : null;
+  // Picked before rounding: 1/3 and 1/4 both show as 0.3.
+  const exact = heat.map((row, d) => (counts[d] ? row.reduce((a, b) => a + b, 0) / counts[d]! : 0));
+  const perWeekday = exact.map((n) => Math.round(n * 10) / 10);
+  const busiestDay = orders.length ? exact.indexOf(Math.max(...exact)) : null;
 
   const hours: PeakHour[] = byHour.map((list, hour) => {
     const delivered = list.filter((o) => o.status === 'delivered');
@@ -224,7 +225,9 @@ export function peakReport(period: ReportPeriod, orders: PeakOrder[]): PeakRepor
       if (peakList.length < STORE_MIN || restList.length < STORE_MIN) return [];
       const accept = { peak: minutes(peakList.map((o) => o.acceptMinutes)), rest: minutes(restList.map((o) => o.acceptMinutes)) };
       const prepare = { peak: minutes(peakList.map((o) => o.prepareMinutes)), rest: minutes(restList.map((o) => o.prepareMinutes)) };
-      const slower = (accept.peak ?? 0) + (prepare.peak ?? 0) - (accept.rest ?? 0) - (prepare.rest ?? 0);
+      // Compared only with timings on both sides: a missing one is not zero minutes.
+      if (accept.peak === null || accept.rest === null || prepare.peak === null || prepare.rest === null) return [];
+      const slower = accept.peak + prepare.peak - accept.rest - prepare.rest;
       if (slower <= 0) return [];
       return [{ id, name: peakList[0]!.store.name, peakOrders: peakList.length, accept, prepare, slower }];
     })

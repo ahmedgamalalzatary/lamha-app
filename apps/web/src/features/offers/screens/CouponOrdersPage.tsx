@@ -6,16 +6,14 @@ import { useState } from 'react';
 import { KpiCards } from '@/features/reports/components/KpiCards';
 import { ReportBody } from '@/features/reports/components/ReportBody';
 import { Section } from '@/features/reports/components/ReportSection';
-import type { ReportColumn } from '@/features/reports/components/ReportTable';
+import { cairoDateTime, type ReportColumn } from '@/features/reports/components/ReportTable';
 import { useCouponOrders, useCoupons } from '../api/offers';
 
 type Row = CouponOrders['rows'][number];
 
-const WHEN = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
 const COLUMNS: ReportColumn<Row>[] = [
   { key: 'code', label: 'رقم الطلب', value: (o) => o.code },
-  { key: 'at', label: 'الوقت', value: (o) => WHEN.format(new Date(o.at)) },
+  { key: 'at', label: 'الوقت', value: (o) => cairoDateTime(o.at) },
   { key: 'customer', label: 'العميل', value: (o) => o.customer.name },
   { key: 'phone', label: 'رقم الموبايل', value: (o) => o.customer.phone },
   { key: 'store', label: 'المورد', value: (o) => o.store },
@@ -31,7 +29,8 @@ export function CouponOrdersPage({ couponId }: { couponId: number }) {
   const orders = useCouponOrders(couponId);
   const coupon = coupons.data?.find((c) => c.id === couponId);
   const r = orders.data;
-  const first = r?.rows.at(-1);
+  // The first order's day, whatever order the rows come in.
+  const first = r?.rows.reduce<string | null>((min, o) => (min === null || o.at < min ? o.at : min), null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,7 +53,7 @@ export function CouponOrdersPage({ couponId }: { couponId: number }) {
             <Section
               id="coupon-orders"
               title="طلبات الكوبون"
-              period={{ from: first ? cairoDay(new Date(first.at)) : today, to: today }}
+              period={{ from: first ? cairoDay(new Date(first)) : today, to: today }}
               columns={COLUMNS}
               rows={r.rows}
               rowKey={(o) => o.id}

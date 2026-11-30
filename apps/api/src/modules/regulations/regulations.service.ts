@@ -14,7 +14,7 @@ import {
   type RegulationsPage,
   type RewardRecord,
 } from '@tawsela/shared';
-import { and, count, desc, eq, max, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, max, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -203,14 +203,20 @@ export class RegulationsService {
     const before = await this.record(id);
     this.unsettled(before);
     const value = await this.checkRecord(input, before.regulation.id);
-    await this.db.update(rewardRecords).set(value).where(eq(rewardRecords.id, id));
+    // Only while unsettled: a تصفير committing between the check and here wins (it locks the record).
+    const [res] = await this.db
+      .update(rewardRecords)
+      .set(value)
+      .where(and(eq(rewardRecords.id, id), isNull(rewardRecords.settlementId)));
+    if (res.affectedRows === 0) this.unsettled(await this.record(id));
     return this.record(id);
   }
 
   async removeRecord(id: number): Promise<RewardRecord> {
     const record = await this.record(id);
     this.unsettled(record);
-    await this.db.delete(rewardRecords).where(eq(rewardRecords.id, id));
+    const [res] = await this.db.delete(rewardRecords).where(and(eq(rewardRecords.id, id), isNull(rewardRecords.settlementId)));
+    if (res.affectedRows === 0) this.unsettled(await this.record(id));
     return record;
   }
 

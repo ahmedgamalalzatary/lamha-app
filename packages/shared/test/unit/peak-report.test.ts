@@ -111,6 +111,26 @@ describe('peakReport (D9)', () => {
   });
 });
 
+describe('peakReport review fixes', () => {
+  it('picks the busiest weekday before rounding: 1/3 beats 1/4', () => {
+    // 2026-11-01 is a Sunday: the period has four Sundays and three Mondays.
+    const r = peakReport({ from: '2026-11-01', to: '2026-11-22' }, [order({ placedAt: at('2026-11-01', 19) }), order({ placedAt: at('2026-11-02', 19) })]);
+    expect(r.kpis.busiestDay).toBe(1);
+  });
+
+  it('does not compare a store without timings on both sides', () => {
+    const r = peakReport(PERIOD, [
+      ...many(5, { placedAt: at('2026-11-10', 19), acceptMinutes: 10, prepareMinutes: 20 }),
+      ...many(3, { placedAt: at('2026-11-10', 20), store: { id: 2, name: 'كشري الحادقة' } }),
+      ...many(3, { placedAt: at('2026-11-10', 21), store: { id: 2, name: 'كشري الحادقة' } }),
+      // Off peak: cancelled before the store answered, so no timings to compare with.
+      ...many(2, { placedAt: at('2026-11-10', 10), status: 'cancelled', acceptMinutes: null, prepareMinutes: null, late: null, deliveryMinutes: null }),
+    ]);
+    expect(r.kpis.peakHours).toEqual([19, 20, 21]);
+    expect(r.stores).toEqual([]);
+  });
+});
+
 describe('the peak notes (D9; fixed rules)', () => {
   it('says how concentrated the orders are and which day is busiest', () => {
     const text = peakReport(PERIOD, many(10)).notes.join('\n');

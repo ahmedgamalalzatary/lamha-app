@@ -1,1 +1,1 @@
-DROP TABLE `driver_fines`;
+DROP TABLE IF EXISTS `driver_fines`;

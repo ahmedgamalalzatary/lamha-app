@@ -22,13 +22,14 @@ const card = (label: string) => screen.getByText(label, { selector: 'dt' }).pare
 let shawarma: number;
 let koshary: number;
 let customer: number;
+let courier: number;
 
-/** A delivery placed and delivered now, with its lines. */
+/** A delivery placed and delivered now by the app's courier, with its lines. */
 async function delivered(store: number, items: number, appShare: number, storeGets: number, lines: [string, number, number][]) {
   const res = await sql<ResultSetHeader>(
-    `INSERT INTO orders (customer_id, store_id, request_id, status, mode, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
-     VALUES (?, ?, UUID(), 'delivered', 'delivery', ?, 20, ?, 'app_share', 10, ?, ?, ?)`,
-    [customer, store, items, items + 20, appShare, storeGets, storeGets],
+    `INSERT INTO orders (customer_id, store_id, request_id, status, mode, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver, driver_id)
+     VALUES (?, ?, UUID(), 'delivered', 'delivery', ?, 20, ?, 'app_share', 10, ?, ?, ?, ?)`,
+    [customer, store, items, items + 20, appShare, storeGets, storeGets, courier],
   );
   await sql('INSERT INTO order_events (order_id, status) VALUES (?, ?), (?, ?)', [res.insertId, 'pending_review', res.insertId, 'delivered']);
   for (const [name, quantity, price] of lines) {
@@ -40,6 +41,7 @@ beforeEach(async () => {
   forgetSession();
   await resetDb();
   customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+  courier = await insertUser('driver', '01000000077');
   shawarma = await insertStore({ name: 'شاورما الساقية' });
   koshary = await insertStore({ name: 'كشري الحادقة' });
   await delivered(shawarma, 200, 20, 180, [

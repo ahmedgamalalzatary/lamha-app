@@ -23,6 +23,7 @@ describe('تقرير الإيرادات and the store\'s التقارير (e2e, 
   let admin: { Authorization: string };
   let partner: { Authorization: string };
   let customer: number;
+  let driver: number;
   let a: number;
   let b: number;
 
@@ -32,12 +33,24 @@ describe('تقرير الإيرادات and the store\'s التقارير (e2e, 
 
   const NONE: Money = { items: 0, appShare: 0, storeGets: 0, storeFromDriver: 0 };
 
-  /** An order placed at `placed` (UTC), delivered at `delivered` when given, with its lines. */
-  async function order(store: number, status: string, placed: string, m: Money = NONE, delivered?: string, lines: [string, number, number][] = [], mode = 'delivery') {
+  /**
+   * An order placed at `placed` (UTC), delivered at `delivered` when given, with its lines. A delivery
+   * goes with the app's courier unless `courier` is false (a store delivering itself).
+   */
+  async function order(
+    store: number,
+    status: string,
+    placed: string,
+    m: Money = NONE,
+    delivered?: string,
+    lines: [string, number, number][] = [],
+    mode = 'delivery',
+    courier = true,
+  ) {
     const res = await sql<ResultSetHeader>(
-      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver, created_at)
-       VALUES (?, ?, UUID(), ?, ?, ?, 20, ?, 'app_share', 10, ?, ?, ?, ${UTC})`,
-      [customer, store, status, mode, m.items, m.items + 20, m.appShare, m.storeGets, m.storeFromDriver, placed],
+      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver, driver_id, created_at)
+       VALUES (?, ?, UUID(), ?, ?, ?, 20, ?, 'app_share', 10, ?, ?, ?, ?, ${UTC})`,
+      [customer, store, status, mode, m.items, m.items + 20, m.appShare, m.storeGets, m.storeFromDriver, mode === 'delivery' && courier ? driver : null, placed],
     );
     const id = res.insertId;
     await sql(`INSERT INTO order_events (order_id, status, at) VALUES (?, 'pending_review', ${UTC})`, [id, placed]);
@@ -56,6 +69,7 @@ describe('تقرير الإيرادات and the store\'s التقارير (e2e, 
     await insertUser('admin', '01000000001', PASSWORD);
     admin = await signIn('01000000001');
     customer = await insertUser('customer', '01554459196', PASSWORD);
+    driver = await insertUser('driver', '01000000003', PASSWORD);
     a = await insertStore({ name: 'شاورما الساقية' });
     b = await insertStore({ name: 'كشري الحادقة' });
     await insertStore({ name: 'بيتزا إيطالي' });
@@ -116,6 +130,16 @@ describe('تقرير الإيرادات and the store\'s التقارير (e2e, 
       hours,
       records: [],
     });
+  });
+
+  it("counts the couriers' cash by who carried each order, not by how the store delivers now (review)", async () => {
+    const own = await insertStore({ name: 'بيتزا البيت' });
+    // Carried by the store's own people, then by the app's couriers after the store switched over.
+    await order(own, 'delivered', '2026-11-10 08:00:00', { items: 100, appShare: 10, storeGets: 90, storeFromDriver: 90 }, '2026-11-10 09:00:00', [], 'delivery', false);
+    await order(own, 'delivered', '2026-11-11 08:00:00', { items: 100, appShare: 10, storeGets: 90, storeFromDriver: 90 }, '2026-11-11 09:00:00');
+    await sql("UPDATE stores SET delivered_by = 'store' WHERE id = ?", [own]);
+    const report = (await http().get(`/v1/reports/store?storeId=${own}&from=2026-11-10&to=2026-11-12`).set(admin).expect(200)).body;
+    expect(report.statement.fromCouriers).toBe(90);
   });
 
   it('a partner sees only its own store; the admin picks one', async () => {

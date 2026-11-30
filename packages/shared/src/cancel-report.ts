@@ -132,15 +132,18 @@ function days(period: ReportPeriod): string[] {
   }
 }
 
-function notes(rows: CancelRow[], kpis: CancelsReport['kpis']): string[] {
+/** part / whole reaches `pct`%, before any rounding (the shown percentages are rounded). */
+const atLeast = (part: number, whole: number, pct: number) => whole > 0 && part * 100 >= pct * whole;
+
+function notes(rows: CancelRow[], kpis: CancelsReport['kpis'], ended: number): string[] {
   const out: string[] = [];
   if (!rows.length) return out;
-  if (kpis.rate >= HIGH_RATE) {
+  if (atLeast(kpis.count, ended, HIGH_RATE)) {
     out.push(`نسبة الإلغاء ${kpis.rate}٪ من الطلبات اللي خلصت في الفترة، أعلى من ${HIGH_RATE}٪. راجع أكتر الأسباب تحت.`);
   }
   const bySupplier = rows.filter((r) => r.party === 'supplier');
   const [worst] = top(bySupplier.map((r) => r.store));
-  if (worst && bySupplier.length >= MANY && worst.count >= MANY && percent(worst.count, bySupplier.length) >= SUPPLIER_SHARE) {
+  if (worst && bySupplier.length >= MANY && worst.count >= MANY && atLeast(worst.count, bySupplier.length, SUPPLIER_SHARE)) {
     out.push(
       `${worst.name} عليه ${worst.count} من ${bySupplier.length} إلغاءات بسبب المورد (${percent(worst.count, bySupplier.length)}٪). راجع معاه توفر الأصناف ومواعيد الشغل.`,
     );
@@ -148,7 +151,7 @@ function notes(rows: CancelRow[], kpis: CancelsReport['kpis']): string[] {
   if (kpis.uncategorized) {
     out.push(`${ordersText(kpis.uncategorized)} ملغي من غير سبب: اترفض من نسخة قديمة من التطبيق أو اتلغى قبل ما الأسباب تتسجل.`);
   }
-  if (kpis.late >= MANY && percent(kpis.late, kpis.count) >= LATE_SHARE) {
+  if (kpis.late >= MANY && atLeast(kpis.late, kpis.count, LATE_SHARE)) {
     out.push(`${percent(kpis.late, kpis.count)}٪ من الإلغاءات حصلت بعد ما المورد بدأ يجهز (${ordersText(kpis.late)}). دي أغلى إلغاءات: راجع السبب مع المورد والمندوب.`);
   }
   const noCourier = rows.filter((r) => r.reason === 'no_courier');
@@ -208,7 +211,7 @@ export function cancelsReport(period: ReportPeriod, rows: CancelRow[], delivered
     topStores: top(rows.map((r) => r.store)).slice(0, TOP),
     topCustomers: top(rows.map((r) => r.customer)).slice(0, TOP),
     topCouriers: top(rows.flatMap((r) => (r.courier ? [r.courier] : []))).slice(0, TOP),
-    notes: notes(rows, kpis),
+    notes: notes(rows, kpis, count + delivered),
     rows: [...rows].sort((a, b) => b.cancelledAt.localeCompare(a.cancelledAt) || b.id - a.id),
   };
 }

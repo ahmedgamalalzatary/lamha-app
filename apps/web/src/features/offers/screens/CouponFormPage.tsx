@@ -78,23 +78,38 @@ function CouponForm({ coupon }: { coupon: AdminCoupon | null }) {
     active: coupon?.active ?? true,
     audience,
   };
-  const pasted = parsePhones(phones);
+  // The numbers count only while the list is shown: switching the audience leaves them out.
+  const pasted = audience === 'listed' ? parsePhones(phones) : { phones: [], invalid: [] };
   const tooMany = pasted.phones.length > COUPON_PHONES_MAX;
-  const ready = body.code !== '' && body.title !== '' && body.value > 0 && Number.isInteger(body.perCustomer) && body.perCustomer >= 1 && !tooMany;
+  // A typed optional field must be a number ("١٠٠" or "abc" would save as "no limit").
+  const numbers = [maxDiscount, minOrder, totalLimit].every((t) => amount(t) === null || Number.isFinite(amount(t)));
+  const ready =
+    body.code !== '' &&
+    body.title !== '' &&
+    body.value > 0 &&
+    numbers &&
+    (body.totalLimit === null || Number.isInteger(body.totalLimit)) &&
+    Number.isInteger(body.perCustomer) &&
+    body.perCustomer >= 1 &&
+    !tooMany;
   const unit = kind === 'percent' ? '%' : 'ج.م';
   const storeName = storeId === 'all' ? null : ((stores.data ?? []).find((s) => String(s.id) === storeId)?.name ?? null);
   const summary = couponSummary({ ...body, storeName, endsOn });
   const warnings = couponWarnings({ ...body, customers: (coupon?.customers ?? 0) + pasted.phones.length });
 
+  // A new code made on this page: a second "حفظ" (after the numbers failed to link) changes it, not makes it again.
+  const [madeId, setMadeId] = useState<number | null>(null);
+
   const submit = () => {
     setSaved(false);
     setLinked(null);
     save.mutate(
-      { ...body, id: coupon?.id },
+      { ...body, id: coupon?.id ?? madeId ?? undefined },
       {
         onSuccess: (made) => {
+          setMadeId(made.id);
+          setSaved(true);
           const done = () => {
-            setSaved(true);
             if (!coupon) router.replace(`/marketing/coupons/${made.id}`);
           };
           if (!pasted.phones.length && !pasted.invalid.length) return done();
@@ -246,7 +261,8 @@ function LinkedCustomers({ coupon }: { coupon: AdminCoupon }) {
       ) : customers.data.length === 0 ? (
         <p className="text-sm text-tw-ink-2">مفيش عملاء مربوطين لسه. الصق أرقامهم فوق واحفظ.</p>
       ) : (
-        <div>
+        <div className="flex flex-col gap-2">
+          {unlink.isError ? <ErrorLine>{errorMessage(unlink.error)}</ErrorLine> : null}
           <Table label="العملاء المربوطين" headers={['الاسم', '🔔', 'رقم الموبايل', 'استخدمه', '']}>
             {customers.data.map((c) => (
               <tr key={c.id} className="border-t border-tw-line">

@@ -207,14 +207,14 @@ export class OffersService {
       .from(users)
       .where(and(inArray(users.phone, phones), eq(users.role, 'customer'), isNull(users.deletedAt)));
     const known = new Set(found.map((u) => u.phone));
-    const ids = found.map((u) => u.id);
-    const before = ids.length
-      ? await this.db.select({ id: couponCustomers.userId }).from(couponCustomers).where(and(eq(couponCustomers.couponId, id), inArray(couponCustomers.userId, ids)))
-      : [];
-    const already = new Set(before.map((r) => r.id));
-    const fresh = ids.filter((u) => !already.has(u));
-    if (fresh.length) await this.db.insert(couponCustomers).values(fresh.map((userId) => ({ couponId: id, userId })));
-    return { added: fresh.length, already: already.size, unknown: phones.filter((p) => !known.has(p)), invalid };
+    const unknown = phones.filter((p) => !known.has(p));
+    if (!found.length) return { added: 0, already: 0, unknown, invalid };
+    // Two pastes at once: a link the other one made is skipped, and counted from what was inserted.
+    const [res] = await this.db
+      .insert(couponCustomers)
+      .ignore()
+      .values(found.map((u) => ({ couponId: id, userId: u.id })));
+    return { added: res.affectedRows, already: found.length - res.affectedRows, unknown, invalid };
   }
 
   async unlinkCustomer(id: number, userId: number): Promise<AdminCoupon> {

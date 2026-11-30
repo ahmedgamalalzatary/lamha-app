@@ -175,7 +175,7 @@ describe('اللوائح and المكافآت والمخالفات (e2e, D5)', (
     it("a supplier's record goes to its partners and changes its statement and the revenue report", async () => {
       const slow = await regulation({ name: 'تأخير التجهيز', kind: 'penalty', audience: 'store', amount: 50 });
       const good = await regulation({ name: 'تقييم عالي', kind: 'reward', audience: 'store', amount: 25 });
-      await order(shawarma, null, 200);
+      await order(shawarma, omar, 200);
       await add({ regulationId: slow.id, storeId: shawarma, amount: 50, reason: 'اتأخر في التجهيز' });
       await add({ regulationId: good.id, storeId: shawarma, amount: 25, reason: 'تقييم 5 نجوم' });
       // Koshary sold nothing, but its penalty still shows on the revenue report.

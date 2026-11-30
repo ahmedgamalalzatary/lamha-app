@@ -155,15 +155,17 @@ export class CustomerReportsService {
       .orderBy(desc(users.createdAt), desc(users.id));
     const ids = joined.map((u) => u.id);
     const opens = ids.length ? await this.db.select({ userId: appOpens.userId, day: appOpens.day }).from(appOpens).where(inArray(appOpens.userId, ids)) : [];
+    const byUser = new Map<number, string[]>();
+    for (const o of opens) {
+      const list = byUser.get(o.userId) ?? [];
+      list.push(String(o.day).slice(0, 10));
+      byUser.set(o.userId, list);
+    }
     const rows: ActiveAfterWeekReport['rows'] = [];
     for (const u of joined) {
       const customer = toCustomer(u);
       const from = activeFrom(customer.signedUp);
-      const days = opens
-        .filter((o) => o.userId === u.id)
-        .map((o) => String(o.day).slice(0, 10))
-        .filter((d) => d >= from)
-        .sort();
+      const days = (byUser.get(u.id) ?? []).filter((d) => d >= from).sort();
       if (days.length) rows.push({ ...customer, firstActiveDay: days[0]!, openDays: days.length, orders: Number(u.orders) });
     }
     return { days: range.days, signUps: joined.length, active: rows.length, ordered: rows.filter((r) => r.orders > 0).length, rows: rows.slice(0, ROWS_MAX) };
