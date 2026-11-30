@@ -12,6 +12,7 @@ import { PartnerLive } from '@/features/partner/components/PartnerLive';
 import { PartnerOrderScreen } from '@/features/partner/screens/PartnerOrderScreen';
 import { PartnerOrdersScreen } from '@/features/partner/screens/PartnerOrdersScreen';
 import { PartnerProductsScreen } from '@/features/partner/screens/PartnerProductsScreen';
+import { PartnerReportsScreen } from '@/features/partner/screens/PartnerReportsScreen';
 import { PartnerReviewsScreen } from '@/features/partner/screens/PartnerReviewsScreen';
 import { insertCategory, insertMenuItem, insertStore } from '../utils/catalog';
 import { insertUser, PASSWORD, resetDb, signInAs, sql } from '../utils/db';
@@ -36,6 +37,7 @@ const ROUTES = {
   'partner/account': AccountScreen,
   'partner-order/[id]': PartnerOrderScreen,
   'partner-reviews': PartnerReviewsScreen,
+  'partner-reports': PartnerReportsScreen,
 };
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -274,6 +276,29 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     await waitFor(async () =>
       expect((await sql<{ opens_at: string; closes_at: string }[]>('SELECT opens_at, closes_at FROM stores WHERE id = ?', [store]))[0]).toEqual({ opens_at: '12:00:00', closes_at: '02:00:00' }),
     );
+  });
+
+  it("التقارير (D4, demo #22): the store's orders, its statement and its top items, by period", async () => {
+    const id = await insertOrder('delivered');
+    await sql('INSERT INTO order_events (order_id, status) VALUES (?, ?), (?, ?)', [id, 'pending_review', id, 'delivered']);
+    await insertOrder('rejected');
+    await renderApp(ROUTES, { initialUrl: '/partner/account' });
+    await fireEvent.press(await screen.findByRole('button', { name: /^التقارير/ }));
+
+    expect(await screen.findByText('2 طلب اتعمل')).toBeTruthy();
+    expect(screen.getByLabelText('اتسلمت: 1')).toBeTruthy();
+    expect(screen.getByLabelText('اترفضت: 1')).toBeTruthy();
+    expect(screen.getByLabelText('المبيعات: 170.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('حق التطبيق: 17.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('صافي المتجر: 153.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('استلمته من المناديب: 153.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('شاورما فراخ: 2، 170.00 ج.م')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'آخر 30 يوم' }).props.accessibilityState).toMatchObject({ selected: true });
+
+    // Yesterday held none of them.
+    await fireEvent.press(screen.getByRole('tab', { name: 'أمس' }));
+    expect(await screen.findByText('0 طلب اتعمل')).toBeTruthy();
+    expect(screen.getByText('مفيش طلبات اتسلمت في الفترة دي')).toBeTruthy();
   });
 
   it('آراء العملاء: the reviews with words, and the reply that customers see under one (L10 #23)', async () => {

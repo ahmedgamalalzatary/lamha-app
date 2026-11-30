@@ -54,6 +54,12 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
   });
 });
 
+describe('التقارير (D0: one page per report, as each arrives)', () => {
+  it('lists the reports that exist', () => {
+    expect(ADMIN_NAV.find((g) => g.label === 'التقارير')?.items).toEqual([{ label: 'تقرير الإيرادات', href: '/reports/revenue' }]);
+  });
+});
+
 describe('PARTNER_NAV (the partner area, contract §11.1)', () => {
   it('lists the partner pages, all under /partner', () => {
     expect(PARTNER_NAV.map((g) => [g.label, g.href])).toEqual([

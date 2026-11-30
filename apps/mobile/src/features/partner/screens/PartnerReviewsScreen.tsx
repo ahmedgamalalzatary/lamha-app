@@ -20,7 +20,7 @@ import { usePartnerReviews, usePartnerStore, useReplyReview } from '../api/partn
 /**
  * آراء العملاء (L10 #23, the reviews card of lamha's p04): the store's stars, then each review with words,
  * newest first, and under it "ردك: …" with عدّل الرد, or "رد على التقييم". The sheet "ردك على العميل"
- * posts it; everyone sees it under the review on the store page. The rest of p04 (reports) is Phase 25.
+ * posts it; everyone sees it under the review on the store page. The rest of p04 (reports) is التقارير (D4, PartnerReportsScreen).
  */
 export function PartnerReviewsScreen() {
   const t = useT();

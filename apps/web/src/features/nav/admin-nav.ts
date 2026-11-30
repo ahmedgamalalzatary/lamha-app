@@ -80,7 +80,15 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'خصومات المنتجات', href: '/marketing/discounts' },
     ],
   },
-  { label: 'التقارير', icon: ChartLine, items: [{ label: 'التقارير', href: '/reports' }] },
+  {
+    label: 'التقارير',
+    icon: ChartLine,
+    // D0: one page per report, added with its phase.
+    items: [
+      // D4: per supplier, the app's commission and the supplier's net.
+      { label: 'تقرير الإيرادات', href: '/reports/revenue' },
+    ],
+  },
   {
     label: 'الإعدادات',
     icon: Settings,

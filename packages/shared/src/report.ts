@@ -98,3 +98,53 @@ export interface HomeReport {
   /** Customers whose first delivered order was delivered in the period. */
   firstOrders: number;
 }
+
+// تقرير الإيرادات and the partner's التقارير (D4). Money from the orders delivered in the period.
+
+export interface RevenueRow {
+  storeId: number;
+  name: string;
+  /** Delivered in the period. */
+  orders: number;
+  /** The items' prices (no delivery fee). */
+  sales: number;
+  /** حق التطبيق. */
+  commission: number;
+  /** What the supplier makes: sales less its own discounts and the app's share. */
+  net: number;
+}
+
+/** GET /v1/admin/reports/revenue?from=&to= */
+export interface RevenueReport {
+  days: ReportPeriod;
+  /** How many suppliers sold in the period. */
+  suppliers: number;
+  totals: Omit<RevenueRow, 'storeId' | 'name'>;
+  /** Suppliers that sold, most sales first. */
+  rows: RevenueRow[];
+}
+
+/** GET /v1/reports/store?from=&to= (a partner: its own store; the admin: ?storeId=). */
+export interface StoreReport {
+  days: ReportPeriod;
+  store: { id: number; name: string };
+  /** Placed in the period, and how many of those were delivered, rejected or cancelled. */
+  counts: { placed: number; delivered: number; rejected: number; cancelled: number };
+  /** From the orders delivered in the period. */
+  statement: {
+    sales: number;
+    commission: number;
+    net: number;
+    /** Handed over in cash by the app's couriers at pickup ("استلم من المندوب"). */
+    fromCouriers: number;
+  };
+  /** The most ordered items of the delivered orders, by quantity (10 at most). */
+  topItems: { name: string; quantity: number; sales: number }[];
+  /** Orders placed in each Cairo hour, 0 to 23. */
+  hours: number[];
+}
+
+const CAIRO_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' });
+
+/** The hour (0 to 23) of an instant in Cairo. */
+export const cairoHour = (at: Date) => Number(CAIRO_HOUR.format(at)) % 24;

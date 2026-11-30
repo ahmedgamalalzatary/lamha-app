@@ -1,0 +1,141 @@
+import { BadRequestException, Controller, Get, Injectable, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { cairoHour, type RevenueReport, type RevenueRow, type StoreReport } from '@tawsela/shared';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { and, count, desc, eq, inArray, sql, sum } from 'drizzle-orm';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { stores } from '../catalog/catalog.schema.js';
+import { orderEvents, orderLines, orders } from '../orders/orders.schema.js';
+import { inPeriod, type ReportRange, reportPeriod } from './report-period.js';
+import { ReportPeriodQuery } from './report-query.dto.js';
+import { ReportArea, ReportStore } from './report-scope.guard.js';
+
+const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
+const TOP_ITEMS = 10;
+
+/** `?storeId=`: the store the admin picks; a partner's is always its own (ReportScopeGuard). */
+export class StoreReportQuery extends ReportPeriodQuery {
+  @ApiPropertyOptional({ description: 'The admin only: which store' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(12)
+  storeId?: string;
+}
+
+/** تقرير الإيرادات and the store's التقارير (D4): money from the orders delivered in the period. */
+@Injectable()
+export class RevenueReportService {
+  constructor(@InjectDb() private readonly db: Db) {}
+
+  /** Delivered in the period, by when it was delivered. */
+  private delivered(range: ReportRange, storeId?: number) {
+    return and(
+      eq(orders.status, 'delivered'),
+      sql`exists (select 1 from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.status} = 'delivered' and ${orderEvents.at} >= ${range.from} and ${orderEvents.at} < ${range.to})`,
+      storeId === undefined ? undefined : eq(orders.storeId, storeId),
+    );
+  }
+
+  async revenue(query: ReportPeriodQuery): Promise<RevenueReport> {
+    const range = reportPeriod(query);
+    const rows = await this.db
+      .select({
+        storeId: orders.storeId,
+        name: stores.name,
+        orders: count(),
+        sales: sum(orders.itemsTotal),
+        commission: sum(orders.appShare),
+        net: sum(orders.storeGets),
+      })
+      .from(orders)
+      .innerJoin(stores, eq(stores.id, orders.storeId))
+      .where(this.delivered(range))
+      .groupBy(orders.storeId, stores.name)
+      .orderBy(desc(sum(orders.itemsTotal)), orders.storeId);
+    const list: RevenueRow[] = rows.map((r) => ({ storeId: r.storeId, name: r.name, orders: r.orders, sales: cents(r.sales), commission: cents(r.commission), net: cents(r.net) }));
+    const add = (k: 'orders' | 'sales' | 'commission' | 'net') => cents(list.reduce((n, r) => n + r[k], 0));
+    return { days: range.days, suppliers: list.length, totals: { orders: add('orders'), sales: add('sales'), commission: add('commission'), net: add('net') }, rows: list };
+  }
+
+  async store(storeId: number, query: ReportPeriodQuery): Promise<StoreReport> {
+    const range = reportPeriod(query);
+    const [store] = await this.db.select({ id: stores.id, name: stores.name, deliveredBy: stores.deliveredBy }).from(stores).where(eq(stores.id, storeId));
+    if (!store) throw new BadRequestException('No store has this id');
+
+    const placed = await this.db
+      .select({ status: orders.status, createdAt: orders.createdAt })
+      .from(orders)
+      .where(and(eq(orders.storeId, storeId), inPeriod(orders.createdAt, range)));
+    const hours = Array.from({ length: 24 }, () => 0);
+    for (const o of placed) hours[cairoHour(o.createdAt)]! += 1;
+    const n = (s: string) => placed.filter((o) => o.status === s).length;
+
+    const [money] = await this.db
+      .select({
+        sales: sum(orders.itemsTotal),
+        commission: sum(orders.appShare),
+        net: sum(orders.storeGets),
+        // Only the app's couriers hand the store cash, on a delivery.
+        fromCouriers: sql<string | null>`sum(case when ${orders.mode} = 'delivery' then ${orders.storeFromDriver} else 0 end)`,
+      })
+      .from(orders)
+      .where(this.delivered(range, storeId));
+
+    const ids = (await this.db.select({ id: orders.id }).from(orders).where(this.delivered(range, storeId))).map((r) => r.id);
+    const top = ids.length
+      ? await this.db
+          .select({ name: orderLines.name, quantity: sum(orderLines.quantity), sales: sql<string>`sum(${orderLines.unitPrice} * ${orderLines.quantity})` })
+          .from(orderLines)
+          .where(inArray(orderLines.orderId, ids))
+          .groupBy(orderLines.name)
+          .orderBy(desc(sum(orderLines.quantity)), desc(sql`sum(${orderLines.unitPrice} * ${orderLines.quantity})`), orderLines.name)
+          .limit(TOP_ITEMS)
+      : [];
+
+    return {
+      days: range.days,
+      store: { id: store.id, name: store.name },
+      counts: { placed: placed.length, delivered: n('delivered'), rejected: n('rejected'), cancelled: n('cancelled') },
+      statement: {
+        sales: cents(money?.sales),
+        commission: cents(money?.commission),
+        net: cents(money?.net),
+        fromCouriers: store.deliveredBy === 'platform' ? cents(money?.fromCouriers) : 0,
+      },
+      topItems: top.map((t) => ({ name: t.name, quantity: Number(t.quantity), sales: cents(t.sales) })),
+      hours,
+    };
+  }
+}
+
+@ApiTags('admin')
+@ApiBearerAuth()
+@Roles('admin')
+@Controller('admin/reports')
+export class AdminRevenueReportController {
+  constructor(private readonly reports: RevenueReportService) {}
+
+  @Get('revenue')
+  @ApiOperation({ summary: 'D4 تقرير الإيرادات: per supplier that sold, its orders, sales, the app\'s commission and its net; 400 REPORT_PERIOD' })
+  revenue(@Query() query: ReportPeriodQuery): Promise<RevenueReport> {
+    return this.reports.revenue(query);
+  }
+}
+
+/** The store's التقارير (D4, demo #22): the partner's own store, or the one the admin picks. */
+@ApiTags('reports')
+@ApiBearerAuth()
+@ReportArea()
+@Controller('reports')
+export class StoreReportController {
+  constructor(private readonly reports: RevenueReportService) {}
+
+  @Get('store')
+  @ApiOperation({ summary: "D4: the store's counts, statement, top items and busy hours; the admin needs ?storeId= (400 without)" })
+  store(@ReportStore() storeId: number | null, @Query() query: StoreReportQuery): Promise<StoreReport> {
+    if (storeId === null) throw new BadRequestException('storeId is required');
+    const { storeId: _picked, ...period } = query;
+    return this.reports.store(storeId, period);
+  }
+}

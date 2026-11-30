@@ -1,7 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { BUSY_MINUTES, formatClock, type PartnerStore, toLatinDigits } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { ChevronLeft, Clock, type LucideIcon, MessageSquareText, Power, ReceiptText } from 'lucide-react-native';
+import { ChartLine, ChevronLeft, Clock, type LucideIcon, MessageSquareText, Power, ReceiptText } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '@/components/AppText';
@@ -68,6 +68,8 @@ export function PartnerStoreCard() {
         />
         <TakingRow store={s} />
         <Row icon={MessageSquareText} label={t('partner.reviews')} onPress={() => router.push('/partner-reviews')} />
+        {/* D4, demo #22. */}
+        <Row icon={ChartLine} label={t('partner.reports')} onPress={() => router.push('/partner-reports')} />
         <Row
           icon={ReceiptText}
           label={t('partner.ordersMade')}

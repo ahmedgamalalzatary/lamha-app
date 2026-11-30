@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { HomeReport, ReportPeriod } from '@tawsela/shared';
+import type { HomeReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -13,4 +13,20 @@ export const useHomeReport = (period: ReportPeriod) =>
     placeholderData: keepPreviousData,
     // The orders going now change all the time.
     refetchInterval: 60_000,
+  });
+
+/** تقرير الإيرادات (D4). */
+export const useRevenueReport = (period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'revenue', period.from, period.to],
+    queryFn: () => api.request<RevenueReport>(`/admin/reports/revenue?${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
+  });
+
+/** The store's التقارير (D4): a partner's own store; the API never takes another one from it. */
+export const useStoreReport = (period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['partner', 'reports', period.from, period.to],
+    queryFn: () => api.request<StoreReport>(`/reports/store?${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
   });

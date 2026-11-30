@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cairoHour,
   DEFAULT_REPORT_PRESET,
   periodDays,
   periodProblem,
@@ -74,5 +75,13 @@ describe('periodDays and periodProblem', () => {
   it(`refuses a period longer than ${REPORT_DAYS_MAX} days`, () => {
     expect(periodProblem({ from: '2025-11-30', to: '2026-11-30' }, '2026-11-30')).toBeNull();
     expect(periodProblem({ from: '2025-11-28', to: '2026-11-30' }, '2026-11-30')).toBe('long');
+  });
+});
+
+describe('cairoHour (D4)', () => {
+  it('reads the hour in Cairo, winter (UTC+2) and summer (UTC+3)', () => {
+    expect(cairoHour(new Date('2026-11-30T22:30:00Z'))).toBe(0);
+    expect(cairoHour(new Date('2026-11-30T09:05:00Z'))).toBe(11);
+    expect(cairoHour(new Date('2026-07-15T09:05:00Z'))).toBe(12);
   });
 });
