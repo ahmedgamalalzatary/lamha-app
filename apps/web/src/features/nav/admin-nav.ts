@@ -27,6 +27,10 @@ export const ADMIN_NAV: NavGroup[] = [
       // Phase 17: the list with each wallet, add and deduct (§11 A3, A5) [Open: layout ours].
       { label: 'العملاء', href: '/customers' },
       { label: 'الشكاوى والاقتراحات', href: '/customers/complaints' },
+      // D17: who can redeem points, the wallets and every wallet movement.
+      { label: 'نقاط العملاء', href: '/customers/points' },
+      { label: 'المحافظ', href: '/customers/wallets' },
+      { label: 'حركة المحافظ', href: '/customers/wallets/movements' },
       // L12 #15: the customers' live support chats [Open: name and layout ours].
       { label: 'المحادثات', href: '/customers/chats' },
     ],
