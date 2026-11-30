@@ -6,7 +6,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/noto-sans-arabic';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { LocaleProvider, Stack } from 'expo-router';
+import { LocaleProvider, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -17,6 +17,8 @@ import { OfflineScreen } from '@/components/OfflineScreen';
 import { toast, ToastHost } from '@/components/Toast';
 import { PushSetup } from '@/features/notifications/components/PushSetup';
 import { session, useSession } from '@/core/auth/session';
+import { CrashBoundary } from '@/core/crash/CrashBoundary';
+import { flushCrashReports, installCrashHandler, setCrashScreen } from '@/core/crash/crash-report';
 import { isRTL, translate, useLocale } from '@/core/i18n';
 import { localePreference, useLocalePersisted } from '@/core/i18n/locale';
 import { queryClient } from '@/core/query';
@@ -26,6 +28,8 @@ import { ForceUpdateScreen, UpdatePrompt, useVersionCheck } from '@/core/version
 
 // Keep the orange splash until the font is ready and the stored session has been read.
 void SplashScreen.preventAutoHideAsync();
+// A fatal error outside drawing shows the reset screen instead of closing the app.
+installCrashHandler();
 
 async function restoreSessionAndLocale() {
   await session.restore();
@@ -33,7 +37,21 @@ async function restoreSessionAndLocale() {
   await localePreference.restore(useSession.getState().user?.locale, () => generation === session.generation());
 }
 
+/** Outermost, so a failure anywhere in the app, before the first screen too, lands on the reset screen. */
 export default function RootLayout() {
+  const rtl = isRTL(useLocale());
+  return (
+    <GestureHandlerRootView style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr' }]}>
+      <SafeAreaProvider>
+        <CrashBoundary>
+          <App />
+        </CrashBoundary>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function App() {
   const [fontsLoaded, fontError] = useFonts({
     NotoSansArabic_400Regular,
     NotoSansArabic_500Medium,
@@ -50,9 +68,19 @@ export default function RootLayout() {
   const [restored, setRestored] = useState(false);
   const ready = (fontsLoaded || fontError !== null) && restored;
 
+  const pathname = usePathname();
+
   useEffect(() => {
-    void restoreSessionAndLocale().then(() => setRestored(true));
+    void restoreSessionAndLocale().then(() => {
+      setRestored(true);
+      // Reports a crash saved but not sent (offline, or the app closed first), now with the sign-in.
+      void flushCrashReports();
+    });
   }, []);
+
+  useEffect(() => {
+    setCrashScreen(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (!restored) return;
@@ -72,24 +100,20 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <GestureHandlerRootView style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr' }]}>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
-          <LocaleProvider direction={rtl ? 'rtl' : 'ltr'}>
-            {blocked ? (
-              <ForceUpdateScreen />
-            ) : status === 'offline' ? (
-              <OfflineScreen onRetry={restoreSessionAndLocale} />
-            ) : (
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-            )}
-            {blocked ? null : <UpdatePrompt />}
-          </LocaleProvider>
-          <ToastHost />
-          <PushSetup />
-        </QueryClientProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <QueryClientProvider client={queryClient}>
+      <StatusBar style="dark" />
+      <LocaleProvider direction={rtl ? 'rtl' : 'ltr'}>
+        {blocked ? (
+          <ForceUpdateScreen />
+        ) : status === 'offline' ? (
+          <OfflineScreen onRetry={restoreSessionAndLocale} />
+        ) : (
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+        )}
+        {blocked ? null : <UpdatePrompt />}
+      </LocaleProvider>
+      <ToastHost />
+      <PushSetup />
+    </QueryClientProvider>
   );
 }

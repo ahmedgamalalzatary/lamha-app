@@ -21,6 +21,7 @@ import { PartnersModule } from './modules/partners/partners.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
+import { CrashReportsModule } from './modules/crash-reports/crash-reports.module.js';
 import { AppVersionModule } from './modules/app-version/app-version.module.js';
 import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -79,6 +80,7 @@ import { OffersModule } from './modules/offers/offers.module.js';
     UploadsModule,
     MaintenanceModule,
     AuditModule,
+    CrashReportsModule,
   ],
 })
 export class AppModule {}

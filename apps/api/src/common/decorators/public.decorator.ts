@@ -12,3 +12,11 @@ export const GUEST_OK = 'guestOk';
  * sent must still be good, so the app renews an old one instead of browsing as a guest by mistake.
  */
 export const GuestAllowed = () => SetMetadata(GUEST_OK, true);
+
+export const SIGN_IN_OPTIONAL = 'signInOptional';
+
+/**
+ * A route open to anyone that still notes who is signed in (crash reports): a good token sets the
+ * account, a missing or bad one runs with none and is never refused.
+ */
+export const SignInOptional = () => SetMetadata(SIGN_IN_OPTIONAL, true);

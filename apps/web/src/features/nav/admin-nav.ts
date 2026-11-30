@@ -100,6 +100,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'حسابات الإدارة', href: '/settings/admins' },
       // Review F70: who changed accounts, stores and zones [Open: not in Tawsilty's captures].
       { label: 'سجل التغييرات', href: '/settings/audit' },
+      // Owner 2026-11-30: what failed in the app, on which phone [Open: name and layout ours].
+      { label: 'تقارير الأعطال', href: '/settings/crash-reports' },
     ],
   },
 ];

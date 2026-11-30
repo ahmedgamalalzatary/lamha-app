@@ -39,7 +39,7 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
     ]);
   });
 
-  it('puts the delivery zones (§8.9), the delivery fee and payment settings (§8.7), the send-anything prices (L7), the points rules (§8.16), the contact numbers (§8.14), the admin accounts (A23) and the change log (review F70) under الإعدادات', () => {
+  it('puts the delivery zones (§8.9), the delivery fee and payment settings (§8.7), the send-anything prices (L7), the points rules (§8.16), the contact numbers (§8.14), the admin accounts (A23), the change log (review F70) and the crash reports under الإعدادات', () => {
     expect(ADMIN_NAV.at(-1)?.items).toEqual([
       { label: 'المناطق', href: '/settings/zones' },
       { label: 'رسوم التوصيل والدفع', href: '/settings/delivery' },
@@ -49,6 +49,7 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       { label: 'الأسئلة المتكررة', href: '/settings/faq' },
       { label: 'حسابات الإدارة', href: '/settings/admins' },
       { label: 'سجل التغييرات', href: '/settings/audit' },
+      { label: 'تقارير الأعطال', href: '/settings/crash-reports' },
     ]);
   });
 });

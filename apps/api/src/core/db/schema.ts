@@ -16,3 +16,4 @@ export * from '../../modules/points/points.schema.js';
 export * from '../../modules/invites/invites.schema.js';
 export * from '../../modules/offers/offers.schema.js';
 export * from '../../modules/chat/chat.schema.js';
+export * from '../../modules/crash-reports/crash-reports.schema.js';

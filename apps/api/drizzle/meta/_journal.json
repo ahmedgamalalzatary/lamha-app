@@ -281,6 +281,13 @@
       "when": 1795977594554,
       "tag": "0039_home_layout_zones",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "5",
+      "when": 1796016625925,
+      "tag": "0040_crash_reports",
+      "breakpoints": true
     }
   ]
 }

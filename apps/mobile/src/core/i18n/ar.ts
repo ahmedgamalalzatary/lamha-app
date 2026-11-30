@@ -1040,6 +1040,10 @@ export const ar = {
   'update.newTitle': 'في نسخة جديدة',
   'update.newBody': 'في نسخة أحدث من وصّل. حدّثها من المتجر لما تحب.',
   'update.ok': 'تمام',
+  'crash.title': 'حصلت مشكلة',
+  'crash.body': 'التطبيق وقف بسبب مشكلة عندنا، وبعتنا تفاصيلها للفريق. "إعادة ضبط التطبيق" بتمسح بيانات التطبيق على الموبايل وبتفتحه من جديد، وهتحتاج تسجّل دخولك تاني.',
+  'crash.reset': 'إعادة ضبط التطبيق',
+  'crash.resetFailed': 'معرفناش نفتح التطبيق من جديد. اقفله وافتحه تاني.',
   /** Between the items of a list or label (L13 English pass). */
   'common.comma': '، ',
 } as const;

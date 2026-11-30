@@ -7,10 +7,10 @@ import { AppVersionService } from './app-version.service.js';
 const UPGRADE_REQUIRED = 426;
 
 /**
- * Routes an old build must still reach: the policy (to show its update screen) and the health check.
- * Any case, as Express routes them.
+ * Routes an old build must still reach: the policy (to show its update screen), the health check, and
+ * crash reports (an old build that fails is worth knowing about). Any case, as Express routes them.
  */
-const ALWAYS = /^\/v1\/(app\/version-policy|health)(\/|\?|$)/i;
+const ALWAYS = /^\/v1\/(app\/version-policy|health|crash-reports)(\/|\?|$)/i;
 
 /**
  * Refuses a call from an app build below its platform's lowest working build (L13) with 426

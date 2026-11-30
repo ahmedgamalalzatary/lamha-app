@@ -1038,6 +1038,10 @@ export const en: Record<TranslationKey, string> = {
   'update.newTitle': 'A new version is out',
   'update.newBody': 'A newer version of Wassal is out. Update it from the store when you like.',
   'update.ok': 'OK',
+  'crash.title': 'Something went wrong',
+  'crash.body': 'The app stopped because of a problem on our side, and we sent the details to the team. "Reset the app" clears the app data on this phone and opens it again; you will need to sign in again.',
+  'crash.reset': 'Reset the app',
+  'crash.resetFailed': 'The app could not restart. Close it and open it again.',
   /** Between the items of a list or label (L13 English pass). */
   'common.comma': ', ',
 };
