@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { HomeReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
+import type { CancelsReport, HomeReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -20,6 +20,14 @@ export const useRevenueReport = (period: ReportPeriod) =>
   useQuery({
     queryKey: ['admin', 'reports', 'revenue', period.from, period.to],
     queryFn: () => api.request<RevenueReport>(`/admin/reports/revenue?${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
+  });
+
+/** تقرير الطلبات الملغية (D8). */
+export const useCancelReport = (period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'cancellations', period.from, period.to],
+    queryFn: () => api.request<CancelsReport>(`/admin/reports/cancellations?${reportSearch(period)}`),
     placeholderData: keepPreviousData,
   });
 

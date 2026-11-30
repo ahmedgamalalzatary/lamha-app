@@ -77,6 +77,7 @@ describe('التقارير (D0: one page per report, as each arrives)', () => {
     expect(ADMIN_NAV.find((g) => g.label === 'التقارير')?.items).toEqual([
       { label: 'تقرير الإيرادات', href: '/reports/revenue' },
       { label: 'تقرير المصاريف', href: '/reports/expenses' },
+      { label: 'تقرير الطلبات الملغية', href: '/reports/cancellations' },
     ]);
     expect(ADMIN_NAV.find((g) => g.label === 'المصاريف')?.items.map((i) => i.href)).toEqual(['/expenses', '/expenses/categories']);
   });

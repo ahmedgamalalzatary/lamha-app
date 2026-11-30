@@ -109,6 +109,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'تقرير الإيرادات', href: '/reports/revenue' },
       // D7: by category and month, and the app's net after them.
       { label: 'تقرير المصاريف', href: '/reports/expenses' },
+      // D8: cancelled and rejected orders, by party, reason, stage and hour, with notes.
+      { label: 'تقرير الطلبات الملغية', href: '/reports/cancellations' },
     ],
   },
   {

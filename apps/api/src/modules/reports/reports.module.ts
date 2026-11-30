@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { AdminCancelReportController, CancelReportService } from './cancel-report.js';
 import { AdminHomeReportController, HomeReportService } from './home-report.js';
 import { ReportScopeGuard } from './report-scope.guard.js';
 import { AdminRevenueReportController, RevenueReportService, StoreReportController } from './revenue-report.js';
@@ -8,7 +9,7 @@ import { AdminRevenueReportController, RevenueReportService, StoreReportControll
 /** D0: the reports' shared parts. Each report (D2, D4, D8–D17) adds its controller here. */
 @Module({
   imports: [UsersModule, CatalogModule],
-  controllers: [AdminHomeReportController, AdminRevenueReportController, StoreReportController],
-  providers: [ReportScopeGuard, HomeReportService, RevenueReportService],
+  controllers: [AdminHomeReportController, AdminCancelReportController, AdminRevenueReportController, StoreReportController],
+  providers: [ReportScopeGuard, HomeReportService, CancelReportService, RevenueReportService],
 })
 export class ReportsModule {}

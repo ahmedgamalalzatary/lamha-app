@@ -48,12 +48,15 @@ export function ReportTable<T>({
   rowKey,
   selected,
   onSelectedChange,
+  label,
 }: {
   columns: ReportColumn<T>[];
   rows: T[];
   rowKey: (row: T) => Key;
   selected?: Key[];
   onSelectedChange?: (keys: Key[]) => void;
+  /** The table's name, for screen readers; a page with several tables names each. */
+  label?: string;
 }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort | null>(null);
@@ -90,7 +93,7 @@ export function ReportTable<T>({
       </div>
       {shown.length ? (
         <div className="overflow-x-auto rounded-xl border border-tw-line">
-          <table className="w-full text-start text-sm">
+          <table aria-label={label} className="w-full text-start text-sm">
             <thead className="bg-tw text-white">
               <tr>
                 {picking ? (
