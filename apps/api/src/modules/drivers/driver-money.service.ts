@@ -4,16 +4,12 @@ import {
   cairoDay,
   cairoDayRange,
   type DriverEarnings,
-  type DriverFine,
   type DriverHistory,
   type DriverMoney,
   type DriverPoints,
   type DriverPointsEntry,
   earningsStatement,
-  type FineInput,
-  formatMoney,
   netEarnings,
-  notice,
   type OrderStatus,
   weekDays,
 } from '@tawsela/shared';
@@ -23,12 +19,13 @@ import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { Tx } from '../catalog/catalog.repository.js';
 import { stores } from '../catalog/catalog.schema.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
 import { addresses, zones } from '../addresses/addresses.schema.js';
 import { orderEvents, orderLines, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { DriverSettingsService } from './driver-settings.service.js';
-import { driverFines, driverPayouts, drivers } from './drivers.schema.js';
+import { ownRecords } from '../regulations/records.query.js';
+import { rewardRecords } from '../regulations/regulations.schema.js';
+import { driverPayouts, drivers } from './drivers.schema.js';
 
 /** طلباتى shows the orders he finished: delivered, or stopped after he had it. */
 const FINISHED: OrderStatus[] = ['delivered', 'cancelled', 'rejected'];
@@ -45,15 +42,14 @@ const customerZones = alias(zones, 'customer_zones');
 
 /**
  * The delivery man's money (contract §10, §8.7; owner's answers 2026-11-26): طلباتى with its totals,
- * فواتيري (his delivery earnings and speed points cash less his fines), his speed points until the
- * admin pays them out, and the admin's fines.
+ * فواتيري (his delivery earnings, speed points cash and rewards less his penalties; D5 moved the
+ * fines to المكافآت والمخالفات), and his speed points until the admin pays them out.
  */
 @Injectable()
 export class DriverMoneyService {
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly settings: DriverSettingsService,
-    private readonly notices: NotificationsService,
   ) {}
 
   /** طلباتى: his finished orders placed in the Cairo days, newest first, and the grey panel's totals. */
@@ -126,13 +122,22 @@ export class DriverMoneyService {
       .select({ total: sql<string | null>`sum(${earningSql})` })
       .from(orders)
       .where(and(eq(orders.driverId, driverId), eq(orders.status, 'delivered')));
-    const [fined] = await this.db.select({ total: sql<string | null>`sum(${driverFines.amount})` }).from(driverFines).where(eq(driverFines.driverId, driverId));
     const points = await this.pointsTotals(this.db, driverId);
     const { pointValue } = await this.settings.get();
     const earnings = cents(Number(earned?.total ?? 0));
     const pointsCash = cents(points.paidValue + points.balance * pointValue);
-    const fines = cents(Number(fined?.total ?? 0));
-    return { net: netEarnings({ earnings, pointsCash, fines }), earnings, pointsCash, fines, list: await this.fines(driverId) };
+    // D5: his rewards and penalties; an app built before D5 lists the penalties only.
+    const own = await ownRecords(this.db, eq(rewardRecords.driverId, driverId));
+    const { rewards, penalties: fines } = own;
+    return {
+      net: netEarnings({ earnings, pointsCash, rewards, fines }),
+      earnings,
+      pointsCash,
+      rewards,
+      fines,
+      list: own.list.filter((r) => r.kind === 'penalty'),
+      records: own.list,
+    };
   }
 
   /** نقاطي: the balance at today's value, the levels, and his points and payouts, newest first. */
@@ -163,28 +168,6 @@ export class DriverMoneyService {
     return { ...money, points: { balance, value } };
   }
 
-  /** A fine with its reason, maybe about one of his orders; he is told at once. */
-  async fine(adminId: number, driverId: number, input: FineInput): Promise<DriverFine> {
-    await this.driver(driverId);
-    if (input.orderId !== undefined) {
-      const [order] = await this.db.select({ id: orders.id }).from(orders).where(and(eq(orders.id, input.orderId), eq(orders.driverId, driverId)));
-      if (!order) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order of his has this id');
-    }
-    const reason = input.reason.trim();
-    const [made] = await this.db.insert(driverFines).values({ driverId, orderId: input.orderId ?? null, amount: input.amount, reason, byId: adminId }).$returningId();
-    this.notices.tell([driverId], (locale) => notice('driver_fine', locale, { amount: formatMoney(input.amount, locale), reason }), { path: '/driver-money', keep: true });
-    const [fine] = await this.fineRows(eq(driverFines.id, made!.id));
-    return fine!;
-  }
-
-  /** A fine made by mistake. */
-  async removeFine(driverId: number, fineId: number): Promise<DriverFine> {
-    const [fine] = await this.fineRows(and(eq(driverFines.id, fineId), eq(driverFines.driverId, driverId)));
-    if (!fine) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No fine of his has this id');
-    await this.db.delete(driverFines).where(eq(driverFines.id, fineId));
-    return fine;
-  }
-
   /**
    * "تم الصرف": the points the admin saw and confirmed, at today's value; his row is locked so two
    * taps pay once. Points earned since he looked stay for the next payout; fewer than he confirmed
@@ -205,15 +188,6 @@ export class DriverMoneyService {
   }
 
   // Helpers.
-
-  private fines(driverId: number): Promise<DriverFine[]> {
-    return this.fineRows(eq(driverFines.driverId, driverId));
-  }
-
-  private async fineRows(where: ReturnType<typeof and>): Promise<DriverFine[]> {
-    const rows = await this.db.select().from(driverFines).where(where).orderBy(desc(driverFines.id)).limit(LIST_LIMIT);
-    return rows.map((f) => ({ id: f.id, amount: f.amount, reason: f.reason, order: orderRef(f.orderId), createdAt: f.createdAt.toISOString() }));
-  }
 
   /** One statement, so a delivery or a payout between two reads can't make the balance go negative. */
   private async pointsTotals(tx: Db | Tx, driverId: number): Promise<{ balance: number; paidValue: number }> {

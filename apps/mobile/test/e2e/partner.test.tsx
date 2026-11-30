@@ -282,6 +282,9 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     const id = await insertOrder('delivered');
     await sql('INSERT INTO order_events (order_id, status) VALUES (?, ?), (?, ?)', [id, 'pending_review', id, 'delivered']);
     await insertOrder('rejected');
+    // D5: a penalty on the store today.
+    const slow = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('تأخير التجهيز', 'penalty', 'store', 30)")).insertId;
+    await sql("INSERT INTO reward_records (regulation_id, kind, audience, store_id, amount, reason) VALUES (?, 'penalty', 'store', ?, 30, 'اتأخر في التجهيز')", [slow, store]);
     await renderApp(ROUTES, { initialUrl: '/partner/account' });
     await fireEvent.press(await screen.findByRole('button', { name: /^التقارير/ }));
 
@@ -292,6 +295,10 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     expect(screen.getByLabelText('حق التطبيق: 17.00 ج.م')).toBeTruthy();
     expect(screen.getByLabelText('صافي المتجر: 153.00 ج.م')).toBeTruthy();
     expect(screen.getByLabelText('استلمته من المناديب: 153.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('المكافآت: 0.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('المخالفات: 30.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('الصافي بعد المكافآت والمخالفات: 123.00 ج.م')).toBeTruthy();
+    expect(screen.getByLabelText('مخالفة: تأخير التجهيز، اتأخر في التجهيز، - 30.00 ج.م')).toBeTruthy();
     expect(screen.getByLabelText('شاورما فراخ: 2، 170.00 ج.م')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'آخر 30 يوم' }).props.accessibilityState).toMatchObject({ selected: true });
 

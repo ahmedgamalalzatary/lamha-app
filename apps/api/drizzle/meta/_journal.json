@@ -302,6 +302,20 @@
       "when": 1796034043754,
       "tag": "0042_commission_per_product",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "5",
+      "when": 1796041489078,
+      "tag": "0043_rewards_and_penalties",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "5",
+      "when": 1796041539025,
+      "tag": "0044_drop_driver_fines",
+      "breakpoints": true
     }
   ]
 }

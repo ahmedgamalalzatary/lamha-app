@@ -4,7 +4,6 @@ import {
   cairoDayRange,
   driverEarning,
   earningsStatement,
-  fineProblem,
   isDayString,
   isFeeRuleOrNull,
   isSpeedLevels,
@@ -115,17 +114,6 @@ describe('isDayString and cairoDayRange', () => {
 
   it('swaps the days when they come the wrong way round', () => {
     expect(cairoDayRange('2026-11-22', '2026-11-20')).toEqual(cairoDayRange('2026-11-20', '2026-11-22'));
-  });
-});
-
-describe('fineProblem', () => {
-  it('needs an amount over 0 with at most two decimals, and a reason', () => {
-    expect(fineProblem({ amount: 50, reason: 'تأخير في التوصيل' })).toBeNull();
-    expect(fineProblem({ amount: 0, reason: 'x' })).toBe('amount');
-    expect(fineProblem({ amount: 10.555, reason: 'x' })).toBe('amount');
-    expect(fineProblem({ amount: 20_000, reason: 'x' })).toBe('amount');
-    expect(fineProblem({ amount: 10, reason: '   ' })).toBe('reason');
-    expect(fineProblem({ amount: 10, reason: 'x'.repeat(201) })).toBe('reason');
   });
 });
 

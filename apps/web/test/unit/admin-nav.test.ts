@@ -12,6 +12,7 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       'العملاء',
       'الموردين',
       'المندوبين',
+      'المكافآت والمخالفات',
       'المنتجات والكتالوج',
       'الشاشة الرئيسية',
       'التسويق والعروض',
@@ -51,6 +52,16 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       { label: 'سجل التغييرات', href: '/settings/audit' },
       { label: 'تقارير الأعطال', href: '/settings/crash-reports' },
     ]);
+  });
+});
+
+describe('المكافآت والمخالفات (D5)', () => {
+  it('has the records and the regulations, after المندوبين', () => {
+    expect(ADMIN_NAV.find((g) => g.label === 'المكافآت والمخالفات')?.items).toEqual([
+      { label: 'المكافآت والمخالفات', href: '/rewards-penalties' },
+      { label: 'اللوائح', href: '/rewards-penalties/regulations' },
+    ]);
+    expect(pageTitle('/rewards-penalties/regulations')).toBe('اللوائح');
   });
 });
 

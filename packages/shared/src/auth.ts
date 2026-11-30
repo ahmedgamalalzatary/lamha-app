@@ -176,6 +176,12 @@ export type ApiErrorCode =
   | 'CANCEL_REASON'
   /** D0: a report's days are not real, run backwards, pass today or cover more than a year. */
   | 'REPORT_PERIOD'
+  /** D5: a record names no courier or supplier, or one the regulation is not for. */
+  | 'RECORD_WHO'
+  /** D5: a suspended regulation is not used for a new record. */
+  | 'REGULATION_SUSPENDED'
+  /** D5: a regulation with records keeps its kind and who it is for. */
+  | 'REGULATION_USED'
   /** The delivery man has no speed points to pay out (§10). */
   | 'NO_POINTS'
   /** He has fewer speed points than the admin confirmed paying out: the balance changed (§10). */

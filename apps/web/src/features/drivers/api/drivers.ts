@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminDriverMoney, CreatedAccount, DeliveryFeeRule, DriverAccount, DriverFine, DriverSettings, FineInput, GeneratedPassword, WeekSchedule } from '@tawsela/shared';
+import type { AdminDriverMoney, CreatedAccount, DeliveryFeeRule, DriverAccount, DriverSettings, GeneratedPassword, WeekSchedule } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'drivers'] as const;
@@ -38,18 +38,14 @@ export const useSetDriverSchedule = () =>
 export const useSetDriverFee = () =>
   useDriverMutation(({ id, fee }: { id: number; fee: DeliveryFeeRule | null }) => api.request<DriverAccount>(`/admin/drivers/${id}/fee`, { method: 'PUT', body: { fee } }));
 
-/** His فواتيري, fines and speed points balance (المندوبين › الحساب). */
+/** His فواتيري, rewards and penalties, and speed points balance (المندوبين › الحساب). */
 export const useDriverMoney = (id: number) => useQuery({ queryKey: [...KEY, id, 'money'], queryFn: () => api.request<AdminDriverMoney>(`/admin/drivers/${id}/money`) });
 
-/** A fine, its removal or a payout: his money is read again. */
+/** A payout: his money is read again. */
 function useMoneyMutation<A, R>(id: number, fn: (args: A) => Promise<R>) {
   const client = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => client.invalidateQueries({ queryKey: [...KEY, id, 'money'] }) });
 }
-
-export const useAddFine = (id: number) => useMoneyMutation(id, (body: FineInput) => api.request<DriverFine>(`/admin/drivers/${id}/fines`, { method: 'POST', body }));
-
-export const useRemoveFine = (id: number) => useMoneyMutation(id, (fineId: number) => api.request<void>(`/admin/drivers/${id}/fines/${fineId}`, { method: 'DELETE' }));
 
 /** تم الصرف: pays exactly the points the admin confirmed; later ones stay for the next payout. */
 export const usePayOut = (id: number) =>

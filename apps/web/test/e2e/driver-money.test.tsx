@@ -67,33 +67,26 @@ describe('المندوبين › الحساب and الرسوم (contract §10, �
     expect(await within(row).findByText('رسوم العميل')).toBeInTheDocument();
   });
 
-  it('shows his net, fines him with a reason and an order, deletes a fine, and pays out his speed points', async () => {
+  it('shows his net with his rewards and penalties (D5), links to them, and pays out his speed points', async () => {
     const order = await insertOrder(4);
+    const late = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('تأخير', 'penalty', 'driver', 5)")).insertId;
+    const fast = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('أسرع مندوب', 'reward', 'driver', 10)")).insertId;
+    await sql("INSERT INTO reward_records (regulation_id, kind, audience, driver_id, amount, reason, order_id) VALUES (?, 'penalty', 'driver', ?, 5, 'تأخير في التوصيل', ?)", [late, driver, order]);
+    await sql("INSERT INTO reward_records (regulation_id, kind, audience, driver_id, amount, reason) VALUES (?, 'reward', 'driver', ?, 10, 'أسرع الأسبوع')", [fast, driver]);
     renderWith(<DriversPage />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'حساب كريم سعيد' }));
     const dialog = screen.getByRole('dialog', { name: 'حساب كريم سعيد' });
 
-    // 25 earned + 4 points × 2.5.
-    expect(await within(dialog).findByText('35.00 ج.م')).toBeInTheDocument();
-    expect(within(dialog).getByText('لا توجد خصومات')).toBeInTheDocument();
-
-    await user.type(within(dialog).getByLabelText('المبلغ (ج.م)'), '5');
-    await user.type(within(dialog).getByLabelText('رقم الطلب (اختياري)'), 'abc');
-    await user.type(within(dialog).getByLabelText('السبب'), 'تأخير في التوصيل');
-    expect(within(dialog).getByRole('button', { name: 'إضافة الخصم' })).toBeDisabled();
-    await user.clear(within(dialog).getByLabelText('رقم الطلب (اختياري)'));
-    await user.type(within(dialog).getByLabelText('رقم الطلب (اختياري)'), `#${100000 + order}`);
-    await user.click(within(dialog).getByRole('button', { name: 'إضافة الخصم' }));
-
-    const fine = (await within(dialog).findByText('تأخير في التوصيل')).closest('tr')!;
-    expect(within(fine).getByText(`#${100000 + order}`)).toBeInTheDocument();
-    expect(await within(dialog).findByText('30.00 ج.م')).toBeInTheDocument();
-    expect(await sql('SELECT amount, reason, order_id FROM driver_fines')).toEqual([{ amount: '5.00', reason: 'تأخير في التوصيل', order_id: order }]);
-
-    await user.click(within(fine).getByRole('button', { name: 'حذف خصم تأخير في التوصيل' }));
-    await user.click(screen.getByRole('button', { name: 'تأكيد' }));
-    expect(await within(dialog).findByText('لا توجد خصومات')).toBeInTheDocument();
+    // 25 earned + 4 points × 2.5 + 10 reward − 5 penalty.
+    expect(await within(dialog).findByText('40.00 ج.م')).toBeInTheDocument();
+    expect(within(dialog).getByText('+ 10.00 ج.م')).toBeInTheDocument();
+    expect(within(dialog).getByText('- 5.00 ج.م')).toBeInTheDocument();
+    const penalty = within(dialog).getByText('تأخير في التوصيل').closest('tr')!;
+    expect(within(penalty).getByText('مخالفة')).toBeInTheDocument();
+    expect(within(penalty).getByText(`#${100000 + order}`)).toBeInTheDocument();
+    expect(within(within(dialog).getByText('أسرع الأسبوع').closest('tr')!).getByText('مكافأة')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'إضافة أو تعديل' })).toHaveAttribute('href', '/rewards-penalties?q=01011111111');
 
     expect(within(dialog).getByText(/نقاط لم تُصرف/)).toHaveTextContent('نقاط لم تُصرف: 4 نقطة (10.00 ج.م)');
     await user.click(within(dialog).getByRole('button', { name: 'تم الصرف' }));
@@ -130,11 +123,13 @@ describe('نوبات العمل والقواعد › نقاط السرعة (cont
 });
 
 describe('الشكاوى والاقتراحات (contract §10; real API)', () => {
-  it("marks a delivery man's complaint", async () => {
+  it("marks a delivery man's complaint and shows its number", async () => {
     const order = await insertOrder();
-    await sql("INSERT INTO tickets (customer_id, type, order_id, text) VALUES (?, 'complaint', ?, 'المحل اتأخر ساعة')", [driver, order]);
+    const ticket = (await sql<ResultSetHeader>("INSERT INTO tickets (customer_id, type, order_id, text) VALUES (?, 'complaint', ?, 'المحل اتأخر ساعة')", [driver, order])).insertId;
     renderWith(<ComplaintsPage />);
     const row = (await screen.findByText('المحل اتأخر ساعة')).closest('tr')!;
+    // D5: the number a reward or penalty names it by.
+    expect(within(row).getByText(`#${ticket}`)).toBeInTheDocument();
     expect(within(row).getByText('مندوب')).toBeInTheDocument();
     expect(within(row).getByText('كريم سعيد')).toBeInTheDocument();
   });

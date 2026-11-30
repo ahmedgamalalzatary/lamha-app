@@ -1,4 +1,4 @@
-import { Bike, ChartLine, ClipboardList, House, LayoutTemplate, type LucideIcon, Megaphone, Package, Settings, Store, UserRound, Users } from 'lucide-react';
+import { Bike, ChartLine, ClipboardList, House, LayoutTemplate, type LucideIcon, Megaphone, Package, Scale, Settings, Store, UserRound, Users } from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -39,6 +39,15 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'المندوبين', href: '/drivers' },
       // Phase 13: the global week and the shift, offer and skip numbers (§15.1 #5) [Open: name and layout ours].
       { label: 'نوبات العمل والقواعد', href: '/drivers/rules' },
+    ],
+  },
+  {
+    // D5: rewards and penalties on couriers and suppliers, and the regulations they follow [Open: names and layout ours].
+    label: 'المكافآت والمخالفات',
+    icon: Scale,
+    items: [
+      { label: 'المكافآت والمخالفات', href: '/rewards-penalties' },
+      { label: 'اللوائح', href: '/rewards-penalties/regulations' },
     ],
   },
   {

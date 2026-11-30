@@ -88,10 +88,10 @@ describe('تقرير الإيرادات and the store\'s التقارير (e2e, 
     expect(report).toEqual({
       days: { from: '2026-11-10', to: '2026-11-12' },
       suppliers: 2,
-      totals: { orders: 3, sales: 350, commission: 35, net: 315 },
+      totals: { orders: 3, sales: 350, commission: 35, net: 315, rewards: 0, penalties: 0, final: 315 },
       rows: [
-        { storeId: a, name: 'شاورما الساقية', orders: 2, sales: 300, commission: 30, net: 270 },
-        { storeId: b, name: 'كشري الحادقة', orders: 1, sales: 50, commission: 5, net: 45 },
+        { storeId: a, name: 'شاورما الساقية', orders: 2, sales: 300, commission: 30, net: 270, rewards: 0, penalties: 0, final: 270 },
+        { storeId: b, name: 'كشري الحادقة', orders: 1, sales: 50, commission: 5, net: 45, rewards: 0, penalties: 0, final: 45 },
       ],
     });
     await http().get('/v1/admin/reports/revenue').set(partner).expect(403);
@@ -107,13 +107,14 @@ describe('تقرير الإيرادات and the store\'s التقارير (e2e, 
       days: { from: '2026-11-10', to: '2026-11-12' },
       store: { id: a, name: 'شاورما الساقية' },
       counts: { placed: 4, delivered: 2, rejected: 1, cancelled: 1 },
-      statement: { sales: 300, commission: 30, net: 270, fromCouriers: 180 },
+      statement: { sales: 300, commission: 30, net: 270, fromCouriers: 180, rewards: 0, penalties: 0, final: 270 },
       topItems: [
         { name: 'شاورما', quantity: 3, sales: 255 },
         { name: 'بطاطس', quantity: 1, sales: 30 },
         { name: 'بيبسي', quantity: 1, sales: 15 },
       ],
       hours,
+      records: [],
     });
   });
 

@@ -4,6 +4,7 @@
 import { fromCairo } from './driver.js';
 import type { OrderStatus } from './enums.js';
 import { type DeliveryFeeRule, deliveryFeeFor } from './order.js';
+import type { OwnRecord } from './regulation.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const hasCents = (n: number) => Number.isFinite(n) && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
@@ -80,8 +81,8 @@ export function isFeeRuleOrNull(v: unknown): v is DeliveryFeeRule | null {
   });
 }
 
-/** فواتيري: delivery earnings and speed points cash, less fines. */
-export const netEarnings = (m: { earnings: number; pointsCash: number; fines: number }) => cents(m.earnings + m.pointsCash - m.fines);
+/** فواتيري: delivery earnings, speed points cash and rewards (D5), less penalties (fines). */
+export const netEarnings = (m: { earnings: number; pointsCash: number; rewards?: number; fines: number }) => cents(m.earnings + m.pointsCash + (m.rewards ?? 0) - m.fines);
 
 // سجل الطلبات's date range.
 
@@ -102,25 +103,6 @@ export function cairoDayRange(a: string, b: string): { from: Date; to: Date } {
     return fromCairo(y, m, d, extraDays * 1440);
   };
   return { from: at(first, 0), to: at(last, 1) };
-}
-
-// Fines (الخصومات والغرامات).
-
-export const FINE_REASON_LIMIT = 200;
-export const FINE_AMOUNT_MAX = 10_000;
-
-export interface FineInput {
-  amount: number;
-  reason: string;
-  /** The order it is about, when there is one. */
-  orderId?: number;
-}
-
-export function fineProblem(input: Pick<FineInput, 'amount' | 'reason'>): 'amount' | 'reason' | null {
-  if (!(input.amount > 0) || input.amount > FINE_AMOUNT_MAX || !hasCents(input.amount)) return 'amount';
-  const reason = input.reason.trim();
-  if (!reason || reason.length > FINE_REASON_LIMIT) return 'reason';
-  return null;
 }
 
 // API shapes.
@@ -147,6 +129,7 @@ export interface DriverHistory {
   delivered: number;
 }
 
+/** A penalty as app builds before D5 list it (D5 adds the kind and the regulation). */
 export interface DriverFine {
   id: number;
   amount: number;
@@ -162,8 +145,14 @@ export interface DriverMoney {
   earnings: number;
   /** Speed points paid out, plus the balance at today's point value. */
   pointsCash: number;
+  /** D5: his rewards, all time. */
+  rewards: number;
+  /** His penalties (الخصومات والغرامات), all time. */
   fines: number;
+  /** His penalties, newest first: what app builds before D5 list. */
   list: DriverFine[];
+  /** D5: his rewards and penalties together, newest first. */
+  records: OwnRecord[];
 }
 
 /** A line of his نقاطي: points from an order, or a payout. */

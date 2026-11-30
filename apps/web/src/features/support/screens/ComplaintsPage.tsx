@@ -81,6 +81,10 @@ function TicketRow({ ticket: t }: { ticket: AdminTicket }) {
         </div>
       </td>
       <td className="max-w-md px-4 py-3">
+        {/* D5: the number a reward or penalty names it by. */}
+        <p className="text-xs font-semibold text-tw-ink-2" dir="ltr">
+          #{t.id}
+        </p>
         <p className="whitespace-pre-wrap">{t.text}</p>
         {/* The problem items and photos the customer picked (L4 #13). */}
         {t.items.length ? (

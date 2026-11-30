@@ -7,6 +7,8 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { stores } from '../catalog/catalog.schema.js';
 import { orderEvents, orderLines, orders } from '../orders/orders.schema.js';
+import { ownRecords, storeRecordsIn } from '../regulations/records.query.js';
+import { rewardRecords } from '../regulations/regulations.schema.js';
 import { inPeriod, type ReportRange, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 import { ReportArea, ReportStore } from './report-scope.guard.js';
@@ -23,7 +25,10 @@ export class StoreReportQuery extends ReportPeriodQuery {
   storeId?: string;
 }
 
-/** تقرير الإيرادات and the store's التقارير (D4): money from the orders delivered in the period. */
+/**
+ * تقرير الإيرادات and the store's التقارير (D4): money from the orders delivered in the period, and
+ * (D5) the supplier's rewards and penalties added in it.
+ */
 @Injectable()
 export class RevenueReportService {
   constructor(@InjectDb() private readonly db: Db) {}
@@ -53,9 +58,47 @@ export class RevenueReportService {
       .where(this.delivered(range))
       .groupBy(orders.storeId, stores.name)
       .orderBy(desc(sum(orders.itemsTotal)), orders.storeId);
-    const list: RevenueRow[] = rows.map((r) => ({ storeId: r.storeId, name: r.name, orders: r.orders, sales: cents(r.sales), commission: cents(r.commission), net: cents(r.net) }));
-    const add = (k: 'orders' | 'sales' | 'commission' | 'net') => cents(list.reduce((n, r) => n + r[k], 0));
-    return { days: range.days, suppliers: list.length, totals: { orders: add('orders'), sales: add('sales'), commission: add('commission'), net: add('net') }, rows: list };
+    // D5: the suppliers' rewards and penalties added in the period, even with nothing sold.
+    const records = await this.db
+      .select({
+        storeId: rewardRecords.storeId,
+        name: stores.name,
+        rewards: sql<string | null>`sum(case when ${rewardRecords.kind} = 'reward' then ${rewardRecords.amount} else 0 end)`,
+        penalties: sql<string | null>`sum(case when ${rewardRecords.kind} = 'penalty' then ${rewardRecords.amount} else 0 end)`,
+      })
+      .from(rewardRecords)
+      .innerJoin(stores, eq(stores.id, rewardRecords.storeId))
+      .where(and(eq(rewardRecords.audience, 'store'), inPeriod(rewardRecords.createdAt, range)))
+      .groupBy(rewardRecords.storeId, stores.name)
+      .orderBy(rewardRecords.storeId);
+    const sold = new Map(rows.map((r) => [r.storeId, r]));
+    const extra = new Map(records.map((r) => [r.storeId!, r]));
+    const ids = [...rows.map((r) => r.storeId), ...records.map((r) => r.storeId!).filter((id) => !sold.has(id))];
+    const list: RevenueRow[] = ids.map((storeId) => {
+      const r = sold.get(storeId);
+      const e = extra.get(storeId);
+      const net = cents(r?.net);
+      const rewards = cents(e?.rewards);
+      const penalties = cents(e?.penalties);
+      return {
+        storeId,
+        name: r?.name ?? e?.name ?? '',
+        orders: r?.orders ?? 0,
+        sales: cents(r?.sales),
+        commission: cents(r?.commission),
+        net,
+        rewards,
+        penalties,
+        final: cents(net + rewards - penalties),
+      };
+    });
+    const add = (k: Exclude<keyof RevenueRow, 'storeId' | 'name'>) => cents(list.reduce((n, r) => n + r[k], 0));
+    return {
+      days: range.days,
+      suppliers: rows.length,
+      totals: { orders: add('orders'), sales: add('sales'), commission: add('commission'), net: add('net'), rewards: add('rewards'), penalties: add('penalties'), final: add('final') },
+      rows: list,
+    };
   }
 
   async store(storeId: number, query: ReportPeriodQuery): Promise<StoreReport> {
@@ -93,6 +136,9 @@ export class RevenueReportService {
           .limit(TOP_ITEMS)
       : [];
 
+    const own = await ownRecords(this.db, storeRecordsIn(storeId, range));
+    const net = cents(money?.net);
+
     return {
       days: range.days,
       store: { id: store.id, name: store.name },
@@ -100,9 +146,13 @@ export class RevenueReportService {
       statement: {
         sales: cents(money?.sales),
         commission: cents(money?.commission),
-        net: cents(money?.net),
+        net,
         fromCouriers: store.deliveredBy === 'platform' ? cents(money?.fromCouriers) : 0,
+        rewards: own.rewards,
+        penalties: own.penalties,
+        final: cents(net + own.rewards - own.penalties),
       },
+      records: own.list,
       topItems: top.map((t) => ({ name: t.name, quantity: Number(t.quantity), sales: cents(t.sales) })),
       hours,
     };

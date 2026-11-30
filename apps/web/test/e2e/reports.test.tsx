@@ -47,6 +47,9 @@ beforeEach(async () => {
     ['بطاطس', 1, 30],
   ]);
   await delivered(koshary, 50, 5, 45, [['كشري', 1, 50]]);
+  // D5: a penalty on the shawarma store today.
+  const slow = (await sql<ResultSetHeader>("INSERT INTO regulations (name, kind, audience, amount) VALUES ('تأخير التجهيز', 'penalty', 'store', 30)")).insertId;
+  await sql("INSERT INTO reward_records (regulation_id, kind, audience, store_id, amount, reason) VALUES (?, 'penalty', 'store', ?, 30, 'اتأخر في التجهيز')", [slow, shawarma]);
 });
 
 describe('تقرير الإيرادات (D4; real API)', () => {
@@ -63,6 +66,9 @@ describe('تقرير الإيرادات (D4; real API)', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((r) => within(r).getAllByRole('cell')[0]!.textContent)).toEqual(['شاورما الساقية', 'كشري الحادقة']);
     expect(within(rows[0]!).getByRole('cell', { name: '180.00 ج.م' })).toBeInTheDocument();
+    // D5: its penalty, and its net after it.
+    expect(card('مخالفات الموردين')).toBe('30.00 ج.م');
+    expect(within(rows[0]!).getByRole('cell', { name: '150.00 ج.م' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'تصدير Excel' })).toBeEnabled();
   });
 });
@@ -81,6 +87,9 @@ describe('/partner/reports (D4, demo #22; real API)', () => {
     expect(card('حق التطبيق')).toBe('20.00 ج.م');
     expect(card('صافي المتجر')).toBe('180.00 ج.م');
     expect(card('استلمته من المناديب')).toBe('180.00 ج.م');
+    expect(card('المخالفات')).toBe('30.00 ج.م');
+    expect(card('الصافي بعد المكافآت والمخالفات')).toBe('150.00 ج.م');
+    expect(within(screen.getByRole('list', { name: 'المكافآت والمخالفات' })).getByText('- 30.00 ج.م')).toBeInTheDocument();
     expect(screen.queryByText('كشري')).toBeNull();
 
     const top = screen.getByRole('table', { name: 'الأكثر طلباً' });

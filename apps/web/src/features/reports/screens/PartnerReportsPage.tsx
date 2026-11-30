@@ -1,6 +1,6 @@
 'use client';
 
-import { cairoDay, DEFAULT_REPORT_PRESET, formatMoney, presetPeriod, type ReportPeriod } from '@tawsela/shared';
+import { cairoDay, DEFAULT_REPORT_PRESET, formatMoney, presetPeriod, RECORD_KIND_LABELS, type ReportPeriod } from '@tawsela/shared';
 import { useState } from 'react';
 import { useStoreReport } from '../api/reports';
 import { KpiCards } from '../components/KpiCards';
@@ -12,7 +12,8 @@ const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 /**
  * /partner/reports (D4, demo #22): the store's own numbers for the period: its orders, the statement
- * (sales, the app's commission, its net and the cash its couriers handed over), the most ordered
+ * (sales, the app's commission, its net, the cash its couriers handed over, and its rewards and
+ * penalties from D5), the most ordered
  * items and the busy hours. [Open] Tawsilty's partner reports are not captured: the layout is ours.
  */
 export function PartnerReportsPage() {
@@ -54,8 +55,25 @@ export function PartnerReportsPage() {
                   { label: 'حق التطبيق', value: r.statement.commission, kind: 'money' },
                   { label: 'صافي المتجر', value: r.statement.net, kind: 'money' },
                   { label: 'استلمته من المناديب', value: r.statement.fromCouriers, kind: 'money', hint: 'كاش وقت استلام الطلب' },
+                  { label: 'المكافآت', value: r.statement.rewards, kind: 'money' },
+                  { label: 'المخالفات', value: r.statement.penalties, kind: 'money' },
+                  { label: 'الصافي بعد المكافآت والمخالفات', value: r.statement.final, kind: 'money' },
                 ]}
               />
+              {r.records.length ? (
+                <ul aria-label="المكافآت والمخالفات" className="flex flex-col divide-y divide-tw-line rounded-xl border border-tw-line text-sm">
+                  {r.records.map((x) => (
+                    <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                      <span>
+                        <span className="font-semibold">{RECORD_KIND_LABELS[x.kind]}</span>: {x.regulation}، {x.reason}
+                      </span>
+                      <span className={`font-semibold whitespace-nowrap ${x.kind === 'reward' ? 'text-tw-ok' : 'text-tw-danger'}`}>
+                        {x.kind === 'reward' ? '+' : '-'} {formatMoney(x.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </section>
             <div className="grid items-start gap-6 lg:grid-cols-2">
               <section className="flex flex-col gap-3">

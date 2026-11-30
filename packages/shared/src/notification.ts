@@ -31,6 +31,10 @@ export const NOTICE_KINDS = [
   'order_cancelled',
   'order_cancelled_store',
   'order_cancelled_driver',
+  // D5: a reward to a courier (his penalty is driver_fine), and a store's reward or penalty to its partners.
+  'driver_reward',
+  'store_reward',
+  'store_penalty',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -73,6 +77,12 @@ const TEXTS: Texts = {
   order_cancelled_driver: {
     ar: { title: 'اتلغى الطلب', body: 'الطلب #{code} اتلغى، متكملش فيه' },
     en: { title: 'Order cancelled', body: 'Order #{code} was cancelled; do not carry on with it' },
+  },
+  driver_reward: { ar: { title: 'مكافأة جديدة', body: 'اتضافلك {amount}: {reason}' }, en: { title: 'New reward', body: '{amount} added: {reason}' } },
+  store_reward: { ar: { title: 'مكافأة جديدة', body: 'اتضاف لحساب المتجر {amount}: {reason}' }, en: { title: 'New reward', body: "{amount} added to the store's account: {reason}" } },
+  store_penalty: {
+    ar: { title: 'مخالفة جديدة', body: 'اتخصم من حساب المتجر {amount}: {reason}' },
+    en: { title: 'New penalty', body: "{amount} deducted from the store's account: {reason}" },
   },
 };
 

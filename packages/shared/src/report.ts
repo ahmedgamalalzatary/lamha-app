@@ -2,6 +2,7 @@
 // "YYYY-MM-DD", both ends included. The API turns them into instants with cairoDayRange.
 import { isDayString } from './driver-money.js';
 import type { OrderStatus } from './enums.js';
+import type { OwnRecord } from './regulation.js';
 
 export const REPORT_PRESETS = ['today', 'yesterday', 'last7', 'last30', 'thisMonth', 'lastMonth', 'custom'] as const;
 export type ReportPreset = (typeof REPORT_PRESETS)[number];
@@ -112,6 +113,11 @@ export interface RevenueRow {
   commission: number;
   /** What the supplier makes: sales less its own discounts and the app's share. */
   net: number;
+  /** D5: its rewards and penalties added in the period. */
+  rewards: number;
+  penalties: number;
+  /** net + rewards − penalties. */
+  final: number;
 }
 
 /** GET /v1/admin/reports/revenue?from=&to= */
@@ -120,7 +126,7 @@ export interface RevenueReport {
   /** How many suppliers sold in the period. */
   suppliers: number;
   totals: Omit<RevenueRow, 'storeId' | 'name'>;
-  /** Suppliers that sold, most sales first. */
+  /** Suppliers that sold or have a reward or penalty in the period, most sales first. */
   rows: RevenueRow[];
 }
 
@@ -137,7 +143,13 @@ export interface StoreReport {
     net: number;
     /** Handed over in cash by the app's couriers at pickup ("استلم من المندوب"). */
     fromCouriers: number;
+    /** D5: the rewards and penalties added in the period, and net + rewards − penalties. */
+    rewards: number;
+    penalties: number;
+    final: number;
   };
+  /** D5: those rewards and penalties, newest first. */
+  records: OwnRecord[];
   /** The most ordered items of the delivered orders, by quantity (10 at most). */
   topItems: { name: string; quantity: number; sales: number }[];
   /** Orders placed in each Cairo hour, 0 to 23. */

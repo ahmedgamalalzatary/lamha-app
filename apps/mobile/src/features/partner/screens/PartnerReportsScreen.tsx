@@ -47,7 +47,8 @@ function Figure({ label, value }: { label: string; value: string }) {
 
 /**
  * التقارير (D4, demo #22), from حسابي: the store's orders in the period, the statement (sales, the
- * app's commission, its net and the cash its couriers handed over), the most ordered items and the
+ * app's commission, its net, the cash its couriers handed over, and its rewards and penalties from
+ * D5), the most ordered items and the
  * busy hours. [Open] Tawsilty's partner reports are not captured: the layout is ours.
  */
 export function PartnerReportsScreen() {
@@ -95,7 +96,29 @@ export function PartnerReportsScreen() {
               <Figure label={t('reports.commission')} value={money(r!.statement.commission)} />
               <Figure label={t('reports.net')} value={money(r!.statement.net)} />
               <Figure label={t('reports.fromCouriers')} value={money(r!.statement.fromCouriers)} />
+              <Figure label={t('reports.rewards')} value={money(r!.statement.rewards)} />
+              <Figure label={t('reports.penalties')} value={money(r!.statement.penalties)} />
+              <Figure label={t('reports.final')} value={money(r!.statement.final)} />
             </View>
+            {/* D5: the rewards and penalties the app added in the period. */}
+            {r!.records.map((x) => {
+              const reward = x.kind === 'reward';
+              const kind = `${t(reward ? 'record.reward' : 'record.penalty')}: ${x.regulation}`;
+              const amount = `${reward ? '+' : '-'} ${money(x.amount)}`;
+              return (
+                <View key={x.id} accessible accessibilityLabel={[kind, x.reason, amount].join(t('common.comma'))} style={styles.row}>
+                  <View style={styles.grow}>
+                    <AppText weight="semibold">{x.reason}</AppText>
+                    <AppText size={12.5} color={colors.ink3}>
+                      {kind}
+                    </AppText>
+                  </View>
+                  <AppText weight="bold" color={reward ? colors.success : colors.danger}>
+                    {amount}
+                  </AppText>
+                </View>
+              );
+            })}
           </View>
           <View style={styles.card}>
             <AppText weight="semibold" size={15}>

@@ -1,9 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type AdminDriverMoney,
   type CreatedAccount,
-  type DriverFine,
   type DriverEarnings,
   type DriverHistory,
   type DriverMoney,
@@ -24,7 +23,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CreateAdminDto, SetDisabledDto } from '../admins/dto/admins.dto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DriverMoneyService } from './driver-money.service.js';
-import { AssignDriverDto, DriverFeeDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, FineDto, HistoryQuery, PayoutDto } from './dto/drivers.dto.js';
+import { AssignDriverDto, DriverFeeDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, PayoutDto } from './dto/drivers.dto.js';
 import { DriversService } from './drivers.service.js';
 
 /** The delivery man's app (contract §10): his shift, the offers, and his orders. */
@@ -186,21 +185,6 @@ export class AdminDriversController {
   @ApiOperation({ summary: 'His فواتيري, fines and speed points balance' })
   adminMoney(@Param('id', ParseIntPipe) id: number): Promise<AdminDriverMoney> {
     return this.money.adminMoney(id);
-  }
-
-  @Post(':id/fines')
-  @ApiOperation({ summary: 'A fine with its reason, maybe about one of his orders; he is told' })
-  async fine(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: FineDto): Promise<DriverFine> {
-    const fine = await this.money.fine(me.id, id, body);
-    await this.audit.recordAccount(me.id, 'driver.fine', id, { amount: fine.amount, reason: fine.reason, orderId: fine.order?.id ?? null });
-    return fine;
-  }
-
-  @Delete(':id/fines/:fineId')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async removeFine(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Param('fineId', ParseIntPipe) fineId: number): Promise<void> {
-    const fine = await this.money.removeFine(id, fineId);
-    await this.audit.recordAccount(me.id, 'driver.fine.delete', id, { amount: fine.amount, reason: fine.reason });
   }
 
   @Post(':id/payouts')

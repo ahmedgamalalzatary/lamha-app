@@ -1,5 +1,5 @@
-import { type DriverFine, formatMoney } from '@tawsela/shared';
-import { TriangleAlert } from 'lucide-react-native';
+import { formatMoney, type OwnRecord } from '@tawsela/shared';
+import { Award, TriangleAlert } from 'lucide-react-native';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
@@ -17,8 +17,8 @@ import { useDriverMoney } from '../api/driver';
 /**
  * فواتيري (the tile on حسابي, driver/driver-account-invoices-points-shifts-history.jpg) [Open: the
  * screen behind it is not captured]. Owner's answer (2026-11-26): his net earnings, so the card adds
- * his delivery earnings and speed points cash and takes off the fines, and below it
- * الخصومات والغرامات lists every fine with its amount, reason, date and order (§10).
+ * his delivery earnings, speed points cash and rewards and takes off the penalties, and below it
+ * المكافآت والمخالفات lists each with its regulation, amount, reason, date and order (§10, D5).
  */
 export function DriverMoneyScreen() {
   const t = useT();
@@ -37,13 +37,13 @@ export function DriverMoneyScreen() {
         </View>
       ) : (
         <FlatList
-          data={money.data.list}
+          data={money.data.records}
           keyExtractor={(f) => String(f.id)}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={money.isRefetching} onRefresh={() => void money.refetch()} />}
           ListHeaderComponent={
             <View style={styles.top}>
-              <Summary net={money.data.net} earnings={money.data.earnings} pointsCash={money.data.pointsCash} fines={money.data.fines} />
+              <Summary net={money.data.net} earnings={money.data.earnings} pointsCash={money.data.pointsCash} rewards={money.data.rewards} fines={money.data.fines} />
               <View>
                 <AppText accessibilityRole="header" weight="semibold" size={fontSizes.listTitle}>
                   {t('driver.fines')}
@@ -55,21 +55,22 @@ export function DriverMoneyScreen() {
             </View>
           }
           ListEmptyComponent={<AppText color={colors.ink2}>{t('driver.noFines')}</AppText>}
-          renderItem={({ item }) => <FineRow fine={item} />}
+          renderItem={({ item }) => <RecordRow record={item} />}
         />
       )}
     </SafeAreaView>
   );
 }
 
-/** lamha's receipt: the delivery earnings and speed points, the fines taken off, and the net highlighted. */
-function Summary({ net, earnings, pointsCash, fines }: { net: number; earnings: number; pointsCash: number; fines: number }) {
+/** lamha's receipt: the delivery earnings, speed points and rewards, the penalties taken off, and the net highlighted. */
+function Summary({ net, earnings, pointsCash, rewards, fines }: { net: number; earnings: number; pointsCash: number; rewards: number; fines: number }) {
   const t = useT();
   const locale = useLocale();
   return (
     <Receipt>
       <ReceiptRow label={t('driver.earnings')} amount={earnings} />
       <ReceiptRow label={t('driver.pointsCash')} amount={pointsCash} />
+      <ReceiptRow label={t('driver.rewardsTotal')} value={`+ ${formatMoney(rewards, locale)}`} tone="success" />
       <ReceiptRow label={t('driver.finesTotal')} value={`- ${formatMoney(fines, locale)}`} tone="danger" />
       <Perforation />
       <View accessible accessibilityLabel={`${t('driver.net')} ${formatMoney(net, locale)}`} style={styles.net}>
@@ -86,24 +87,29 @@ function Summary({ net, earnings, pointsCash, fines }: { net: number; earnings: 
   );
 }
 
-function FineRow({ fine: f }: { fine: DriverFine }) {
+/** A reward (green, added) or a penalty (red, taken off), read out with its kind, regulation and reason. */
+function RecordRow({ record: r }: { record: OwnRecord }) {
   const t = useT();
   const locale = useLocale();
   const ago = useAgo();
-  const amount = `- ${formatMoney(f.amount, locale)}`;
-  const when = f.order ? `${t('driver.historyOrder', { code: f.order.code })} · ${ago(f.createdAt)}` : ago(f.createdAt);
+  const reward = r.kind === 'reward';
+  const amount = `${reward ? '+' : '-'} ${formatMoney(r.amount, locale)}`;
+  const kind = `${t(reward ? 'record.reward' : 'record.penalty')}: ${r.regulation}`;
+  const when = r.order ? `${t('driver.historyOrder', { code: r.order.code })} · ${ago(r.createdAt)}` : ago(r.createdAt);
+  const tone = reward ? colors.success : colors.danger;
+  const Icon = reward ? Award : TriangleAlert;
   return (
-    <View accessible accessibilityLabel={`${f.reason}${t('common.comma')}${amount}${t('common.comma')}${when}`} style={styles.row}>
-      <View style={styles.rowIcon}>
-        <TriangleAlert size={20} color={colors.danger} />
+    <View accessible accessibilityLabel={[kind, r.reason, amount, when].join(t('common.comma'))} style={styles.row}>
+      <View style={[styles.rowIcon, reward ? styles.rewardIcon : styles.penaltyIcon]}>
+        <Icon size={20} color={tone} />
       </View>
       <View style={styles.grow}>
-        <AppText weight="semibold">{f.reason}</AppText>
+        <AppText weight="semibold">{r.reason}</AppText>
         <AppText size={fontSizes.caption} color={colors.ink2}>
-          {when}
+          {kind} · {when}
         </AppText>
       </View>
-      <AppText weight="bold" color={colors.danger}>
+      <AppText weight="bold" color={tone}>
         {amount}
       </AppText>
     </View>
@@ -118,5 +124,7 @@ const styles = StyleSheet.create({
   cardSkeleton: { height: 220, borderRadius: radius.card },
   net: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.lg + 2, backgroundColor: colors.sheet, padding: spacing.lg, ...shadows.sheet },
-  rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: radius.md, backgroundColor: colors.danger50, alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  rewardIcon: { backgroundColor: colors.success50 },
+  penaltyIcon: { backgroundColor: colors.danger50 },
 });

@@ -1,8 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   type DeliveryFeeRule,
-  FINE_AMOUNT_MAX,
-  FINE_REASON_LIMIT,
   isDayString,
   isFeeRuleOrNull,
   isSpeedLevels,
@@ -126,25 +124,6 @@ export class PayoutDto {
   points: number;
 }
 
-/** POST /v1/admin/drivers/:id/fines */
-export class FineDto {
-  @ApiProperty({ example: 20 })
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.01)
-  @Max(FINE_AMOUNT_MAX)
-  amount: number;
-
-  @ApiProperty({ maxLength: FINE_REASON_LIMIT, example: 'تأخير في التوصيل' })
-  @IsString()
-  @Checked('notBlank', (v) => typeof v === 'string' && v.trim() !== '', 'reason must not be empty')
-  @MaxLength(FINE_REASON_LIMIT)
-  reason: string;
-
-  @ApiPropertyOptional({ description: 'One of his orders' })
-  @IsOptional()
-  @IsInt()
-  orderId?: number;
-}
 
 /** GET /v1/driver/history: "YYYY-MM-DD" days in Cairo. */
 export class HistoryQuery {

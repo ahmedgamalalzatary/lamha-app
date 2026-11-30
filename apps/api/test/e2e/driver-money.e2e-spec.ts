@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { type AdminDriverMoney, type DriverEarnings, type DriverHistory, type DriverMoney, type DriverPoints, deliveryFeeFor, type WeekSchedule } from '@tawsela/shared';
+import { type DriverEarnings, type DriverHistory, type DriverMoney, type DriverPoints, deliveryFeeFor, type WeekSchedule } from '@tawsela/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { createTestApp } from '../utils/app.js';
@@ -202,39 +202,12 @@ describe("the delivery man's money: earnings, history, speed points and fines (e
     expect(row).toMatchObject({ status: 'delivered', driver_points: 0, minutes_per_km: '99999.99' });
   });
 
-  it('the admin fines him with a reason; he is told and sees it in فواتيري, whose net takes it off', async () => {
+  it('his fines moved to المكافآت والمخالفات (D5): the old fine endpoints are gone', async () => {
     const karim = await newDriver('01011111111');
-    const other = await newDriver('01022222222');
-    const id = await taken(karim.auth);
-    await deliver(karim.auth, id);
-    const elsewhere = await taken(other.auth);
-
-    await http().post(`/v1/admin/drivers/${karim.id}/fines`).set(admin).send({ amount: 0, reason: 'تأخير' }).expect(400);
-    await http().post(`/v1/admin/drivers/${karim.id}/fines`).set(admin).send({ amount: 20, reason: 'تأخير', orderId: elsewhere }).expect(404);
-    await http().post(`/v1/admin/drivers/${karim.id}/fines`).set(karim.auth).send({ amount: 20, reason: 'تأخير' }).expect(403);
-    const fine = (await http().post(`/v1/admin/drivers/${karim.id}/fines`).set(admin).send({ amount: 20, reason: 'تأخير في التوصيل', orderId: id }).expect(201)).body;
-    expect(fine).toMatchObject({ amount: 20, reason: 'تأخير في التوصيل', order: { id, code: String(100000 + id) } });
-    await http().post(`/v1/admin/drivers/${karim.id}/fines`).set(admin).send({ amount: 5.5, reason: 'الزي' }).expect(201);
-
-    await vi.waitFor(async () => {
-      const notes = (await http().get('/v1/me/notifications').set(karim.auth).expect(200)).body.items;
-      const fines = notes.filter((n: { kind: string }) => n.kind === 'driver_fine');
-      expect(fines.map((n: { body: string }) => n.body)).toEqual(['تم خصم 5.50 ج.م: الزي', 'تم خصم 20.00 ج.م: تأخير في التوصيل']);
-    });
-
+    await http().post(`/v1/admin/drivers/${karim.id}/fines`).set(admin).send({ amount: 20, reason: 'تأخير' }).expect(404);
+    await http().delete(`/v1/admin/drivers/${karim.id}/fines/1`).set(admin).expect(404);
     const money: DriverMoney = (await http().get('/v1/driver/money').set(karim.auth).expect(200)).body;
-    expect(money).toMatchObject({ fines: 25.5, pointsCash: 0 });
-    expect(money.net).toBe(Math.round((money.earnings - 25.5) * 100) / 100);
-    expect(money.list.map((f) => f.reason)).toEqual(['الزي', 'تأخير في التوصيل']);
-
-    const seen: AdminDriverMoney = (await http().get(`/v1/admin/drivers/${karim.id}/money`).set(admin).expect(200)).body;
-    expect(seen).toMatchObject({ fines: 25.5, net: money.net, points: { balance: 0, value: 0 } });
-
-    await http().delete(`/v1/admin/drivers/${other.id}/fines/${fine.id}`).set(admin).expect(404);
-    await http().delete(`/v1/admin/drivers/${karim.id}/fines/${fine.id}`).set(admin).expect(204);
-    expect((await http().get('/v1/driver/money').set(karim.auth).expect(200)).body.fines).toBe(5.5);
-    const actions = await sql<{ action: string }[]>("SELECT action FROM audit_log WHERE action LIKE 'driver.f%' ORDER BY id");
-    expect(actions.map((a) => a.action)).toEqual(['driver.fine', 'driver.fine', 'driver.fine.delete']);
+    expect(money).toMatchObject({ rewards: 0, fines: 0, list: [], records: [] });
   });
 
   it('he complains about one of his orders from طلباتى, or suggests; the admin sees it is from a delivery man', async () => {

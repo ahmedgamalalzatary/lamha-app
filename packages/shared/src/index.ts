@@ -28,3 +28,4 @@ export * from './crash-report.js';
 export * from './report.js';
 export * from './cancel.js';
 export * from './commission.js';
+export * from './regulation.js';

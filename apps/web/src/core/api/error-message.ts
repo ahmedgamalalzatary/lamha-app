@@ -31,6 +31,9 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   ORDER_PRICE_REQUIRED: 'اكتب سعر الطلب قبل القبول',
   CANCEL_REASON: 'اختار سبب من القائمة، ولو "غير ذلك" اكتب السبب',
   REPORT_PERIOD: 'اختار فترة صحيحة: البداية قبل النهاية، لحد النهارده، وسنة على الأكتر',
+  RECORD_WHO: 'اختار المندوب أو المورد اللي اللائحة دي ليه',
+  REGULATION_SUSPENDED: 'اللائحة دي موقوفة، فعّلها أو اختار لائحة تانية',
+  REGULATION_USED: 'اللائحة دي مستخدمة، متقدرش تغيّر نوعها أو لمين',
 };
 
 export const GENERIC_ERROR = 'حدث خطأ، حاول مرة أخرى';

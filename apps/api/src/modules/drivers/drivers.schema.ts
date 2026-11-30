@@ -1,5 +1,5 @@
-import { FINE_REASON_LIMIT, type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
-import { datetime, decimal, index, int, json, mysqlTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/mysql-core';
+import { type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
+import { datetime, decimal, index, int, json, mysqlTable, primaryKey, smallint, timestamp } from 'drizzle-orm/mysql-core';
 import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 
@@ -75,23 +75,6 @@ export const orderSkips = mysqlTable(
     at: timestamp('at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.orderId, t.driverId] })],
-);
-
-/** الخصومات والغرامات: the admin's fines, with the reason the delivery man sees. */
-export const driverFines = mysqlTable(
-  'driver_fines',
-  {
-    id: id('id').autoincrement().primaryKey(),
-    driverId: id('driver_id')
-      .notNull()
-      .references(() => users.id),
-    orderId: id('order_id').references(() => orders.id, { onDelete: 'set null' }),
-    amount: money('amount').notNull(),
-    reason: varchar('reason', { length: FINE_REASON_LIMIT }).notNull(),
-    byId: id('by_id').references(() => users.id),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-  },
-  (t) => [index('driver_fines_driver_idx').on(t.driverId, t.createdAt)],
 );
 
 /** "تم الصرف": speed points the admin paid him in cash, at that day's point value. */

@@ -24,6 +24,7 @@ import { ChatModule } from './modules/chat/chat.module.js';
 import { CrashReportsModule } from './modules/crash-reports/crash-reports.module.js';
 import { AppVersionModule } from './modules/app-version/app-version.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { RegulationsModule } from './modules/regulations/regulations.module.js';
 import { ActivityModule } from './modules/activity/activity.module.js';
 import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -84,6 +85,7 @@ import { OffersModule } from './modules/offers/offers.module.js';
     AuditModule,
     CrashReportsModule,
     ReportsModule,
+    RegulationsModule,
     ActivityModule,
   ],
 })

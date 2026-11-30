@@ -58,4 +58,15 @@ describe('notification texts (contract §8.14, §9, §10)', () => {
     expect(notice('order_cancelled_store', 'ar', { code: '100012', reason: 'غيرت رأيي' }).body).toBe('اتلغى الطلب #100012: غيرت رأيي');
     expect(notice('order_cancelled_driver', 'en', { code: '100012' }).body).toBe('Order #100012 was cancelled; do not carry on with it');
   });
+
+  it("tells a courier of his reward, and a store's partners of its reward or penalty (D5)", () => {
+    expect(notice('driver_reward', 'ar', { amount: '20.00 ج.م', reason: 'أسرع توصيل' })).toEqual({ kind: 'driver_reward', title: 'مكافأة جديدة', body: 'اتضافلك 20.00 ج.م: أسرع توصيل' });
+    expect(notice('store_reward', 'ar', { amount: '50.00 ج.م', reason: 'تقييم عالي' }).body).toBe('اتضاف لحساب المتجر 50.00 ج.م: تقييم عالي');
+    expect(notice('store_penalty', 'ar', { amount: '30.00 ج.م', reason: 'تأخير في التجهيز' })).toEqual({
+      kind: 'store_penalty',
+      title: 'مخالفة جديدة',
+      body: 'اتخصم من حساب المتجر 30.00 ج.م: تأخير في التجهيز',
+    });
+    expect(notice('store_penalty', 'en', { amount: 'EGP 30.00', reason: 'Slow' }).body).toBe("EGP 30.00 deducted from the store's account: Slow");
+  });
 });

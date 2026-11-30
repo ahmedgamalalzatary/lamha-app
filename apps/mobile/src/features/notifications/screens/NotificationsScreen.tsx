@@ -1,7 +1,7 @@
 import type { AppNotification, NoticeKind } from '@tawsela/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Bell, type LucideIcon, Megaphone, ReceiptText, TriangleAlert } from 'lucide-react-native';
+import { Award, Bell, type LucideIcon, Megaphone, ReceiptText, TriangleAlert } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +20,9 @@ import { notificationsApi, notificationsKey, useNotifications } from '../api/not
 /** lamha's tile per kind: orders on pen, offers on the soft marker, a delivery man's warnings on void. */
 function look(kind: NoticeKind): { icon: LucideIcon; bg: string; fg: string } {
   if (kind === 'offer' || kind === 'campaign') return { icon: Megaphone, bg: colors.markerSoft, fg: colors.ink };
-  if (kind === 'skip_warning' || kind === 'skip_block' || kind === 'driver_fine') return { icon: TriangleAlert, bg: colors.danger50, fg: colors.danger };
+  if (kind === 'skip_warning' || kind === 'skip_block' || kind === 'driver_fine' || kind === 'store_penalty') return { icon: TriangleAlert, bg: colors.danger50, fg: colors.danger };
+  // D5: a reward to a courier or a store.
+  if (kind === 'driver_reward' || kind === 'store_reward') return { icon: Award, bg: colors.success50, fg: colors.success };
   if (kind.startsWith('order_') || kind === 'new_order') return { icon: ReceiptText, bg: colors.primary50, fg: colors.primary };
   return { icon: Bell, bg: colors.primary50, fg: colors.primary };
 }

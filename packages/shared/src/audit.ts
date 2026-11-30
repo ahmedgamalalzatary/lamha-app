@@ -51,10 +51,16 @@ export const AUDIT_ACTIONS = [
   /** D3: the admin set or cleared حق التطبيق on a product or a category. */
   'product.commission',
   'category.commission',
+  /** D5: اللوائح, and the rewards and penalties on couriers and suppliers. */
+  'regulation.create',
+  'regulation.update',
+  'record.create',
+  'record.update',
+  'record.delete',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditTargetType = 'account' | 'store' | 'zone' | 'settings' | 'order' | 'ticket' | 'campaign' | 'coupon' | 'banner' | 'product' | 'category';
+export type AuditTargetType = 'account' | 'store' | 'zone' | 'settings' | 'order' | 'ticket' | 'campaign' | 'coupon' | 'banner' | 'product' | 'category' | 'regulation' | 'record';
 
 export interface AuditEntry {
   id: number;
