@@ -117,6 +117,27 @@ describe('the send window (D13; real API)', () => {
     expect(await sql('SELECT COUNT(*) AS n FROM outreach_sends')).toEqual([{ n: 1 }]);
   });
 
+  it('sends to the customers it showed, even if the table changed after (review)', async () => {
+    const mona = await reachable('01100000001', 'منى');
+    const omar = await reachable('01100000002', 'عمر');
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (ids: number[]) => (
+      <QueryClientProvider client={client}>
+        <SendWindow userIds={ids} onClose={() => undefined} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view([mona]));
+    await user.type(screen.getByLabelText('العنوان'), 'عرض');
+    await user.type(screen.getByLabelText('النص'), 'خصم');
+    await user.click(screen.getByRole('button', { name: 'التالي' }));
+    await screen.findByText('هيوصل لـ 1 من 1');
+    rerender(view([omar]));
+    await user.click(screen.getByRole('button', { name: 'إرسال' }));
+    await screen.findByRole('status');
+    expect(await sql('SELECT user_id FROM outreach_recipients')).toEqual([{ user_id: mona }]);
+  });
+
   it('leaves out who already got one today, and asks once more for a large audience', async () => {
     const mona = await reachable('01100000001', 'منى');
     await sql("INSERT INTO outreach_sends (kind, title, body, recipients, skipped, dedupe_key, sent_by_id) VALUES ('message', 'x', 'y', 1, 0, 'k', 1)");

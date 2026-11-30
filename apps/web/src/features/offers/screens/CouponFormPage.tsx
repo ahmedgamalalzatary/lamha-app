@@ -81,8 +81,9 @@ function CouponForm({ coupon }: { coupon: AdminCoupon | null }) {
   // The numbers count only while the list is shown: switching the audience leaves them out.
   const pasted = audience === 'listed' ? parsePhones(phones) : { phones: [], invalid: [] };
   const tooMany = pasted.phones.length > COUPON_PHONES_MAX;
-  // A typed optional field must be a number ("١٠٠" or "abc" would save as "no limit").
-  const numbers = [maxDiscount, minOrder, totalLimit].every((t) => amount(t) === null || Number.isFinite(amount(t)));
+  // A typed optional field must be a number ("١٠٠" or "abc" would save as "no limit"); the cap counts
+  // only while it is shown (a percentage), as it is sent.
+  const numbers = [kind === 'percent' ? maxDiscount : '', minOrder, totalLimit].every((t) => amount(t) === null || Number.isFinite(amount(t)));
   const ready =
     body.code !== '' &&
     body.title !== '' &&

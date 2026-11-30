@@ -36,12 +36,16 @@ export class PointsService {
   }
 
   async updateSettings(change: Partial<PointsSettings>): Promise<PointsSettings> {
-    const current = await this.settings();
-    // D17: a point never pays what earned it or more (the customer would get back more than he paid).
-    const sent = Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined));
-    const next = { ...current, ...sent };
-    if (next.pointValue >= next.earnEvery) throw new BadRequestException('pointValue must be under earnEvery');
-    if (Object.keys(change).length) await this.db.update(pointsSettings).set(change).where(eq(pointsSettings.id, ROW));
+    await this.settings();
+    await this.db.transaction(async (tx) => {
+      // Locked: two admins saving at once each check against what the other saved, never the old row.
+      const [row] = await tx.select().from(pointsSettings).where(eq(pointsSettings.id, ROW)).for('update');
+      // D17: a point never pays what earned it or more (the customer would get back more than he paid).
+      const sent = Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined));
+      const next = { ...toSettings(row!), ...sent };
+      if (next.pointValue >= next.earnEvery) throw new BadRequestException('pointValue must be under earnEvery');
+      if (Object.keys(sent).length) await tx.update(pointsSettings).set(sent).where(eq(pointsSettings.id, ROW));
+    });
     return this.settings();
   }
 

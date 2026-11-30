@@ -114,6 +114,12 @@ describe('الكوبونات والقسائم (D12; real API)', () => {
     expect(screen.getByRole('button', { name: 'حفظ' })).toBeDisabled();
     await user.clear(screen.getByLabelText('الحد الإجمالي للاستخدام'));
     await user.type(screen.getByLabelText('الحد الإجمالي للاستخدام'), '100');
+    // A bad cap typed on a percentage stops counting once the field is gone (review).
+    await user.selectOptions(screen.getByLabelText('نوع الخصم'), 'نسبة مئوية');
+    await user.type(screen.getByLabelText('أقصى خصم (ج.م)'), 'abc');
+    expect(screen.getByRole('button', { name: 'حفظ' })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText('نوع الخصم'), 'مبلغ ثابت');
+    expect(screen.getByRole('button', { name: 'حفظ' })).toBeEnabled();
 
     await user.selectOptions(screen.getByLabelText('مين يقدر يستخدمه'), 'عملاء محددين');
     await user.type(screen.getByLabelText('أرقام العملاء'), '01554459196');

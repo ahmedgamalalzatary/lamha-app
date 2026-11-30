@@ -88,6 +88,14 @@ describe('courierReport (D16)', () => {
     expect(r.buckets.map((b) => b.couriers)).toEqual([2, 1, 0, 0]);
   });
 
+  it('groups by the exact average per day, not the rounded one (review)', () => {
+    // 59 orders over 20 days is 2.95 a day: shown as 3, still under 3.
+    const many = Array.from({ length: 59 }, (_, i) => order(9, 20, `2026-11-${String((i % 20) + 1).padStart(2, '0')}`));
+    const r = courierReport(DAYS, many);
+    expect(r.couriers[0]!.perDay).toBe(3);
+    expect(r.buckets.map((b) => b.couriers)).toEqual([1, 0, 0, 0]);
+  });
+
   it('is all zeros with no orders', () => {
     const empty = courierReport(DAYS, []);
     expect(empty.kpis).toMatchObject({ orders: 0, couriers: 0, averageFee: 0, averageMinutes: 0, perCourierDay: 0, concentration: 0, slowest: null });

@@ -177,6 +177,8 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
     expect((await preview(body).expect(200)).body).toMatchObject({ reach: 501, large: true });
     expect((await send(body).expect(422)).body.code).toBe('OUTREACH_CONFIRM');
     expect((await send({ ...body, confirmed: true }).expect(201)).body.sent).toBe(501);
+    // The pushes go after the answer: let them all land before the next test clears the outbox.
+    await expect.poll(() => pushOutbox.length, { timeout: 10_000 }).toBe(501);
   });
 
   it('checks the text and the customers', async () => {

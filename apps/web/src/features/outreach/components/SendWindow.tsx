@@ -105,14 +105,24 @@ export function SendWindow({ userIds, reminder, onClose }: { userIds?: number[];
     const at = bodyRef.current?.selectionStart ?? body.length;
     setBody((b) => (b.slice(0, at) + NAME_TOKEN + b.slice(at)).slice(0, OUTREACH_BODY_LIMIT));
   };
+  // What the preview was for: the send goes with exactly that, even if the text or the table's rows
+  // changed while it was on its way.
+  const [reviewed, setReviewed] = useState<OutreachInput | null>(null);
   const review = () => {
     setConfirming(false);
     send.reset();
-    preview.mutate(input(), { onSuccess: () => setStep('review') });
+    const asked = input();
+    preview.mutate(asked, {
+      onSuccess: () => {
+        setReviewed(asked);
+        setStep('review');
+      },
+    });
   };
   const submit = (confirmed: boolean) => {
+    if (!reviewed) return;
     if (preview.data?.large && !confirmed) return setConfirming(true);
-    send.mutate({ ...input(), confirmed }, { onSuccess: setSent });
+    send.mutate({ ...reviewed, confirmed }, { onSuccess: setSent });
   };
 
   const heading = reminder ? `تذكير ${reminder.code}` : 'إرسال إشعار';

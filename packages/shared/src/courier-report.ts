@@ -165,7 +165,8 @@ export function courierReport(days: ReportPeriod, orders: CourierOrder[]): Couri
     },
     top: { most: couriers.slice(0, COURIER_TOP), fastest, slowest },
     zones,
-    buckets: DAILY_BUCKETS.map((b) => ({ key: b.key, label: b.label, couriers: couriers.filter((c) => c.perDay >= b.min && c.perDay < b.max).length })),
+    // Grouped by the exact average, not the rounded one shown (2.95 is under 3).
+    buckets: DAILY_BUCKETS.map((b) => ({ key: b.key, label: b.label, couriers: couriers.filter((c) => c.orders / c.days >= b.min && c.orders / c.days < b.max).length })),
     couriers,
   };
 }
