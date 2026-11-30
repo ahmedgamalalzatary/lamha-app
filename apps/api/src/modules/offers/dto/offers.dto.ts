@@ -5,7 +5,9 @@ import {
   type BannerOpens,
   type BannerPlace,
   COUPON,
+  COUPON_AUDIENCES,
   COUPON_KINDS,
+  type CouponAudience,
   type CouponKind,
   OFFER_KINDS,
   type OfferKind,
@@ -97,9 +99,22 @@ export class CouponDto {
   @ApiProperty()
   @IsBoolean()
   active: boolean;
+
+  @ApiPropertyOptional({ enum: COUPON_AUDIENCES, description: "D12: everyone (the default), customers with no delivered order yet, or the linked customers" })
+  @IsOptional()
+  @IsIn(COUPON_AUDIENCES)
+  audience?: CouponAudience;
 }
 
 export class UpdateCouponDto extends PartialType(CouponDto, { skipNullProperties: false }) {}
+
+/** POST /v1/admin/coupons/:id/customers (D12): numbers pasted from Excel or WhatsApp. */
+export class LinkCustomersDto {
+  @ApiProperty({ maxLength: 100_000, example: '01554459196\n01000000001' })
+  @IsString()
+  @MaxLength(100_000)
+  text: string;
+}
 
 /** PUT /v1/admin/products/:id/discount */
 export class ProductDiscountDto {

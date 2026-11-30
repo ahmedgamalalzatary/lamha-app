@@ -1,4 +1,4 @@
-import { BANNER_OPENS, BANNER_PLACES, COUPON, COUPON_KINDS, PAID_BY } from '@tawsela/shared';
+import { BANNER_OPENS, BANNER_PLACES, COUPON, COUPON_AUDIENCES, COUPON_KINDS, PAID_BY } from '@tawsela/shared';
 import { boolean, datetime, decimal, index, int, mysqlEnum, mysqlTable, primaryKey, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
 import { products, stores } from '../catalog/catalog.schema.js';
 import { orders } from '../orders/orders.schema.js';
@@ -30,6 +30,8 @@ export const coupons = mysqlTable(
     totalLimit: id('total_limit'),
     paidBy: mysqlEnum('paid_by', PAID_BY).notNull().default('app'),
     active: boolean('active').notNull().default(true),
+    /** D12: everyone, customers with no delivered order yet, or the customers linked to it (couponCustomers). */
+    audience: mysqlEnum('audience', COUPON_AUDIENCES).notNull().default('all'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [uniqueIndex('coupons_code_idx').on(t.codeKey), index('coupons_store_idx').on(t.storeId)],
@@ -55,6 +57,24 @@ export const couponUses = mysqlTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('coupon_uses_coupon_idx').on(t.couponId, t.userId)],
+);
+
+/**
+ * D12: a customer linked to a code, by a pasted list of numbers (or, D13, the send window). A code for
+ * "عملاء محددين" works only for them.
+ */
+export const couponCustomers = mysqlTable(
+  'coupon_customers',
+  {
+    couponId: id('coupon_id')
+      .notNull()
+      .references(() => coupons.id, { onDelete: 'cascade' }),
+    userId: id('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.couponId, t.userId] }), index('coupon_customers_user_idx').on(t.userId)],
 );
 
 /** A home banner (§8.2), in the admin's order: a carousel slide, or a rail over the store's products. */

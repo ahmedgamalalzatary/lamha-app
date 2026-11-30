@@ -231,10 +231,10 @@ export function SelectField<T extends string>({
 }
 
 /** Tawsilty's admin table (contract §11): an orange header row, rows on thin lines. */
-export function Table({ headers, children }: { headers: string[]; children: ReactNode }) {
+export function Table({ headers, children, label }: { headers: string[]; children: ReactNode; label?: string }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-tw-line">
-      <table className="w-full text-start text-sm">
+      <table aria-label={label} className="w-full text-start text-sm">
         <thead className="bg-tw text-white">
           <tr>
             {headers.map((h) => (

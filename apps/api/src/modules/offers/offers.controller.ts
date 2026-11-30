@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AdminBanner, AdminCoupon, CouponInput, Product } from '@tawsela/shared';
+import type { AdminBanner, AdminCoupon, CouponCustomer, CouponInput, CouponLinkResult, CouponOrders, Product } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CatalogRepository } from '../catalog/catalog.repository.js';
-import { BannerDto, CouponDto, ProductDiscountDto, UpdateBannerDto, UpdateCouponDto } from './dto/offers.dto.js';
+import { BannerDto, CouponDto, LinkCustomersDto, ProductDiscountDto, UpdateBannerDto, UpdateCouponDto } from './dto/offers.dto.js';
 import { OffersService } from './offers.service.js';
 
 /** Only the fields sent: a PATCH's missing ones are undefined and must not blank the saved ones. */
@@ -18,6 +18,7 @@ const toInput = (body: CouponDto): CouponInput => ({
   startsAt: body.startsAt ?? null,
   endsAt: body.endsAt ?? null,
   totalLimit: body.totalLimit ?? null,
+  audience: body.audience ?? 'all',
 });
 
 /** التسويق والعروض › الكوبونات والعروض (contract §11 A15). The admin's only [Owner, 2026-11-26]. */
@@ -58,6 +59,34 @@ export class AdminOffersController {
   async deleteCoupon(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     const gone = await this.offers.deleteCoupon(id);
     await this.audit.record(me.id, 'coupon.delete', { type: 'coupon', id, name: gone.title }, { code: gone.code });
+  }
+
+  @Get('coupons/:id/customers')
+  @ApiOperation({ summary: 'D12: the customers linked to a code, with the 🔔 and their uses' })
+  couponCustomers(@Param('id', ParseIntPipe) id: number): Promise<CouponCustomer[]> {
+    return this.offers.couponCustomers(id);
+  }
+
+  @Post('coupons/:id/customers')
+  @ApiOperation({ summary: 'D12: links the customers whose numbers are pasted (Excel, WhatsApp); unknown and invalid numbers are listed; 422 COUPON_PHONES_MAX over 2,000' })
+  async linkCustomers(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: LinkCustomersDto): Promise<CouponLinkResult> {
+    const result = await this.offers.linkCustomers(id, body.text);
+    const coupon = await this.offers.coupon(id);
+    await this.audit.record(me.id, 'coupon.link', { type: 'coupon', id, name: coupon.title }, { added: result.added, already: result.already, unknown: result.unknown.length });
+    return result;
+  }
+
+  @Delete('coupons/:id/customers/:userId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async unlinkCustomer(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Param('userId', ParseIntPipe) userId: number): Promise<void> {
+    const coupon = await this.offers.unlinkCustomer(id, userId);
+    await this.audit.record(me.id, 'coupon.unlink', { type: 'coupon', id, name: coupon.title }, { userId });
+  }
+
+  @Get('coupons/:id/orders')
+  @ApiOperation({ summary: 'D12 طلبات الكوبون: every order placed with the code; the totals count the ones that still stand' })
+  couponOrders(@Param('id', ParseIntPipe) id: number): Promise<CouponOrders> {
+    return this.offers.couponOrders(id);
   }
 
   @Put('products/:id/discount')

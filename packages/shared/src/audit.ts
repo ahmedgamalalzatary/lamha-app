@@ -37,6 +37,8 @@ export const AUDIT_ACTIONS = [
   'coupon.create',
   'coupon.update',
   'coupon.delete',
+  'coupon.link',
+  'coupon.unlink',
   'banner.create',
   'banner.update',
   'banner.delete',

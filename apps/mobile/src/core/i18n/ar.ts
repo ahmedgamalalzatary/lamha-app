@@ -791,6 +791,7 @@ export const ar = {
   'errors.COUPON_MIN_ORDER': 'طلبك أقل من الحد الأدنى لهذا الكوبون',
   'errors.COUPON_USED': 'لقد استخدمت هذا الكوبون من قبل',
   'errors.COUPON_GONE': 'انتهت مرات استخدام هذا الكوبون',
+  'errors.COUPON_AUDIENCE': 'هذا الكوبون غير متاح لحسابك',
   'pharmacy.easyTitle': 'سهلنا الطلب عليك',
   'pharmacy.instant': 'توصيل فوري',
   'pharmacy.eta': '30 - 60 دقيقة',

@@ -2,6 +2,7 @@
 import type { Product } from './catalog.js';
 import type { Vertical } from './enums.js';
 import type { SearchScope } from './store-list.js';
+import type { CouponStatus } from './coupon.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -38,8 +39,12 @@ export const normalizeCode = (code: string) => code.trim().replace(/\s+/g, ' ').
 /** Limits on a code's text. */
 export const COUPON = { codeMaxLength: 40, titleMaxLength: 80 } as const;
 
+/** Who may use a code (D12): everyone, customers with no delivered order yet, or the customers linked to it. */
+export const COUPON_AUDIENCES = ['all', 'new', 'listed'] as const;
+export type CouponAudience = (typeof COUPON_AUDIENCES)[number];
+
 /** Why a code cannot be used on this order (the API's error codes). */
-export const COUPON_PROBLEMS = ['COUPON_NOT_FOUND', 'COUPON_STORE', 'COUPON_MIN_ORDER', 'COUPON_USED', 'COUPON_GONE'] as const;
+export const COUPON_PROBLEMS = ['COUPON_NOT_FOUND', 'COUPON_STORE', 'COUPON_AUDIENCE', 'COUPON_MIN_ORDER', 'COUPON_USED', 'COUPON_GONE'] as const;
 export type CouponProblem = (typeof COUPON_PROBLEMS)[number];
 
 /** A code's rules, as stored. Times are ISO; null leaves that end open. */
@@ -53,6 +58,8 @@ export interface CouponRule extends CouponTerms {
   perCustomer: number;
   /** Uses by everyone; null for no limit. */
   totalLimit: number | null;
+  /** D12: who may use it. */
+  audience: CouponAudience;
 }
 
 export interface CouponContext {
@@ -62,6 +69,9 @@ export interface CouponContext {
   /** This customer's uses on orders that still stand (a rejected order gives its use back). */
   usedByMe: number;
   usedByAll: number;
+  /** D12: the customer has no delivered order yet; the customer is linked to the code. */
+  isNew: boolean;
+  listed: boolean;
 }
 
 /** null when the code may be used on this order. An unknown, switched-off or out-of-dates code is not found. */
@@ -69,6 +79,7 @@ export function couponProblem(rule: CouponRule, at: CouponContext): CouponProble
   const t = at.now.getTime();
   if (!rule.active || (rule.startsAt && Date.parse(rule.startsAt) > t) || (rule.endsAt && Date.parse(rule.endsAt) < t)) return 'COUPON_NOT_FOUND';
   if (rule.storeId !== null && rule.storeId !== at.storeId) return 'COUPON_STORE';
+  if ((rule.audience === 'new' && !at.isNew) || (rule.audience === 'listed' && !at.listed)) return 'COUPON_AUDIENCE';
   if (at.itemsTotal < rule.minOrder) return 'COUPON_MIN_ORDER';
   if (at.usedByMe >= rule.perCustomer) return 'COUPON_USED';
   if (rule.totalLimit !== null && at.usedByAll >= rule.totalLimit) return 'COUPON_GONE';
@@ -102,6 +113,11 @@ export interface AdminCoupon extends CouponInput {
   /** Uses on orders that still stand. */
   used: number;
   createdAt: string;
+  /** D12: the customers linked to it, what it took off orders that still stand, its status and what it is missing. */
+  customers: number;
+  discountTotal: number;
+  status: CouponStatus;
+  warnings: string[];
 }
 
 /** The field the admin's code form must fix first, or null. */

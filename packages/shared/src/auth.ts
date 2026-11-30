@@ -150,6 +150,10 @@ export type ApiErrorCode =
   | 'COUPON_GONE'
   /** The admin's new code matches another one, however it is typed. */
   | 'COUPON_CODE_TAKEN'
+  /** D12: the code is for new customers (no delivered order yet) or for its linked customers only. */
+  | 'COUPON_AUDIENCE'
+  /** D12: more numbers pasted than one link takes (COUPON_PHONES_MAX). */
+  | 'COUPON_PHONES_MAX'
   /** Another delivery man took the offer first, or the admin assigned it. */
   | 'OFFER_TAKEN'
   /** "بدء نوبة العمل" outside its window (30 min before to 15 min after), or no shift to start. */

@@ -193,6 +193,81 @@ describe('offers, codes and banners (e2e, contract §8.2, §8.4, §8.7, §8.10, 
     });
   });
 
+  describe('the coupons rebuilt (D12)', () => {
+    const delivered = (customer: number) =>
+      sql(
+        `INSERT INTO orders (customer_id, store_id, request_id, status, mode, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
+         VALUES (?, ?, UUID(), 'delivered', 'delivery', 0, 0, 0, 'fee_only', 0, 0, 0, 0)`,
+        [customer, store],
+      );
+
+    it('a code for new customers works until the first delivered order', async () => {
+      await newCoupon({ code: 'NEW', audience: 'new' });
+      await fillCart();
+      expect((await quote({ couponCode: 'NEW' }).expect(200)).body.coupon.discount).toBe(6);
+      await delivered(customerId);
+      await quote({ couponCode: 'new' })
+        .expect(422)
+        .expect(({ body }) => expect(body.code).toBe('COUPON_AUDIENCE'));
+    });
+
+    it('a code for listed customers: linked by pasted numbers, unknown ones listed; only they can use it or see it', async () => {
+      const vip = await newCoupon({ code: 'VIP', audience: 'listed', storeId: null });
+      expect(vip).toMatchObject({ audience: 'listed', customers: 0, status: 'active', warnings: ['من غير تاريخ انتهاء', 'لعملاء محددين ومفيش عملاء مربوطين'] });
+      await fillCart();
+      await quote({ couponCode: 'VIP' })
+        .expect(422)
+        .expect(({ body }) => expect(body.code).toBe('COUPON_AUDIENCE'));
+      expect(((await http().get(`/v1/catalog/stores/${store}`).set(customer).expect(200)).body as StorePage).vouchers).toEqual([]);
+
+      const other = await insertUser('customer', '01000000009', PASSWORD);
+      const linked = await http()
+        .post(`/v1/admin/coupons/${vip.id}/customers`)
+        .set(admin)
+        .send({ text: '+20 155 445 9196\n01000000009, 01000000009\n01222222222\nأحمد 0155' })
+        .expect(201);
+      expect(linked.body).toEqual({ added: 2, already: 0, unknown: ['01222222222'], invalid: ['0155'] });
+      expect((await http().post(`/v1/admin/coupons/${vip.id}/customers`).set(admin).send({ text: '01554459196' }).expect(201)).body).toMatchObject({ added: 0, already: 1 });
+
+      expect((await quote({ couponCode: 'VIP' }).expect(200)).body.coupon.discount).toBe(6);
+      expect(((await http().get(`/v1/catalog/stores/${store}`).set(customer).expect(200)).body as StorePage).vouchers.map((v) => v.code)).toEqual(['VIP']);
+      const list = (await http().get(`/v1/admin/coupons/${vip.id}/customers`).set(admin).expect(200)).body;
+      expect(list.map((c: { phone: string; used: number }) => [c.phone, c.used])).toEqual([
+        ['01000000009', 0],
+        ['01554459196', 0],
+      ]);
+      expect((await http().get('/v1/admin/coupons').set(admin).expect(200)).body[0]).toMatchObject({ customers: 2, warnings: ['من غير تاريخ انتهاء'] });
+
+      await http().delete(`/v1/admin/coupons/${vip.id}/customers/${other}`).set(admin).expect(204);
+      expect((await http().get(`/v1/admin/coupons/${vip.id}/customers`).set(admin).expect(200)).body).toHaveLength(1);
+      const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
+      expect(log.slice(0, 3).map((e: { action: string }) => e.action)).toEqual(['coupon.unlink', 'coupon.link', 'coupon.link']);
+    });
+
+    it('takes up to 2,000 numbers in one paste', async () => {
+      const vip = await newCoupon({ code: 'VIP', audience: 'listed' });
+      const text = Array.from({ length: 2001 }, (_, i) => `010${String(i).padStart(8, '0')}`).join('\n');
+      const res = await http().post(`/v1/admin/coupons/${vip.id}/customers`).set(admin).send({ text }).expect(422);
+      expect(res.body.code).toBe('COUPON_PHONES_MAX');
+    });
+
+    it('lists its orders with what it took off; its status turns used up', async () => {
+      const made = await newCoupon({ totalLimit: 1, perCustomer: 5, endsAt: '2030-01-01T00:00:00.000Z' });
+      await fillCart();
+      const placed = (await place({ cartId, expectedTotal: 194, couponCode: 'Black Friday' }).expect(201)).body.order;
+      const coupon = (await http().get('/v1/admin/coupons').set(admin).expect(200)).body[0];
+      expect(coupon).toMatchObject({ used: 1, status: 'used_up', discountTotal: 6, warnings: [] });
+      const orders = (await http().get(`/v1/admin/coupons/${made.id}/orders`).set(admin).expect(200)).body;
+      expect(orders).toMatchObject({ uses: 1, discount: 6 });
+      expect(orders.rows).toEqual([
+        expect.objectContaining({ id: placed.id, code: String(100000 + placed.id), store: 'شاورما الساقية', status: 'pending_review', discount: 6, total: 194, customer: expect.objectContaining({ phone: '01554459196' }) }),
+      ]);
+      await step(placed.id, 'reject');
+      expect((await http().get(`/v1/admin/coupons/${made.id}/orders`).set(admin).expect(200)).body).toMatchObject({ uses: 0, discount: 0 });
+      expect((await http().get('/v1/admin/coupons').set(admin).expect(200)).body[0]).toMatchObject({ status: 'active', discountTotal: 0 });
+    });
+  });
+
   describe('free delivery', () => {
     it('the admin sets it on the store; from its amount the fee is waived and struck through', async () => {
       const set = (await http().patch(`/v1/admin/stores/${store}`).set(admin).send({ freeDeliveryFrom: 150, freeDeliveryPaidBy: 'store' }).expect(200)).body;

@@ -58,6 +58,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'coupon.create': 'إضافة كوبون',
   'coupon.update': 'تعديل كوبون',
   'coupon.delete': 'حذف كوبون',
+  'coupon.link': 'ربط عملاء بكوبون',
+  'coupon.unlink': 'شيل عميل من كوبون',
   'banner.create': 'إضافة بنر',
   'banner.update': 'تعديل بنر',
   'banner.delete': 'حذف بنر',

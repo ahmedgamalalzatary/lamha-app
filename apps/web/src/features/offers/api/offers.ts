@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminBanner, AdminCoupon, BannerInput, CouponInput, Product, ProductDiscountInput } from '@tawsela/shared';
+import type { AdminBanner, AdminCoupon, BannerInput, CouponCustomer, CouponInput, CouponLinkResult, CouponOrders, Product, ProductDiscountInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const COUPONS = ['admin', 'coupons'] as const;
@@ -20,6 +20,34 @@ export function useSaveCoupon() {
     onSuccess: () => client.invalidateQueries({ queryKey: COUPONS }),
   });
 }
+
+/** D12: the customers linked to a code. */
+export const useCouponCustomers = (id: number | undefined) =>
+  useQuery({
+    queryKey: [...COUPONS, id, 'customers'],
+    queryFn: () => api.request<CouponCustomer[]>(`/admin/coupons/${id}/customers`),
+    enabled: id !== undefined,
+  });
+
+/** D12: links the customers whose numbers are pasted. */
+export function useLinkCustomers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, text }: { id: number; text: string }) => api.request<CouponLinkResult>(`/admin/coupons/${id}/customers`, { method: 'POST', body: { text } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: COUPONS }),
+  });
+}
+
+export function useUnlinkCustomer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, userId }: { id: number; userId: number }) => api.request<void>(`/admin/coupons/${id}/customers/${userId}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: COUPONS }),
+  });
+}
+
+/** D12 طلبات الكوبون. */
+export const useCouponOrders = (id: number) => useQuery({ queryKey: [...COUPONS, id, 'orders'], queryFn: () => api.request<CouponOrders>(`/admin/coupons/${id}/orders`) });
 
 export function useDeleteCoupon() {
   const client = useQueryClient();

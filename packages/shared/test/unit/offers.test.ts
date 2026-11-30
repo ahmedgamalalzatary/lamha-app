@@ -27,6 +27,7 @@ const blackFriday: CouponRule = {
   endsAt: '2026-11-30T21:59:59.000Z',
   perCustomer: 1,
   totalLimit: null,
+  audience: 'all',
 };
 
 describe('a code at checkout (contract §8.7 "وفر على طلبك", §8.10)', () => {
@@ -48,7 +49,7 @@ describe('a code at checkout (contract §8.7 "وفر على طلبك", §8.10)',
     expect(couponDiscount({ kind: 'amount', value: 100, maxDiscount: null }, 60)).toBe(60);
   });
 
-  const ok = { now, storeId: 7, itemsTotal: 150, usedByMe: 0, usedByAll: 0 };
+  const ok = { now, storeId: 7, itemsTotal: 150, usedByMe: 0, usedByAll: 0, isNew: false, listed: false };
 
   it('works at its store from its minimum order', () => {
     expect(couponProblem(blackFriday, ok)).toBeNull();
@@ -85,6 +86,7 @@ describe('the admin\'s code form', () => {
     totalLimit: null,
     paidBy: 'app',
     active: true,
+    audience: 'all',
   };
 
   it('accepts a whole code', () => {
@@ -158,5 +160,21 @@ describe('"ضيف X والتوصيل يبقى مجاني" in the cart (L3 #7)', 
     expect(freeDeliveryLeft(300, 250)).toBe(0);
     expect(freeDeliveryLeft(10, 0)).toBe(0);
     expect(freeDeliveryLeft(170, null)).toBeNull();
+  });
+});
+
+describe("a code's audience (D12)", () => {
+  const ok = { now, storeId: 7, itemsTotal: 150, usedByMe: 0, usedByAll: 0, isNew: false, listed: false };
+  it('is for everyone, new customers only (no delivered order yet), or the linked customers only', () => {
+    expect(couponProblem(blackFriday, ok)).toBeNull();
+    expect(couponProblem({ ...blackFriday, audience: 'new' }, ok)).toBe('COUPON_AUDIENCE');
+    expect(couponProblem({ ...blackFriday, audience: 'new' }, { ...ok, isNew: true })).toBeNull();
+    expect(couponProblem({ ...blackFriday, audience: 'listed' }, { ...ok, isNew: true })).toBe('COUPON_AUDIENCE');
+    expect(couponProblem({ ...blackFriday, audience: 'listed' }, { ...ok, listed: true })).toBeNull();
+  });
+
+  it('says the store first: the audience comes after the store and before the minimum', () => {
+    expect(couponProblem({ ...blackFriday, audience: 'listed' }, { ...ok, storeId: 8 })).toBe('COUPON_STORE');
+    expect(couponProblem({ ...blackFriday, audience: 'listed' }, { ...ok, itemsTotal: 10 })).toBe('COUPON_AUDIENCE');
   });
 });

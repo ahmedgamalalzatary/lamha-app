@@ -145,7 +145,7 @@ export class CatalogService {
       this.catalog.listProducts(id),
       this.settings.delivery(),
       this.offers.storeOffers([row]),
-      this.offers.vouchersFor(id),
+      this.offers.vouchersFor(id, userId),
       this.catalog.zoneName(row.zoneId),
     ]);
     const products = await this.catalog.withChoices(rows);

@@ -330,6 +330,13 @@
       "when": 1796044866407,
       "tag": "0046_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "5",
+      "when": 1796052616309,
+      "tag": "0047_coupon_audience",
+      "breakpoints": true
     }
   ]
 }

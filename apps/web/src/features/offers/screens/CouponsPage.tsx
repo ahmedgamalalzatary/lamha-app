@@ -1,73 +1,190 @@
 'use client';
 
-import { type AdminCoupon, COUPON, type CouponInput, type CouponKind, type PaidBy } from '@tawsela/shared';
-import { Pencil, Ticket, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { type AdminCoupon, COUPON_AUDIENCE_LABELS, COUPON_STATUS_LABELS, COUPON_STATUSES, type CouponAudience, type CouponStatus } from '@tawsela/shared';
+import { AlertTriangle, Copy, ListOrdered, Pencil, Ticket, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Switch, Table, TextField } from '@/components/ui';
-import { useStores } from '@/features/catalog/api/catalog';
+import { ConfirmDialog, EmptyState, IconButton, LoadState, Pill, SelectField, Switch, Table } from '@/components/ui';
+import { foldArabic } from '@/features/nav/admin-nav';
+import { KpiCards } from '@/features/reports/components/KpiCards';
 import { useCoupons, useDeleteCoupon, useSaveCoupon } from '../api/offers';
-import { cairoDate, couponText, endOfCairoDay, PAID_BY_LABEL } from '../offer-text';
+import { cairoDate, couponText, PAID_BY_LABEL } from '../offer-text';
 
-const KIND_LABEL: Record<CouponKind, string> = { amount: 'مبلغ ثابت', percent: 'نسبة مئوية' };
+const STATUS_TONE: Record<CouponStatus, 'ok' | 'danger' | 'muted'> = { active: 'ok', scheduled: 'muted', ended: 'danger', used_up: 'danger', off: 'muted' };
+
+/** The code with its one-tap copy. */
+function CodeCell({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <td className="px-4 py-3">
+      <div className="flex items-center gap-1">
+        <span className="font-semibold" dir="auto">
+          {code}
+        </span>
+        <IconButton label={`نسخ ${code}`} onClick={() => void copy()}>
+          <Copy className="size-4" aria-hidden />
+        </IconButton>
+        {copied ? (
+          <span role="status" className="text-xs text-tw-ok">
+            اتنسخ
+          </span>
+        ) : null}
+      </div>
+    </td>
+  );
+}
+
+/** "3 / 100" with a bar against the maximum; just the count with no limit. */
+function Uses({ c }: { c: AdminCoupon }) {
+  if (c.totalLimit === null) return <>{c.used}</>;
+  const share = Math.min(100, Math.round((c.used / c.totalLimit) * 100));
+  return (
+    <div className="flex min-w-24 flex-col gap-1">
+      <span>
+        {c.used} / {c.totalLimit}
+      </span>
+      <div className="h-1.5 rounded-full bg-tw-input" aria-hidden>
+        <div className="h-1.5 rounded-full bg-tw" style={{ width: `${share}%` }} />
+      </div>
+    </div>
+  );
+}
 
 /**
- * التسويق والعروض › الكوبونات والقسائم (contract §11 A15) [Open: not captured; layout ours]. One kind
- * of code [Owner, 2026-11-26]: one naming a store is that store's قسيمة, one naming none works at
- * every store; who pays it and how often a customer may use it are set per code.
+ * التسويق والعروض › الكوبونات والقسائم, rebuilt (D12): summary cards, search and filters, each code's
+ * status and what an incomplete one is missing, its uses against the maximum, its audience with the
+ * linked customers, one-tap copy, and links to its add / edit page and its orders.
  */
 export function CouponsPage() {
   const coupons = useCoupons();
   const save = useSaveCoupon();
   const remove = useDeleteCoupon();
-  const [editing, setEditing] = useState<AdminCoupon | 'new' | null>(null);
   const [deleting, setDeleting] = useState<AdminCoupon | null>(null);
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<CouponStatus | 'all'>('all');
+  const [audience, setAudience] = useState<CouponAudience | 'any'>('any');
+
+  const list = useMemo(() => coupons.data ?? [], [coupons.data]);
+  const shown = useMemo(() => {
+    const query = foldArabic(q.trim());
+    return list.filter(
+      (c) =>
+        (status === 'all' || c.status === status) &&
+        (audience === 'any' || c.audience === audience) &&
+        (!query || foldArabic(`${c.code} ${c.title}`).includes(query)),
+    );
+  }, [list, q, status, audience]);
+  const count = (...s: CouponStatus[]) => list.filter((c) => s.includes(c.status)).length;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">الكوبونات والقسائم</h1>
-        <Button onClick={() => setEditing('new')}>إضافة كوبون</Button>
+        <Link href="/marketing/coupons/new" className="rounded-xl bg-tw px-5 py-2.5 text-sm font-semibold text-white hover:bg-tw-700">
+          إضافة كوبون
+        </Link>
       </div>
 
       {coupons.isPending || coupons.isError ? (
         <LoadState error={coupons.isError ? errorMessage(coupons.error) : undefined} onRetry={() => void coupons.refetch()} />
-      ) : coupons.data.length === 0 ? (
+      ) : list.length === 0 ? (
         <EmptyState icon={Ticket} title="لا توجد كوبونات بعد" />
       ) : (
-        <Table headers={['الكود', 'الاسم', 'المتجر', 'الخصم', 'يتحمل الخصم', 'الاستخدام', 'صالح حتى', 'مفعّل', '']}>
-          {coupons.data.map((c) => (
-            <tr key={c.id} className="border-t border-tw-line">
-              <td className="px-4 py-3 font-semibold" dir="auto">
-                {c.code}
-              </td>
-              <td className="px-4 py-3">{c.title}</td>
-              <td className="px-4 py-3">{c.storeName ?? 'كل المتاجر'}</td>
-              <td className="px-4 py-3">{couponText(c)}</td>
-              <td className="px-4 py-3">{PAID_BY_LABEL[c.paidBy]}</td>
-              <td className="px-4 py-3">{c.totalLimit === null ? c.used : `${c.used} / ${c.totalLimit}`}</td>
-              <td className="px-4 py-3 whitespace-nowrap" dir="ltr">
-                {cairoDate(c.endsAt) || '—'}
-              </td>
-              <td className="px-4 py-3">
-                <Switch label={`تفعيل ${c.code}`} checked={c.active} disabled={save.isPending} onChange={(active) => save.mutate({ id: c.id, active })} />
-              </td>
-              <td className="px-4 py-3">
-                <div className="flex gap-1">
-                  <IconButton label={`تعديل ${c.code}`} onClick={() => setEditing(c)}>
-                    <Pencil className="size-4" aria-hidden />
-                  </IconButton>
-                  <IconButton label={`حذف ${c.code}`} onClick={() => setDeleting(c)}>
-                    <Trash2 className="size-4" aria-hidden />
-                  </IconButton>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+        <>
+          <KpiCards
+            items={[
+              { label: 'كل الكوبونات', value: list.length },
+              { label: 'نشطة', value: count('active') },
+              { label: 'منتهية أو مستنفدة', value: count('ended', 'used_up') },
+              { label: 'متوقفة', value: count('off') },
+              { label: 'مرات الاستخدام', value: list.reduce((n, c) => n + c.used, 0), hint: 'على طلبات لسه قايمة' },
+              { label: 'إجمالي الخصم', value: list.reduce((n, c) => n + c.discountTotal, 0), kind: 'money' },
+            ]}
+          />
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              بحث بالكود أو الاسم
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className="h-11 w-64 rounded-xl bg-tw-input px-4 text-sm font-normal outline-none focus:ring-2 focus:ring-tw/40"
+              />
+            </label>
+            <SelectField
+              label="الحالة"
+              value={status}
+              options={[{ value: 'all' as const, label: 'كل الحالات' }, ...COUPON_STATUSES.map((s) => ({ value: s, label: COUPON_STATUS_LABELS[s] }))]}
+              onChange={setStatus}
+            />
+            <SelectField
+              label="الجمهور"
+              value={audience}
+              options={[{ value: 'any' as const, label: 'الكل' }, ...(['all', 'new', 'listed'] as const).map((a) => ({ value: a, label: COUPON_AUDIENCE_LABELS[a] }))]}
+              onChange={setAudience}
+            />
+            <span className="pb-3 text-sm text-tw-ink-2">{shown.length} كوبون</span>
+          </div>
+          <Table headers={['الكود', 'الاسم', 'المتجر', 'الخصم', 'الجمهور', 'الحالة', 'الاستخدام', 'إجمالي الخصم', 'صالح حتى', 'مفعّل', '']}>
+            {shown.map((c) => (
+              <tr key={c.id} className="border-t border-tw-line">
+                <CodeCell code={c.code} />
+                <td className="px-4 py-3">{c.title}</td>
+                <td className="px-4 py-3">{c.storeName ?? 'كل المتاجر'}</td>
+                <td className="px-4 py-3">
+                  {couponText(c)}
+                  <span className="block text-xs text-tw-ink-2">يتحمله {PAID_BY_LABEL[c.paidBy]}</span>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">{c.audience === 'listed' ? `${COUPON_AUDIENCE_LABELS.listed} (${c.customers})` : COUPON_AUDIENCE_LABELS[c.audience]}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1.5">
+                    <Pill tone={STATUS_TONE[c.status]}>{COUPON_STATUS_LABELS[c.status]}</Pill>
+                    {c.warnings.length ? (
+                      <AlertTriangle role="img" aria-label={`ناقص: ${c.warnings.join('، ')}`} className="size-4 text-tw-danger">
+                        <title>{c.warnings.join('، ')}</title>
+                      </AlertTriangle>
+                    ) : null}
+                  </div>
+                </td>
+                <td className="px-4 py-3">
+                  <Uses c={c} />
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">{`${c.discountTotal.toFixed(2)} ج.م`}</td>
+                <td className="px-4 py-3 whitespace-nowrap" dir="ltr">
+                  {cairoDate(c.endsAt) || '—'}
+                </td>
+                <td className="px-4 py-3">
+                  <Switch label={`تفعيل ${c.code}`} checked={c.active} disabled={save.isPending} onChange={(active) => save.mutate({ id: c.id, active })} />
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex gap-1">
+                    <Link href={`/marketing/coupons/${c.id}`} aria-label={`تعديل ${c.code}`} className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-50 hover:text-tw">
+                      <Pencil className="size-4" aria-hidden />
+                    </Link>
+                    <Link href={`/marketing/coupons/${c.id}/orders`} aria-label={`طلبات ${c.code}`} className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-50 hover:text-tw">
+                      <ListOrdered className="size-4" aria-hidden />
+                    </Link>
+                    <IconButton label={`حذف ${c.code}`} onClick={() => setDeleting(c)}>
+                      <Trash2 className="size-4" aria-hidden />
+                    </IconButton>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </>
       )}
 
-      {editing ? <CouponDialog coupon={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
       {deleting ? (
         <ConfirmDialog
           title="حذف الكوبون"
@@ -78,69 +195,5 @@ export function CouponsPage() {
         />
       ) : null}
     </div>
-  );
-}
-
-/** Empty money fields are none; anything else must be a number. */
-const amount = (text: string) => (text.trim() === '' ? null : Number(text));
-
-function CouponDialog({ coupon, onClose }: { coupon: AdminCoupon | null; onClose: () => void }) {
-  const stores = useStores();
-  const save = useSaveCoupon();
-  const [code, setCode] = useState(coupon?.code ?? '');
-  const [title, setTitle] = useState(coupon?.title ?? '');
-  const [storeId, setStoreId] = useState(coupon?.storeId === null || !coupon ? 'all' : String(coupon.storeId));
-  const [kind, setKind] = useState<CouponKind>(coupon?.kind ?? 'amount');
-  const [value, setValue] = useState(coupon ? String(coupon.value) : '');
-  const [maxDiscount, setMaxDiscount] = useState(coupon?.maxDiscount == null ? '' : String(coupon.maxDiscount));
-  const [minOrder, setMinOrder] = useState(coupon ? String(coupon.minOrder) : '');
-  const [endsOn, setEndsOn] = useState(cairoDate(coupon?.endsAt ?? null));
-  const [perCustomer, setPerCustomer] = useState(String(coupon?.perCustomer ?? 1));
-  const [totalLimit, setTotalLimit] = useState(coupon?.totalLimit == null ? '' : String(coupon.totalLimit));
-  const [paidBy, setPaidBy] = useState<PaidBy>(coupon?.paidBy ?? 'app');
-
-  const body: CouponInput = {
-    code: code.trim(),
-    title: title.trim(),
-    storeId: storeId === 'all' ? null : Number(storeId),
-    kind,
-    value: Number(value),
-    maxDiscount: kind === 'percent' ? amount(maxDiscount) : null,
-    minOrder: amount(minOrder) ?? 0,
-    startsAt: coupon?.startsAt ?? null,
-    endsAt: endOfCairoDay(endsOn),
-    perCustomer: Number(perCustomer),
-    totalLimit: amount(totalLimit),
-    paidBy,
-    active: coupon?.active ?? true,
-  };
-  const ready = body.code !== '' && body.title !== '' && body.value > 0 && Number.isInteger(body.perCustomer) && body.perCustomer >= 1;
-  const unit = kind === 'percent' ? '%' : 'ج.م';
-
-  return (
-    <Dialog title={coupon ? `تعديل ${coupon.code}` : 'إضافة كوبون'} onClose={onClose}>
-      <div className="grid grid-cols-2 gap-4">
-        <TextField label="الكود" maxLength={COUPON.codeMaxLength} value={code} onChange={(e) => setCode(e.target.value)} dir="auto" />
-        <TextField label="الاسم" maxLength={COUPON.titleMaxLength} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <SelectField
-          label="المتجر"
-          value={storeId}
-          options={[{ value: 'all', label: 'كل المتاجر' }, ...(stores.data ?? []).map((s) => ({ value: String(s.id), label: s.name }))]}
-          onChange={setStoreId}
-        />
-        <SelectField label="نوع الخصم" value={kind} options={(['amount', 'percent'] as const).map((k) => ({ value: k, label: KIND_LABEL[k] }))} onChange={setKind} />
-        <TextField label={`قيمة الخصم (${unit})`} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
-        {kind === 'percent' ? (
-          <TextField label="أقصى خصم (ج.م)" inputMode="decimal" placeholder="بدون حد" value={maxDiscount} onChange={(e) => setMaxDiscount(e.target.value)} />
-        ) : null}
-        <TextField label="الحد الأدنى للطلب (ج.م)" inputMode="decimal" placeholder="0" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} />
-        <TextField label="صالح حتى" type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
-        <TextField label="مرات الاستخدام لكل عميل" inputMode="numeric" value={perCustomer} onChange={(e) => setPerCustomer(e.target.value)} />
-        <TextField label="الحد الإجمالي للاستخدام" inputMode="numeric" placeholder="بدون حد" value={totalLimit} onChange={(e) => setTotalLimit(e.target.value)} />
-        <SelectField label="يتحمل الخصم" value={paidBy} options={(['app', 'store'] as const).map((p) => ({ value: p, label: PAID_BY_LABEL[p] }))} onChange={setPaidBy} />
-      </div>
-      {save.isError ? <ErrorLine>{errorMessage(save.error)}</ErrorLine> : null}
-      <DialogActions ready={ready} busy={save.isPending} onSave={() => save.mutate({ ...body, id: coupon?.id }, { onSuccess: onClose })} onClose={onClose} />
-    </Dialog>
   );
 }

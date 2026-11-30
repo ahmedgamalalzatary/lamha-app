@@ -789,6 +789,7 @@ export const en: Record<TranslationKey, string> = {
   'errors.COUPON_MIN_ORDER': 'Your order is below this coupon\'s minimum',
   'errors.COUPON_USED': 'You already used this coupon',
   'errors.COUPON_GONE': 'This coupon has run out',
+  'errors.COUPON_AUDIENCE': 'This coupon is not available for your account',
   'pharmacy.easyTitle': 'We made ordering easy',
   'pharmacy.instant': 'Instant delivery',
   'pharmacy.eta': '30 - 60 min',

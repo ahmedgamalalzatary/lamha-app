@@ -26,3 +26,13 @@ export function endOfCairoDay(day: string): string | null {
   }
   return new Date(`${day}T23:59:59+02:00`).toISOString();
 }
+
+/** The first second of a day in Cairo, as ISO (D12: "يبدأ من"); "" is none. */
+export function startOfCairoDay(day: string): string | null {
+  if (!day) return null;
+  for (const offset of ['+03:00', '+02:00']) {
+    const at = new Date(`${day}T00:00:00${offset}`);
+    if (CAIRO_DAY.format(at) === day && CAIRO_DAY.format(new Date(at.getTime() - 1000)) !== day) return at.toISOString();
+  }
+  return new Date(`${day}T00:00:00+02:00`).toISOString();
+}

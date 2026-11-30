@@ -3,25 +3,35 @@ import {
   type AdminBanner,
   type AdminCoupon,
   type BannerInput,
+  COUPON_PHONES_MAX,
+  type CouponCustomer,
   type CouponInput,
+  type CouponLinkResult,
+  type CouponOrders,
   type CouponProblem,
   couponDiscount,
   couponInputProblem,
   couponProblem,
   type CouponRule,
+  couponStatus,
+  couponWarnings,
   discountRange,
   normalizeCode,
+  parsePhones,
   productSaving,
   type RailPick,
   type StoreOffers,
   type Voucher,
 } from '@tawsela/shared';
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or, gte, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, gte, type SQL, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { Tx } from '../catalog/catalog.repository.js';
 import { type ProductRow, products, storeCategories, type StoreRow, stores } from '../catalog/catalog.schema.js';
-import { banners, type BannerRow, couponUses, type CouponRow, coupons, railPicks } from './offers.schema.js';
+import { canNotifySql } from '../notifications/can-notify.js';
+import { orders } from '../orders/orders.schema.js';
+import { users } from '../users/users.schema.js';
+import { banners, type BannerRow, couponCustomers, couponUses, type CouponRow, coupons, railPicks } from './offers.schema.js';
 
 /** Products on a home rail (§8.2). */
 const RAIL_PRODUCTS = 10;
@@ -43,6 +53,7 @@ const toRule = (row: CouponRow): CouponRule => ({
   endsAt: iso(row.endsAt),
   perCustomer: row.perCustomer,
   totalLimit: row.totalLimit,
+  audience: row.audience,
 });
 
 const toVoucher = (row: CouponRow): Voucher => ({
@@ -79,14 +90,32 @@ export class OffersService {
 
   async listCoupons(): Promise<AdminCoupon[]> {
     const rows = await this.db.select({ coupon: coupons, storeName: stores.name }).from(coupons).leftJoin(stores, eq(stores.id, coupons.storeId)).orderBy(desc(coupons.id));
-    const used = await this.usesOf(rows.map((r) => r.coupon.id));
-    return rows.map(({ coupon, storeName }) => this.toAdmin(coupon, storeName, used.get(coupon.id) ?? 0));
+    return this.withCounts(rows);
   }
 
   async coupon(id: number): Promise<AdminCoupon> {
-    const [row] = await this.db.select({ coupon: coupons, storeName: stores.name }).from(coupons).leftJoin(stores, eq(stores.id, coupons.storeId)).where(eq(coupons.id, id));
-    if (!row) throw notFound('code');
-    return this.toAdmin(row.coupon, row.storeName, (await this.usesOf([id])).get(id) ?? 0);
+    const rows = await this.db.select({ coupon: coupons, storeName: stores.name }).from(coupons).leftJoin(stores, eq(stores.id, coupons.storeId)).where(eq(coupons.id, id));
+    if (!rows.length) throw notFound('code');
+    return (await this.withCounts(rows))[0]!;
+  }
+
+  /** Each code with its uses, linked customers and what it took off orders that still stand (D12). */
+  private async withCounts(rows: { coupon: CouponRow; storeName: string | null }[]): Promise<AdminCoupon[]> {
+    const ids = rows.map((r) => r.coupon.id);
+    if (!ids.length) return [];
+    const [used, linked, taken] = await Promise.all([
+      this.usesOf(ids),
+      this.db.select({ id: couponCustomers.couponId, n: count() }).from(couponCustomers).where(inArray(couponCustomers.couponId, ids)).groupBy(couponCustomers.couponId),
+      this.db
+        .select({ id: orders.couponId, discount: sql<string | null>`sum(${orders.couponDiscount})` })
+        .from(orders)
+        .where(and(inArray(orders.couponId, ids), notInArray(orders.status, ['rejected', 'cancelled'])))
+        .groupBy(orders.couponId),
+    ]);
+    const customers = new Map(linked.map((r) => [r.id, r.n]));
+    const discounts = new Map(taken.map((r) => [r.id!, Math.round(Number(r.discount ?? 0) * 100) / 100]));
+    const now = new Date();
+    return rows.map(({ coupon, storeName }) => this.toAdmin(coupon, storeName, used.get(coupon.id) ?? 0, customers.get(coupon.id) ?? 0, discounts.get(coupon.id) ?? 0, now));
   }
 
   async createCoupon(input: CouponInput): Promise<AdminCoupon> {
@@ -100,7 +129,7 @@ export class OffersService {
 
   async updateCoupon(id: number, change: Partial<CouponInput>): Promise<AdminCoupon> {
     const current = await this.coupon(id);
-    const { id: _id, storeName: _s, used: _u, createdAt: _c, ...saved } = current;
+    const { id: _id, storeName: _s, used: _u, createdAt: _c, customers: _n, discountTotal: _d, status: _st, warnings: _w, ...saved } = current;
     await this.checkCoupon({ ...saved, ...change });
     const { startsAt, endsAt, ...rest } = change;
     const values = {
@@ -126,8 +155,109 @@ export class OffersService {
     if (input.storeId !== null) await this.storeOrThrow(input.storeId);
   }
 
-  private toAdmin(row: CouponRow, storeName: string | null, used: number): AdminCoupon {
-    return { ...toRule(row), id: row.id, code: row.code, title: row.title, paidBy: row.paidBy, storeName, used, createdAt: row.createdAt.toISOString() };
+  private toAdmin(row: CouponRow, storeName: string | null, used: number, customers: number, discountTotal: number, now: Date): AdminCoupon {
+    const rule = toRule(row);
+    return {
+      ...rule,
+      id: row.id,
+      code: row.code,
+      title: row.title,
+      paidBy: row.paidBy,
+      storeName,
+      used,
+      createdAt: row.createdAt.toISOString(),
+      customers,
+      discountTotal,
+      status: couponStatus({ ...rule, used }, now),
+      warnings: couponWarnings({ ...rule, customers }),
+    };
+  }
+
+  // Codes: the linked customers and the orders (D12)
+
+  /** The customers linked to a code, the latest first, with their uses on orders that still stand. */
+  async couponCustomers(id: number): Promise<CouponCustomer[]> {
+    await this.coupon(id);
+    const rows = await this.db
+      .select({
+        id: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        phone: users.phone,
+        canNotify: canNotifySql,
+        used: sql<string>`(select count(*) from ${couponUses} where ${couponUses.couponId} = ${id} and ${couponUses.userId} = ${users}.id)`,
+      })
+      .from(couponCustomers)
+      .innerJoin(users, eq(users.id, couponCustomers.userId))
+      .where(and(eq(couponCustomers.couponId, id), isNull(users.deletedAt)))
+      .orderBy(desc(couponCustomers.createdAt), desc(users.id));
+    return rows.map((r) => ({ id: r.id, name: `${r.firstName} ${r.lastName}`.trim(), phone: r.phone, canNotify: r.canNotify, used: Number(r.used) }));
+  }
+
+  /** Links the customers whose numbers are in the pasted text; up to COUPON_PHONES_MAX numbers (422 COUPON_PHONES_MAX). */
+  async linkCustomers(id: number, text: string): Promise<CouponLinkResult> {
+    await this.coupon(id);
+    const { phones, invalid } = parsePhones(text);
+    if (phones.length > COUPON_PHONES_MAX) {
+      throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'COUPON_PHONES_MAX', `Up to ${COUPON_PHONES_MAX} numbers at once`);
+    }
+    if (!phones.length) return { added: 0, already: 0, unknown: [], invalid };
+    const found = await this.db
+      .select({ id: users.id, phone: users.phone })
+      .from(users)
+      .where(and(inArray(users.phone, phones), eq(users.role, 'customer'), isNull(users.deletedAt)));
+    const known = new Set(found.map((u) => u.phone));
+    const ids = found.map((u) => u.id);
+    const before = ids.length
+      ? await this.db.select({ id: couponCustomers.userId }).from(couponCustomers).where(and(eq(couponCustomers.couponId, id), inArray(couponCustomers.userId, ids)))
+      : [];
+    const already = new Set(before.map((r) => r.id));
+    const fresh = ids.filter((u) => !already.has(u));
+    if (fresh.length) await this.db.insert(couponCustomers).values(fresh.map((userId) => ({ couponId: id, userId })));
+    return { added: fresh.length, already: already.size, unknown: phones.filter((p) => !known.has(p)), invalid };
+  }
+
+  async unlinkCustomer(id: number, userId: number): Promise<AdminCoupon> {
+    const current = await this.coupon(id);
+    await this.db.delete(couponCustomers).where(and(eq(couponCustomers.couponId, id), eq(couponCustomers.userId, userId)));
+    return current;
+  }
+
+  /** طلبات الكوبون: every order placed with it, the latest first; the totals count the ones that still stand. */
+  async couponOrders(id: number): Promise<CouponOrders> {
+    await this.coupon(id);
+    const rows = await this.db
+      .select({
+        id: orders.id,
+        at: orders.createdAt,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        phone: users.phone,
+        store: stores.name,
+        status: orders.status,
+        discount: orders.couponDiscount,
+        total: orders.total,
+      })
+      .from(orders)
+      .innerJoin(users, eq(users.id, orders.customerId))
+      .innerJoin(stores, eq(stores.id, orders.storeId))
+      .where(eq(orders.couponId, id))
+      .orderBy(desc(orders.id));
+    const standing = rows.filter((r) => r.status !== 'rejected' && r.status !== 'cancelled');
+    return {
+      uses: standing.length,
+      discount: Math.round(standing.reduce((n, r) => n + Number(r.discount), 0) * 100) / 100,
+      rows: rows.map((r) => ({
+        id: r.id,
+        code: String(100000 + r.id),
+        at: r.at.toISOString(),
+        customer: { name: `${r.firstName} ${r.lastName}`.trim(), phone: r.phone },
+        store: r.store,
+        status: r.status,
+        discount: Number(r.discount),
+        total: Number(r.total),
+      })),
+    };
   }
 
   /** Uses on orders that still stand, per code. */
@@ -139,12 +269,30 @@ export class OffersService {
 
   // Codes: the customer's side
 
-  /** قسائمي (§8.4): the codes that work at this store now, its own first, newest first; used-up ones left out. */
-  async vouchersFor(storeId: number): Promise<Voucher[]> {
+  /**
+   * قسائمي (§8.4): the codes that work at this store now, its own first, newest first; used-up ones
+   * left out. D12: a new customers' code shows to a customer with no delivered order (and to a guest),
+   * a listed one only to its customers.
+   */
+  async vouchersFor(storeId: number, userId?: number): Promise<Voucher[]> {
+    const isNew = userId === undefined ? true : await this.isNewCustomer(this.db, userId);
+    const listed =
+      userId === undefined
+        ? undefined
+        : and(
+            eq(coupons.audience, 'listed'),
+            sql`exists (select 1 from ${couponCustomers} where ${couponCustomers.couponId} = ${coupons.id} and ${couponCustomers.userId} = ${userId})`,
+          );
     const rows = await this.db
       .select()
       .from(coupons)
-      .where(and(liveNow(new Date()), or(eq(coupons.storeId, storeId), isNull(coupons.storeId))))
+      .where(
+        and(
+          liveNow(new Date()),
+          or(eq(coupons.storeId, storeId), isNull(coupons.storeId)),
+          or(eq(coupons.audience, 'all'), isNew ? eq(coupons.audience, 'new') : undefined, listed),
+        ),
+      )
       .orderBy(sql`${coupons.storeId} IS NULL`, desc(coupons.id));
     const used = await this.usesOf(rows.map((r) => r.id));
     return rows.filter((r) => r.totalLimit === null || (used.get(r.id) ?? 0) < r.totalLimit).map(toVoucher);
@@ -161,9 +309,24 @@ export class OffersService {
     if (!row) throw fail('COUPON_NOT_FOUND');
     const [mine] = await tx.select({ n: count() }).from(couponUses).where(and(eq(couponUses.couponId, row.id), eq(couponUses.userId, userId)));
     const all = (await this.usesOf([row.id], tx)).get(row.id) ?? 0;
-    const problem = couponProblem(toRule(row), { now: new Date(), storeId, itemsTotal, usedByMe: mine?.n ?? 0, usedByAll: all });
+    const [link] = await tx.select({ n: count() }).from(couponCustomers).where(and(eq(couponCustomers.couponId, row.id), eq(couponCustomers.userId, userId)));
+    const problem = couponProblem(toRule(row), {
+      now: new Date(),
+      storeId,
+      itemsTotal,
+      usedByMe: mine?.n ?? 0,
+      usedByAll: all,
+      isNew: await this.isNewCustomer(tx, userId),
+      listed: (link?.n ?? 0) > 0,
+    });
     if (problem) throw fail(problem);
     return { row, discount: couponDiscount(row, itemsTotal) };
+  }
+
+  /** [Owner, 2026-11-30] A new customer has no delivered order yet. */
+  private async isNewCustomer(db: Db | Tx, userId: number): Promise<boolean> {
+    const [done] = await db.select({ n: count() }).from(orders).where(and(eq(orders.customerId, userId), eq(orders.status, 'delivered')));
+    return (done?.n ?? 0) === 0;
   }
 
   async use(tx: Tx, couponId: number, userId: number, orderId: number): Promise<void> {
@@ -183,7 +346,8 @@ export class OffersService {
     const map = new Map<number, StoreOffers>(rows.map((r) => [r.id, { voucher: null, freeDeliveryFrom: r.freeDeliveryFrom, discount: null }]));
     if (!ids.length) return map;
     const [own, discounted] = await Promise.all([
-      this.db.select().from(coupons).where(and(liveNow(new Date()), inArray(coupons.storeId, ids))).orderBy(desc(coupons.id)),
+      // D12: the store's badge shows a code for everyone only.
+      this.db.select().from(coupons).where(and(liveNow(new Date()), inArray(coupons.storeId, ids), eq(coupons.audience, 'all'))).orderBy(desc(coupons.id)),
       this.db
         .select({ storeId: products.storeId, price: products.price, oldPrice: products.oldPrice })
         .from(products)

@@ -284,6 +284,19 @@ describe('checkout (contract §8.7; real API)', () => {
     expect(await sql('SELECT total, coupon_code, coupon_discount FROM orders')).toEqual([{ total: '164.00', coupon_code: 'Black Friday', coupon_discount: '6.00' }]);
   });
 
+  it('a code for listed customers only says it is not for this account (D12)', async () => {
+    await sql(
+      "INSERT INTO coupons (code, code_key, title, kind, value, min_order, per_customer, paid_by, active, audience) VALUES ('VIP', 'vip', 'VIP', 'amount', 6, 0, 1, 'app', true, 'listed')",
+    );
+    const { cart } = await cartApi.get(store);
+    await cartApi.edit({ cartId: cart!.id, mode: 'pickup' });
+    await openCheckout();
+    await screen.findAllByText('170.00 ج.م');
+    await fireEvent.changeText(screen.getByLabelText('عندك كود خصم؟'), 'VIP');
+    await press('طبّق');
+    expect(await screen.findByText('هذا الكوبون غير متاح لحسابك')).toBeTruthy();
+  });
+
   it('a free delivery strikes the usual fee through and shows "مجاني"', async () => {
     await sql('UPDATE stores SET free_delivery_from = 0 WHERE id = ?', [store]);
     await openCheckout();
