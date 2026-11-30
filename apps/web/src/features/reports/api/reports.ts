@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { CancelsReport, HomeReport, PeakReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
+import type { CancelsReport, HomeReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -36,6 +36,14 @@ export const usePeakReport = (period: ReportPeriod) =>
   useQuery({
     queryKey: ['admin', 'reports', 'peak-hours', period.from, period.to],
     queryFn: () => api.request<PeakReport>(`/admin/reports/peak-hours?${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
+  });
+
+/** تقرير سرعة القبول والتجهيز (D10). */
+export const useSpeedReport = (period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'speed', period.from, period.to],
+    queryFn: () => api.request<SpeedReport>(`/admin/reports/speed?${reportSearch(period)}`),
     placeholderData: keepPreviousData,
   });
 

@@ -79,6 +79,7 @@ describe('التقارير (D0: one page per report, as each arrives)', () => {
       { label: 'تقرير المصاريف', href: '/reports/expenses' },
       { label: 'تقرير الطلبات الملغية', href: '/reports/cancellations' },
       { label: 'تقرير ساعات الذروة', href: '/reports/peak-hours' },
+      { label: 'تقرير سرعة القبول والتجهيز', href: '/reports/speed' },
     ]);
     expect(ADMIN_NAV.find((g) => g.label === 'المصاريف')?.items.map((i) => i.href)).toEqual(['/expenses', '/expenses/categories']);
   });

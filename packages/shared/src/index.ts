@@ -33,3 +33,4 @@ export * from './settlement.js';
 export * from './expense.js';
 export * from './cancel-report.js';
 export * from './peak-report.js';
+export * from './speed-report.js';
