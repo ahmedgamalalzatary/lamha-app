@@ -94,6 +94,8 @@ export const storeCategories = mysqlTable(
     name: varchar('name', { length: 120 }).notNull(),
     image: varchar('image', { length: 255 }),
     sortOrder: int('sort_order').notNull().default(0),
+    /** حق التطبيق for its products (D3), set by the admin only; null follows the main category or the store. */
+    appPercent: decimal('app_percent', { precision: 5, scale: 2, mode: 'number' }),
   },
   (t) => [index('store_categories_store_idx').on(t.storeId, t.sortOrder), index('store_categories_parent_idx').on(t.parentId)],
 );
@@ -119,6 +121,8 @@ export const products = mysqlTable(
     image: varchar('image', { length: 255 }),
     active: boolean('active').notNull().default(true),
     sortOrder: int('sort_order').notNull().default(0),
+    /** حق التطبيق on this product (D3), set by the admin only; null follows its category. */
+    appPercent: decimal('app_percent', { precision: 5, scale: 2, mode: 'number' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
   },

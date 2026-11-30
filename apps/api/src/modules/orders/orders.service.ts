@@ -12,6 +12,8 @@ import {
   CUSTOMER_CANCEL_REASONS,
   type OrderCancel,
   STORE_REJECT_REASONS,
+  linesPayout,
+  resolvePercent,
   type AdminOrder,
   canReorder,
   type CustomerOrderDetails,
@@ -68,7 +70,7 @@ import { AddressesService } from '../addresses/addresses.service.js';
 import { CartService } from '../cart/cart.service.js';
 import { carts } from '../cart/cart.schema.js';
 import type { Tx } from '../catalog/catalog.repository.js';
-import { type StoreRow, stores } from '../catalog/catalog.schema.js';
+import { products, storeCategories, type StoreRow, stores } from '../catalog/catalog.schema.js';
 import { cairoMinuteOfDay, locationOf, storeIsOpen } from '../catalog/store-view.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -84,6 +86,8 @@ import { noSendPrice, sendOff, SendService } from './send.service.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
+/** A sub-category's main category, joined beside it (D3). */
+const mainCategories = alias(storeCategories, 'main_categories');
 import { orderEvents, orderLines, type OrderLineRow, type OrderRow, orders } from './orders.schema.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
@@ -208,6 +212,19 @@ export class OrdersService {
         coupon,
         delivery: bill.store.deliveredBy === 'platform' ? delivery : null,
       });
+      // D3: each line pays its own percent (product, category, main category, store, global), fixed now.
+      const cartLines = bill.cart?.lines ?? [];
+      const percents = await this.linePercents(tx, cartLines.map((l) => l.product.id), bill.store.appPercent, rule.appPercent);
+      const split = cartLines.length
+        ? linesPayout(
+            cartLines.map((l) => ({
+              gross: l.unitPrice * l.quantity + (l.product.discountPaidBy === 'app' ? productSaving(l.product) * l.quantity : 0),
+              percent: percents.get(l.product.id) ?? appPercent,
+            })),
+            base,
+            payoutOption,
+          )
+        : null;
       // "اطلب دليفري" has nothing to prepare: its order goes straight to the delivery men [Owner, 2026-11-26].
       // Only when the app's delivery men carry it: a store delivering itself is never announced to them.
       const straightToDrivers = bill.store.vertical === 'courier' && bill.mode === 'delivery' && bill.store.deliveredBy === 'platform';
@@ -250,7 +267,7 @@ export class OrdersService {
           pointsEarned: pointsEarned(earnBase(cents(bill.itemsTotal - (coupon?.discount ?? 0)), spent.value), bill.points.earnEvery),
           payoutOption,
           appPercent,
-          ...payout(base, payoutOption, appPercent),
+          ...(split ? split.payout : payout(base, payoutOption, appPercent)),
         })
         .$returningId();
       const orderId = created!.id;
@@ -258,7 +275,7 @@ export class OrdersService {
       await this.points.spend(tx, userId, orderId, spent.points);
       if (applied) await this.offers.use(tx, applied.row.id, userId, orderId);
       if (bill.cart) await tx.insert(orderLines).values(
-        bill.cart.lines.map((line) => {
+        bill.cart.lines.map((line, i) => {
           const options = line.product.optionGroups.flatMap((g) => g.options.filter((o) => line.optionIds.includes(o.id)).map((o) => o.name));
           const removed = line.product.ingredients.filter((i) => line.removedIngredientIds.includes(i.id)).map((i) => i.name);
           return {
@@ -273,6 +290,8 @@ export class OrdersService {
             note: line.note,
             unitPrice: line.unitPrice,
             quantity: line.quantity,
+            appPercent: percents.get(line.product.id) ?? appPercent,
+            appShare: split?.lines[i]?.appShare ?? 0,
           };
         }),
       );
@@ -822,6 +841,18 @@ export class OrdersService {
     // A request's items price is unknown, so a free delivery from an items amount never applies to it.
     const deliveryFee = request ? usualDeliveryFee : cents(usualDeliveryFee - deliveryDiscount(store.freeDeliveryFrom, itemsTotal, usualDeliveryFee));
     return { ...base, deliveryFee, usualDeliveryFee, total: cents(itemsTotal + deliveryFee - couponOff), distanceKm: km, address, spot };
+  }
+
+  /** D3: each product's percent, the most specific level that has one. */
+  private async linePercents(tx: Tx, ids: number[], store: number | null, global: number): Promise<Map<number, number>> {
+    if (!ids.length) return new Map();
+    const rows = await tx
+      .select({ id: products.id, product: products.appPercent, category: storeCategories.appPercent, main: mainCategories.appPercent })
+      .from(products)
+      .innerJoin(storeCategories, eq(storeCategories.id, products.categoryId))
+      .leftJoin(mainCategories, eq(mainCategories.id, storeCategories.parentId))
+      .where(inArray(products.id, ids));
+    return new Map(rows.map((r) => [r.id, resolvePercent({ product: r.product, category: r.category, mainCategory: r.main, store, global }).percent]));
   }
 
   /** The customer's ready cart and its store. */

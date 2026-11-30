@@ -32,6 +32,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'driver.payout': 'صرف نقاط مندوب',
   'order.assign': 'تعيين كابتن لطلب',
   'order.cancel': 'إلغاء طلب',
+  'product.commission': 'حق التطبيق على منتج',
+  'category.commission': 'حق التطبيق على قسم',
   'settings.drivers': 'تعديل نوبات العمل وقواعد المندوبين',
   'ticket.done': 'تغيير حالة شكوى أو اقتراح',
   'settings.support': 'تعديل أرقام التواصل',

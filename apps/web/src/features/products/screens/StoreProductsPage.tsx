@@ -9,16 +9,19 @@ import { ImageField, useUploading } from '@/components/ImageField';
 import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Switch, Table, TextField } from '@/components/ui';
 import {
   useCategories,
+  useCommissions,
   useCreateCategory,
   useCreateProduct,
   useDeleteCategory,
   useDeleteProduct,
+  useIsAdminMenu,
   useOrderCategories,
   useProducts,
   useStores,
   useUpdateCategory,
   useUpdateProduct,
 } from '../../catalog/api/catalog';
+import { categoryCommission, CommissionButton, commissionText, productCommission } from '../components/Commission';
 import { draftOf, draftReady, draftToInput, ProductChoicesFields } from '../components/ProductChoicesFields';
 
 /**
@@ -61,6 +64,8 @@ export function StoreProductsPage({ initialStoreId }: { initialStoreId?: number 
 
 export function Categories({ storeId }: { storeId: number }) {
   const categories = useCategories(storeId);
+  const admin = useIsAdminMenu();
+  const commissions = useCommissions(storeId, admin).data;
   const order = useOrderCategories();
   const remove = useDeleteCategory();
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
@@ -96,7 +101,11 @@ export function Categories({ storeId }: { storeId: number }) {
                 {c.parentId ? (
                   <p className="text-xs text-tw-ink-2">قسم فرعي من {categories.data.find((p) => p.id === c.parentId)?.name}</p>
                 ) : null}
+                {commissions ? <p className="text-xs text-tw-ink-2">حق التطبيق: {commissionText(categoryCommission(commissions, c.id))}</p> : null}
               </div>
+              {commissions ? (
+                <CommissionButton kind="category" id={c.id} name={c.name} label={`حق التطبيق لقسم ${c.name}`} value={categoryCommission(commissions, c.id)} />
+              ) : null}
               <IconButton label="تحريك لأعلى" disabled={i === 0 || order.isPending} onClick={() => move(i, -1)}>
                 <ArrowUp className="size-4" aria-hidden />
               </IconButton>
@@ -173,6 +182,8 @@ function CategoryDialog({ storeId, categories, category, onClose }: { storeId: n
 export function Products({ storeId }: { storeId: number }) {
   const categories = useCategories(storeId);
   const products = useProducts(storeId);
+  const admin = useIsAdminMenu();
+  const commissions = useCommissions(storeId, admin).data;
   const update = useUpdateProduct();
   const remove = useDeleteProduct();
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
@@ -196,7 +207,7 @@ export function Products({ storeId }: { storeId: number }) {
       ) : products.data.length === 0 ? (
         <EmptyState icon={Package} title="لا توجد منتجات" message={noCategories ? 'أضف قسماً أولاً، ثم أضف منتجاته' : undefined} />
       ) : (
-        <Table headers={['المنتج', 'القسم', 'السعر', 'متاح', 'العمليات']}>
+        <Table headers={admin ? ['المنتج', 'القسم', 'السعر', 'حق التطبيق', 'متاح', 'العمليات'] : ['المنتج', 'القسم', 'السعر', 'متاح', 'العمليات']}>
           {products.data.map((p) => (
             <tr key={p.id} className="border-t border-tw-line">
               <td className="px-4 py-2">
@@ -218,6 +229,7 @@ export function Products({ storeId }: { storeId: number }) {
               </td>
               <td className="px-4 py-3">{categoryName(p.categoryId)}</td>
               <td className="px-4 py-3 whitespace-nowrap">{formatMoney(p.price)}</td>
+              {admin ? <td className="px-4 py-3 whitespace-nowrap text-sm">{commissions ? commissionText(productCommission(commissions, p.id)) : '—'}</td> : null}
               <td className="px-4 py-3">
                 <Switch
                   label="متاح"
@@ -234,6 +246,9 @@ export function Products({ storeId }: { storeId: number }) {
                   <IconButton label="تعديل" onClick={() => setEditing(p)}>
                     <Pencil className="size-4" aria-hidden />
                   </IconButton>
+                  {commissions ? (
+                    <CommissionButton kind="product" id={p.id} name={p.name} label={`حق التطبيق لـ ${p.name}`} value={productCommission(commissions, p.id)} />
+                  ) : null}
                   <IconButton label="حذف" onClick={() => setDeleting(p)}>
                     <Trash2 className="size-4" aria-hidden />
                   </IconButton>

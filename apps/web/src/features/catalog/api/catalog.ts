@@ -17,6 +17,7 @@ import type {
   PartnerAccount,
   Product,
   ProductOptionsInput,
+  StoreCommissions,
   StoreInput,
 } from '@tawsela/shared';
 import { createContext, useContext } from 'react';
@@ -206,3 +207,16 @@ export const useSaveHomeTexts = () => useCatalogMutation((texts: HomeTexts) => a
 
 export const useSaveHomeLayout = () =>
   useCatalogMutation((blocks: HomeLayoutInput['blocks']) => api.request<AdminHomeBlock[]>('/admin/home-layout', { method: 'PUT', body: { blocks } }));
+
+// حق التطبيق (D3): the admin's only; the partner's menu never shows it.
+
+/** Whether the menu screens are the admin's (حق التطبيق shows) or the partner's. */
+export const useIsAdminMenu = () => useMenuPaths() === ADMIN_MENU;
+
+export const useCommissions = (storeId: number, enabled: boolean) =>
+  useQuery({ queryKey: key('commissions', storeId), queryFn: () => api.request<StoreCommissions>(`/admin/stores/${storeId}/commissions`), enabled });
+
+export const useSetAppPercent = () =>
+  useCatalogMutation(({ kind, id, appPercent }: { kind: 'product' | 'category'; id: number; appPercent: number | null }) =>
+    api.request<{ appPercent: number | null }>(`/admin/${kind === 'product' ? 'products' : 'categories'}/${id}/app-percent`, { method: 'PUT', body: { appPercent } }),
+  );

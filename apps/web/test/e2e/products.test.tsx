@@ -191,6 +191,46 @@ describe('منتجات الموردين: products (real API)', () => {
   });
 });
 
+describe('منتجات الموردين: حق التطبيق (D3; real API)', () => {
+  it("sets a product's and a category's percent; empty follows the level above, said with its percent", async () => {
+    await sql('UPDATE stores SET app_percent = 12 WHERE id = ?', [store]);
+    const cat = await insertCategory(store, 'سندوتشات');
+    const product = await insertProduct(store, cat, 'شاورما فراخ', 85);
+    renderWith(<StoreProductsPage initialStoreId={store} />);
+    const user = userEvent.setup();
+
+    const row = await rowOf('شاورما فراخ');
+    expect(await within(row).findByText('يتبع المورد ٪12')).toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'حق التطبيق لـ شاورما فراخ' }));
+    let dialog = screen.getByRole('dialog', { name: 'حق التطبيق: شاورما فراخ' });
+    const field = within(dialog).getByLabelText('حق التطبيق (%)');
+    expect(field).toHaveAttribute('placeholder', 'يتبع المورد ٪12');
+    await user.type(field, '120');
+    expect(within(dialog).getByRole('button', { name: 'حفظ' })).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, '20');
+    await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+    expect(await within(await rowOf('شاورما فراخ')).findByText('٪20')).toBeInTheDocument();
+    expect((await sql<{ app_percent: string }[]>('SELECT app_percent FROM products WHERE id = ?', [product]))[0]!.app_percent).toBe('20.00');
+
+    const categories = screen.getByRole('list', { name: 'الأقسام' });
+    expect(within(categories).getByText('حق التطبيق: يتبع المورد ٪12')).toBeInTheDocument();
+    await user.click(within(categories).getByRole('button', { name: 'حق التطبيق لقسم سندوتشات' }));
+    dialog = screen.getByRole('dialog', { name: 'حق التطبيق: سندوتشات' });
+    await user.type(within(dialog).getByLabelText('حق التطبيق (%)'), '15');
+    await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+    expect(await within(categories).findByText('حق التطبيق: ٪15')).toBeInTheDocument();
+
+    // Emptied: the product follows its category again.
+    await user.click(within(await rowOf('شاورما فراخ')).getByRole('button', { name: 'حق التطبيق لـ شاورما فراخ' }));
+    dialog = screen.getByRole('dialog', { name: 'حق التطبيق: شاورما فراخ' });
+    await user.clear(within(dialog).getByLabelText('حق التطبيق (%)'));
+    await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+    expect(await within(await rowOf('شاورما فراخ')).findByText('يتبع القسم ٪15')).toBeInTheDocument();
+    expect((await sql<{ app_percent: string | null }[]>('SELECT app_percent FROM products WHERE id = ?', [product]))[0]!.app_percent).toBeNull();
+  });
+});
+
 describe('منتجات غير فعالة (contract §11, §1.1 A11; real API)', () => {
   it("lists every store's switched-off products and switches one back on", async () => {
     const cat = await insertCategory(store, 'سندوتشات');

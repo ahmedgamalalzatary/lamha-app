@@ -152,6 +152,9 @@ export const orderLines = mysqlTable(
     note: varchar('note', { length: 120 }).notNull().default(''),
     unitPrice: money('unit_price').notNull(),
     quantity: int('quantity', { unsigned: true }).notNull(),
+    /** D3: the app's percent on this line and its share, fixed when placed; null on lines placed before D3. */
+    appPercent: decimal('app_percent', { precision: 5, scale: 2, mode: 'number' }),
+    appShare: money('app_share'),
   },
   (t) => [index('order_lines_order_idx').on(t.orderId)],
 );

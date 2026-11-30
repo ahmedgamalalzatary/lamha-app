@@ -295,6 +295,13 @@
       "when": 1796031612855,
       "tag": "0041_cancel_and_app_opens",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "5",
+      "when": 1796034043754,
+      "tag": "0042_commission_per_product",
+      "breakpoints": true
     }
   ]
 }

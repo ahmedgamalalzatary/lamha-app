@@ -48,10 +48,13 @@ export const AUDIT_ACTIONS = [
   'settings.faq',
   /** D1: the admin cancelled an order from الطلبات. */
   'order.cancel',
+  /** D3: the admin set or cleared حق التطبيق on a product or a category. */
+  'product.commission',
+  'category.commission',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditTargetType = 'account' | 'store' | 'zone' | 'settings' | 'order' | 'ticket' | 'campaign' | 'coupon' | 'banner' | 'product';
+export type AuditTargetType = 'account' | 'store' | 'zone' | 'settings' | 'order' | 'ticket' | 'campaign' | 'coupon' | 'banner' | 'product' | 'category';
 
 export interface AuditEntry {
   id: number;
