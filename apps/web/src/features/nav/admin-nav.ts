@@ -111,6 +111,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'تقرير المصاريف', href: '/reports/expenses' },
       // D8: cancelled and rejected orders, by party, reason, stage and hour, with notes.
       { label: 'تقرير الطلبات الملغية', href: '/reports/cancellations' },
+      // D9: orders by hour and weekday, the peak against the rest of the day.
+      { label: 'تقرير ساعات الذروة', href: '/reports/peak-hours' },
     ],
   },
   {

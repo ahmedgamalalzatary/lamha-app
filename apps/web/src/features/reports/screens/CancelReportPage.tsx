@@ -14,13 +14,13 @@ import {
   presetPeriod,
   type ReportPeriod,
 } from '@tawsela/shared';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useCancelReport } from '../api/reports';
-import { ExportButton } from '../components/ExportButton';
 import { KpiCards } from '../components/KpiCards';
 import { PeriodPicker } from '../components/PeriodPicker';
 import { ReportBody } from '../components/ReportBody';
-import { type ReportColumn, ReportTable } from '../components/ReportTable';
+import { Grid, ReportNotes, Section } from '../components/ReportSection';
+import type { ReportColumn } from '../components/ReportTable';
 
 const TITLE = 'تقرير الطلبات الملغية';
 
@@ -70,25 +70,6 @@ const ROW_COLUMNS: ReportColumn<CancelRow>[] = [
   { key: 'minutes', label: 'الدقائق للإلغاء', kind: 'number', value: (r) => r.minutes },
 ];
 
-/** A titled table with its own "تصدير Excel". */
-function Section<T>({ id, title, period, columns, rows, rowKey }: { id: string; title: string; period: ReportPeriod; columns: ReportColumn<T>[]; rows: T[]; rowKey: (row: T) => string | number }) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={id} className="text-lg font-bold">
-          {title}
-        </h2>
-        <ExportButton title={title} period={period} columns={columns} rows={rows} />
-      </div>
-      <ReportTable label={title} columns={columns} rows={rows} rowKey={rowKey} />
-    </section>
-  );
-}
-
-function Grid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-6 xl:grid-cols-2">{children}</div>;
-}
-
 /**
  * التقارير › تقرير الطلبات الملغية (D8): the orders cancelled or rejected in the period (by when they
  * stopped): the cards, notes from fixed rules, the groups by party, reason, stage and hour, each day
@@ -121,28 +102,7 @@ export function CancelReportPage() {
                 { label: 'من غير سبب', value: r.kpis.uncategorized },
               ]}
             />
-            <section aria-labelledby="cancel-notes" className="flex flex-col gap-2 rounded-2xl border border-tw-line bg-white p-4">
-              <h2 id="cancel-notes" className="text-lg font-bold">
-                ملاحظات واقتراحات
-              </h2>
-              {r.notes.length ? (
-                <ul aria-label="ملاحظات واقتراحات" className="list-disc ps-5 text-sm leading-7">
-                  {r.notes.map((n) => (
-                    <li key={n}>{n}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-tw-ink-2">مفيش ملاحظات في الفترة دي.</p>
-              )}
-              <details className="text-xs text-tw-ink-2">
-                <summary className="cursor-pointer">القواعد</summary>
-                <ul className="list-disc ps-5 leading-6">
-                  {CANCEL_NOTE_RULES.map((rule) => (
-                    <li key={rule}>{rule}</li>
-                  ))}
-                </ul>
-              </details>
-            </section>
+            <ReportNotes notes={r.notes} rules={CANCEL_NOTE_RULES} />
             {r.kpis.count ? (
               <>
                 <Grid>
