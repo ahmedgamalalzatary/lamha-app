@@ -115,6 +115,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'تقرير ساعات الذروة', href: '/reports/peak-hours' },
       // D10: each store's minutes to accept and prepare, each courier's to take an offer.
       { label: 'تقرير سرعة القبول والتجهيز', href: '/reports/speed' },
+      // D11: five customer lists in tabs, each row with the 🔔 and a selection box.
+      { label: 'تقارير العملاء', href: '/reports/customers' },
     ],
   },
   {

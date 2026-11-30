@@ -13,6 +13,8 @@ export function Section<T>({
   columns,
   rows,
   rowKey,
+  selected,
+  onSelectedChange,
 }: {
   id: string;
   title: string;
@@ -20,6 +22,9 @@ export function Section<T>({
   columns: ReportColumn<T>[];
   rows: T[];
   rowKey: (row: T) => string | number;
+  /** The selection box column (customer tables, for the send window). */
+  selected?: (string | number)[];
+  onSelectedChange?: (keys: (string | number)[]) => void;
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
@@ -29,7 +34,7 @@ export function Section<T>({
         </h2>
         <ExportButton title={title} period={period} columns={columns} rows={rows} />
       </div>
-      <ReportTable label={title} columns={columns} rows={rows} rowKey={rowKey} />
+      <ReportTable label={title} columns={columns} rows={rows} rowKey={rowKey} selected={selected} onSelectedChange={onSelectedChange} />
     </section>
   );
 }
