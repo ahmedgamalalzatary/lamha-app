@@ -34,8 +34,8 @@ export const ORDER_TABS: OrderStatus[] = ['pending_review', 'awaiting_approval',
  * beside a flagged row. [Open] The middle columns are hidden in the capture; these follow the demo.
  * 🛵 gives an accepted delivery to a delivery man (Phase 13); notifying waits for push (Phase 16).
  */
-export function OrdersPage() {
-  const [tab, setTab] = useState<OrderStatus>('pending_review');
+export function OrdersPage({ initialTab = 'pending_review' }: { initialTab?: OrderStatus }) {
+  const [tab, setTab] = useState<OrderStatus>(initialTab);
   const orders = useAdminOrders(tab);
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);

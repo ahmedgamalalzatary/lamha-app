@@ -6,11 +6,16 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetSession } from '@/core/api/client';
 import { OrdersPage } from '@/features/orders/screens/OrdersPage';
+import { OrdersRoute } from '@/features/orders/screens/OrdersRoute';
 import { DeliverySettingsPage } from '@/features/settings/screens/DeliverySettingsPage';
 import { insertStore } from '../utils/catalog';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/orders' }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/orders',
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 function renderWith(page: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -120,5 +125,19 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     const row = (await screen.findByText(`#${100000 + id}`)).closest('tr')!;
     expect(within(row).getByText('المورد: المحل قفل فجأة')).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: `إلغاء الطلب #${100000 + id}` })).toBeNull();
+  });
+
+  it('opens on the tab its link names, as الرئيسية sends it (D2)', async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    await insertOrder({ storeId: store, customerId: customer, status: 'preparing', total: 410 });
+    window.history.pushState({}, '', '/orders?status=preparing');
+    try {
+      renderWith(<OrdersRoute />);
+      expect(await screen.findByText('410.00 ج.م')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'قيد التجهيز' })).toHaveAttribute('aria-selected', 'true');
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
   });
 });

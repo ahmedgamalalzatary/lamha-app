@@ -1,6 +1,7 @@
 // The reports' shared period (D0, docs/phases.md "Dashboard updates"): Cairo days written
 // "YYYY-MM-DD", both ends included. The API turns them into instants with cairoDayRange.
 import { isDayString } from './driver-money.js';
+import type { OrderStatus } from './enums.js';
 
 export const REPORT_PRESETS = ['today', 'yesterday', 'last7', 'last30', 'thisMonth', 'lastMonth', 'custom'] as const;
 export type ReportPreset = (typeof REPORT_PRESETS)[number];
@@ -72,4 +73,28 @@ export function periodProblem(period: ReportPeriod, today: string): 'date' | 'or
   if (period.to > today) return 'future';
   if (periodDays(period) > REPORT_DAYS_MAX) return 'long';
   return null;
+}
+
+// الرئيسية (D2).
+
+/** The statuses of an order still going: الطلبات الحالية. */
+export const CURRENT_STATUSES = ['pending_review', 'awaiting_approval', 'preparing', 'ready', 'out_for_delivery'] as const satisfies readonly OrderStatus[];
+export type CurrentStatus = (typeof CURRENT_STATUSES)[number];
+
+/** GET /v1/admin/reports/home?from=&to= */
+export interface HomeReport {
+  days: ReportPeriod;
+  /** Going now, whatever the period: how many at each status. */
+  current: Record<CurrentStatus, number>;
+  /** المستلمة: delivered in the period (by when it was delivered). */
+  delivered: number;
+  /** What the delivered orders came to (their totals) and the app's share of them. */
+  sales: number;
+  commission: number;
+  /** Placed in the period, however they ended. */
+  orders: number;
+  /** Customers who signed up in the period. */
+  signUps: number;
+  /** Customers whose first delivered order was delivered in the period. */
+  firstOrders: number;
 }

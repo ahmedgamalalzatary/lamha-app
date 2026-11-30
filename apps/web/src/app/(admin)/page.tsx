@@ -1,3 +1,3 @@
-import { ComingSoon } from '@/features/shell/screens/ComingSoon';
+import { HomePage } from '@/features/reports/screens/HomePage';
 
-export default ComingSoon;
+export default HomePage;
