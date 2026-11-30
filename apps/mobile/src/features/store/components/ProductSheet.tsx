@@ -11,7 +11,6 @@ import {
   toggleChoice,
   unitPrice,
 } from '@tawsela/shared';
-import { Image } from 'expo-image';
 import { Check, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -21,13 +20,13 @@ import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { Stepper } from '@/components/Stepper';
 import { SideScroll } from '@/components/SideScroll';
-import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useReduceMotion } from '@/core/hooks/useReduceMotion';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
 import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { AddButton } from './AddButton';
+import { PhotoPager } from './PhotoPager';
 import { ProductPicture } from './ProductItems';
 import { ProductPrice } from './ProductPrice';
 
@@ -46,9 +45,9 @@ interface Props {
 }
 
 /**
- * The item sheet (contract §8.5, lamha's item sheet): the picture, name, description and price; each option
- * group with "مطلوب" / "تمام" / "اختياري"; the base ingredients; "تُطلب معًا"; "ملاحظة للمحل" (L2 #6); then the
- * stepper and "ضيف للفاتورة • <total>". Adding with a required group still empty marks it "لازم تختار هنا الأول".
+ * The item sheet (contract §8.5, lamha's item sheet): the photos (swiped, D18), name, description, calories
+ * (D18) and price; each option group with "مطلوب" / "تمام" / "اختياري"; the base ingredients; "تُطلب معًا";
+ * "ملاحظة للمحل" (L2 #6); then the stepper and "ضيف للفاتورة • <total>". Adding with a required group still empty marks it "لازم تختار هنا الأول".
  */
 export function ProductSheet({ product, ...rest }: Props) {
   const reduceMotion = useReduceMotion();
@@ -76,7 +75,8 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
   const total = unitPrice(product, chosen) * quantity;
   // "غير متوفر" items are never offered with this one.
   const together = orderedTogether(menu.filter((p) => p.active || p.id === product.id), product.id);
-  const image = mediaUrl(product.image);
+  // D18: every photo, the first the main one; a product saved before D18 has its one.
+  const photos = product.images?.length ? product.images : product.image ? [product.image] : [];
   const submit = useSubmit(async (item: Item, closeOnSuccess: boolean) => {
     setAddError(null);
     try {
@@ -101,12 +101,17 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
       <View style={[styles.sheet, { marginTop: insets.top + 40 }]}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.grabber} />
-          {image ? <Image source={{ uri: image }} contentFit="cover" style={styles.image} /> : null}
+          <PhotoPager photos={photos} />
           <View style={styles.head}>
             <AppText accessibilityRole="header" weight="bold" size={22}>
               {product.name}
             </AppText>
             {product.description ? <AppText color={colors.ink2}>{product.description}</AppText> : null}
+            {product.calories !== null && product.calories !== undefined ? (
+              <AppText size={fontSizes.caption} color={colors.ink3}>
+                {t('product.calories', { n: product.calories })}
+              </AppText>
+            ) : null}
             <ProductPrice product={product} />
           </View>
 
@@ -275,7 +280,6 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: 'hidden' },
   content: { paddingBottom: spacing.xl },
   grabber: { alignSelf: 'center', width: 40, height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 10, marginBottom: spacing.sm },
-  image: { marginHorizontal: spacing.lg, marginTop: spacing.sm, aspectRatio: 16 / 10, borderRadius: 18 },
   close: {
     position: 'absolute',
     top: spacing.xl,

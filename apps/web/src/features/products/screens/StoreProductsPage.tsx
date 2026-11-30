@@ -1,11 +1,12 @@
 'use client';
 
-import { CATALOG, type Category, formatMoney, type Product } from '@tawsela/shared';
+import { CALORIES_MAX, CATALOG, type Category, formatMoney, parseCalories, type Product, PRODUCT_IMAGES_MAX } from '@tawsela/shared';
 import { ArrowDown, ArrowUp, Package, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { ImageField, useUploading } from '@/components/ImageField';
+import { PhotosField } from '@/components/PhotosField';
 import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Switch, Table, TextField } from '@/components/ui';
 import {
   useCategories,
@@ -287,11 +288,14 @@ function ProductDialog({ storeId, categories, product, onClose }: { storeId: num
   const [price, setPrice] = useState(product ? String(product.price) : '');
   const [unit, setUnit] = useState(product?.unit ?? '');
   const [description, setDescription] = useState(product?.description ?? '');
-  const [image, setImage] = useState<string | null>(product?.image ?? null);
+  const [images, setImages] = useState<string[]>(product?.images ?? []);
+  const [calories, setCalories] = useState(product?.calories === null || product?.calories === undefined ? '' : String(product.calories));
   const upload = useUploading();
   const [active, setActive] = useState(product?.active ?? true);
   const [choices, setChoices] = useState(() => draftOf(product));
-  const ready = name.trim() !== '' && PRICE.test(price.trim()) && draftReady(choices);
+  const caloriesValue = parseCalories(calories);
+  const caloriesOk = caloriesValue !== undefined;
+  const ready = name.trim() !== '' && PRICE.test(price.trim()) && caloriesOk && draftReady(choices);
 
   const save = () => {
     const fields = {
@@ -300,7 +304,8 @@ function ProductDialog({ storeId, categories, product, onClose }: { storeId: num
       price: Number(price),
       unit: unit.trim() || null,
       description: description.trim() || null,
-      image,
+      images,
+      calories: caloriesValue ?? null,
       active,
       ...draftToInput(choices),
     };
@@ -318,7 +323,18 @@ function ProductDialog({ storeId, categories, product, onClose }: { storeId: num
         <TextField label="الوحدة (اختياري)" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={CATALOG.unitMaxLength} placeholder="كيلو" />
       </div>
       <TextField label="الوصف (اختياري)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={CATALOG.descriptionMaxLength} />
-      <ImageField label="صورة المنتج" value={image} onChange={setImage} onBusyChange={upload.onBusyChange} />
+      <TextField
+        label="السعرات الحرارية (اختياري)"
+        type="number"
+        min={0}
+        max={CALORIES_MAX}
+        step="1"
+        value={calories}
+        aria-invalid={caloriesOk ? undefined : true}
+        onChange={(e) => setCalories(e.target.value)}
+      />
+      {caloriesOk ? null : <p className="text-xs font-medium text-tw-danger">اكتب رقم صحيح من 0 لـ {CALORIES_MAX}</p>}
+      <PhotosField label="صور المنتج" value={images} max={PRODUCT_IMAGES_MAX} onChange={setImages} onBusyChange={upload.onBusyChange} />
       <Switch label="متاح للعملاء" checked={active} onChange={setActive} />
       <ProductChoicesFields draft={choices} onChange={setChoices} />
       {failed ? <ErrorLine>{errorMessage(failed)}</ErrorLine> : null}

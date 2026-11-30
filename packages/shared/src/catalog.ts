@@ -200,7 +200,12 @@ export interface Product {
   discountPaidBy: PaidBy;
   /** "كيلو", "شريط 20 قرص"… */
   unit: string | null;
+  /** The main photo: images[0], kept for app builds before D18. */
   image: string | null;
+  /** D18: up to PRODUCT_IMAGES_MAX photos, the first the main one, swiped on the product sheet. */
+  images: string[];
+  /** D18: optional, shown on the product sheet. */
+  calories: number | null;
   /** Off means "منتجات غير فعالة" (§11): the store page shows it greyed with "غير متوفر", and it cannot be ordered. */
   active: boolean;
   sortOrder: number;
@@ -362,4 +367,40 @@ export interface HomeTile {
   sortOrder: number;
   targetVertical: Vertical | null;
   targetStoreId: number | null;
+}
+
+/** D18: photos a product may have, and the most calories it may say. */
+export const PRODUCT_IMAGES_MAX = 6;
+export const CALORIES_MAX = 10_000;
+
+/**
+ * D18: a product's photos after a save. `images` sent replaces them (each once, up to the max);
+ * an old form or app build sending only `image` changes the main one and keeps the rest; null takes
+ * the main one away. Undefined when neither is sent.
+ */
+export function imagesAfter(current: string[], change: { image?: string | null; images?: string[] }): string[] | undefined {
+  if (change.images !== undefined) return [...new Set(change.images)].slice(0, PRODUCT_IMAGES_MAX);
+  if (change.image === undefined) return undefined;
+  const rest = current.slice(1).filter((p) => p !== change.image);
+  return change.image === null ? rest : [change.image, ...rest].slice(0, PRODUCT_IMAGES_MAX);
+}
+
+/** D18: typed calories (Arabic digits too): null for none (left empty), undefined for not a whole number up to the max. */
+export function parseCalories(typed: string): number | null | undefined {
+  const text = typed.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  if (!text) return null;
+  if (!/^\d+$/.test(text)) return undefined;
+  const n = Number(text);
+  return n <= CALORIES_MAX ? n : undefined;
+}
+
+/** D18 صور المنتجات: GET /v1/admin/product-images?storeId=&missing= */
+export interface ProductImagesRow {
+  id: number;
+  name: string;
+  storeId: number;
+  storeName: string;
+  categoryName: string;
+  active: boolean;
+  images: string[];
 }

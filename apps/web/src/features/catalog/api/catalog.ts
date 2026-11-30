@@ -132,7 +132,10 @@ export function useProducts(storeId: number | undefined) {
 
 export const useInactiveProducts = () => useQuery({ queryKey: key('inactive'), queryFn: () => api.request<AdminProduct[]>('/admin/products/inactive') });
 
-export type ProductFields = Pick<Product, 'categoryId' | 'name' | 'description' | 'price' | 'unit' | 'image' | 'active'> & Partial<ProductOptionsInput>;
+/** D18: `images` (the first the main one) and `calories`; `image` alone still changes the main photo. */
+export type ProductFields = Pick<Product, 'categoryId' | 'name' | 'description' | 'price' | 'unit' | 'active'> &
+  Partial<Pick<Product, 'image' | 'images' | 'calories'>> &
+  Partial<ProductOptionsInput>;
 
 export function useCreateProduct() {
   const paths = useMenuPaths();

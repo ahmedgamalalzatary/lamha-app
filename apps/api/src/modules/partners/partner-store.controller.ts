@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { Category, PartnerStore, Product } from '@tawsela/shared';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { CATALOG, type Category, type PartnerStore, type Product, type UploadedImage } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { AdminCatalogService } from '../catalog/admin-catalog.service.js';
@@ -8,6 +9,7 @@ import { CatalogRepository } from '../catalog/catalog.repository.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { ProductRow, StoreRow } from '../catalog/catalog.schema.js';
 import { CategoryDto, CreateProductDto, OrderDto, UpdateCategoryDto, UpdateProductDto } from '../catalog/dto/catalog.dto.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import { PartnerStoreDto } from './dto/partner-store.dto.js';
 import { CurrentStore, PartnerArea } from './guards/partner-store.guard.js';
 
@@ -27,7 +29,23 @@ export class PartnerStoreController {
     private readonly admin: AdminCatalogService,
     private readonly catalog: CatalogRepository,
     private readonly audit: AuditService,
+    private readonly uploads: UploadsService,
   ) {}
+
+  /** D18: a photo for the partner's own products and categories (the admin's /v1/admin/uploads, held to partners). */
+  @Post('uploads')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { image: { type: 'string', format: 'binary' } } } })
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: CATALOG.uploadMaxBytes, files: 1 },
+      fileFilter: (_req, file, done) => done(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype)),
+    }),
+  )
+  upload(@UploadedFile() file?: { buffer: Buffer }): Promise<UploadedImage> {
+    if (!file) throw new ApiException(HttpStatus.BAD_REQUEST, 'IMAGE_INVALID', 'Add an image (JPEG, PNG or WebP) in the image field');
+    return this.uploads.saveImage(file.buffer);
+  }
 
   @Get('store')
   getStore(@CurrentUser() me: AuthUser, @CurrentStore() store: StoreRow): Promise<PartnerStore> {

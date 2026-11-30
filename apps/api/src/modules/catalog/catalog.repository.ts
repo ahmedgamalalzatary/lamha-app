@@ -269,6 +269,17 @@ export class CatalogRepository {
       .orderBy(asc(stores.name), asc(products.name));
   }
 
+  /** D18 صور المنتجات: every product (one store, or all), each with its store and category. */
+  async listProductImages(storeId?: number) {
+    return this.db
+      .select({ product: products, storeName: stores.name, categoryName: storeCategories.name })
+      .from(products)
+      .innerJoin(stores, eq(stores.id, products.storeId))
+      .innerJoin(storeCategories, eq(storeCategories.id, products.categoryId))
+      .where(storeId === undefined ? undefined : eq(products.storeId, storeId))
+      .orderBy(asc(stores.name), asc(storeCategories.sortOrder), asc(products.sortOrder), asc(products.id));
+  }
+
   /** The product with its choices, together: all or nothing. */
   async createProduct(values: typeof products.$inferInsert, choices: Partial<ProductOptionsInput> = {}): Promise<number> {
     const sortOrder = await this.nextSortOrder(products, eq(products.categoryId, values.categoryId));

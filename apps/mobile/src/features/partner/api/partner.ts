@@ -98,7 +98,7 @@ export function useProductPrice() {
   const queries = useQueryClient();
   const id = usePartnerId();
   return useMutation({
-    mutationFn: ({ productId, price }: { productId: number; price: number }) => api<Product>(`/partner/products/${productId}`, { method: 'PATCH', body: { price } }),
+    mutationFn: ({ productId, ...body }: { productId: number; price: number; calories?: number | null }) => api<Product>(`/partner/products/${productId}`, { method: 'PATCH', body }),
     onSuccess: (saved) =>
       queries.setQueryData<Product[]>(['partner', 'menu', id, 'products'], (list) => list?.map((p) => (p.id === saved.id ? saved : p))),
   });

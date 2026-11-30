@@ -123,6 +123,9 @@ export const toProduct = (row: ProductRow, choices: Choices = NO_CHOICES): Produ
   discountPaidBy: row.discountPaidBy,
   unit: row.unit,
   image: row.image,
+  // A row saved before D18 without the list still shows its one photo.
+  images: row.images?.length ? row.images : row.image ? [row.image] : [],
+  calories: row.calories ?? null,
   active: row.active,
   sortOrder: row.sortOrder,
 });

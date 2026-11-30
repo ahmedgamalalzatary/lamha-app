@@ -1,5 +1,5 @@
 import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
-import type { AdminHomeSection, AdminProduct, AdminStore, Category, CreatedStore, Cuisine, HomeTile, LatLng, OptionGroup, Product, ProductOptionsInput, Vertical } from '@tawsela/shared';
+import { type AdminHomeSection, type AdminProduct, type AdminStore, type Category, type CreatedStore, type Cuisine, type HomeTile, imagesAfter, type LatLng, type OptionGroup, type Product, type ProductImagesRow, type ProductOptionsInput, type Vertical } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { hashPassword } from '../auth/password.js';
@@ -8,6 +8,7 @@ import { toStaffAccount } from '../users/staff-account.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { cuisines as cuisinesTable, type HomeSectionRow, homeSections as homeSectionsTable, type HomeTileRow, homeTiles as homeTilesTable, storeCategories as storeCategoriesTable, type StoreRow } from './catalog.schema.js';
 import { CatalogRepository, type Tx } from './catalog.repository.js';
+import { toProduct } from './store-view.js';
 import type {
   CategoryDto,
   CreateProductDto,
@@ -200,12 +201,30 @@ export class AdminCatalogService {
     return rows.map((r, i) => ({ ...products[i]!, storeName: r.storeName, categoryName: r.categoryName }));
   }
 
+  /** D18 صور المنتجات: every product's photos; `missing` keeps those with none. */
+  async listProductImages(storeId?: number, missing = false): Promise<ProductImagesRow[]> {
+    const rows = await this.catalog.listProductImages(storeId);
+    return rows
+      .map(({ product, storeName, categoryName }) => ({
+        id: product.id,
+        name: product.name,
+        storeId: product.storeId,
+        storeName,
+        categoryName,
+        active: product.active,
+        images: toProduct(product).images,
+      }))
+      .filter((r) => !missing || r.images.length === 0);
+  }
+
   async createProduct(storeId: number, body: CreateProductDto): Promise<Product> {
     await this.storeOrThrow(storeId);
     await this.assertCategoryOf(storeId, body.categoryId);
-    const { optionGroups, ingredients, ...fields } = body;
+    const { optionGroups, ingredients, images: _images, ...fields } = body;
     assertGroups(optionGroups);
-    const id = await this.catalog.createProduct({ ...fields, storeId }, { optionGroups, ingredients });
+    // D18: the list and the main photo (its first) are saved together.
+    const images = imagesAfter([], body) ?? [];
+    const id = await this.catalog.createProduct({ ...fields, storeId, images, image: images[0] ?? null }, { optionGroups, ingredients });
     return this.product(id);
   }
 
@@ -213,8 +232,10 @@ export class AdminCatalogService {
     const row = await this.catalog.findProduct(id);
     if (!row) throw notFound('product');
     if (body.categoryId !== undefined) await this.assertCategoryOf(row.storeId, body.categoryId);
-    const { optionGroups, ingredients, ...fields } = body;
+    const { optionGroups, ingredients, images: _images, ...fields } = body;
     assertGroups(optionGroups);
+    const images = imagesAfter(toProduct(row).images, body);
+    if (images) Object.assign(fields, { images, image: images[0] ?? null });
     // The dashboard sends the choices on every save; rewriting unchanged ones would give them new
     // ids, and carts point at those ids.
     const [current] = await this.catalog.withChoices([row]);

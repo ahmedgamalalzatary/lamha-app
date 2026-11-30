@@ -22,10 +22,11 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
     ]);
   });
 
-  it('keeps Tawsilty\'s two catalog pages first, then cuisines (A12, Phase 4)', () => {
+  it('keeps Tawsilty\'s two catalog pages first, then صور المنتجات (D18) and cuisines (A12, Phase 4)', () => {
     expect(ADMIN_NAV.find((g) => g.label === 'المنتجات والكتالوج')?.items.map((i) => i.href)).toEqual([
       '/products',
       '/products/inactive',
+      '/products/images',
       '/catalog/cuisines',
     ]);
   });

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { AdminHomeBlock, AdminHomeSection, HomeTexts, AdminProduct, AdminStore, Category, CreatedStore, Cuisine, HomeTile, Product } from '@tawsela/shared';
+import type { AdminHomeBlock, AdminHomeSection, HomeTexts, AdminProduct, AdminStore, Category, CreatedStore, Cuisine, HomeTile, Product, ProductImagesRow } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -17,6 +17,7 @@ import {
   HomeTileDto,
   NamedImageDto,
   OrderDto,
+  ProductImagesQuery,
   StoreListQuery,
   UpdateCategoryDto,
   UpdateHomeSectionDto,
@@ -106,6 +107,12 @@ export class AdminCatalogController {
   @Get('products/inactive')
   listInactiveProducts(): Promise<AdminProduct[]> {
     return this.admin.listInactiveProducts();
+  }
+
+  /** D18 صور المنتجات: every product's photos, by store and without a photo. */
+  @Get('product-images')
+  listProductImages(@Query() query: ProductImagesQuery): Promise<ProductImagesRow[]> {
+    return this.admin.listProductImages(query.storeId, query.missing === 'true');
   }
 
   @Patch('products/:id')

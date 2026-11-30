@@ -1,6 +1,7 @@
 'use client';
 
 import { errorMessage } from '@/core/api/error-message';
+import { UploadPath } from '@/core/api/uploads';
 import { LoadState } from '@/components/ui';
 import { MenuPathsProvider, PARTNER_MENU } from '../../catalog/api/catalog';
 import { Categories, Products } from '../../products/screens/StoreProductsPage';
@@ -8,7 +9,8 @@ import { usePartnerStore } from '../api/partner';
 
 /**
  * /partner/products (contract §11.1 المنتجات): the admin's menu screens for the partner's own store,
- * through /v1/partner: categories, products, prices, images and the متاح switch. No store picker.
+ * through /v1/partner: categories, products, prices, photos (uploaded to /v1/partner/uploads, D18) and the
+ * متاح switch. No store picker.
  */
 export function PartnerProductsPage() {
   const store = usePartnerStore();
@@ -17,13 +19,15 @@ export function PartnerProductsPage() {
   }
   return (
     <MenuPathsProvider value={PARTNER_MENU}>
-      <div className="flex flex-col gap-6">
-        <h1 className="text-2xl font-bold">المنتجات</h1>
-        <div className="grid items-start gap-6 lg:grid-cols-[21rem_1fr]">
-          <Categories storeId={store.data.id} />
-          <Products storeId={store.data.id} />
+      <UploadPath.Provider value="/partner/uploads">
+        <div className="flex flex-col gap-6">
+          <h1 className="text-2xl font-bold">المنتجات</h1>
+          <div className="grid items-start gap-6 lg:grid-cols-[21rem_1fr]">
+            <Categories storeId={store.data.id} />
+            <Products storeId={store.data.id} />
+          </div>
         </div>
-      </div>
+      </UploadPath.Provider>
     </MenuPathsProvider>
   );
 }

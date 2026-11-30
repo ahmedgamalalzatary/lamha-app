@@ -4,7 +4,7 @@ import { ImageUp, Trash2 } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
-import { uploadImage } from '@/core/api/uploads';
+import { uploadImage, useUploadPath } from '@/core/api/uploads';
 import { ErrorLine } from './ui';
 
 /** For a form with image fields: whether a picture is still uploading, so its Save can wait. */
@@ -31,6 +31,7 @@ export function ImageField({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const inputId = useId();
+  const path = useUploadPath();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -40,7 +41,7 @@ export function ImageField({
     onBusyChange?.(true);
     setError(undefined);
     try {
-      onChange((await uploadImage(file)).url);
+      onChange((await uploadImage(file, path)).url);
     } catch (e) {
       setError(errorMessage(e));
     } finally {

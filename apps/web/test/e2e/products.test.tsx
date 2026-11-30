@@ -98,7 +98,7 @@ describe('منتجات الموردين: categories (contract §11, §1.1 A10; r
 });
 
 describe('منتجات الموردين: products (real API)', () => {
-  it('adds a product with a photo, then switches it off', async () => {
+  it('adds a product with a photo and its calories, then switches it off', async () => {
     await insertCategory(store, 'سندوتشات');
     renderWith(<StoreProductsPage initialStoreId={store} />);
     const user = userEvent.setup();
@@ -111,15 +111,16 @@ describe('منتجات الموردين: products (real API)', () => {
     await user.type(within(dialog).getByLabelText('اسم المنتج'), 'شاورما فراخ');
     await user.type(within(dialog).getByLabelText('السعر (ج.م)'), '85.5');
     await user.type(within(dialog).getByLabelText('الوحدة (اختياري)'), 'سندوتش');
-    await user.upload(within(dialog).getByLabelText('رفع صورة: صورة المنتج'), pngFile());
-    expect(await within(dialog).findByRole('img', { name: 'صورة المنتج' })).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('السعرات الحرارية (اختياري)'), '450');
+    await user.upload(within(dialog).getByLabelText('إضافة صورة: صور المنتج'), pngFile());
+    expect(await within(dialog).findByRole('img', { name: 'الصورة الرئيسية' })).toBeInTheDocument();
     await user.click(save);
 
     const row = await rowOf('شاورما فراخ');
     expect(within(row).getByText('85.50 ج.م')).toBeInTheDocument();
     expect(within(row).getByText('سندوتشات')).toBeInTheDocument();
-    const [saved] = await sql<{ price: string; unit: string; image: string }[]>('SELECT price, unit, image FROM products');
-    expect(saved).toMatchObject({ price: '85.50', unit: 'سندوتش' });
+    const [saved] = await sql<{ price: string; unit: string; image: string; calories: number }[]>('SELECT price, unit, image, calories FROM products');
+    expect(saved).toMatchObject({ price: '85.50', unit: 'سندوتش', calories: 450 });
     expect(saved!.image).toMatch(/^\/uploads\/catalog\//);
 
     await user.click(within(row).getByRole('switch', { name: 'متاح' }));

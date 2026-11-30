@@ -118,7 +118,12 @@ export const products = mysqlTable(
     oldPrice: money('old_price'),
     discountPaidBy: mysqlEnum('discount_paid_by', PAID_BY).notNull().default('store'),
     unit: varchar('unit', { length: 40 }),
+    /** The main photo: images[0], kept for app builds before D18. */
     image: varchar('image', { length: 255 }),
+    /** D18: up to PRODUCT_IMAGES_MAX photo paths, the first the main one. */
+    images: json('images').$type<string[]>().notNull().default([]),
+    /** D18: optional, on the product sheet. */
+    calories: int('calories', { unsigned: true }),
     active: boolean('active').notNull().default(true),
     sortOrder: int('sort_order').notNull().default(0),
     /** حق التطبيق on this product (D3), set by the admin only; null follows its category. */

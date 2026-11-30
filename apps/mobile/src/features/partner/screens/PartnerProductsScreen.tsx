@@ -1,4 +1,4 @@
-import { type Category, formatMoney, parseRequestPrice, type Product } from '@tawsela/shared';
+import { type Category, formatMoney, parseCalories, parseRequestPrice, type Product } from '@tawsela/shared';
 import { Package, Pencil, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -168,16 +168,20 @@ function ProductRow({ product: p, first, onPrice }: { product: Product; first: b
   );
 }
 
-/** "سعر <item>" (p03's sheet): the new price, live for customers at once (L10 #24). */
+/** "سعر <item>" (p03's sheet): the new price, live for customers at once (L10 #24), and its calories (D18). */
 function PriceSheet({ product, onClose }: { product: Product | null; onClose: () => void }) {
   const t = useT();
   const textAlign = useTextStart();
   const save = useProductPrice();
   const [typed, setTyped] = useState<{ id: number; text: string } | null>(null);
+  const [typedCalories, setTypedCalories] = useState<{ id: number; text: string } | null>(null);
   const text = product && typed?.id === product.id ? typed.text : product ? String(product.price) : '';
+  const caloriesText = product && typedCalories?.id === product.id ? typedCalories.text : product?.calories != null ? String(product.calories) : '';
   const price = parseRequestPrice(text);
+  const calories = parseCalories(caloriesText);
   const close = () => {
     setTyped(null);
+    setTypedCalories(null);
     save.reset();
     onClose();
   };
@@ -198,6 +202,12 @@ function PriceSheet({ product, onClose }: { product: Product | null; onClose: ()
               {t('partner.currency')}
             </AppText>
           </View>
+          <TextField
+            label={t('partner.caloriesLabel')}
+            value={caloriesText}
+            onChangeText={(v) => setTypedCalories({ id: product.id, text: v })}
+            keyboardType="number-pad"
+          />
           {save.error ? (
             <AppText accessibilityRole="alert" color={colors.danger}>
               {errorMessage(save.error)}
@@ -206,12 +216,13 @@ function PriceSheet({ product, onClose }: { product: Product | null; onClose: ()
           <Button
             label={t('partner.savePrice')}
             size="lg"
-            disabled={price === null}
+            disabled={price === null || calories === undefined}
             loading={save.isPending}
             onPress={() =>
               price !== null &&
+              calories !== undefined &&
               save.mutate(
-                { productId: product.id, price },
+                { productId: product.id, price, calories },
                 {
                   onSuccess: () => {
                     toast.show(t('partner.priceSaved'), 'success');

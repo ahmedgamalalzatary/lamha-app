@@ -216,17 +216,21 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     expect(screen.getByText('2 صنف • 1 خلصان')).toBeTruthy();
   });
 
-  it('منتجات: the pencil changes a price, live at once (L10 #24)', async () => {
+  it('منتجات: the pencil changes a price and the calories (D18), live at once (L10 #24)', async () => {
     await renderApp(ROUTES, { initialUrl: '/partner/products' });
     await fireEvent.press(await screen.findByRole('button', { name: 'غيّر سعر شاورما فراخ' }));
     expect(await screen.findByText('سعر شاورما فراخ')).toBeTruthy();
     expect(screen.getByText('السعر الجديد بيظهر للعملاء على طول.')).toBeTruthy();
     const input = screen.getByLabelText('السعر');
     await fireEvent.changeText(input, '');
-    expect(screen.getByRole('button', { name: 'احفظ السعر' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'احفظ' })).toBeDisabled();
     await fireEvent.changeText(input, '٩٥');
-    await press('احفظ السعر');
-    await waitFor(async () => expect((await sql<{ price: string }[]>('SELECT price FROM products WHERE id = ?', [shawarma]))[0]!.price).toBe('95.00'));
+    const calories = screen.getByLabelText('السعرات الحرارية (اختياري)');
+    await fireEvent.changeText(calories, '2.5');
+    expect(screen.getByRole('button', { name: 'احفظ' })).toBeDisabled();
+    await fireEvent.changeText(calories, '٤٥٠');
+    await press('احفظ');
+    await waitFor(async () => expect(await sql('SELECT price, calories FROM products WHERE id = ?', [shawarma])).toEqual([{ price: '95.00', calories: 450 }]));
     expect(await screen.findByText('95.00 ج.م')).toBeTruthy();
     expect(await sql('SELECT action FROM audit_log')).toEqual([{ action: 'product.price' }]);
   });

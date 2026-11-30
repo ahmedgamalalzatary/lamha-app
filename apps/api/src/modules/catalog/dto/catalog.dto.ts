@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
+  CALORIES_MAX,
   CATALOG,
   DELIVERED_BY,
   type DeliveredBy,
@@ -10,6 +11,7 @@ import {
   type PaidBy,
   PAYOUT_OPTIONS,
   type PayoutOption,
+  PRODUCT_IMAGES_MAX,
   PRODUCT_OPTIONS,
   RATING_FLOORS,
   SEARCH_MAX_LENGTH,
@@ -42,6 +44,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { LatLngDto } from '../../addresses/dto/addresses.dto.js';
@@ -481,6 +484,21 @@ export class CreateProductDto {
   @Image()
   image?: string | null;
 
+  @ApiPropertyOptional({ type: [String], maxItems: PRODUCT_IMAGES_MAX, description: 'D18: every photo in order, the first the main one; replaces them (and image) when given' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(PRODUCT_IMAGES_MAX)
+  @Matches(IMAGE_PATH, { each: true, message: 'images must be paths from the upload route' })
+  images?: string[];
+
+  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0, maximum: CALORIES_MAX, description: 'D18: optional calories' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(CALORIES_MAX)
+  calories?: number | null;
+
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
@@ -574,3 +592,17 @@ export class HomeSectionDto {
 }
 
 export class UpdateHomeSectionDto extends PartialType(HomeSectionDto, { skipNullProperties: false }) {}
+
+/** GET /v1/admin/product-images (D18). */
+export class ProductImagesQuery {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  storeId?: number;
+
+  @ApiPropertyOptional({ enum: ['true', 'false'], description: 'Only the products without a photo' })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  missing?: 'true' | 'false';
+}

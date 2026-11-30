@@ -222,6 +222,23 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(within(screen.getByTestId('product-sheet')).getByRole('header', { name: 'شاورما' })).toBeTruthy();
   });
 
+  it('the product sheet swipes through its photos and says its calories (D18)', async () => {
+    const store = await insertStore('الساقية');
+    const category = await insertCategory(store, 'السندوتشات');
+    const shawarma = await insertMenuItem(store, category, 'شاورما', 100);
+    const photos = ['/uploads/catalog/a.jpg', '/uploads/catalog/b.jpg', '/uploads/catalog/c.jpg'];
+    await sql('UPDATE products SET images = ?, image = ?, calories = 450 WHERE id = ?', [JSON.stringify(photos), photos[0], shawarma]);
+    await renderApp(ROUTES, { initialUrl: `/store/${store}?product=${shawarma}` });
+
+    const sheet = await screen.findByTestId('product-sheet');
+    expect(within(sheet).getByText('450 سعر حراري')).toBeTruthy();
+    const pager = within(sheet).getByTestId('product-photos');
+    expect(within(pager).getAllByRole('image').map((i) => i.props.accessibilityLabel)).toEqual(['صورة 1 من 3', 'صورة 2 من 3', 'صورة 3 من 3']);
+    expect(within(sheet).getByLabelText('الصورة 1 من 3')).toBeTruthy();
+    await fireEvent(pager, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 600, y: 0 }, layoutMeasurement: { width: 300, height: 200 } } });
+    expect(within(sheet).getByLabelText('الصورة 3 من 3')).toBeTruthy();
+  });
+
   it('keeps a cart per store and opens that store cart in English', async () => {
     await sql("UPDATE users SET locale = 'en' WHERE phone = ?", ['01554459196']);
     await session.signIn(await signInAs('01554459196'));

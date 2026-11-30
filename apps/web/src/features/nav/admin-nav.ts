@@ -62,6 +62,8 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { label: 'منتجات الموردين', href: '/products' },
       { label: 'منتجات غير فعالة', href: '/products/inactive' },
+      // D18: every product's photos, by store and without a photo, with replace.
+      { label: 'صور المنتجات', href: '/products/images' },
       // [Client] A12: not in the Tawsilty photo; the names are ours [Open].
       { label: 'أنواع الأكل', href: '/catalog/cuisines' },
     ],
