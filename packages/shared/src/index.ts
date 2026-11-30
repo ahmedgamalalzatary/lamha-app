@@ -36,3 +36,4 @@ export * from './peak-report.js';
 export * from './speed-report.js';
 export * from './customer-report.js';
 export * from './coupon.js';
+export * from './outreach.js';

@@ -21,6 +21,7 @@ import { Bell, BellOff } from 'lucide-react';
 import { useState } from 'react';
 import { TextField } from '@/components/ui';
 import { useCustomers } from '@/features/customers/api/customers';
+import { SendButton } from '@/features/outreach/components/SendWindow';
 import { useActiveAfterWeek, useCustomerPurchases, useInactiveCustomers, useNeverOrdered, useTopCustomers } from '../api/customer-reports';
 import { KpiCards } from '../components/KpiCards';
 import { PeriodPicker } from '../components/PeriodPicker';
@@ -124,6 +125,7 @@ function Inactive({ today }: { today: string }) {
               rowKey={(c) => c.id}
               selected={picked}
               onSelectedChange={setPicked}
+              actions={<SendButton all={report.data.rows.map((c) => c.id)} picked={picked} />}
             />
           </>
         ) : null}
@@ -149,7 +151,17 @@ function Never({ today }: { today: string }) {
                 { label: 'لم يطلبوا', value: r.rows.length, hint: 'ولا طلب لحد النهارده' },
               ]}
             />
-            <Section id="c-never" title="العملاء اللي لم يطلبوا" period={period} columns={NEVER_COLUMNS} rows={r.rows} rowKey={(c) => c.id} selected={picked} onSelectedChange={setPicked} />
+            <Section
+              id="c-never"
+              title="العملاء اللي لم يطلبوا"
+              period={period}
+              columns={NEVER_COLUMNS}
+              rows={r.rows}
+              rowKey={(c) => c.id}
+              selected={picked}
+              onSelectedChange={setPicked}
+              actions={<SendButton all={r.rows.map((c) => c.id)} picked={picked} />}
+            />
           </>
         ) : null}
       </ReportBody>
@@ -166,7 +178,17 @@ function Top({ today }: { today: string }) {
       <PeriodPicker value={period} onChange={setPeriod} today={today} />
       <ReportBody query={report}>
         {report.data ? (
-          <Section id="c-top" title="الأكثر طلباً" period={period} columns={TOP_COLUMNS} rows={report.data.rows} rowKey={(c) => c.id} selected={picked} onSelectedChange={setPicked} />
+          <Section
+            id="c-top"
+            title="الأكثر طلباً"
+            period={period}
+            columns={TOP_COLUMNS}
+            rows={report.data.rows}
+            rowKey={(c) => c.id}
+            selected={picked}
+            onSelectedChange={setPicked}
+            actions={<SendButton all={report.data.rows.map((c) => c.id)} picked={picked} />}
+          />
         ) : null}
       </ReportBody>
     </>
@@ -193,7 +215,17 @@ function Active({ today }: { today: string }) {
               ]}
             />
             <p className="text-xs text-tw-ink-2">أيام فتح التطبيق بتتسجل من تحديث التطبيق الأخير بس؛ مفيش سجل قبل كده.</p>
-            <Section id="c-active" title="النشطين بعد أسبوع" period={period} columns={ACTIVE_COLUMNS} rows={r.rows} rowKey={(c) => c.id} selected={picked} onSelectedChange={setPicked} />
+            <Section
+              id="c-active"
+              title="النشطين بعد أسبوع"
+              period={period}
+              columns={ACTIVE_COLUMNS}
+              rows={r.rows}
+              rowKey={(c) => c.id}
+              selected={picked}
+              onSelectedChange={setPicked}
+              actions={<SendButton all={r.rows.map((c) => c.id)} picked={picked} />}
+            />
           </>
         ) : null}
       </ReportBody>
@@ -264,7 +296,8 @@ function Purchases({ today }: { today: string }) {
 
 /**
  * التقارير › تقارير العملاء (D11): five customer lists, one tab each. Every customer row shows the 🔔
- * and has the selection box (the send window, D13, sends to the picked rows); each table exports to Excel.
+ * and has the selection box; "إرسال إشعار" opens the send window (D13) for the picked rows, or the whole
+ * table when none is picked; each table exports to Excel.
  */
 export function CustomerReportsPage() {
   const [today] = useState(() => cairoDay(new Date()));

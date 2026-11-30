@@ -20,3 +20,4 @@ export * from '../../modules/crash-reports/crash-reports.schema.js';
 export * from '../../modules/activity/activity.schema.js';
 export * from '../../modules/regulations/regulations.schema.js';
 export * from '../../modules/expenses/expenses.schema.js';
+export * from '../../modules/outreach/outreach.schema.js';

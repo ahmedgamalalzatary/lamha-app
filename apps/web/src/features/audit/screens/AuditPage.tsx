@@ -46,6 +46,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'expense_category.create': 'إضافة قسم مصاريف',
   'expense_category.update': 'تعديل قسم مصاريف',
   'expense_category.delete': 'حذف قسم مصاريف',
+  'outreach.send': 'إرسال إشعار لعملاء من تقرير',
+  'coupon.remind': 'تذكير بكوبون',
   'settings.drivers': 'تعديل نوبات العمل وقواعد المندوبين',
   'ticket.done': 'تغيير حالة شكوى أو اقتراح',
   'settings.support': 'تعديل أرقام التواصل',
@@ -98,6 +100,10 @@ const FIELDS: Record<string, string> = {
   to: 'إلى',
   question: 'السؤال',
   answer: 'الإجابة',
+  recipients: 'وصل لـ',
+  skipped: 'اتساب',
+  coupon: 'الكوبون',
+  linked: 'اتربط بالكوبون',
 };
 
 const show = (v: unknown) => (v === true ? 'نعم' : v === false ? 'لا' : v === null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));

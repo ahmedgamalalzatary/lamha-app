@@ -9,6 +9,7 @@ import {
   type CouponLinkResult,
   type CouponOrders,
   type CouponProblem,
+  type CouponReminder,
   couponDiscount,
   couponInputProblem,
   couponProblem,
@@ -30,6 +31,7 @@ import type { Tx } from '../catalog/catalog.repository.js';
 import { type ProductRow, products, storeCategories, type StoreRow, stores } from '../catalog/catalog.schema.js';
 import { canNotifySql } from '../notifications/can-notify.js';
 import { orders } from '../orders/orders.schema.js';
+import { outreachSends } from '../outreach/outreach.schema.js';
 import { users } from '../users/users.schema.js';
 import { banners, type BannerRow, couponCustomers, couponUses, type CouponRow, coupons, railPicks } from './offers.schema.js';
 
@@ -103,7 +105,7 @@ export class OffersService {
   private async withCounts(rows: { coupon: CouponRow; storeName: string | null }[]): Promise<AdminCoupon[]> {
     const ids = rows.map((r) => r.coupon.id);
     if (!ids.length) return [];
-    const [used, linked, taken] = await Promise.all([
+    const [used, linked, taken, reminded] = await Promise.all([
       this.usesOf(ids),
       this.db.select({ id: couponCustomers.couponId, n: count() }).from(couponCustomers).where(inArray(couponCustomers.couponId, ids)).groupBy(couponCustomers.couponId),
       this.db
@@ -111,11 +113,19 @@ export class OffersService {
         .from(orders)
         .where(and(inArray(orders.couponId, ids), notInArray(orders.status, ['rejected', 'cancelled'])))
         .groupBy(orders.couponId),
+      this.db
+        .select({ id: outreachSends.couponId, at: outreachSends.createdAt, count: outreachSends.recipients })
+        .from(outreachSends)
+        .where(and(inArray(outreachSends.couponId, ids), eq(outreachSends.kind, 'reminder')))
+        .orderBy(desc(outreachSends.id)),
     ]);
+    // D13: the newest reminder of each code comes first.
+    const reminders = new Map<number, CouponReminder>();
+    for (const r of reminded) if (!reminders.has(r.id!)) reminders.set(r.id!, { at: r.at.toISOString(), count: r.count });
     const customers = new Map(linked.map((r) => [r.id, r.n]));
     const discounts = new Map(taken.map((r) => [r.id!, Math.round(Number(r.discount ?? 0) * 100) / 100]));
     const now = new Date();
-    return rows.map(({ coupon, storeName }) => this.toAdmin(coupon, storeName, used.get(coupon.id) ?? 0, customers.get(coupon.id) ?? 0, discounts.get(coupon.id) ?? 0, now));
+    return rows.map(({ coupon, storeName }) => this.toAdmin(coupon, storeName, used.get(coupon.id) ?? 0, customers.get(coupon.id) ?? 0, discounts.get(coupon.id) ?? 0, now, reminders.get(coupon.id) ?? null));
   }
 
   async createCoupon(input: CouponInput): Promise<AdminCoupon> {
@@ -129,7 +139,7 @@ export class OffersService {
 
   async updateCoupon(id: number, change: Partial<CouponInput>): Promise<AdminCoupon> {
     const current = await this.coupon(id);
-    const { id: _id, storeName: _s, used: _u, createdAt: _c, customers: _n, discountTotal: _d, status: _st, warnings: _w, ...saved } = current;
+    const { id: _id, storeName: _s, used: _u, createdAt: _c, customers: _n, discountTotal: _d, status: _st, warnings: _w, lastReminder: _r, ...saved } = current;
     await this.checkCoupon({ ...saved, ...change });
     const { startsAt, endsAt, ...rest } = change;
     const values = {
@@ -155,7 +165,7 @@ export class OffersService {
     if (input.storeId !== null) await this.storeOrThrow(input.storeId);
   }
 
-  private toAdmin(row: CouponRow, storeName: string | null, used: number, customers: number, discountTotal: number, now: Date): AdminCoupon {
+  private toAdmin(row: CouponRow, storeName: string | null, used: number, customers: number, discountTotal: number, now: Date, lastReminder: CouponReminder | null): AdminCoupon {
     const rule = toRule(row);
     return {
       ...rule,
@@ -170,6 +180,7 @@ export class OffersService {
       discountTotal,
       status: couponStatus({ ...rule, used }, now),
       warnings: couponWarnings({ ...rule, customers }),
+      lastReminder,
     };
   }
 

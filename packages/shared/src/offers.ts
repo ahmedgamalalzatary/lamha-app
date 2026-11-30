@@ -3,6 +3,7 @@ import type { Product } from './catalog.js';
 import type { Vertical } from './enums.js';
 import type { SearchScope } from './store-list.js';
 import type { CouponStatus } from './coupon.js';
+import type { CouponReminder } from './outreach.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -118,6 +119,8 @@ export interface AdminCoupon extends CouponInput {
   discountTotal: number;
   status: CouponStatus;
   warnings: string[];
+  /** D13: the last reminder sent to its linked customers, or null. */
+  lastReminder: CouponReminder | null;
 }
 
 /** The field the admin's code form must fix first, or null. */

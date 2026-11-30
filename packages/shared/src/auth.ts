@@ -154,6 +154,16 @@ export type ApiErrorCode =
   | 'COUPON_AUDIENCE'
   /** D12: more numbers pasted than one link takes (COUPON_PHONES_MAX). */
   | 'COUPON_PHONES_MAX'
+  /** D13: the same text to the same customers was already sent today. */
+  | 'OUTREACH_DUPLICATE'
+  /** D13: over OUTREACH_LARGE customers; send again with `confirmed`. */
+  | 'OUTREACH_CONFIRM'
+  /** D13: nobody picked can get it. */
+  | 'OUTREACH_EMPTY'
+  /** D13: the coupon does not work now. */
+  | 'OUTREACH_COUPON'
+  /** D13: this coupon already had its reminder today. */
+  | 'REMINDER_TODAY'
   /** Another delivery man took the offer first, or the admin assigned it. */
   | 'OFFER_TAKEN'
   /** "بدء نوبة العمل" outside its window (30 min before to 15 min after), or no shift to start. */

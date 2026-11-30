@@ -1,13 +1,15 @@
 'use client';
 
 import { type AdminCoupon, COUPON_AUDIENCE_LABELS, COUPON_STATUS_LABELS, COUPON_STATUSES, type CouponAudience, type CouponStatus } from '@tawsela/shared';
-import { AlertTriangle, Copy, ListOrdered, Pencil, Ticket, Trash2 } from 'lucide-react';
+import { AlertTriangle, BellRing, Copy, ListOrdered, Pencil, Ticket, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { ConfirmDialog, EmptyState, IconButton, LoadState, Pill, SelectField, Switch, Table } from '@/components/ui';
 import { foldArabic } from '@/features/nav/admin-nav';
+import { SendWindow } from '@/features/outreach/components/SendWindow';
 import { KpiCards } from '@/features/reports/components/KpiCards';
+import { cairoDateTime } from '@/features/reports/components/ReportTable';
 import { useCoupons, useDeleteCoupon, useSaveCoupon } from '../api/offers';
 import { cairoDate, couponText, PAID_BY_LABEL } from '../offer-text';
 
@@ -63,13 +65,15 @@ function Uses({ c }: { c: AdminCoupon }) {
 /**
  * التسويق والعروض › الكوبونات والقسائم, rebuilt (D12): summary cards, search and filters, each code's
  * status and what an incomplete one is missing, its uses against the maximum, its audience with the
- * linked customers, one-tap copy, and links to its add / edit page and its orders.
+ * linked customers, one-tap copy, and links to its add / edit page and its orders. D13: "تذكير" sends a
+ * listed code's reminder through the send window, and its last reminder shows under its audience.
  */
 export function CouponsPage() {
   const coupons = useCoupons();
   const save = useSaveCoupon();
   const remove = useDeleteCoupon();
   const [deleting, setDeleting] = useState<AdminCoupon | null>(null);
+  const [reminding, setReminding] = useState<AdminCoupon | null>(null);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<CouponStatus | 'all'>('all');
   const [audience, setAudience] = useState<CouponAudience | 'any'>('any');
@@ -145,7 +149,14 @@ export function CouponsPage() {
                   {couponText(c)}
                   <span className="block text-xs text-tw-ink-2">يتحمله {PAID_BY_LABEL[c.paidBy]}</span>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">{c.audience === 'listed' ? `${COUPON_AUDIENCE_LABELS.listed} (${c.customers})` : COUPON_AUDIENCE_LABELS[c.audience]}</td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {c.audience === 'listed' ? `${COUPON_AUDIENCE_LABELS.listed} (${c.customers})` : COUPON_AUDIENCE_LABELS[c.audience]}
+                  {c.lastReminder ? (
+                    <span className="block text-xs text-tw-ink-2">
+                      آخر تذكير: <span dir="ltr">{cairoDateTime(c.lastReminder.at)}</span> · {c.lastReminder.count} عميل
+                    </span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1.5">
                     <Pill tone={STATUS_TONE[c.status]}>{COUPON_STATUS_LABELS[c.status]}</Pill>
@@ -174,6 +185,11 @@ export function CouponsPage() {
                     <Link href={`/marketing/coupons/${c.id}/orders`} aria-label={`طلبات ${c.code}`} className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-50 hover:text-tw">
                       <ListOrdered className="size-4" aria-hidden />
                     </Link>
+                    {c.audience === 'listed' && c.status === 'active' && c.customers > 0 ? (
+                      <IconButton label={`تذكير ${c.code}`} onClick={() => setReminding(c)}>
+                        <BellRing className="size-4" aria-hidden />
+                      </IconButton>
+                    ) : null}
                     <IconButton label={`حذف ${c.code}`} onClick={() => setDeleting(c)}>
                       <Trash2 className="size-4" aria-hidden />
                     </IconButton>
@@ -184,6 +200,8 @@ export function CouponsPage() {
           </Table>
         </>
       )}
+
+      {reminding ? <SendWindow reminder={{ id: reminding.id, code: reminding.code }} onClose={() => setReminding(null)} /> : null}
 
       {deleting ? (
         <ConfirmDialog

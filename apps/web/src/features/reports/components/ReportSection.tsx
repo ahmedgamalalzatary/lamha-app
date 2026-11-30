@@ -15,6 +15,7 @@ export function Section<T>({
   rowKey,
   selected,
   onSelectedChange,
+  actions,
 }: {
   id: string;
   title: string;
@@ -25,6 +26,8 @@ export function Section<T>({
   /** The selection box column (customer tables, for the send window). */
   selected?: (string | number)[];
   onSelectedChange?: (keys: (string | number)[]) => void;
+  /** More buttons beside Excel (D13: the send window). */
+  actions?: ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
@@ -32,7 +35,10 @@ export function Section<T>({
         <h2 id={id} className="text-lg font-bold">
           {title}
         </h2>
-        <ExportButton title={title} period={period} columns={columns} rows={rows} />
+        <div className="flex flex-wrap items-center gap-3">
+          {actions}
+          <ExportButton title={title} period={period} columns={columns} rows={rows} />
+        </div>
       </div>
       <ReportTable label={title} columns={columns} rows={rows} rowKey={rowKey} selected={selected} onSelectedChange={onSelectedChange} />
     </section>

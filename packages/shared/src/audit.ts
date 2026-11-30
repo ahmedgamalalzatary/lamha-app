@@ -68,6 +68,9 @@ export const AUDIT_ACTIONS = [
   'expense_category.create',
   'expense_category.update',
   'expense_category.delete',
+  /** D13: the send window, and a coupon's reminder through it. */
+  'outreach.send',
+  'coupon.remind',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

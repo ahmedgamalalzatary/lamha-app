@@ -13,8 +13,8 @@ import { campaigns, notifications, pushTokens } from './notifications.schema.js'
 /** Rows per insert when a campaign fills every customer's الإشعارات. */
 const INSERT_CHUNK = 1000;
 
-/** What to tell each account, in its language; null tells that one nothing. */
-export type NoticeFor = (locale: Locale) => Notice | null;
+/** What to tell each account, in its language (D13: or its own text); null tells that one nothing. */
+export type NoticeFor = (locale: Locale, userId: number) => Notice | null;
 
 interface Send {
   /** Where tapping it goes in the app. */
@@ -180,7 +180,7 @@ export class NotificationsService {
       .from(users)
       .where(and(inArray(users.id, [...new Set(userIds)]), isNull(users.deletedAt), isNull(users.disabledAt)));
     const told = people.flatMap((p) => {
-      const n = build(p.locale);
+      const n = build(p.locale, p.id);
       return n ? [{ ...p, notice: n }] : [];
     });
     if (!told.length) return;

@@ -33,6 +33,7 @@ import { WalletModule } from './modules/wallet/wallet.module.js';
 import { PointsModule } from './modules/points/points.module.js';
 import { InvitesModule } from './modules/invites/invites.module.js';
 import { OffersModule } from './modules/offers/offers.module.js';
+import { OutreachModule } from './modules/outreach/outreach.module.js';
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { OffersModule } from './modules/offers/offers.module.js';
     AdminsModule,
     CatalogModule,
     OffersModule,
+    OutreachModule,
     CartModule,
     OrdersModule,
     DriversModule,
