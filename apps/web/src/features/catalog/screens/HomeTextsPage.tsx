@@ -18,7 +18,7 @@ const TILE_NAME: Record<OfferKind, string> = { discounts: 'عروض حصرية �
 export function HomeTextsPage() {
   const texts = useHomeTexts();
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">نصوص وصور الرئيسية</h1>
         <p className="text-sm text-tw-ink-2">العناوين وصور مربعات العروض في الشاشة الرئيسية. الخانة الفاضية بتفضل بكلام التطبيق الأصلي (المكتوب باهت جواها).</p>

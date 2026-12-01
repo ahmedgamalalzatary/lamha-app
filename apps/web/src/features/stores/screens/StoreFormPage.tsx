@@ -160,7 +160,7 @@ function StoreForm({ store }: { store?: AdminStore }) {
   const failed = store ? update.error : create.error;
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
         <Link href="/stores" aria-label="رجوع" className="grid size-10 place-items-center rounded-full hover:bg-tw-50">
           <ArrowRight className="size-5" aria-hidden />

@@ -3,6 +3,7 @@
 import { type AdminSendPrices, formatMoney, SEND_PRICE_MAX, SEND_SIZES, sendPriceFor, sendSizeExtra, sendSizeLabel } from '@tawsela/shared';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
+import { DataTable } from '@/components/DataTable';
 import { Button, ErrorLine, LoadState } from '@/components/ui';
 import { useSaveSendPrice, useSendPrices } from '../api/settings';
 
@@ -21,7 +22,7 @@ export function SendPricesPage() {
   const on = table.data.zones.filter((z) => z.active);
   const pairs = on.flatMap((a, i) => on.slice(i).map((b) => ({ a, b })));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">أسعار ابعت أي حاجة</h1>
         <p className="text-sm text-tw-ink-2">
@@ -30,20 +31,21 @@ export function SendPricesPage() {
         <p className="mt-1 text-sm">الحجم: {SEND_SIZES.map((s) => `${sendSizeLabel(s)} +${formatMoney(sendSizeExtra(s))}`).join(' · ')}</p>
       </div>
       {pairs.length ? (
-        <table className="w-full overflow-hidden rounded-2xl border border-tw-line text-sm">
-          <thead className="bg-tw-surface text-start">
-            <tr>
-              <th className="p-3 text-start">المشوار</th>
-              <th className="p-3 text-start">السعر (ج.م)</th>
-              <th className="p-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {pairs.map(({ a, b }) => (
-              <PriceRow key={`${a.id}-${b.id}`} zoneA={a} zoneB={b} table={table.data} />
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          label="أسعار المشاوير"
+          rows={pairs}
+          rowKey={({ a, b }) => `${a.id}-${b.id}`}
+          columns={[
+            { key: 'trip', label: 'المشوار', value: ({ a, b }) => `${a.name} ↔ ${b.name}`, render: ({ a, b }) => <span className="font-semibold">{`${a.name} ↔ ${b.name}`}</span> },
+            {
+              key: 'price',
+              label: 'السعر (ج.م)',
+              kind: 'money',
+              value: ({ a, b }) => sendPriceFor(table.data.prices, a.id, b.id),
+              render: ({ a, b }) => <PriceEditor zoneA={a} zoneB={b} table={table.data} />,
+            },
+          ]}
+        />
       ) : (
         <p className="text-sm text-tw-ink-2">أضف مناطق مفعّلة الأول من الإعدادات › المناطق.</p>
       )}
@@ -51,7 +53,8 @@ export function SendPricesPage() {
   );
 }
 
-function PriceRow({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }; zoneB: { id: number; name: string }; table: AdminSendPrices }) {
+/** A trip's price box, its حفظ and "تم الحفظ". */
+function PriceEditor({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }; zoneB: { id: number; name: string }; table: AdminSendPrices }) {
   const save = useSaveSendPrice();
   const current = sendPriceFor(table.prices, zoneA.id, zoneB.id);
   const [draft, setDraft] = useState(current === null ? '' : String(current));
@@ -59,9 +62,8 @@ function PriceRow({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }
   const [saved, setSaved] = useState<string | null>(null);
   const name = `${zoneA.name} ↔ ${zoneB.name}`;
   return (
-    <tr className="border-t border-tw-line">
-      <td className="p-3 font-semibold">{name}</td>
-      <td className="p-3">
+    <div className="-my-1 flex flex-col gap-1">
+      <div className="flex items-center gap-3">
         <input
           aria-label={`سعر ${name}`}
           type="number"
@@ -77,27 +79,24 @@ function PriceRow({ zoneA, zoneB, table }: { zoneA: { id: number; name: string }
           }}
           className="h-10 w-32 rounded-lg border border-tw-line px-3"
         />
-        {save.error ? <ErrorLine>{errorMessage(save.error)}</ErrorLine> : null}
-      </td>
-      <td className="p-3">
-        <div className="flex items-center gap-3">
-          <Button
-            disabled={!price(draft)}
-            loading={save.isPending}
-            onClick={() => {
-              const sent = draft;
-              save.mutate({ zoneA: zoneA.id, zoneB: zoneB.id, price: sent.trim() === '' ? null : Number(sent) }, { onSuccess: () => setSaved(sent) });
-            }}
-          >
-            حفظ
-          </Button>
-          {saved !== null && saved === draft ? (
-            <span role="status" className="font-semibold text-tw-ok">
-              تم الحفظ
-            </span>
-          ) : null}
-        </div>
-      </td>
-    </tr>
+        <Button
+          className="h-10"
+          disabled={!price(draft)}
+          loading={save.isPending}
+          onClick={() => {
+            const sent = draft;
+            save.mutate({ zoneA: zoneA.id, zoneB: zoneB.id, price: sent.trim() === '' ? null : Number(sent) }, { onSuccess: () => setSaved(sent) });
+          }}
+        >
+          حفظ
+        </Button>
+        {saved !== null && saved === draft ? (
+          <span role="status" className="font-semibold text-tw-ok">
+            تم الحفظ
+          </span>
+        ) : null}
+      </div>
+      {save.error ? <ErrorLine>{errorMessage(save.error)}</ErrorLine> : null}
+    </div>
   );
 }

@@ -1,17 +1,44 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { Menu } from 'lucide-react';
+import Image from 'next/image';
+import { type ReactNode, useEffect, useState } from 'react';
 import { AreaGate } from '@/features/auth/components/AreaGate';
 import { ADMIN_NAV, PARTNER_NAV } from '@/features/nav/admin-nav';
 import { Sidebar } from '@/features/nav/components/Sidebar';
 
-/** One area of the dashboard: its sidebar on the right and the page, for its own role only. */
+/**
+ * One area of the dashboard: its sidebar on the right and the page, for its own role only. On a
+ * phone or a small tablet the sidebar is a drawer, opened from the ≡ in the top bar.
+ */
 export function AreaShell({ area, children }: { area: 'admin' | 'partner'; children: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   return (
     <AreaGate area={area}>
-      <div className="flex min-h-screen w-full">
-        <Sidebar nav={area === 'admin' ? ADMIN_NAV : PARTNER_NAV} />
-        <main className="min-w-0 flex-1 p-8">{children}</main>
+      <div className="flex min-h-screen w-full min-w-0 flex-col lg:flex-row">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-tw-line bg-tw-side px-4 py-2.5 lg:hidden">
+          <Image src="/mark.png" alt="وصّل" width={32} height={32} />
+          <button
+            type="button"
+            aria-label="فتح القائمة"
+            aria-expanded={menuOpen}
+            aria-controls="area-sidebar"
+            onClick={() => setMenuOpen(true)}
+            className="grid size-10 place-items-center rounded-lg text-tw-ink hover:bg-tw-input"
+          >
+            <Menu className="size-6" aria-hidden />
+          </button>
+        </header>
+        {menuOpen ? <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" aria-hidden onClick={() => setMenuOpen(false)} /> : null}
+        <Sidebar nav={area === 'admin' ? ADMIN_NAV : PARTNER_NAV} open={menuOpen} onClose={() => setMenuOpen(false)} />
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </AreaGate>
   );

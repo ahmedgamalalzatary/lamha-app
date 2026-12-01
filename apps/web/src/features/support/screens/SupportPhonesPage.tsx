@@ -34,7 +34,7 @@ function PhonesForm({ initial }: { initial: SupportPhone[] }) {
   const ready = rows.every((r) => r.label.trim() && PHONE.test(r.phone.trim()));
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">أرقام التواصل</h1>
         <p className="text-sm text-tw-ink-2">تظهر في التطبيق عند الضغط على «التواصل معنا».</p>

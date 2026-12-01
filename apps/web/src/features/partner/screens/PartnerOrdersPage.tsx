@@ -16,7 +16,8 @@ import { type ReactNode, useState } from 'react';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
-import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill, Table } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill } from '@/components/ui';
 import { ORDER_TABS } from '../../orders/screens/OrdersPage';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
@@ -49,7 +50,7 @@ export function PartnerOrdersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">الطلبات</h1>
         <span className={`text-sm font-semibold ${connected ? 'text-tw-ok' : 'text-tw-ink-2'}`}>{connected ? 'متصل' : 'غير متصل'}</span>
       </div>
@@ -73,27 +74,41 @@ export function PartnerOrdersPage() {
       ) : orders.data.length === 0 ? (
         <EmptyState icon={ClipboardList} title="لا توجد طلبات" />
       ) : (
-        <Table headers={['الكود', 'الوقت', 'المنتجات', 'الإجمالي', 'طريقة الدفع', 'العمليات']}>
-          {orders.data.map((o) => (
-            <tr key={o.id} className="border-t border-tw-line">
-              <td className={`px-4 py-3 ${o.note.trim() ? 'border-s-4 border-s-tw-danger' : ''}`}>
+        <DataTable
+          label="الطلبات"
+          rows={orders.data}
+          rowKey={(o) => o.id}
+          // The red bar beside an order with the customer's notes.
+          rowClassName={(o) => (o.note.trim() ? '[&>td:first-child]:border-s-4 [&>td:first-child]:border-s-tw-danger' : '')}
+          columns={[
+            {
+              key: 'code',
+              label: 'الكود',
+              value: (o) => o.code,
+              render: (o) => (
                 <span className="font-semibold" dir="ltr">
                   #{o.code}
                 </span>
-                {o.note.trim() ? <p className="mt-1 max-w-56 text-xs text-tw-danger">{o.note}</p> : null}
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">{ago(o.createdAt)}</td>
-              <td className="px-4 py-3">{o.count}</td>
-              <td className="px-4 py-3 whitespace-nowrap">{formatMoney(o.total)}</td>
-              <td className="px-4 py-3 whitespace-nowrap">الدفع عند الاستلام</td>
-              <td className="px-4 py-2">
+              ),
+            },
+            ...(orders.data.some((o) => o.note.trim())
+              ? [{ key: 'note', label: 'ملاحظات العميل', wrap: true, value: (o: (typeof orders.data)[number]) => o.note.trim() || null, render: (o: (typeof orders.data)[number]) => (o.note.trim() ? <span className="text-tw-danger">{o.note.trim()}</span> : '—') }]
+              : []),
+            { key: 'time', label: 'الوقت', value: (o) => o.createdAt, render: (o) => ago(o.createdAt) },
+            { key: 'count', label: 'المنتجات', kind: 'number', value: (o) => o.count },
+            { key: 'total', label: 'الإجمالي', kind: 'money', value: (o) => o.total, render: (o) => formatMoney(o.total) },
+            { key: 'pay', label: 'طريقة الدفع', render: () => 'الدفع عند الاستلام' },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (o) => (
                 <Button tone="soft" className="h-9 px-4" onClick={() => setOpen(o.id)}>
                   التفاصيل
                 </Button>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
 
       <NewOrderPopup />

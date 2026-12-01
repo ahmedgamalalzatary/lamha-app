@@ -9,7 +9,6 @@ import {
   canAdminCancel,
   cancelReasonLabel,
   cashDue,
-  formatMoney,
   type OrderStatus,
   orderStatusLabel,
 } from '@tawsela/shared';
@@ -18,7 +17,8 @@ import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/
 import Link from 'next/link';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Table, TextField } from '@/components/ui';
+import { type Column, DataTable } from '@/components/DataTable';
+import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, TextField } from '@/components/ui';
 import { useAssignDriver, useDrivers } from '@/features/drivers/api/drivers';
 import { ShiftPill } from '@/features/drivers/screens/DriversPage';
 import { useAdminOrders, useCancelOrder } from '../api/orders';
@@ -73,11 +73,13 @@ export function OrdersPage({ initialTab = 'pending_review', customerId }: { init
       ) : orders.data.length === 0 ? (
         <EmptyState icon={ClipboardList} title="لا توجد طلبات" />
       ) : (
-        <Table headers={['الكود', 'المتجر', 'العميل', 'الإجمالي', 'طريقة الدفع', 'الكابتن', 'العمليات']}>
-          {orders.data.map((o) => (
-            <OrderRow key={o.id} order={o} onAssign={() => setAssigning(o)} onCancel={() => setCancelling(o)} />
-          ))}
-        </Table>
+        <DataTable
+          label="الطلبات"
+          columns={orderColumns(orders.data, setAssigning, setCancelling)}
+          rows={orders.data}
+          rowKey={(o) => o.id}
+          rowClassName={(o) => (flagsOf(o).length ? FLAGGED_ROW : '')}
+        />
       )}
       {assigning ? <AssignDriver order={assigning} onClose={() => setAssigning(null)} /> : null}
       {cancelling ? <CancelOrder order={cancelling} onClose={() => setCancelling(null)} /> : null}
@@ -90,66 +92,75 @@ const needsCaptain = (o: AdminOrder) => o.mode === 'delivery' && o.deliveredBy =
 /** The admin may give it to one until it leaves the store. */
 const canAssign = (o: AdminOrder) => needsCaptain(o) && (o.status === 'preparing' || o.status === 'ready');
 
-/** "المورد: المحل قفل فجأة": who stopped it and why (D1); what "غير ذلك" was, or the note. */
-function stoppedWhy(o: AdminOrder): string | null {
-  const c = o.cancel;
-  if (!c) return null;
-  const why = c.reason === 'other' && c.note ? c.note : cancelReasonLabel(c.reason);
-  return c.party ? `${CANCEL_PARTY_LABELS[c.party]}: ${why}` : why;
-}
+/** The red bar beside a flagged row. */
+const FLAGGED_ROW = '[&>td:first-child]:border-s-4 [&>td:first-child]:border-s-tw-danger';
 
-function OrderRow({ order: o, onAssign, onCancel }: { order: AdminOrder; onAssign: () => void; onCancel: () => void }) {
-  const why = stoppedWhy(o);
-  const flags = [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : [])];
-  return (
-    <tr className="border-t border-tw-line">
-      <td className={`px-4 py-3 ${flags.length ? 'border-s-4 border-s-tw-danger' : ''}`}>
-        <span className="font-semibold" dir="ltr">
-          #{o.code}
-        </span>
-        {flags.length ? (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {flags.map((f) => (
-              <span key={f} className="rounded-full border border-tw-danger px-2 py-0.5 text-xs font-semibold text-tw-danger">
-                {f}
-              </span>
-            ))}
-          </div>
-        ) : null}
-        {o.note.trim() ? <p className="mt-1 max-w-56 text-xs text-tw-danger">{o.note}</p> : null}
-        {why ? <p className="mt-1 max-w-56 text-xs font-semibold text-tw-danger">{why}</p> : null}
-        {why && o.cancel?.reason !== 'other' && o.cancel?.note ? <p className="max-w-56 text-xs text-tw-ink-2">{o.cancel.note}</p> : null}
-      </td>
-      <td className="px-4 py-3">{o.store.name}</td>
-      <td className="px-4 py-3">
-        <span className="block">{o.customer.name}</span>
-        <span className="block text-xs text-tw-ink-2" dir="ltr">
-          {o.customer.phone}
-        </span>
-      </td>
-      <td className="px-4 py-3 whitespace-nowrap">
-        <span className="block">{formatMoney(o.total)}</span>
-        {o.walletPaid > 0 ? <span className="block text-xs text-tw-ink-2">منها {formatMoney(o.walletPaid)} من المحفظة</span> : null}
-        {o.pointsPaid > 0 ? <span className="block text-xs text-tw-ink-2">منها {formatMoney(o.pointsPaid)} بالنقاط</span> : null}
-      </td>
-      <td className="px-4 py-3 whitespace-nowrap">{cashDue(o) === 0 ? 'مدفوع بالكامل' : 'الدفع عند الاستلام'}</td>
-      <td className="px-4 py-3">{o.mode === 'pickup' ? 'استلام من المحل' : o.deliveredBy === 'store' ? 'توصيل المتجر' : (o.driver?.name ?? '—')}</td>
-      <td className="px-4 py-2">
-        <div className="flex items-center gap-1">
+const flagsOf = (o: AdminOrder) => [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : [])];
+
+/** Why it stopped (D1): what "غير ذلك" was, or the reason. */
+const stoppedWhy = (o: AdminOrder) => (o.cancel ? (o.cancel.reason === 'other' && o.cancel.note ? o.cancel.note : cancelReasonLabel(o.cancel.reason)) : null);
+/** The admin's note under a listed reason (an "غير ذلك" note is the reason itself). */
+const stopNote = (o: AdminOrder) => (o.cancel && o.cancel.reason !== 'other' && o.cancel.note ? o.cancel.note : null);
+const captainOf = (o: AdminOrder) => (o.mode === 'pickup' ? 'استلام من المحل' : o.deliveredBy === 'store' ? 'توصيل المتجر' : (o.driver?.name ?? null));
+
+/**
+ * One fact per column. The note, the wallet and points parts and the cancel columns show only when
+ * a row on the tab has them.
+ */
+function orderColumns(rows: AdminOrder[], onAssign: (o: AdminOrder) => void, onCancel: (o: AdminOrder) => void): Column<AdminOrder>[] {
+  const any = (has: (o: AdminOrder) => unknown) => rows.some(has);
+  const optional: (Column<AdminOrder> | false)[] = [
+    any((o) => o.note.trim()) && { key: 'note', label: 'ملاحظات العميل', wrap: true, value: (o) => o.note.trim() || null, render: (o) => (o.note.trim() ? <span className="text-tw-danger">{o.note.trim()}</span> : '—') },
+    any((o) => o.walletPaid > 0) && { key: 'wallet', label: 'من المحفظة', kind: 'money', value: (o) => (o.walletPaid > 0 ? o.walletPaid : null) },
+    any((o) => o.pointsPaid > 0) && { key: 'points', label: 'بالنقاط', kind: 'money', value: (o) => (o.pointsPaid > 0 ? o.pointsPaid : null) },
+    any((o) => o.cancel?.party) && { key: 'party', label: 'المسؤول عن الإلغاء', value: (o) => (o.cancel?.party ? CANCEL_PARTY_LABELS[o.cancel.party] : null) },
+    any((o) => o.cancel) && { key: 'why', label: 'سبب الإلغاء', wrap: true, value: stoppedWhy, render: (o) => <span className="font-semibold text-tw-danger">{stoppedWhy(o) ?? '—'}</span> },
+    any(stopNote) && { key: 'stop-note', label: 'ملاحظة الإلغاء', wrap: true, value: stopNote },
+  ];
+  return [
+    {
+      key: 'code',
+      label: 'الكود',
+      value: (o) => o.code,
+      render: (o) => (
+        <div className="flex items-center gap-2">
+          <span className="font-semibold" dir="ltr">
+            #{o.code}
+          </span>
+          {flagsOf(o).map((f) => (
+            <span key={f} className="rounded-full border border-tw-danger px-2 py-0.5 text-xs font-semibold text-tw-danger">
+              {f}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    { key: 'store', label: 'المتجر', value: (o) => o.store.name },
+    { key: 'customer', label: 'العميل', value: (o) => o.customer.name },
+    { key: 'phone', label: 'الموبايل', value: (o) => o.customer.phone, render: (o) => <span dir="ltr">{o.customer.phone}</span> },
+    { key: 'total', label: 'الإجمالي', kind: 'money', value: (o) => o.total },
+    ...optional.filter((c) => c !== false),
+    { key: 'pay', label: 'طريقة الدفع', value: (o) => (cashDue(o) === 0 ? 'مدفوع بالكامل' : 'الدفع عند الاستلام') },
+    { key: 'captain', label: 'الكابتن', value: captainOf },
+    {
+      key: 'actions',
+      label: 'العمليات',
+      render: (o) => (
+        <div className="-my-1 flex items-center gap-1">
           {canAssign(o) ? (
-            <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={onAssign}>
+            <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={() => onAssign(o)}>
               <Bike className="size-4" aria-hidden />
             </IconButton>
           ) : null}
           {canAdminCancel(o.status) ? (
-            <IconButton label={`إلغاء الطلب #${o.code}`} onClick={onCancel}>
+            <IconButton label={`إلغاء الطلب #${o.code}`} onClick={() => onCancel(o)}>
               <Ban className="size-4" aria-hidden />
             </IconButton>
           ) : null}
         </div>
-      </td>
-    </tr>
-  );
+      ),
+    },
+  ];
 }
 
 const PARTY_OPTIONS = [{ value: '' as const, label: 'اختار' }, ...CANCEL_PARTIES.map((p) => ({ value: p, label: CANCEL_PARTY_LABELS[p] }))];

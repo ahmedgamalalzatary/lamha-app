@@ -4,7 +4,8 @@ import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_TITLE_LIMIT } from '@tawsela/shared';
 import { BellRing } from 'lucide-react';
 import { useId, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, ConfirmDialog, EmptyState, ErrorLine, LoadState, SelectField, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, EmptyState, ErrorLine, LoadState, SelectField, TextField } from '@/components/ui';
 import { useZones } from '@/features/zones/api/zones';
 import { useCampaigns, useSendCampaign } from '../api/campaigns';
 
@@ -31,16 +32,24 @@ export function CampaignsPage() {
     <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-bold">الإشعارات التفاعلية</h1>
 
-      <section className="flex max-w-2xl flex-col gap-4 rounded-2xl border border-tw-line p-5">
-        <TextField
-          label="العنوان"
-          maxLength={CAMPAIGN_TITLE_LIMIT}
-          value={title}
-          onChange={(e) => {
-            setSentTo(null);
-            setTitle(e.target.value);
-          }}
-        />
+      <section className="flex flex-col gap-4 rounded-2xl border border-tw-line p-4 sm:p-5">
+        <div className="grid gap-4 md:grid-cols-2">
+          <TextField
+            label="العنوان"
+            maxLength={CAMPAIGN_TITLE_LIMIT}
+            value={title}
+            onChange={(e) => {
+              setSentTo(null);
+              setTitle(e.target.value);
+            }}
+          />
+          <SelectField
+            label="إلى"
+            value={zone}
+            options={[{ value: 'all', label: 'كل العملاء' }, ...(zones.data ?? []).map((z) => ({ value: String(z.id), label: z.name }))]}
+            onChange={setZone}
+          />
+        </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={bodyId} className="text-sm font-medium text-tw-ink">
             الرسالة
@@ -57,14 +66,8 @@ export function CampaignsPage() {
             className="rounded-xl bg-tw-input p-4 text-sm outline-none focus:ring-2 focus:ring-tw/40"
           />
         </div>
-        <SelectField
-          label="إلى"
-          value={zone}
-          options={[{ value: 'all', label: 'كل العملاء' }, ...(zones.data ?? []).map((z) => ({ value: String(z.id), label: z.name }))]}
-          onChange={setZone}
-        />
         {send.error ? <ErrorLine>{errorMessage(send.error)}</ErrorLine> : null}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Button disabled={!ready} className="min-w-40" onClick={() => setConfirming(true)}>
             إرسال
           </Button>
@@ -105,20 +108,19 @@ export function CampaignsPage() {
         ) : campaigns.data.length === 0 ? (
           <EmptyState icon={BellRing} title="لم يتم إرسال إشعارات بعد" />
         ) : (
-          <Table headers={['العنوان', 'الرسالة', 'إلى', 'عدد العملاء', 'أرسله', 'التاريخ']}>
-            {campaigns.data.map((c) => (
-              <tr key={c.id} className="border-t border-tw-line align-top">
-                <td className="px-4 py-3 font-semibold">{c.title}</td>
-                <td className="max-w-md px-4 py-3 whitespace-pre-wrap">{c.body}</td>
-                <td className="px-4 py-3">{c.zone?.name ?? 'كل العملاء'}</td>
-                <td className="px-4 py-3">{c.recipients}</td>
-                <td className="px-4 py-3">{c.sentBy}</td>
-                <td className="px-4 py-3 whitespace-nowrap" dir="ltr">
-                  {when(c.createdAt)}
-                </td>
-              </tr>
-            ))}
-          </Table>
+          <DataTable
+            label="الإشعارات المرسلة"
+            rows={campaigns.data}
+            rowKey={(c) => c.id}
+            columns={[
+              { key: 'title', label: 'العنوان', value: (c) => c.title, render: (c) => <span className="font-semibold">{c.title}</span> },
+              { key: 'body', label: 'الرسالة', wrap: true, value: (c) => c.body },
+              { key: 'to', label: 'إلى', value: (c) => c.zone?.name ?? 'كل العملاء' },
+              { key: 'recipients', label: 'عدد العملاء', kind: 'number', value: (c) => c.recipients },
+              { key: 'by', label: 'أرسله', value: (c) => c.sentBy },
+              { key: 'date', label: 'التاريخ', value: (c) => c.createdAt, render: (c) => <span dir="ltr">{when(c.createdAt)}</span> },
+            ]}
+          />
         )}
       </section>
     </div>

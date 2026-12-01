@@ -4,7 +4,8 @@ import { CRASH_REPORT_KEEP_DAYS, type CrashReport } from '@tawsela/shared';
 import { Bug } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill, Table } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill } from '@/components/ui';
 import { useCrashReports } from '../api/crash-reports';
 
 const CAIRO = new Intl.DateTimeFormat('en-GB', {
@@ -103,7 +104,7 @@ export function CrashReportsPage() {
   const list = reports.data?.pages.flatMap((p) => p.reports) ?? [];
 
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">تقارير الأعطال</h1>
         <p className="text-sm text-tw-ink-2">الأعطال اللي حصلت في التطبيق: على أي موبايل وأي نسخة، ومين كان مسجل. بتتمسح بعد {CRASH_REPORT_KEEP_DAYS} يوم.</p>
@@ -114,33 +115,48 @@ export function CrashReportsPage() {
         <EmptyState icon={Bug} title="مفيش أعطال" message="التطبيق مبعتش أي تقرير عطل." />
       ) : (
         <>
-          <Table headers={['الوقت', 'الحساب', 'الموبايل', 'النسخة', 'الخطأ', '']}>
-            {list.map((r) => (
-              <tr key={r.id} className="border-t border-tw-line align-top">
-                <td dir="ltr" className="px-4 py-3 text-end whitespace-nowrap">
-                  {cairoTime(r.happenedAt)}
-                </td>
-                <td className="px-4 py-3">{r.user ? r.user.name || r.user.phone : <span className="text-tw-ink-2">غير مسجل</span>}</td>
-                <td dir="auto" className="px-4 py-3">
-                  {phoneOf(r)}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">{r.build}</td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-col items-start gap-1">
-                    {r.fatal ? <Pill tone="danger">وقف التطبيق</Pill> : <Pill tone="muted">كمّل</Pill>}
-                    <span dir="ltr" className="break-all">
-                      {r.name}: {r.message}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-4 py-3">
-                  <Button tone="soft" onClick={() => setOpen(r)}>
+          <DataTable
+            label="تقارير الأعطال"
+            rows={list}
+            rowKey={(r) => r.id}
+            columns={[
+              { key: 'at', label: 'الوقت', value: (r) => r.happenedAt, render: (r) => <span dir="ltr">{cairoTime(r.happenedAt)}</span> },
+              {
+                key: 'user',
+                label: 'الحساب',
+                value: (r) => (r.user ? r.user.name || r.user.phone : null),
+                render: (r) => (r.user ? r.user.name || r.user.phone : <span className="text-tw-ink-2">غير مسجل</span>),
+              },
+              { key: 'phone', label: 'الموبايل', value: (r) => phoneOf(r), render: (r) => <span dir="auto">{phoneOf(r)}</span> },
+              { key: 'build', label: 'النسخة', value: (r) => r.build },
+              {
+                key: 'fatal',
+                label: 'التطبيق',
+                value: (r) => (r.fatal ? 'وقف التطبيق' : 'كمّل'),
+                render: (r) => (r.fatal ? <Pill tone="danger">وقف التطبيق</Pill> : <Pill tone="muted">كمّل</Pill>),
+              },
+              {
+                key: 'error',
+                label: 'الخطأ',
+                wrap: true,
+                value: (r) => `${r.name}: ${r.message}`,
+                render: (r) => (
+                  <span dir="ltr" className="break-all">
+                    {r.name}: {r.message}
+                  </span>
+                ),
+              },
+              {
+                key: 'actions',
+                label: 'العمليات',
+                render: (r) => (
+                  <Button tone="soft" className="h-9 px-4" onClick={() => setOpen(r)}>
                     التفاصيل
                   </Button>
-                </td>
-              </tr>
-            ))}
-          </Table>
+                ),
+              },
+            ]}
+          />
           {reports.isFetchNextPageError ? <ErrorLine>{errorMessage(reports.error)}</ErrorLine> : null}
           {reports.hasNextPage ? (
             <Button tone="soft" className="self-start" loading={reports.isFetchingNextPage} onClick={() => void reports.fetchNextPage()}>

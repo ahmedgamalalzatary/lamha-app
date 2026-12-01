@@ -1,10 +1,10 @@
 'use client';
 
-import { formatMoney } from '@tawsela/shared';
 import { PackageX } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, EmptyState, ErrorLine, LoadState, Table } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, EmptyState, ErrorLine, LoadState } from '@/components/ui';
 import { useInactiveProducts, useUpdateProduct } from '../../catalog/api/catalog';
 
 /** المنتجات والكتالوج › منتجات غير فعالة (contract §11, §1.1 A11): every store's switched-off products. */
@@ -39,26 +39,26 @@ export function InactiveProductsPage() {
       ) : products.data.length === 0 ? (
         <EmptyState icon={PackageX} title="لا توجد منتجات غير فعالة" message="كل المنتجات متاحة للعملاء" />
       ) : (
-        <Table headers={['المنتج', 'المتجر', 'القسم', 'السعر', 'العمليات']}>
-          {products.data.map((p) => (
-            <tr key={p.id} className="border-t border-tw-line">
-              <td className="px-4 py-3 font-semibold">{p.name}</td>
-              <td className="px-4 py-3">{p.storeName}</td>
-              <td className="px-4 py-3">{p.categoryName}</td>
-              <td className="px-4 py-3 whitespace-nowrap">{formatMoney(p.price)}</td>
-              <td className="px-4 py-2">
-                <Button
-                  tone="soft"
-                  className="h-9 px-4"
-                  loading={busy.has(p.id)}
-                  onClick={() => void switchOn(p.id)}
-                >
+        <DataTable
+          label="منتجات غير فعالة"
+          rows={products.data}
+          rowKey={(p) => p.id}
+          columns={[
+            { key: 'name', label: 'المنتج', value: (p) => p.name, render: (p) => <span className="font-semibold">{p.name}</span> },
+            { key: 'store', label: 'المتجر', value: (p) => p.storeName },
+            { key: 'category', label: 'القسم', value: (p) => p.categoryName },
+            { key: 'price', label: 'السعر', kind: 'money', value: (p) => p.price },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (p) => (
+                <Button tone="soft" className="h-9 px-4" loading={busy.has(p.id)} onClick={() => void switchOn(p.id)}>
                   تفعيل
                 </Button>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );

@@ -78,7 +78,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * field there already took it with autoFocus), Tab and Shift+Tab stay inside, and closing gives
  * focus back to whatever opened it.
  */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; /** For a dialog with tables. */ wide?: boolean }) {
   const titleId = useId();
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -108,7 +108,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   };
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={card} tabIndex={-1} onKeyDown={trapTab} role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex max-h-[90vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+      <div ref={card} tabIndex={-1} onKeyDown={trapTab} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`flex max-h-[90vh] w-full flex-col gap-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6 ${wide ? 'max-w-3xl' : 'max-w-md'}`}>
         <h2 id={titleId} className="text-lg font-bold">
           {title}
         </h2>
@@ -226,26 +226,6 @@ export function SelectField<T extends string>({
           </option>
         ))}
       </select>
-    </div>
-  );
-}
-
-/** Tawsilty's admin table (contract §11): an orange header row, rows on thin lines. */
-export function Table({ headers, children, label }: { headers: string[]; children: ReactNode; label?: string }) {
-  return (
-    <div className="overflow-x-auto rounded-xl border border-tw-line">
-      <table aria-label={label} className="w-full text-start text-sm">
-        <thead className="bg-tw text-white">
-          <tr>
-            {headers.map((h) => (
-              <th key={h} className="px-4 py-3 text-start font-semibold whitespace-nowrap">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
     </div>
   );
 }

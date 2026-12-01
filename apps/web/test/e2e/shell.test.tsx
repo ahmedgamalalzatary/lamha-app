@@ -37,6 +37,29 @@ describe('the area shell (sidebar + role gate; real API)', () => {
     expect(screen.getByRole('navigation')).not.toHaveTextContent('حسابات الإدارة');
   });
 
+  it('opens the sidebar from the menu button on a phone, and closes it with ✕, Escape or a page link', async () => {
+    const user = userEvent.setup();
+    await insertUser('admin', '01000000001');
+    await signInAs('01000000001');
+    pathname = '/';
+    render(<AreaShell area="admin">الرئيسية هنا</AreaShell>);
+    const open = await screen.findByRole('button', { name: 'فتح القائمة' });
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(open);
+    expect(open).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: 'إغلاق القائمة' }));
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(open);
+    await user.keyboard('{Escape}');
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(open);
+    await user.click(screen.getByRole('link', { name: 'حسابات الإدارة' }));
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('never shows an admin page to a partner: it is sent to its own area', async () => {
     await insertUser('partner', '01000000002');
     await signInAs('01000000002');

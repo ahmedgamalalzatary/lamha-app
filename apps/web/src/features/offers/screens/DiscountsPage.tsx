@@ -4,7 +4,8 @@ import { formatMoney, type PaidBy, type Product } from '@tawsela/shared';
 import { Tag } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, Dialog, DialogActions, EmptyState, ErrorLine, LoadState, SelectField, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, Dialog, DialogActions, EmptyState, ErrorLine, LoadState, SelectField, TextField } from '@/components/ui';
 import { useStores } from '@/features/catalog/api/catalog';
 import { useSetDiscount, useStoreProducts } from '../api/offers';
 import { PAID_BY_LABEL } from '../offer-text';
@@ -24,7 +25,7 @@ export function DiscountsPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold">خصومات المنتجات</h1>
-      <div className="max-w-sm">
+      <div className="w-full sm:max-w-sm">
         <SelectField
           label="المتجر"
           value={storeId}
@@ -38,21 +39,27 @@ export function DiscountsPage() {
       ) : products.data.length === 0 ? (
         <EmptyState icon={Tag} title="لا توجد منتجات في هذا المتجر" />
       ) : (
-        <Table headers={['المنتج', 'السعر', 'السعر قبل الخصم', 'يتحمل الخصم', '']}>
-          {products.data.map((p) => (
-            <tr key={p.id} className="border-t border-tw-line">
-              <td className="px-4 py-3 font-semibold">{p.name}</td>
-              <td className="px-4 py-3">{formatMoney(p.price)}</td>
-              <td className="px-4 py-3">{p.oldPrice === null ? '—' : formatMoney(p.oldPrice)}</td>
-              <td className="px-4 py-3">{p.oldPrice === null ? '—' : PAID_BY_LABEL[p.discountPaidBy]}</td>
-              <td className="px-4 py-3">
-                <div className="flex gap-2">
-                  <Button tone="soft" aria-label={`خصم ${p.name}`} onClick={() => setEditing(p)}>
+        <DataTable
+          label="خصومات المنتجات"
+          rows={products.data}
+          rowKey={(p) => p.id}
+          columns={[
+            { key: 'name', label: 'المنتج', value: (p) => p.name, render: (p) => <span className="font-semibold">{p.name}</span> },
+            { key: 'price', label: 'السعر', kind: 'money', value: (p) => p.price, render: (p) => formatMoney(p.price) },
+            { key: 'old', label: 'السعر قبل الخصم', kind: 'money', value: (p) => p.oldPrice, render: (p) => (p.oldPrice === null ? '—' : formatMoney(p.oldPrice)) },
+            { key: 'paid-by', label: 'يتحمل الخصم', value: (p) => (p.oldPrice === null ? null : PAID_BY_LABEL[p.discountPaidBy]) },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (p) => (
+                <div className="-my-1 flex gap-2">
+                  <Button tone="soft" className="h-9 px-4" aria-label={`خصم ${p.name}`} onClick={() => setEditing(p)}>
                     خصم
                   </Button>
                   {p.oldPrice !== null ? (
                     <Button
                       tone="soft"
+                      className="h-9 px-4"
                       aria-label={`إنهاء خصم ${p.name}`}
                       disabled={discount.isPending}
                       onClick={() => discount.mutate({ productId: p.id, oldPrice: null, paidBy: p.discountPaidBy })}
@@ -61,10 +68,10 @@ export function DiscountsPage() {
                     </Button>
                   ) : null}
                 </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
 
       {editing ? <DiscountDialog product={editing} onClose={() => setEditing(null)} /> : null}

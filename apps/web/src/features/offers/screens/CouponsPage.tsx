@@ -5,7 +5,8 @@ import { AlertTriangle, BellRing, Copy, ListOrdered, Pencil, Ticket, Trash2 } fr
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { ConfirmDialog, EmptyState, IconButton, LoadState, Pill, SelectField, Switch, Table } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { ConfirmDialog, EmptyState, IconButton, LoadState, Pill, SelectField, Switch } from '@/components/ui';
 import { foldArabic } from '@/features/nav/admin-nav';
 import { SendWindow } from '@/features/outreach/components/SendWindow';
 import { KpiCards } from '@/features/reports/components/KpiCards';
@@ -28,21 +29,19 @@ function CodeCell({ code }: { code: string }) {
     }
   };
   return (
-    <td className="px-4 py-3">
-      <div className="flex items-center gap-1">
-        <span className="font-semibold" dir="auto">
-          {code}
+    <div className="-my-1 flex items-center gap-1">
+      <span className="font-semibold" dir="auto">
+        {code}
+      </span>
+      <IconButton label={`نسخ ${code}`} onClick={() => void copy()}>
+        <Copy className="size-4" aria-hidden />
+      </IconButton>
+      {copied ? (
+        <span role="status" className="text-xs text-tw-ok">
+          اتنسخ
         </span>
-        <IconButton label={`نسخ ${code}`} onClick={() => void copy()}>
-          <Copy className="size-4" aria-hidden />
-        </IconButton>
-        {copied ? (
-          <span role="status" className="text-xs text-tw-ok">
-            اتنسخ
-          </span>
-        ) : null}
-      </div>
-    </td>
+      ) : null}
+    </div>
   );
 }
 
@@ -92,7 +91,7 @@ export function CouponsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">الكوبونات والقسائم</h1>
         <Link href="/marketing/coupons/new" className="rounded-xl bg-tw px-5 py-2.5 text-sm font-semibold text-white hover:bg-tw-700">
           إضافة كوبون
@@ -116,13 +115,13 @@ export function CouponsPage() {
             ]}
           />
           <div className="flex flex-wrap items-end gap-4">
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
+            <label className="flex w-full flex-col gap-1.5 text-sm font-medium sm:w-auto">
               بحث بالكود أو الاسم
               <input
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="h-11 w-64 rounded-xl bg-tw-input px-4 text-sm font-normal outline-none focus:ring-2 focus:ring-tw/40"
+                className="h-11 w-full rounded-xl sm:w-64 bg-tw-input px-4 text-sm font-normal outline-none focus:ring-2 focus:ring-tw/40"
               />
             </label>
             <SelectField
@@ -139,25 +138,36 @@ export function CouponsPage() {
             />
             <span className="pb-3 text-sm text-tw-ink-2">{shown.length} كوبون</span>
           </div>
-          <Table headers={['الكود', 'الاسم', 'المتجر', 'الخصم', 'الجمهور', 'الحالة', 'الاستخدام', 'إجمالي الخصم', 'صالح حتى', 'مفعّل', '']}>
-            {shown.map((c) => (
-              <tr key={c.id} className="border-t border-tw-line">
-                <CodeCell code={c.code} />
-                <td className="px-4 py-3">{c.title}</td>
-                <td className="px-4 py-3">{c.storeName ?? 'كل المتاجر'}</td>
-                <td className="px-4 py-3">
-                  {couponText(c)}
-                  <span className="block text-xs text-tw-ink-2">يتحمله {PAID_BY_LABEL[c.paidBy]}</span>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  {c.audience === 'listed' ? `${COUPON_AUDIENCE_LABELS.listed} (${c.customers})` : COUPON_AUDIENCE_LABELS[c.audience]}
-                  {c.lastReminder ? (
-                    <span className="block text-xs text-tw-ink-2">
-                      آخر تذكير: <span dir="ltr">{cairoDateTime(c.lastReminder.at)}</span> · {c.lastReminder.count} عميل
-                    </span>
-                  ) : null}
-                </td>
-                <td className="px-4 py-3">
+          <DataTable
+            label="الكوبونات"
+            rows={shown}
+            rowKey={(c) => c.id}
+            columns={[
+              { key: 'code', label: 'الكود', value: (c) => c.code, render: (c) => <CodeCell code={c.code} /> },
+              { key: 'title', label: 'الاسم', value: (c) => c.title },
+              { key: 'store', label: 'المتجر', value: (c) => c.storeName ?? 'كل المتاجر' },
+              { key: 'discount', label: 'الخصم', value: (c) => couponText(c) },
+              { key: 'paid-by', label: 'يتحمله', value: (c) => PAID_BY_LABEL[c.paidBy] },
+              { key: 'audience', label: 'الجمهور', value: (c) => COUPON_AUDIENCE_LABELS[c.audience] },
+              ...(list.some((c) => c.audience === 'listed')
+                ? [{ key: 'customers', label: 'العملاء المربوطين', kind: 'number' as const, value: (c: AdminCoupon) => (c.audience === 'listed' ? c.customers : null) }]
+                : []),
+              ...(list.some((c) => c.lastReminder)
+                ? [
+                    {
+                      key: 'reminder',
+                      label: 'آخر تذكير',
+                      value: (c: AdminCoupon) => c.lastReminder?.at ?? null,
+                      render: (c: AdminCoupon) => (c.lastReminder ? <span dir="ltr">{cairoDateTime(c.lastReminder.at)}</span> : '—'),
+                    },
+                    { key: 'reminded', label: 'عملاء التذكير', kind: 'number' as const, value: (c: AdminCoupon) => c.lastReminder?.count ?? null },
+                  ]
+                : []),
+              {
+                key: 'status',
+                label: 'الحالة',
+                value: (c) => COUPON_STATUS_LABELS[c.status],
+                render: (c) => (
                   <div className="flex items-center gap-1.5">
                     <Pill tone={STATUS_TONE[c.status]}>{COUPON_STATUS_LABELS[c.status]}</Pill>
                     {c.warnings.length ? (
@@ -166,19 +176,22 @@ export function CouponsPage() {
                       </AlertTriangle>
                     ) : null}
                   </div>
-                </td>
-                <td className="px-4 py-3">
-                  <Uses c={c} />
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">{`${c.discountTotal.toFixed(2)} ج.م`}</td>
-                <td className="px-4 py-3 whitespace-nowrap" dir="ltr">
-                  {cairoDate(c.endsAt) || '—'}
-                </td>
-                <td className="px-4 py-3">
-                  <Switch label={`تفعيل ${c.code}`} checked={c.active} disabled={save.isPending} onChange={(active) => save.mutate({ id: c.id, active })} />
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex gap-1">
+                ),
+              },
+              { key: 'uses', label: 'الاستخدام', kind: 'number', value: (c) => c.used, render: (c) => <Uses c={c} /> },
+              { key: 'total', label: 'إجمالي الخصم', kind: 'money', value: (c) => c.discountTotal, render: (c) => `${c.discountTotal.toFixed(2)} ج.م` },
+              { key: 'ends', label: 'صالح حتى', value: (c) => c.endsAt, render: (c) => <span dir="ltr">{cairoDate(c.endsAt) || '—'}</span> },
+              {
+                key: 'active',
+                label: 'مفعّل',
+                value: (c) => (c.active ? 1 : 0),
+                render: (c) => <Switch label={`تفعيل ${c.code}`} checked={c.active} disabled={save.isPending} onChange={(active) => save.mutate({ id: c.id, active })} />,
+              },
+              {
+                key: 'actions',
+                label: 'العمليات',
+                render: (c) => (
+                  <div className="-my-1 flex gap-1">
                     <Link href={`/marketing/coupons/${c.id}`} aria-label={`تعديل ${c.code}`} className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-50 hover:text-tw">
                       <Pencil className="size-4" aria-hidden />
                     </Link>
@@ -194,10 +207,10 @@ export function CouponsPage() {
                       <Trash2 className="size-4" aria-hidden />
                     </IconButton>
                   </div>
-                </td>
-              </tr>
-            ))}
-          </Table>
+                ),
+              },
+            ]}
+          />
         </>
       )}
 

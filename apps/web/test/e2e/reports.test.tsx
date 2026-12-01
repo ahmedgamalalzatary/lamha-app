@@ -91,7 +91,7 @@ describe('/partner/reports (D4, demo #22; real API)', () => {
     expect(card('استلمته من المناديب')).toBe('180.00 ج.م');
     expect(card('المخالفات')).toBe('30.00 ج.م');
     expect(card('الصافي بعد المكافآت والمخالفات')).toBe('150.00 ج.م');
-    expect(within(screen.getByRole('list', { name: 'المكافآت والمخالفات' })).getByText('- 30.00 ج.م')).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: 'المكافآت والمخالفات' })).getByText('- 30.00 ج.م')).toBeInTheDocument();
     expect(screen.queryByText('كشري')).toBeNull();
 
     const top = screen.getByRole('table', { name: 'الأكثر طلباً' });

@@ -13,7 +13,7 @@ export function PartnerAccountPage() {
   // [Client] "الطلبات اللي اتعملت": the orders the store completed (§9).
   const counts = usePartnerOrderCounts();
   return (
-    <div className="flex max-w-lg flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold">الحساب</h1>
       {me.isPending ? (
         <div className="h-28 animate-pulse rounded-xl bg-tw-surface" />

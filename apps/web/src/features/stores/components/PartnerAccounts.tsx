@@ -5,7 +5,8 @@ import { Ban, CircleCheck, KeyRound, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { PasswordShown } from '@/components/PasswordShown';
-import { Button, ConfirmDialog, Dialog, ErrorLine, IconButton, LoadState, Pill, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, Dialog, ErrorLine, IconButton, LoadState, Pill, TextField } from '@/components/ui';
 import { useCreatePartner, useResetPartnerPassword, useSetPartnerDisabled, useStorePartners } from '../../catalog/api/catalog';
 
 const fullName = (a: PartnerAccount) => `${a.firstName} ${a.lastName}`.trim();
@@ -43,7 +44,7 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-lg font-bold">حسابات المورد</h2>
         <Button tone="soft" onClick={() => setAdding(true)}>
           <Plus className="size-4" aria-hidden />
@@ -54,18 +55,19 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
       {partners.isPending || partners.isError ? (
         <LoadState error={partners.isError ? errorMessage(partners.error) : undefined} onRetry={() => void partners.refetch()} />
       ) : (
-        <Table headers={['الاسم', 'رقم الهاتف', 'الحالة', 'العمليات']}>
-          {partners.data.map((a) => (
-            <tr key={a.id} className="border-t border-tw-line">
-              <td className="px-4 py-3 font-semibold">{fullName(a)}</td>
-              <td className="px-4 py-3" dir="ltr">
-                <span className="block text-end">{a.phone}</span>
-              </td>
-              <td className="px-4 py-3">
-                <Pill tone={a.disabled ? 'danger' : 'ok'}>{a.disabled ? 'موقوف' : 'نشط'}</Pill>
-              </td>
-              <td className="px-4 py-2">
-                <div className="flex items-center gap-1">
+        <DataTable
+          label="حسابات المورد"
+          rows={partners.data}
+          rowKey={(a) => a.id}
+          columns={[
+            { key: 'name', label: 'الاسم', value: fullName, render: (a) => <span className="font-semibold">{fullName(a)}</span> },
+            { key: 'phone', label: 'رقم الهاتف', value: (a) => a.phone, render: (a) => <span dir="ltr">{a.phone}</span> },
+            { key: 'status', label: 'الحالة', value: (a) => (a.disabled ? 'موقوف' : 'نشط'), render: (a) => <Pill tone={a.disabled ? 'danger' : 'ok'}>{a.disabled ? 'موقوف' : 'نشط'}</Pill> },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (a) => (
+                <div className="-my-1 flex items-center gap-1">
                   <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: a })}>
                     <KeyRound className="size-4" aria-hidden />
                   </IconButton>
@@ -79,10 +81,10 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
                     </IconButton>
                   )}
                 </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
 
       {adding ? (

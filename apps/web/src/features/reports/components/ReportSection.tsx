@@ -33,7 +33,7 @@ export function Section<T>({
   exportColumns?: ReportColumn<T>[];
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={id} className="text-lg font-bold">
           {title}
@@ -50,7 +50,7 @@ export function Section<T>({
 
 /** Two report tables side by side on a wide screen. */
 export function Grid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-6 xl:grid-cols-2">{children}</div>;
+  return <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">{children}</div>;
 }
 
 /** "ملاحظات واقتراحات": a report's automatic notes, and the fixed rules they follow under "القواعد". */

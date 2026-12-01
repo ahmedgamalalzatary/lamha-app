@@ -2,7 +2,8 @@
 
 import { EXPENSE_CATEGORY_NAME_LIMIT, type ExpenseCategory, expenseCategoryProblem } from '@tawsela/shared';
 import { useState } from 'react';
-import { Button, ConfirmDialog, Dialog, DialogActions, ErrorLine, LoadState, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, Dialog, DialogActions, ErrorLine, LoadState, TextField } from '@/components/ui';
 import { errorMessage } from '@/core/api/error-message';
 import { useExpenseCategories, useRemoveCategory, useSaveCategory } from '../api/expenses';
 
@@ -43,25 +44,30 @@ export function ExpenseCategoriesPage() {
       ) : categories.data.length === 0 ? (
         <p className="text-sm text-tw-ink-2">لسه مفيش أقسام.</p>
       ) : (
-        <Table headers={['القسم', 'عدد المصاريف', 'العمليات']}>
-          {categories.data.map((c) => (
-            <tr key={c.id} className="border-t border-tw-line">
-              <td className="px-4 py-3 font-semibold">{c.name}</td>
-              <td className="px-4 py-3">{c.uses}</td>
-              <td className="px-4 py-2">
-                <div className="flex items-center gap-2">
-                  <Button tone="soft" aria-label={`تعديل ${c.name}`} onClick={() => setRenaming(c)}>
+        <DataTable
+          label="أقسام المصاريف"
+          rows={categories.data}
+          rowKey={(c) => c.id}
+          columns={[
+            { key: 'name', label: 'القسم', value: (c) => c.name, render: (c) => <span className="font-semibold">{c.name}</span> },
+            { key: 'uses', label: 'عدد المصاريف', kind: 'number', value: (c) => c.uses },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (c) => (
+                <div className="-my-1 flex items-center gap-2">
+                  <Button tone="soft" className="h-9 px-4" aria-label={`تعديل ${c.name}`} onClick={() => setRenaming(c)}>
                     تعديل
                   </Button>
                   {/* One with expenses stays: they would lose their category. */}
-                  <Button tone="soft" aria-label={`حذف ${c.name}`} disabled={c.uses > 0} title={c.uses > 0 ? 'عليه مصاريف' : undefined} onClick={() => setRemoving(c)}>
+                  <Button tone="soft" className="h-9 px-4" aria-label={`حذف ${c.name}`} disabled={c.uses > 0} title={c.uses > 0 ? 'عليه مصاريف' : undefined} onClick={() => setRemoving(c)}>
                     حذف
                   </Button>
                 </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
 
       {renaming ? <RenameDialog category={renaming} onClose={() => setRenaming(null)} /> : null}

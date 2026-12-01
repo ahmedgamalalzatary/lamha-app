@@ -19,7 +19,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, ErrorLine, IconButton, LoadState, SelectField, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ErrorLine, IconButton, LoadState, SelectField, TextField } from '@/components/ui';
 import { useStores } from '@/features/catalog/api/catalog';
 import { useCouponCustomers, useCoupons, useLinkCustomers, useSaveCoupon, useUnlinkCustomer } from '../api/offers';
 import { cairoDate, endOfCairoDay, PAID_BY_LABEL, startOfCairoDay } from '../offer-text';
@@ -264,29 +265,36 @@ function LinkedCustomers({ coupon }: { coupon: AdminCoupon }) {
       ) : (
         <div className="flex flex-col gap-2">
           {unlink.isError ? <ErrorLine>{errorMessage(unlink.error)}</ErrorLine> : null}
-          <Table label="العملاء المربوطين" headers={['الاسم', '🔔', 'رقم الموبايل', 'استخدمه', '']}>
-            {customers.data.map((c) => (
-              <tr key={c.id} className="border-t border-tw-line">
-                <td className="px-4 py-3 font-semibold">{c.name}</td>
-                <td className="px-4 py-3">
-                  {c.canNotify ? (
+          <DataTable
+            label="العملاء المربوطين"
+            rows={customers.data}
+            rowKey={(c) => c.id}
+            columns={[
+              { key: 'name', label: 'الاسم', value: (c) => c.name, render: (c) => <span className="font-semibold">{c.name}</span> },
+              {
+                key: 'notify',
+                label: '🔔',
+                value: (c) => (c.canNotify ? 1 : 0),
+                render: (c) =>
+                  c.canNotify ? (
                     <Bell role="img" aria-label="يوصله إشعارات" className="size-4 text-tw-ok" />
                   ) : (
                     <BellOff role="img" aria-label="لا يوصله إشعارات" className="size-4 text-tw-ink-2" />
-                  )}
-                </td>
-                <td className="px-4 py-3" dir="ltr">
-                  <span className="block text-end">{c.phone}</span>
-                </td>
-                <td className="px-4 py-3">{c.used}</td>
-                <td className="px-4 py-3">
+                  ),
+              },
+              { key: 'phone', label: 'رقم الموبايل', value: (c) => c.phone, render: (c) => <span dir="ltr">{c.phone}</span> },
+              { key: 'used', label: 'استخدمه', kind: 'number', value: (c) => c.used },
+              {
+                key: 'actions',
+                label: 'العمليات',
+                render: (c) => (
                   <IconButton label={`شيل ${c.name}`} disabled={unlink.isPending} onClick={() => unlink.mutate({ id: coupon.id, userId: c.id })}>
                     <Trash2 className="size-4" aria-hidden />
                   </IconButton>
-                </td>
-              </tr>
-            ))}
-          </Table>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
     </section>

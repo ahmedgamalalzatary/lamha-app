@@ -22,7 +22,7 @@ export function PartnerProductsPage() {
       <UploadPath.Provider value="/partner/uploads">
         <div className="flex flex-col gap-6">
           <h1 className="text-2xl font-bold">المنتجات</h1>
-          <div className="grid items-start gap-6 lg:grid-cols-[21rem_1fr]">
+          <div className="grid items-start gap-6 lg:grid-cols-[21rem_1fr] [&>*]:min-w-0">
             <Categories storeId={store.data.id} />
             <Products storeId={store.data.id} />
           </div>

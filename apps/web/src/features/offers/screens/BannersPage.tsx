@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { ImageField, useUploading } from '@/components/ImageField';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Switch, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Switch, TextField } from '@/components/ui';
 import { useProducts, useStores } from '@/features/catalog/api/catalog';
 import { useBanners, useDeleteBanner, useSaveBanner } from '../api/offers';
 
@@ -33,7 +34,7 @@ export function BannersPage({ place }: { place: BannerPlace }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{page.title}</h1>
           <p className="text-sm text-tw-ink-2">{page.hint}</p>
@@ -46,24 +47,32 @@ export function BannersPage({ place }: { place: BannerPlace }) {
       ) : mine.length === 0 ? (
         <EmptyState icon={GalleryHorizontal} title="لا توجد بنرات بعد" />
       ) : (
-        <Table headers={['الصورة', 'المتجر', 'يفتح', 'الترتيب', 'مفعّل', '']}>
-          {mine.map((b) => (
-            <tr key={b.id} className="border-t border-tw-line">
-              <td className="px-4 py-3">
-                {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded image from the API */}
-                <img src={mediaUrl(b.image) ?? ''} alt="" className="h-14 w-28 rounded-lg object-cover" />
-              </td>
-              <td className="px-4 py-3">
-                <p className="font-semibold">{b.storeName}</p>
-                {b.title ? <p className="text-xs text-tw-ink-2">{b.title}</p> : null}
-                {b.picks.length ? <p className="text-xs text-tw-ink-2">{`${b.picks.length} منتج مختار`}</p> : null}
-              </td>
-              <td className="px-4 py-3">{OPENS_LABEL[b.opens]}</td>
-              <td className="px-4 py-3">{b.sortOrder}</td>
-              <td className="px-4 py-3">
-                <Switch label={`تفعيل بنر ${b.storeName}`} checked={b.active} disabled={save.isPending} onChange={(active) => save.mutate({ id: b.id, active })} />
-              </td>
-              <td className="px-4 py-3">
+        <DataTable
+          label="البنرات"
+          rows={mine}
+          rowKey={(b) => b.id}
+          columns={[
+            {
+              key: 'image',
+              label: 'الصورة',
+              // eslint-disable-next-line @next/next/no-img-element -- an uploaded image from the API
+              render: (b) => <img src={mediaUrl(b.image) ?? ''} alt="" className="h-14 w-28 rounded-lg object-cover" />,
+            },
+            { key: 'store', label: 'المتجر', value: (b) => b.storeName, render: (b) => <span className="font-semibold">{b.storeName}</span> },
+            ...(mine.some((b) => b.title) ? [{ key: 'title', label: 'العنوان', value: (b: AdminBanner) => b.title || null }] : []),
+            ...(mine.some((b) => b.picks.length) ? [{ key: 'picks', label: 'منتجات مختارة', kind: 'number' as const, value: (b: AdminBanner) => b.picks.length || null }] : []),
+            { key: 'opens', label: 'يفتح', value: (b) => OPENS_LABEL[b.opens] },
+            { key: 'order', label: 'الترتيب', kind: 'number', value: (b) => b.sortOrder },
+            {
+              key: 'active',
+              label: 'مفعّل',
+              value: (b) => (b.active ? 1 : 0),
+              render: (b) => <Switch label={`تفعيل بنر ${b.storeName}`} checked={b.active} disabled={save.isPending} onChange={(active) => save.mutate({ id: b.id, active })} />,
+            },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (b) => (
                 <div className="flex gap-1">
                   <IconButton label={`تعديل بنر ${b.storeName}`} onClick={() => setEditing(b)}>
                     <Pencil className="size-4" aria-hidden />
@@ -72,10 +81,10 @@ export function BannersPage({ place }: { place: BannerPlace }) {
                     <Trash2 className="size-4" aria-hidden />
                   </IconButton>
                 </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
 
       {editing ? <BannerDialog place={place} banner={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}

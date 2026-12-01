@@ -45,7 +45,7 @@ describe('البنرات المتحركة and أشرطة المنتجات (contr
     await within(dialog).findAllByRole('option', { name: 'سارة سوشي' });
     await user.selectOptions(within(dialog).getByLabelText('المتجر'), 'سارة سوشي');
     await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
-    await screen.findByText('سارة سوشي', { selector: 'p' });
+    await screen.findByRole('cell', { name: 'سارة سوشي' });
   };
 
   it('the carousel page adds a slide that opens its store', async () => {
@@ -94,9 +94,10 @@ describe('البنرات المتحركة and أشرطة المنتجات (contr
     await user.click(within(picks).getByRole('button', { name: 'لأعلى: كومبو الفرايد' }));
     await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
 
-    const row = (await screen.findByText('فطارك جاهز علي ذوقك', { selector: 'td p' })).closest('tr')!;
+    const row = (await screen.findByRole('cell', { name: 'فطارك جاهز علي ذوقك' })).closest('tr')!;
     expect(within(row).getByText('سارة سوشي')).toBeInTheDocument();
-    expect(within(row).getByText('2 منتج مختار')).toBeInTheDocument();
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(within(row).getAllByRole('cell')[headers.indexOf('منتجات مختارة')]).toHaveTextContent(/^2$/);
     const [saved] = await sql<{ title: string; subtitle: string; image: string }[]>('SELECT title, subtitle, image FROM banners');
     expect(saved).toMatchObject({ title: 'فطارك جاهز علي ذوقك', subtitle: 'اختيارك بقي اسهل' });
     uploads.push(saved!.image);
@@ -109,10 +110,10 @@ describe('البنرات المتحركة and أشرطة المنتجات (contr
   it('each page lists only its own place', async () => {
     await sql("INSERT INTO banners (image, place, store_id, opens) VALUES ('/uploads/a.jpg', 'carousel', ?, 'store'), ('/uploads/b.jpg', 'rail', ?, 'products')", [store, store]);
     const { unmount } = renderWith(<BannersPage place="carousel" />);
-    expect(await screen.findAllByText('سارة سوشي', { selector: 'p' })).toHaveLength(1);
+    expect(await screen.findAllByRole('cell', { name: 'سارة سوشي' })).toHaveLength(1);
     unmount();
     renderWith(<BannersPage place="rail" />);
-    expect(await screen.findAllByText('سارة سوشي', { selector: 'p' })).toHaveLength(1);
+    expect(await screen.findAllByRole('cell', { name: 'سارة سوشي' })).toHaveLength(1);
   });
 });
 

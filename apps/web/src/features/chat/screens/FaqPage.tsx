@@ -34,7 +34,7 @@ export function FaqPage() {
   const failed = update.error ?? order.error ?? remove.error;
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">الأسئلة المتكررة</h1>

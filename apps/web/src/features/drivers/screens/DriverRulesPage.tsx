@@ -61,7 +61,7 @@ function RulesForm({ initial }: { initial: DriverSettings }) {
   };
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">نوبات العمل والقواعد</h1>
         <p className="text-sm text-tw-ink-2">الجدول الأسبوعي لكل مندوب ليس له جدول خاص، بتوقيت القاهرة.</p>
@@ -78,7 +78,8 @@ function RulesForm({ initial }: { initial: DriverSettings }) {
         />
       </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-tw-line p-5">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <section className="flex flex-col gap-4 rounded-2xl border border-tw-line p-4 sm:p-5">
         <h2 className="text-lg font-bold">القواعد</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           {FIELDS.map((f) => (
@@ -100,7 +101,7 @@ function RulesForm({ initial }: { initial: DriverSettings }) {
         <p className="text-xs text-tw-ink-2">يظهر الطلب الجديد لكل المندوبين في الشفت، وإذا لم يقبله أحد يظهر مرة أخرى. لا يُحسب تخطي إلا عند الضغط على «تخطي».</p>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-tw-line p-5">
+      <section className="flex flex-col gap-4 rounded-2xl border border-tw-line p-4 sm:p-5">
         <h2 className="text-lg font-bold">نقاط السرعة</h2>
         <p className="text-sm text-tw-ink-2">
           من قبول الطلب حتى توصيله، مقسوماً على كيلومترات المسافة من المتجر للعميل. يأخذ المندوب نقاط أسرع مستوى وصل له، وتُصرف له نقداً.
@@ -150,9 +151,10 @@ function RulesForm({ initial }: { initial: DriverSettings }) {
             edited();
             setPointValue(e.target.value);
           }}
-          className="max-w-xs"
+          className="sm:max-w-xs"
         />
       </section>
+      </div>
 
       {save.error ? <ErrorLine>{errorMessage(save.error)}</ErrorLine> : null}
       <div className="flex items-center gap-4">

@@ -47,7 +47,7 @@ function InviteForm({ initial }: { initial: InviteSettings }) {
   const ready = inviteSettingsProblem(settings) === null && FIELDS.every((f) => !f.days || Number.isInteger(numbers[f.key]));
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">مكافآت الدعوة</h1>
         <p className="text-sm text-tw-ink-2">

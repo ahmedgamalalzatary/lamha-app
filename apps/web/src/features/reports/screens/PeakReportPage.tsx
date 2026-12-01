@@ -15,6 +15,7 @@ import {
   WEEKDAY_LABELS,
 } from '@tawsela/shared';
 import { useState } from 'react';
+import { ariaSort, compare, nextSort, type Sort, SortButton } from '@/components/DataTable';
 import { usePeakReport } from '../api/reports';
 import { ExportButton } from '../components/ExportButton';
 import { KpiCards } from '../components/KpiCards';
@@ -66,6 +67,11 @@ const step = (n: number, max: number) => (n && max ? HEAT_STEPS[Math.max(1, Math
 function HeatMap({ report, period }: { report: PeakReport; period: ReportPeriod }) {
   const max = Math.max(0, ...report.heat.flat());
   const rows: HeatRow[] = report.heat.map((counts, day) => ({ day, counts }));
+  // A header sorts the days: by name, or by that hour's orders (up, down, then the week's order).
+  const [sort, setSort] = useState<Sort>(null);
+  const by = (r: HeatRow) => (sort?.key === 'day' ? (WEEKDAY_LABELS[r.day] ?? '') : (r.counts[Number(sort?.key)] ?? 0));
+  const shown = sort ? [...rows].sort((a, b) => compare(by(a), by(b), sort.dir)) : rows;
+  const dirOf = (key: string) => (sort?.key === key ? sort.dir : undefined);
   return (
     <section aria-labelledby="peak-heat" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -78,16 +84,18 @@ function HeatMap({ report, period }: { report: PeakReport; period: ReportPeriod 
         <table aria-label={HEAT_TITLE} className="w-full text-center text-xs">
           <thead>
             <tr>
-              <th className="px-2 py-2 text-start font-semibold">اليوم</th>
-              {HOURS.map((h) => (
-                <th key={h} scope="col" className="px-1 py-2 font-medium text-tw-ink-2">
-                  {h}
+              <th aria-sort={ariaSort(dirOf('day'))} className="px-2 py-2 text-start font-semibold">
+                <SortButton label="اليوم" dir={dirOf('day')} onClick={() => setSort((s) => nextSort(s, 'day'))} />
+              </th>
+              {HOURS.map((h, i) => (
+                <th key={h} scope="col" aria-sort={ariaSort(dirOf(String(i)))} className="px-1 py-2 font-medium text-tw-ink-2">
+                  <SortButton label={h} dir={dirOf(String(i))} onClick={() => setSort((s) => nextSort(s, String(i)))} />
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.day} className="border-t border-tw-line">
                 <th scope="row" className="px-2 py-1.5 text-start font-semibold whitespace-nowrap">
                   {WEEKDAY_LABELS[r.day]}

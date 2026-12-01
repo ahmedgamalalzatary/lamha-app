@@ -5,7 +5,8 @@ import { Ban, CircleCheck, KeyRound, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { PasswordShown } from '@/components/PasswordShown';
-import { Button, ConfirmDialog, Dialog, ErrorLine, IconButton, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, Dialog, ErrorLine, IconButton, Pill, TextField } from '@/components/ui';
 import { useAdmins, useCreateAdmin, useResetAdminPassword, useSetAdminDisabled } from '../api/admins';
 
 const fullName = (a: StaffAccount) => `${a.firstName} ${a.lastName}`.trim();
@@ -39,7 +40,7 @@ export function AdminsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">حسابات الإدارة</h1>
         <Button onClick={() => setAdding(true)}>
           <Plus className="size-4" aria-hidden />
@@ -58,53 +59,37 @@ export function AdminsPage() {
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-tw-line">
-          <table className="w-full text-start text-sm">
-            <thead className="bg-tw text-white">
-              <tr>
-                <th className="px-4 py-3 text-start font-semibold">الاسم</th>
-                <th className="px-4 py-3 text-start font-semibold">رقم الهاتف</th>
-                <th className="px-4 py-3 text-start font-semibold">الحالة</th>
-                <th className="px-4 py-3 text-start font-semibold">العمليات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {admins.data.map((a) => (
-                <tr key={a.id} className="border-t border-tw-line">
-                  <td className="px-4 py-3 font-semibold">{a.you ? `${fullName(a)} (أنت)` : fullName(a)}</td>
-                  <td className="px-4 py-3" dir="ltr">
-                    <span className="block text-end">{a.phone}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${a.disabled ? 'bg-tw-danger/10 text-tw-danger' : 'bg-tw-ok-50 text-tw-ok'}`}
-                    >
-                      {a.disabled ? 'موقوف' : 'نشط'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2">
-                    {a.you ? null : (
-                      <div className="flex items-center gap-1">
-                        <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: a })}>
-                          <KeyRound className="size-4" aria-hidden />
-                        </IconButton>
-                        {a.disabled ? (
-                          <IconButton label="تفعيل الحساب" onClick={() => setPending({ kind: 'enable', account: a })}>
-                            <CircleCheck className="size-4" aria-hidden />
-                          </IconButton>
-                        ) : (
-                          <IconButton label="إيقاف الحساب" onClick={() => setPending({ kind: 'disable', account: a })}>
-                            <Ban className="size-4" aria-hidden />
-                          </IconButton>
-                        )}
-                      </div>
+        <DataTable
+          label="حسابات الإدارة"
+          rows={admins.data}
+          rowKey={(a) => a.id}
+          columns={[
+            { key: 'name', label: 'الاسم', value: fullName, render: (a) => <span className="font-semibold">{a.you ? `${fullName(a)} (أنت)` : fullName(a)}</span> },
+            { key: 'phone', label: 'رقم الهاتف', value: (a) => a.phone, render: (a) => <span dir="ltr">{a.phone}</span> },
+            { key: 'status', label: 'الحالة', value: (a) => (a.disabled ? 'موقوف' : 'نشط'), render: (a) => <Pill tone={a.disabled ? 'danger' : 'ok'}>{a.disabled ? 'موقوف' : 'نشط'}</Pill> },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (a) =>
+                a.you ? null : (
+                  <div className="-my-1 flex items-center gap-1">
+                    <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: a })}>
+                      <KeyRound className="size-4" aria-hidden />
+                    </IconButton>
+                    {a.disabled ? (
+                      <IconButton label="تفعيل الحساب" onClick={() => setPending({ kind: 'enable', account: a })}>
+                        <CircleCheck className="size-4" aria-hidden />
+                      </IconButton>
+                    ) : (
+                      <IconButton label="إيقاف الحساب" onClick={() => setPending({ kind: 'disable', account: a })}>
+                        <Ban className="size-4" aria-hidden />
+                      </IconButton>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                ),
+            },
+          ]}
+        />
       )}
 
       {adding ? (

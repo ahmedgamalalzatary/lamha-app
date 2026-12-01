@@ -2,6 +2,7 @@
 
 import { cairoDay, DEFAULT_REPORT_PRESET, formatMoney, presetPeriod, RECORD_KIND_LABELS, type ReportPeriod } from '@tawsela/shared';
 import { useState } from 'react';
+import { DataTable } from '@/components/DataTable';
 import { useStoreReport } from '../api/reports';
 import { KpiCards } from '../components/KpiCards';
 import { PeriodPicker } from '../components/PeriodPicker';
@@ -61,82 +62,77 @@ export function PartnerReportsPage() {
                 ]}
               />
               {r.records.length ? (
-                <ul aria-label="المكافآت والمخالفات" className="flex flex-col divide-y divide-tw-line rounded-xl border border-tw-line text-sm">
-                  {r.records.map((x) => (
-                    <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                      <span>
-                        <span className="font-semibold">{RECORD_KIND_LABELS[x.kind]}</span>: {x.regulation}، {x.reason}
-                      </span>
-                      <span className={`font-semibold whitespace-nowrap ${x.kind === 'reward' ? 'text-tw-ok' : 'text-tw-danger'}`}>
-                        {x.kind === 'reward' ? '+' : '-'} {formatMoney(x.amount)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <DataTable
+                  label="المكافآت والمخالفات"
+                  rows={r.records}
+                  rowKey={(x) => x.id}
+                  columns={[
+                    { key: 'kind', label: 'النوع', value: (x) => RECORD_KIND_LABELS[x.kind], render: (x) => <span className="font-semibold">{RECORD_KIND_LABELS[x.kind]}</span> },
+                    { key: 'regulation', label: 'اللائحة', value: (x) => x.regulation },
+                    { key: 'reason', label: 'السبب', wrap: true, value: (x) => x.reason },
+                    {
+                      key: 'amount',
+                      label: 'المبلغ',
+                      kind: 'money',
+                      value: (x) => (x.kind === 'reward' ? x.amount : -x.amount),
+                      render: (x) => (
+                        <span className={`font-semibold ${x.kind === 'reward' ? 'text-tw-ok' : 'text-tw-danger'}`}>
+                          {x.kind === 'reward' ? '+' : '-'} {formatMoney(x.amount)}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
               ) : null}
             </section>
             <div className="grid items-start gap-6 lg:grid-cols-2">
-              <section className="flex flex-col gap-3">
+              <section className="flex min-w-0 flex-col gap-3">
                 <h2 id="pr-top" className="text-lg font-bold">
                   الأكثر طلباً
                 </h2>
                 {r.topItems.length ? (
-                  <div className="overflow-x-auto rounded-xl border border-tw-line">
-                    <table aria-labelledby="pr-top" className="w-full text-start text-sm">
-                      <thead className="bg-tw text-white">
-                        <tr>
-                          <th className="px-4 py-3 text-start font-semibold">المنتج</th>
-                          <th className="px-4 py-3 text-start font-semibold">الكمية</th>
-                          <th className="px-4 py-3 text-start font-semibold">المبيعات</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {r.topItems.map((t) => (
-                          <tr key={t.name} className="border-t border-tw-line">
-                            <td className="px-4 py-3">{t.name}</td>
-                            <td className="px-4 py-3">{t.quantity}</td>
-                            <td className="px-4 py-3 whitespace-nowrap">{formatMoney(t.sales)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    labelledBy="pr-top"
+                    rows={r.topItems}
+                    rowKey={(t) => t.name}
+                    columns={[
+                      { key: 'name', label: 'المنتج', value: (t) => t.name },
+                      { key: 'quantity', label: 'الكمية', kind: 'number', value: (t) => t.quantity },
+                      { key: 'sales', label: 'المبيعات', kind: 'money', value: (t) => t.sales },
+                    ]}
+                  />
                 ) : (
                   <p className="text-sm text-tw-ink-2">مفيش طلبات اتسلمت في الفترة دي.</p>
                 )}
               </section>
-              <section className="flex flex-col gap-3">
+              <section className="flex min-w-0 flex-col gap-3">
                 <h2 id="pr-hours" className="text-lg font-bold">
                   أوقات الذروة
                 </h2>
                 {/* One series: the count is written on each row; the bar only helps the eye. */}
-                <div className="overflow-x-auto rounded-xl border border-tw-line">
-                  <table aria-labelledby="pr-hours" className="w-full text-start text-sm">
-                    <thead className="bg-tw text-white">
-                      <tr>
-                        <th className="px-4 py-2 text-start font-semibold">الساعة</th>
-                        <th className="px-4 py-2 text-start font-semibold">الطلبات</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {r.hours.map((n, h) => (
-                        <tr key={h} aria-label={`${hourLabel(h)}: ${n} طلب`} className="border-t border-tw-line">
-                          <td className="w-20 px-4 py-1.5" dir="ltr">
-                            {hourLabel(h)}
-                          </td>
-                          <td className="px-4 py-1.5">
-                            <div className="flex items-center gap-2">
-                              <div className="h-2 flex-1 rounded-full bg-tw-input">
-                                <div className="h-2 rounded-full bg-tw" style={{ width: `${(n / busiest) * 100}%` }} aria-hidden />
-                              </div>
-                              <span className="w-8 text-end font-semibold">{n}</span>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  labelledBy="pr-hours"
+                  rows={r.hours.map((n, h) => ({ h, n }))}
+                  rowKey={(x) => x.h}
+                  rowLabel={(x) => `${hourLabel(x.h)}: ${x.n} طلب`}
+                  columns={[
+                    { key: 'hour', label: 'الساعة', kind: 'number', value: (x) => x.h, render: (x) => <span dir="ltr">{hourLabel(x.h)}</span> },
+                    {
+                      key: 'orders',
+                      label: 'الطلبات',
+                      kind: 'number',
+                      value: (x) => x.n,
+                      render: (x) => (
+                        <div className="flex min-w-40 items-center gap-2">
+                          <div className="h-2 flex-1 rounded-full bg-tw-input">
+                            <div className="h-2 rounded-full bg-tw" style={{ width: `${(x.n / busiest) * 100}%` }} aria-hidden />
+                          </div>
+                          <span className="w-8 text-end font-semibold">{x.n}</span>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
               </section>
             </div>
           </>

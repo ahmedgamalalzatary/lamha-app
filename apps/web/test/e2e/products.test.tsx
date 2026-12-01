@@ -174,7 +174,9 @@ describe('منتجات الموردين: products (real API)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
 
     const row = await rowOf('بونبوني توفيكس');
-    expect(await within(row).findByText('1 مجموعة · 1 مكوّن')).toBeInTheDocument();
+    // Option groups and ingredients, each counted in its own column.
+    await within(row).findByRole('cell', { name: '1 مجموعة' });
+    expect(within(row).getByRole('cell', { name: '1 مكوّن' })).toBeInTheDocument();
     const options = await sql<{ name: string; price_delta: string; title: string; required: number }[]>(
       'SELECT o.name, o.price_delta, g.title, g.required FROM product_options o JOIN product_option_groups g ON g.id = o.group_id ORDER BY o.sort_order',
     );

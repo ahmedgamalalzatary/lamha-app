@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronUp, LogOut, Menu, Search } from 'lucide-react';
+import { ChevronUp, LogOut, Menu, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ import { activeHref, filterNav, type NavGroup, navHrefs } from '../admin-nav';
  * with an icon, a bold name and a chevron; pages indented on a thin rule; the open page soft orange
  * with an orange bar.
  */
-export function Sidebar({ nav }: { nav: NavGroup[] }) {
+export function Sidebar({ nav, open = false, onClose }: { nav: NavGroup[]; open?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
   const session = useSession();
   const [query, setQuery] = useState('');
@@ -31,10 +31,21 @@ export function Sidebar({ nav }: { nav: NavGroup[] }) {
     });
 
   return (
-    <aside className="sticky top-0 flex h-screen w-72 shrink-0 flex-col gap-4 overflow-y-auto bg-tw-side px-4 py-5">
+    // A drawer from the right below lg (hidden off-screen until opened), the fixed column above it.
+    <aside
+      id="area-sidebar"
+      // A page link closes the drawer; the page under it changes on its own.
+      onClick={(e) => e.target instanceof Element && e.target.closest('a') && onClose?.()}
+      className={`fixed inset-y-0 start-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col gap-4 overflow-y-auto bg-tw-side px-4 py-5 transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:translate-x-0 ${
+        open ? 'translate-x-0' : 'invisible translate-x-full lg:visible'
+      }`}
+    >
       <div className="flex items-center justify-between">
         <Image src="/mark.png" alt="وصّل" width={36} height={36} />
-        <Menu className="size-5 text-tw-ink-2" aria-hidden />
+        <Menu className="hidden size-5 text-tw-ink-2 lg:block" aria-hidden />
+        <button type="button" aria-label="إغلاق القائمة" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-input lg:hidden">
+          <X className="size-5" aria-hidden />
+        </button>
       </div>
 
       <label className="flex items-center gap-2 rounded-lg bg-tw-input px-3 py-2.5">

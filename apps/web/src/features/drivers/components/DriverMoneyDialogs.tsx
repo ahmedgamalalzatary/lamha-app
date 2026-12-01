@@ -4,7 +4,8 @@ import { type DriverAccount, FEE_LIMITS, formatMoney, isFeeRuleOrNull, RECORD_KI
 import Link from 'next/link';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, ConfirmDialog, Dialog, DialogActions, ErrorLine, LoadState, Pill, Switch, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, Dialog, DialogActions, ErrorLine, LoadState, Pill, Switch, TextField } from '@/components/ui';
 import { useDriverMoney, useSetDriverFee, useSettle } from '../api/drivers';
 
 export const fullName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`.trim();
@@ -37,7 +38,7 @@ export function DriverMoneyDialog({ driver, onClose }: { driver: Driver; onClose
   const [confirming, setConfirming] = useState<SettlementBalance | null>(null);
 
   return (
-    <Dialog title={`حساب ${name}`} onClose={onClose}>
+    <Dialog title={`حساب ${name}`} onClose={onClose} wide>
       {money.isPending || money.isError ? (
         <LoadState error={money.isError ? errorMessage(money.error) : undefined} onRetry={() => void money.refetch()} />
       ) : (
@@ -72,21 +73,20 @@ export function DriverMoneyDialog({ driver, onClose }: { driver: Driver; onClose
             </div>
             {settle.isError ? <ErrorLine>{errorMessage(settle.error)}</ErrorLine> : null}
             {money.data.settlements.length ? (
-              <Table headers={['التاريخ', 'الطلبات', 'ليه', 'عليه', 'الفرق', 'مين دفع', 'بواسطة']}>
-                {money.data.settlements.map((x) => (
-                  <tr key={x.id} className="border-t border-tw-line">
-                    <td className="px-4 py-2" dir="ltr">
-                      {DATE.format(new Date(x.createdAt))}
-                    </td>
-                    <td className="px-4 py-2">{x.orders}</td>
-                    <td className="px-4 py-2 whitespace-nowrap">{formatMoney(x.owedToHim)}</td>
-                    <td className="px-4 py-2 whitespace-nowrap">{formatMoney(x.heHolds)}</td>
-                    <td className="px-4 py-2 font-semibold whitespace-nowrap">{formatMoney(x.difference)}</td>
-                    <td className="px-4 py-2">{x.payer === 'app' ? 'التطبيق' : x.payer === 'driver' ? 'المندوب' : '—'}</td>
-                    <td className="px-4 py-2">{x.by?.name ?? '—'}</td>
-                  </tr>
-                ))}
-              </Table>
+              <DataTable
+                label="التصفيرات"
+                rows={money.data.settlements}
+                rowKey={(x) => x.id}
+                columns={[
+                  { key: 'date', label: 'التاريخ', value: (x) => x.createdAt, render: (x) => <span dir="ltr">{DATE.format(new Date(x.createdAt))}</span> },
+                  { key: 'orders', label: 'الطلبات', kind: 'number', value: (x) => x.orders },
+                  { key: 'owed', label: 'ليه', kind: 'money', value: (x) => x.owedToHim },
+                  { key: 'holds', label: 'عليه', kind: 'money', value: (x) => x.heHolds },
+                  { key: 'diff', label: 'الفرق', kind: 'money', value: (x) => x.difference, render: (x) => <span className="font-semibold">{formatMoney(x.difference)}</span> },
+                  { key: 'payer', label: 'مين دفع', value: (x) => (x.payer === 'app' ? 'التطبيق' : x.payer === 'driver' ? 'المندوب' : null) },
+                  { key: 'by', label: 'بواسطة', value: (x) => x.by?.name ?? null },
+                ]}
+              />
             ) : (
               <p className="text-sm text-tw-ink-2">لسه متعملش تصفير</p>
             )}
@@ -101,22 +101,25 @@ export function DriverMoneyDialog({ driver, onClose }: { driver: Driver; onClose
           {money.data.records.length === 0 ? (
             <p className="text-sm text-tw-ink-2">لا توجد مكافآت ولا مخالفات</p>
           ) : (
-            <Table headers={['النوع', 'المبلغ', 'اللائحة', 'السبب', 'الطلب', 'التاريخ']}>
-              {money.data.records.map((r) => (
-                <tr key={r.id} className="border-t border-tw-line">
-                  <td className="px-4 py-2">
-                    <Pill tone={r.kind === 'reward' ? 'ok' : 'danger'}>{RECORD_KIND_LABELS[r.kind]}</Pill>
-                  </td>
-                  <td className={`px-4 py-2 font-semibold whitespace-nowrap ${r.kind === 'reward' ? 'text-tw-ok' : 'text-tw-danger'}`}>{formatMoney(r.amount)}</td>
-                  <td className="px-4 py-2">{r.regulation}</td>
-                  <td className="px-4 py-2">{r.reason}</td>
-                  <td className="px-4 py-2">{r.order ? `#${r.order.code}` : '—'}</td>
-                  <td className="px-4 py-2" dir="ltr">
-                    {DATE.format(new Date(r.createdAt))}
-                  </td>
-                </tr>
-              ))}
-            </Table>
+            <DataTable
+              label="المكافآت والمخالفات"
+              rows={money.data.records}
+              rowKey={(r) => r.id}
+              columns={[
+                { key: 'kind', label: 'النوع', value: (r) => RECORD_KIND_LABELS[r.kind], render: (r) => <Pill tone={r.kind === 'reward' ? 'ok' : 'danger'}>{RECORD_KIND_LABELS[r.kind]}</Pill> },
+                {
+                  key: 'amount',
+                  label: 'المبلغ',
+                  kind: 'money',
+                  value: (r) => r.amount,
+                  render: (r) => <span className={`font-semibold ${r.kind === 'reward' ? 'text-tw-ok' : 'text-tw-danger'}`}>{formatMoney(r.amount)}</span>,
+                },
+                { key: 'regulation', label: 'اللائحة', value: (r) => r.regulation },
+                { key: 'reason', label: 'السبب', wrap: true, value: (r) => r.reason },
+                { key: 'order', label: 'الطلب', value: (r) => (r.order ? `#${r.order.code}` : null), render: (r) => (r.order ? <span dir="ltr">#{r.order.code}</span> : '—') },
+                { key: 'date', label: 'التاريخ', value: (r) => r.createdAt, render: (r) => <span dir="ltr">{DATE.format(new Date(r.createdAt))}</span> },
+              ]}
+            />
           )}
 
           <dl aria-label="من الأول" className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl bg-tw-input p-4 text-sm">

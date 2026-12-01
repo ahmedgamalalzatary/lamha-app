@@ -5,7 +5,8 @@ import { Ban, Bike, CalendarClock, CircleCheck, KeyRound, Play, Plus, ReceiptTex
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { PasswordShown } from '@/components/PasswordShown';
-import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, Pill, Switch, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, Pill, Switch, TextField } from '@/components/ui';
 import { useCreateDriver, useDrivers, useDriverSettings, useResetDriverPassword, useSetDriverDisabled, useSetDriverSchedule, useStartDriverShift } from '../api/drivers';
 import { DriverFeeDialog, DriverMoneyDialog } from '../components/DriverMoneyDialogs';
 import { isWeekReady, WeekEditor } from '../components/WeekEditor';
@@ -59,7 +60,7 @@ export function DriversPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">المندوبين</h1>
         <Button onClick={() => setAdding(true)}>
           <Plus className="size-4" aria-hidden />
@@ -71,7 +72,7 @@ export function DriversPage() {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="ابحث بالاسم أو رقم الهاتف"
         aria-label="ابحث بالاسم أو رقم الهاتف"
-        className="h-11 max-w-sm rounded-xl bg-tw-input px-4 text-sm outline-none focus:ring-2 focus:ring-tw/40"
+        className="h-11 w-full rounded-xl sm:max-w-sm bg-tw-input px-4 text-sm outline-none focus:ring-2 focus:ring-tw/40"
       />
       {actionError ? <ErrorLine>{actionError}</ErrorLine> : null}
 
@@ -80,21 +81,22 @@ export function DriversPage() {
       ) : drivers.data.length === 0 ? (
         <EmptyState icon={Bike} title="لا يوجد مندوبين" />
       ) : (
-        <Table headers={['الاسم', 'رقم الهاتف', 'الحساب', 'الشفت', 'النوبات', 'الرسوم', 'العمليات']}>
-          {drivers.data.map((d) => (
-            <tr key={d.id} className="border-t border-tw-line">
-              <td className="px-4 py-3 font-semibold">{fullName(d)}</td>
-              <td className="px-4 py-3" dir="ltr">
-                <span className="block text-end">{d.phone}</span>
-              </td>
-              <td className="px-4 py-3">{d.disabled ? <Pill tone="danger">موقوف</Pill> : <Pill tone="ok">نشط</Pill>}</td>
-              <td className="px-4 py-3">
-                <ShiftPill driver={d} />
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">{d.schedule ? 'جدول خاص' : 'الجدول العام'}</td>
-              <td className="px-4 py-3 whitespace-nowrap">{d.fee ? 'رسوم خاصة' : 'رسوم العميل'}</td>
-              <td className="px-4 py-2">
-                <div className="flex items-center gap-1">
+        <DataTable
+          label="المندوبين"
+          rows={drivers.data}
+          rowKey={(d) => d.id}
+          columns={[
+            { key: 'name', label: 'الاسم', value: fullName, render: (d) => <span className="font-semibold">{fullName(d)}</span> },
+            { key: 'phone', label: 'رقم الهاتف', value: (d) => d.phone, render: (d) => <span dir="ltr">{d.phone}</span> },
+            { key: 'account', label: 'الحساب', value: (d) => (d.disabled ? 'موقوف' : 'نشط'), render: (d) => (d.disabled ? <Pill tone="danger">موقوف</Pill> : <Pill tone="ok">نشط</Pill>) },
+            { key: 'shift', label: 'الشفت', value: (d) => (d.blockedUntil ? 2 : d.onShift ? 0 : 1), render: (d) => <ShiftPill driver={d} /> },
+            { key: 'week', label: 'النوبات', value: (d) => (d.schedule ? 'جدول خاص' : 'الجدول العام') },
+            { key: 'fee', label: 'الرسوم', value: (d) => (d.fee ? 'رسوم خاصة' : 'رسوم العميل') },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (d) => (
+                <div className="-my-1 flex items-center gap-1">
                   <IconButton label={`نوبات ${fullName(d)}`} onClick={() => setScheduling(d)}>
                     <CalendarClock className="size-4" aria-hidden />
                   </IconButton>
@@ -122,10 +124,10 @@ export function DriversPage() {
                     </IconButton>
                   )}
                 </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
 
       {adding ? (

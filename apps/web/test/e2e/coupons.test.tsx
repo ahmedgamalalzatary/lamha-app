@@ -53,7 +53,9 @@ describe('الكوبونات والقسائم (D12; real API)', () => {
     expect(card('متوقفة')).toBe('1');
     expect(card('منتهية أو مستنفدة')).toBe('1');
     expect(within(vip).getByText('نشط')).toBeInTheDocument();
-    expect(within(vip).getByText('عملاء محددين (0)')).toBeInTheDocument();
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(within(vip).getAllByRole('cell')[headers.indexOf('الجمهور')]).toHaveTextContent(/^عملاء محددين$/);
+    expect(within(vip).getAllByRole('cell')[headers.indexOf('العملاء المربوطين')]).toHaveTextContent(/^0$/);
     expect(within(vip).getByRole('img', { name: 'ناقص: من غير تاريخ انتهاء، نسبة من غير حد أقصى للخصم، لعملاء محددين ومفيش عملاء مربوطين' })).toBeInTheDocument();
     expect(within(vip).getByRole('link', { name: 'تعديل VIP' })).toHaveAttribute('href', expect.stringMatching(/^\/marketing\/coupons\/\d+$/));
     expect(within(vip).getByRole('link', { name: 'طلبات VIP' })).toHaveAttribute('href', expect.stringMatching(/^\/marketing\/coupons\/\d+\/orders$/));

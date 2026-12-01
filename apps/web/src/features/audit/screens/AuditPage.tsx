@@ -3,7 +3,8 @@
 import type { AuditAction, AuditEntry } from '@tawsela/shared';
 import { History } from 'lucide-react';
 import { errorMessage } from '@/core/api/error-message';
-import { Button, EmptyState, ErrorLine, LoadState, Table } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, EmptyState, ErrorLine, LoadState } from '@/components/ui';
 import { useAuditLog } from '../api/audit';
 
 const ACTIONS: Record<AuditAction, string> = {
@@ -140,7 +141,7 @@ export function AuditPage() {
   const entries: AuditEntry[] = log.data?.pages.flatMap((p) => p.entries) ?? [];
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">سجل التغييرات</h1>
         <p className="text-sm text-tw-ink-2">من غيّر الحسابات والمتاجر والمناطق، ومتى.</p>
@@ -151,19 +152,18 @@ export function AuditPage() {
         <EmptyState icon={History} title="لا توجد تغييرات بعد" />
       ) : (
         <>
-          <Table headers={['الوقت', 'المسؤول', 'الإجراء', 'العنصر', 'التفاصيل']}>
-            {entries.map((e) => (
-              <tr key={e.id} className="border-t border-tw-line align-top">
-                <td dir="ltr" className="px-4 py-3 text-end whitespace-nowrap">
-                  {cairoTime(e.at)}
-                </td>
-                <td className="px-4 py-3">{e.actor.name}</td>
-                <td className="px-4 py-3 font-semibold">{ACTIONS[e.action] ?? e.action}</td>
-                <td className="px-4 py-3">{e.target.name}</td>
-                <td className="px-4 py-3 text-tw-ink-2">{describe(e.details)}</td>
-              </tr>
-            ))}
-          </Table>
+          <DataTable
+            label="سجل التغييرات"
+            rows={entries}
+            rowKey={(e) => e.id}
+            columns={[
+              { key: 'at', label: 'الوقت', value: (e) => e.at, render: (e) => <span dir="ltr">{cairoTime(e.at)}</span> },
+              { key: 'actor', label: 'المسؤول', value: (e) => e.actor.name },
+              { key: 'action', label: 'الإجراء', value: (e) => ACTIONS[e.action] ?? e.action, render: (e) => <span className="font-semibold">{ACTIONS[e.action] ?? e.action}</span> },
+              { key: 'target', label: 'العنصر', value: (e) => e.target.name },
+              { key: 'details', label: 'التفاصيل', wrap: true, value: (e) => describe(e.details), render: (e) => <span className="text-tw-ink-2">{describe(e.details)}</span> },
+            ]}
+          />
           {log.isFetchNextPageError ? <ErrorLine>{errorMessage(log.error)}</ErrorLine> : null}
           {log.hasNextPage ? (
             <Button tone="soft" className="self-start" loading={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>

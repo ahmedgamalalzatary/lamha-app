@@ -188,8 +188,13 @@ describe('the send window (D13; real API)', () => {
     expect(await within(dialog).findByRole('status')).toHaveTextContent('اتبعت لـ 1 عميل');
     await user.click(within(dialog).getByRole('button', { name: 'تمام' }));
 
+    // The last reminder's time and how many it reached, each in its own column.
+    await screen.findByRole('columnheader', { name: 'آخر تذكير' });
     const row = screen.getByText('WELCOME20').closest('tr')!;
-    expect(await within(row).findByText(/آخر تذكير/)).toHaveTextContent(/آخر تذكير: \d{4}-\d{2}-\d{2} \d{2}:\d{2} · 1 عميل/);
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    const cells = within(row).getAllByRole('cell');
+    expect(cells[headers.indexOf('آخر تذكير')]).toHaveTextContent(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    expect(cells[headers.indexOf('عملاء التذكير')]).toHaveTextContent(/^1$/);
 
     await user.click(within(row).getByRole('button', { name: 'تذكير WELCOME20' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'التالي' }));

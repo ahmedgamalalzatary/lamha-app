@@ -123,7 +123,8 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
 
     await user.click(screen.getByRole('tab', { name: 'ملغي' }));
     const row = (await screen.findByText(`#${100000 + id}`)).closest('tr')!;
-    expect(within(row).getByText('المورد: المحل قفل فجأة')).toBeInTheDocument();
+    expect(within(row).getByRole('cell', { name: 'المورد' })).toBeInTheDocument();
+    expect(within(row).getByRole('cell', { name: 'المحل قفل فجأة' })).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: `إلغاء الطلب #${100000 + id}` })).toBeNull();
   });
 

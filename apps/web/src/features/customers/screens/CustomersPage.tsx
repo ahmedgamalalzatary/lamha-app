@@ -13,7 +13,8 @@ import {
 import { Bell, BellOff, Star, Users, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
-import { Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, TextField } from '@/components/ui';
 import { useAdjustPoints, useAdjustWallet, useCustomers } from '../api/customers';
 
 const DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -37,7 +38,7 @@ export function CustomersPage() {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="ابحث بالاسم أو رقم الهاتف أو البريد"
         aria-label="ابحث بالاسم أو رقم الهاتف أو البريد"
-        className="h-11 max-w-sm rounded-xl bg-tw-input px-4 text-sm outline-none focus:ring-2 focus:ring-tw/40"
+        className="h-11 w-full rounded-xl sm:max-w-sm bg-tw-input px-4 text-sm outline-none focus:ring-2 focus:ring-tw/40"
       />
 
       {customers.isPending || customers.isError ? (
@@ -45,29 +46,34 @@ export function CustomersPage() {
       ) : customers.data.length === 0 ? (
         <EmptyState icon={Users} title="لا يوجد عملاء" />
       ) : (
-        <Table headers={['الاسم', '🔔', 'رقم الهاتف', 'البريد الإلكتروني', 'رصيد المحفظة', 'النقاط', 'تاريخ التسجيل', 'العمليات']}>
-          {customers.data.map((c) => (
-            <tr key={c.id} className="border-t border-tw-line">
-              <td className="px-4 py-3 font-semibold">{c.name}</td>
-              <td className="px-4 py-3">
-                {/* D1: a push can reach them (a phone registered, notifications on). */}
-                {c.canNotify ? (
+        <DataTable
+          label="العملاء"
+          rows={customers.data}
+          rowKey={(c) => c.id}
+          columns={[
+            { key: 'name', label: 'الاسم', value: (c) => c.name, render: (c) => <span className="font-semibold">{c.name}</span> },
+            {
+              key: 'notify',
+              label: '🔔',
+              value: (c) => (c.canNotify ? 1 : 0),
+              // D1: a push can reach them (a phone registered, notifications on).
+              render: (c) =>
+                c.canNotify ? (
                   <Bell role="img" aria-label="يوصله إشعارات" className="size-4 text-tw-ok" />
                 ) : (
                   <BellOff role="img" aria-label="لا يوصله إشعارات" className="size-4 text-tw-ink-2" />
-                )}
-              </td>
-              <td className="px-4 py-3" dir="ltr">
-                <span className="block text-end">{c.phone}</span>
-              </td>
-              <td className="px-4 py-3" dir="ltr">
-                <span className="block text-end">{c.email ?? '—'}</span>
-              </td>
-              <td className="px-4 py-3 font-semibold whitespace-nowrap">{formatMoney(c.walletBalance)}</td>
-              <td className="px-4 py-3 font-semibold whitespace-nowrap">{c.pointsBalance} نقطة</td>
-              <td className="px-4 py-3 whitespace-nowrap">{DATE.format(new Date(c.createdAt))}</td>
-              <td className="px-4 py-2">
-                <div className="flex items-center gap-1">
+                ),
+            },
+            { key: 'phone', label: 'رقم الهاتف', value: (c) => c.phone, render: (c) => <span dir="ltr">{c.phone}</span> },
+            { key: 'email', label: 'البريد الإلكتروني', value: (c) => c.email, render: (c) => (c.email ? <span dir="ltr">{c.email}</span> : '—') },
+            { key: 'wallet', label: 'رصيد المحفظة', kind: 'money', value: (c) => c.walletBalance, render: (c) => <span className="font-semibold">{formatMoney(c.walletBalance)}</span> },
+            { key: 'points', label: 'النقاط', kind: 'number', value: (c) => c.pointsBalance, render: (c) => <span className="font-semibold">{c.pointsBalance} نقطة</span> },
+            { key: 'joined', label: 'تاريخ التسجيل', value: (c) => c.createdAt, render: (c) => DATE.format(new Date(c.createdAt)) },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (c) => (
+                <div className="-my-1 flex items-center gap-1">
                   <IconButton label={`تعديل رصيد ${c.name}`} onClick={() => setAdjusting(c)}>
                     <Wallet className="size-4" aria-hidden />
                   </IconButton>
@@ -75,10 +81,10 @@ export function CustomersPage() {
                     <Star className="size-4" aria-hidden />
                   </IconButton>
                 </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
 
       {adjusting ? <AdjustWallet customer={adjusting} onClose={() => setAdjusting(null)} /> : null}

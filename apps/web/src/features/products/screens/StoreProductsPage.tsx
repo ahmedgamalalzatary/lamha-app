@@ -7,7 +7,8 @@ import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { ImageField, useUploading } from '@/components/ImageField';
 import { PhotosField } from '@/components/PhotosField';
-import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Switch, Table, TextField } from '@/components/ui';
+import { DataTable } from '@/components/DataTable';
+import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, Switch, TextField } from '@/components/ui';
 import {
   useCategories,
   useCommissions,
@@ -45,7 +46,7 @@ export function StoreProductsPage({ initialStoreId }: { initialStoreId?: number 
         <EmptyState icon={Package} title="لا توجد متاجر" message="أضف متجراً من صفحة الموردين أولاً" />
       ) : (
         <>
-          <div className="max-w-sm">
+          <div className="w-full sm:max-w-sm">
             <SelectField
               label="المتجر"
               value={String(storeId)}
@@ -53,7 +54,7 @@ export function StoreProductsPage({ initialStoreId }: { initialStoreId?: number 
               onChange={(v) => setPicked(Number(v))}
             />
           </div>
-          <div className="grid items-start gap-6 lg:grid-cols-[21rem_1fr]">
+          <div className="grid items-start gap-6 lg:grid-cols-[21rem_1fr] [&>*]:min-w-0">
             <Categories key={`c${storeId}`} storeId={storeId} />
             <Products key={`p${storeId}`} storeId={storeId} />
           </div>
@@ -82,7 +83,7 @@ export function Categories({ storeId }: { storeId: number }) {
 
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-tw-line p-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-bold">الأقسام</h2>
         <Button tone="soft" className="h-9 px-4" onClick={() => setEditing('new')}>
           <Plus className="size-4" aria-hidden />
@@ -195,7 +196,7 @@ export function Products({ storeId }: { storeId: number }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-bold">المنتجات</h2>
         <Button disabled={!categories.data || noCategories} onClick={() => setEditing('new')}>
           <Plus className="size-4" aria-hidden />
@@ -208,30 +209,37 @@ export function Products({ storeId }: { storeId: number }) {
       ) : products.data.length === 0 ? (
         <EmptyState icon={Package} title="لا توجد منتجات" message={noCategories ? 'أضف قسماً أولاً، ثم أضف منتجاته' : undefined} />
       ) : (
-        <Table headers={admin ? ['المنتج', 'القسم', 'السعر', 'حق التطبيق', 'متاح', 'العمليات'] : ['المنتج', 'القسم', 'السعر', 'متاح', 'العمليات']}>
-          {products.data.map((p) => (
-            <tr key={p.id} className="border-t border-tw-line">
-              <td className="px-4 py-2">
-                <div className="flex items-center gap-3">
-                  <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-tw-input">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {p.image ? <img src={mediaUrl(p.image)} alt="" className="size-full object-cover" /> : null}
-                  </div>
-                  <div>
-                    <p className="font-semibold">{p.name}</p>
-                    {p.unit ? <p className="text-xs text-tw-ink-2">{p.unit}</p> : null}
-                    {p.optionGroups.length || p.ingredients.length ? (
-                      <p className="text-xs text-tw-ink-2">
-                        {p.optionGroups.length} مجموعة · {p.ingredients.length} مكوّن
-                      </p>
-                    ) : null}
-                  </div>
+        <DataTable
+          label="المنتجات"
+          rows={products.data}
+          rowKey={(p) => p.id}
+          columns={[
+            {
+              key: 'image',
+              label: 'الصورة',
+              render: (p) => (
+                <div className="-my-1 size-12 overflow-hidden rounded-lg bg-tw-input">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {p.image ? <img src={mediaUrl(p.image)} alt="" className="size-full object-cover" /> : null}
                 </div>
-              </td>
-              <td className="px-4 py-3">{categoryName(p.categoryId)}</td>
-              <td className="px-4 py-3 whitespace-nowrap">{formatMoney(p.price)}</td>
-              {admin ? <td className="px-4 py-3 whitespace-nowrap text-sm">{commissions ? commissionText(productCommission(commissions, p.id)) : '—'}</td> : null}
-              <td className="px-4 py-3">
+              ),
+            },
+            { key: 'name', label: 'المنتج', value: (p) => p.name, render: (p) => <span className="font-semibold">{p.name}</span> },
+            ...(products.data.some((p) => p.unit) ? [{ key: 'unit', label: 'الوحدة', value: (p: Product) => p.unit || null }] : []),
+            ...(products.data.some((p) => p.optionGroups.length)
+              ? [{ key: 'groups', label: 'الاختيارات', kind: 'number' as const, value: (p: Product) => p.optionGroups.length, render: (p: Product) => (p.optionGroups.length ? `${p.optionGroups.length} مجموعة` : '—') }]
+              : []),
+            ...(products.data.some((p) => p.ingredients.length)
+              ? [{ key: 'ingredients', label: 'المكونات', kind: 'number' as const, value: (p: Product) => p.ingredients.length, render: (p: Product) => (p.ingredients.length ? `${p.ingredients.length} مكوّن` : '—') }]
+              : []),
+            { key: 'category', label: 'القسم', value: (p) => categoryName(p.categoryId) },
+            { key: 'price', label: 'السعر', kind: 'money', value: (p) => p.price, render: (p) => formatMoney(p.price) },
+            ...(admin ? [{ key: 'commission', label: 'حق التطبيق', value: (p: Product) => (commissions ? commissionText(productCommission(commissions, p.id)) : null) }] : []),
+            {
+              key: 'active',
+              label: 'متاح',
+              value: (p) => (p.active ? 1 : 0),
+              render: (p) => (
                 <Switch
                   label="متاح"
                   checked={p.active}
@@ -241,9 +249,13 @@ export function Products({ storeId }: { storeId: number }) {
                     update.mutate({ id: p.id, active }, { onError: (e) => setError(errorMessage(e)) });
                   }}
                 />
-              </td>
-              <td className="px-4 py-2">
-                <div className="flex items-center gap-1">
+              ),
+            },
+            {
+              key: 'actions',
+              label: 'العمليات',
+              render: (p) => (
+                <div className="-my-1 flex items-center gap-1">
                   <IconButton label="تعديل" onClick={() => setEditing(p)}>
                     <Pencil className="size-4" aria-hidden />
                   </IconButton>
@@ -254,10 +266,10 @@ export function Products({ storeId }: { storeId: number }) {
                     <Trash2 className="size-4" aria-hidden />
                   </IconButton>
                 </div>
-              </td>
-            </tr>
-          ))}
-        </Table>
+              ),
+            },
+          ]}
+        />
       )}
       {editing && categories.data?.length ? (
         <ProductDialog storeId={storeId} categories={categories.data} product={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />

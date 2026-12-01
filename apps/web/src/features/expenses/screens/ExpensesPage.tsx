@@ -98,7 +98,7 @@ export function ExpensesPage() {
           .
         </p>
       ) : null}
-      <div className="max-w-xs">
+      <div className="w-full sm:max-w-xs">
         <SelectField
           label="القسم"
           value={categoryId}
