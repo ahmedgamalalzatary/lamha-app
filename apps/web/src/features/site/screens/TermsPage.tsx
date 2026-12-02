@@ -39,6 +39,10 @@ export function TermsPage() {
           ]}
         />
         <H3>الصيدليات</H3>
+        <p>
+          وصّل مش بيبيع أدوية ولا بيصرفها. الصيدليات المرخّصة اللي على التطبيق هي اللي بتستلم صورة الروشتة من العميل، وبتسعّرها وبتجهّز الطلب على مسؤوليتها، ووصّل بيوصّل
+          بس. التطبيق مش بيقدّم أي استشارة طبية.
+        </p>
         <List
           items={[
             'الصيدلية بتبعتلك سعر الروشتة أو المنتج، وبتجهز الطلب لما توافق. لو موافقتش خلال 30 دقيقة الطلب بيتلغي.',
@@ -96,6 +100,10 @@ export function TermsPage() {
           ]}
         />
         <H3>Pharmacies</H3>
+        <p>
+          Wassal does not sell or dispense medicine. Licensed pharmacies on the platform receive the customer&apos;s prescription photo, price it and prepare the order
+          under their own responsibility; Wassal only delivers. No medical advice is given in the app.
+        </p>
         <List
           items={[
             'The pharmacy sends you the price of your prescription or product, and prepares the order once you approve. Without your approval within 30 minutes the order is cancelled.',

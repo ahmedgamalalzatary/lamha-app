@@ -31,7 +31,7 @@ export function PrivacyPage() {
             'الموقع، والتطبيق مفتوح بس، ولا مرة في الخلفية: العميل يحدد بيه نقطة التوصيل على الخريطة لو حب. المندوب بيبعت التطبيق مكانه مع طلب العروض علشان نحسب بُعد كل محل عنه ونرتب الأقرب الأول؛ بنستخدمه للرد ده بس ولا نحفظه.',
             'الطلبات: المنتجات والمبالغ وطريقة الدفع والعنوان والرقم والملاحظات والبقشيش، والتقييمات والشكاوى والاقتراحات.',
             'الصور اللي إنت تختارها: صورة الحساب، روشتة أو صورة منتج للصيدلية، صورة لمشكلة في طلب، وصور محادثة الدعم.',
-            'بيانات صحية: الروشتة اللي بتبعتها بتروح للصيدلية اللي اخترتها بس، علشان تسعّر الطلب وتجهزه.',
+            'بيانات صحية: الروشتة اللي بتبعتها بتروح للصيدلية اللي اخترتها بس، علشان تسعّر الطلب وتجهزه. وصّل مش بيبيع أدوية ولا بيصرفها: الصيدليات المرخّصة هي اللي بتستلم الروشتة وتسعّرها وتجهّز الطلب على مسؤوليتها، ووصّل بيوصّل بس، ومش بيقدّم استشارة طبية.',
             'رسائل محادثة الدعم.',
             'بيانات الجهاز والاستخدام: رمز الإشعارات، رقم إصدار التطبيق ونوع الموبايل، الأيام اللي فتحت فيها التطبيق، وتقارير الأعطال.',
           ]}
@@ -96,7 +96,7 @@ export function PrivacyPage() {
             'Location, only while the app is open, never in the background: customers may use it to pin the delivery point on the map. A driver’s app sends its position with each request for order offers, so we can show how far each store is and list the nearest first; it is used for that answer only and never stored.',
             'Orders: items, amounts, payment method, address, phone, notes and tips, plus ratings, complaints and suggestions.',
             'Photos you choose: a profile photo, a prescription or product photo for a pharmacy, a photo of a problem with an order, and photos in the support chat.',
-            'Health information: a prescription you send goes only to the pharmacy you chose, so it can price and prepare the order.',
+            'Health information: a prescription you send goes only to the pharmacy you chose, so it can price and prepare the order. Wassal does not sell or dispense medicine: licensed pharmacies on the platform receive the prescription photo, price it and prepare the order under their own responsibility; Wassal only delivers, and gives no medical advice.',
             'Support chat messages.',
             'Device and usage: the push notification token, the app build and phone platform, the days you open the app, and crash reports.',
           ]}

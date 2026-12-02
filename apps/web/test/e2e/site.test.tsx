@@ -58,6 +58,15 @@ describe('the public pages on wassal.team (store review S2; real API)', () => {
     }
   });
 
+  it('the terms and the privacy policy say Wassal only delivers: licensed pharmacies sell and price the medicine (S5)', () => {
+    for (const Page of [TermsPage, PrivacyPage]) {
+      const { unmount } = render(<Page />);
+      expect(screen.getByText(/وصّل مش بيبيع أدوية ولا بيصرفها/)).toBeInTheDocument();
+      expect(screen.getByText(/Wassal does not sell or dispense medicine/)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it('the privacy policy says what deletion removes and that drivers’ location is never stored', () => {
     render(<PrivacyPage />);
     expect(screen.getByText(/لا نحفظه/)).toBeInTheDocument();
