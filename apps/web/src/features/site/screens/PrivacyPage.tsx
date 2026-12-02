@@ -68,8 +68,9 @@ export function PrivacyPage() {
         />
         <H3>مدة الاحتفاظ والحذف</H3>
         <p>
-          بنحتفظ ببياناتك طول ما حسابك موجود. لما تحذفه، اسمك ورقمك وبريدك وكلمة المرور وصورتك وعناوينك ومفضلتك وسلاتك وإشعاراتك ورمز الإشعارات بيتمسحوا فورًا. سجلات
-          الطلبات (ومعاها صور الروشتات) والتقييمات والشكاوى ورسائل الدعم بتفضل من غير اسمك، للحسابات وحل الخلافات وما يطلبه القانون.
+          بنحتفظ ببياناتك طول ما حسابك موجود. لما تحذفه، بيانات حسابك بتتمسح فورًا: اسمك ورقمك وبريدك وكلمة المرور وصورتك وعناوينك المحفوظة ومفضلتك وسلاتك وإشعاراتك
+          ورمز الإشعارات. سجلات الطلبات اللي اتعملت بتفضل من غير اسمك، ومعاها العنوان والرقم اللي اتكتبوا على كل طلب وصور الروشتات، وكمان التقييمات والشكاوى ورسائل
+          الدعم، للحسابات وحل الخلافات وما يطلبه القانون.
         </p>
         <H3>الأطفال</H3>
         <p>وصّل للكبار من 18 سنة، ومش بنجمع بيانات أطفال عن قصد.</p>
@@ -132,9 +133,10 @@ export function PrivacyPage() {
         />
         <H3>Retention and deletion</H3>
         <p>
-          We keep your data while your account exists. When you delete it, your name, number, email, password, photo, addresses, favourites, carts, notifications and push
-          token are erased at once. Order records (with their prescription photos), ratings, complaints and support messages are kept without your name, for accounting,
-          to settle disputes and as the law requires.
+          We keep your data while your account exists. When you delete it, your account data is erased at once: your name, number, email, password, photo, saved
+          addresses, favourites, carts, notifications and push token. The records of orders already placed are kept without your name, with the address and phone
+          written on each order and their prescription photos, as are ratings, complaints and support messages, for accounting, to settle disputes and as the law
+          requires.
         </p>
         <H3>Children</H3>
         <p>Wassal is for adults aged 18 and over, and we do not knowingly collect children’s data.</p>

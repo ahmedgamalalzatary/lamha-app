@@ -288,6 +288,29 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     }
   });
 
+  it('with his spot, the nearest offer comes first even behind 50 older ones (review: nearest before the list’s limit)', async () => {
+    await setWeek(everyDay(10));
+    const { auth } = await newDriver('01011111111');
+    await startShift(auth).expect(200);
+    const far = await acceptedOrder();
+    // 50 more copies of the far order, all older than the near one.
+    const cols = (await sql<{ Field: string }[]>('SHOW COLUMNS FROM orders')).map((c) => c.Field).filter((c) => c !== 'id');
+    const copy = cols.map((c) => (c === 'request_id' ? 'UUID()' : `\`${c}\``)).join(', ');
+    for (let i = 0; i < 50; i++) await sql(`INSERT INTO orders (${cols.map((c) => `\`${c}\``).join(', ')}) SELECT ${copy} FROM orders WHERE id = ?`, [far]);
+    const near = await acceptedOrder();
+    const nearStore = await insertStore({ name: 'كشري التحرير' });
+    await sql('UPDATE stores SET lat = 29.321, lng = 30.837 WHERE id = ?', [nearStore]);
+    await sql('UPDATE orders SET store_id = ? WHERE id = ?', [nearStore, near]);
+
+    const spot = driverSpotHeader({ lat: 29.3205, lng: 30.8364 });
+    const located: DriverOffer[] = (await http().get('/v1/driver/offers').set(auth).set(DRIVER_LOCATION_HEADER, spot).expect(200)).body;
+    expect(located).toHaveLength(50);
+    expect(located[0]!.id).toBe(near);
+    // Without his spot: the 50 oldest, as before.
+    const plain: DriverOffer[] = (await http().get('/v1/driver/offers').set(auth).expect(200)).body;
+    expect(plain.map((o) => o.id)).not.toContain(near);
+  });
+
   it('skips in a row: a warning after 2, a 15-minute block after 3; an accept starts the count again', async () => {
     await setWeek(everyDay(10));
     const { auth } = await newDriver('01011111111');

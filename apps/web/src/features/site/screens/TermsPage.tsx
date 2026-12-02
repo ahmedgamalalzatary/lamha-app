@@ -35,7 +35,7 @@ export function TermsPage() {
             'الأسعار ورسوم التوصيل بتظهرلك قبل ما تأكد الطلب. الدفع كاش عند الاستلام، ومعاه رصيد المحفظة أو النقاط أو الكوبون لو استخدمتهم.',
             'تقدر تلغي الطلب من التطبيق وهو لسه "قيد المراجعة". بعد كده كلم الدعم.',
             'البقشيش اختياري وبيروح كله للمندوب.',
-            '"ابعت أي حاجة": المرسل بيدفع كاش عند الاستلام، وممنوع إرسال أي حاجة مخالفة للقانون أو خطرة.',
+            '"ابعت أي حاجة": المرسل بيدفع كاش للمندوب لما يستلم منه الحاجة، وممنوع إرسال أي حاجة مخالفة للقانون أو خطرة.',
           ]}
         />
         <H3>الصيدليات</H3>
@@ -92,7 +92,7 @@ export function TermsPage() {
             'Prices and the delivery fee are shown before you confirm. You pay cash on delivery, along with any wallet balance, points or coupon you use.',
             'You can cancel an order in the app while it is "Under review". After that, contact support.',
             'Tips are optional and go in full to the driver.',
-            '"Send anything": the sender pays cash at pickup; nothing illegal or dangerous may be sent.',
+            '"Send anything": the sender pays the driver cash when he picks the item up; nothing illegal or dangerous may be sent.',
           ]}
         />
         <H3>Pharmacies</H3>

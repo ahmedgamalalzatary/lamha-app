@@ -70,6 +70,15 @@ const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRI
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order of yours has this id');
 const driverNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', 'No delivery man has this id');
 
+/** SQL order for the offers nearest his spot: those with a store point first, then by distance. */
+function nearestOrder(spot: LatLng): SQL[] {
+  const shrink = Math.cos((spot.lat * Math.PI) / 180);
+  return [
+    sql`(${orders.sendWhat} is not null or ${stores.lat} is null or ${stores.lng} is null)`,
+    sql`pow(${stores.lat} - ${spot.lat}, 2) + pow((${stores.lng} - ${spot.lng}) * ${shrink}, 2)`,
+  ];
+}
+
 const isOffer = (order: Pick<OrderRow, 'status' | 'mode' | 'driverId'>, deliveredBy: string) =>
   OFFER_STATUSES.includes(order.status) && order.mode === 'delivery' && order.driverId === null && deliveredBy === 'platform';
 
@@ -205,7 +214,9 @@ export class DriversService {
           sql`not exists (select 1 from ${orderSkips} where ${orderSkips.orderId} = ${orders.id} and ${orderSkips.driverId} = ${driverId})`,
         ),
       )
-      .orderBy(asc(orders.id))
+      // With his spot the nearest are picked before the limit (a flat-earth distance is enough to rank
+      // them in a city); "ابعت أي حاجة" and stores with no point come after, oldest first.
+      .orderBy(...(spot ? nearestOrder(spot) : []), asc(orders.id))
       .limit(50);
     const ids = rows.map((r) => r.order.id);
     const counts = await this.counts(this.db, ids);

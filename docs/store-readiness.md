@@ -30,7 +30,7 @@ The business is وصّل / Wassal. Support email: `applamha3@gmail.com` (the sto
 | R3 | App Store | **Pharmacy on an individual account.** Prescription photos are health data; Apple has rejected pharmacy apps under 5.1.1(ix) when the account was not an organization matching the provider. | 5.1.1(ix) | ❓ S5 |
 | R4 | App Store | **Vague permission texts:** photos, camera and microphone were Expo's defaults ("Allow $(PRODUCT_NAME) to access your photos"); location "when in use" was Arabic only. Now each names its real use, in Arabic (the base) and English (`locales.en`). | 5.1.1 purpose strings | ✅ S1 |
 | R5 | Both | **Permissions the app never uses.** iOS: "Always" location (two keys), microphone, motion, Face ID, temporary full accuracy. Android: `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE`, `SYSTEM_ALERT_WINDOW`, `ACCESS_BACKGROUND_LOCATION`. All removed or blocked; `READ_EXTERNAL_STORAGE` stays for gallery picks on Android 12 and older. | Apple 5.1.1, 2.5.4; Play permissions policy | ✅ S1 |
-| R6 | App Store | **The driver's home was locked behind location, but the app never read or sent the driver's location** (`LocationGate`). Forcing a permission the app does not use. [Owner, 2026-12-02] Keep the gate and use the location: each offer shows "على بعد … كم منك" and the nearest come first (contract §10). The location text names this use too (R4). | 5.1.1(iv) | ✅ S1 |
+| R6 | App Store | **The driver's home was locked behind location, but the app never read or sent the driver's location** (`LocationGate`). Forcing a permission the app does not use. [Owner, 2026-12-02] Keep the gate and use the location: each offer shows "على بعد … كم منك" and the nearest come first (contract §10). The location text names this use too (R4). Lower risk now that the location is used, but not gone: a driver who refuses location still can't reach الشغل, and Apple may still read that as requiring a permission (CodeRabbit review, 2026-12-02). Mention it in the review notes; if Apple objects, let الشغل open without location (offers then come oldest first, which the API already supports). | 5.1.1(iv) | ⚠️ S1 (kept by the owner) |
 | R7 | Both | **Public store reviews with no way to report them.** Customers' reviews and the store's replies show to everyone; nobody can report one and the admin cannot hide one. | Apple 1.2 (filter, report, block, contact); Play UGC policy | ❌ S4 |
 | R8 | App Store | **No privacy manifest.** AsyncStorage, react-native-maps and React Native use "required reason" APIs; iOS links them statically, so their own manifests don't reach the app (MQR needed the same, its commit `1e4223f`). Now `ios.privacyManifests` holds the union of the installed libraries' declarations. | ITMS-91053 at upload | ✅ S1 (⚠️ watch for the e-mail on the first upload) |
 | R9 | App Store | **Push entitlement is `development`** in the config. An App Store build must sign with `production`. | Upload / push | ⚠️ S7 |
@@ -40,7 +40,7 @@ The business is وصّل / Wassal. Support email: `applamha3@gmail.com` (the sto
 | R13 | Both | **The update screen.** If `latestBuild` or `minBuild` is above the reviewed build, the reviewer sees an update prompt that leads nowhere. | 2.1 | 📝 S7 |
 
 Low risk, and why:
-- **Payments:** cash on delivery only; the wallet holds only invite credit, admin additions and refunds, with no top-up (contract §8.15). These are physical goods and services, so in-app purchase does not apply (3.1.3(e)). Play's financial features: "None".
+- **Payments:** cash on delivery only; the wallet holds only invite credit, admin additions and refunds, with no top-up (contract §8.15). These are physical goods and services, so in-app purchase does not apply (3.1.3(e)). Play's financial features is a separate question: see §4.2.
 - **Location in the background:** none. Customers use it on the map picker and drivers on الشغل, both only while the app is open. No Play background-location declaration, no foreground-service video.
 - **Google and Apple sign-in:** built but hidden. If Google is ever shown, Apple's must be too (4.8). The `applesignin` entitlement while hidden is harmless.
 - **Guest browsing:** guests browse and sign in at checkout, which is what 5.1.1 wants.
@@ -100,7 +100,7 @@ Service providers (not "sharing"): Expo's push service with Google FCM and Apple
 | Target audience | 18+ |
 | Data safety | §4.1 |
 | Account deletion | Yes: in the app, and `https://wassal.team/delete-account` |
-| Financial features | None |
+| Financial features | Purchase agreements › "Rewards, points, frequent flier miles, and other incentives" (نقاطي, invite rewards, coupons). Nothing else: no payments in the app, no loans, and the wallet holds only credit for orders (no top-up, no withdrawal) |
 | **Health apps** | Pharmacy services (prescription requests sent to pharmacies) |
 | Government, news | No |
 | Advertising ID | Not used; check the release manifest has no `AD_ID` |
@@ -120,7 +120,7 @@ Draft for S6, finished there with the accounts:
 - Three kinds of account in one app. Customers sign up in the app. Drivers and store partners are made by the company in its dashboard, so they have no sign-up and no in-app deletion; their accounts are closed by the company.
 - Customer account deletion: حسابي (Account) › حذف الحساب (Delete account).
 - English: حسابي › Language › English.
-- Location, only while the app is open, never in the background: customers pick a delivery point on the map; drivers see how far each offered order's store is from them, nearest first (the driver's home asks for it first).
+- Location, only while the app is open, never in the background: customers pick a delivery point on the map; drivers see how far each offered order's store is from them, nearest first. The driver's home asks for it first, because offers are matched to where the driver is.
 - The accounts (phone and password) and which stores are open around the clock for the review.
 
 ## 5. During the review

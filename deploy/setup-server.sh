@@ -43,7 +43,7 @@ EOF
 fi
 # The API lets only the dashboard's own address call it from a browser: after a move, that is the
 # new one (the old admin address only redirects).
-if ! grep -qx "CORS_ORIGINS=https://$ADMIN_HOST" "$ENV_FILE"; then
+if ! grep -Fqx "CORS_ORIGINS=https://$ADMIN_HOST" "$ENV_FILE"; then
   sed -i "s|^CORS_ORIGINS=.*|CORS_ORIGINS=https://$ADMIN_HOST|" "$ENV_FILE"
   echo "CORS_ORIGINS set to https://$ADMIN_HOST"
 fi
