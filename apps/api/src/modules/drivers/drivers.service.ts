@@ -65,7 +65,7 @@ const codeOf = (id: number) => String(100000 + id);
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 const minutesAfter = (d: Date, minutes: number) => new Date(d.getTime() + minutes * 60_000);
 
-const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRIVER_BLOCKED' | 'EXTEND_LIMIT' | 'ORDER_STATUS', message: string) =>
+const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRIVER_BLOCKED' | 'EXTEND_LIMIT' | 'ORDER_STATUS' | 'DRIVER_HAS_ORDERS', message: string) =>
   new ApiException(HttpStatus.CONFLICT, code, message);
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order of yours has this id');
 const driverNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', 'No delivery man has this id');
@@ -75,7 +75,8 @@ function nearestOrder(spot: LatLng): SQL[] {
   const shrink = Math.cos((spot.lat * Math.PI) / 180);
   return [
     sql`(${orders.sendWhat} is not null or ${stores.lat} is null or ${stores.lng} is null)`,
-    sql`pow(${stores.lat} - ${spot.lat}, 2) + pow((${stores.lng} - ${spot.lng}) * ${shrink}, 2)`,
+    // "ابعت أي حاجة" has no store distance (its courier store is only a record): none, so oldest first.
+    sql`case when ${orders.sendWhat} is null then pow(${stores.lat} - ${spot.lat}, 2) + pow((${stores.lng} - ${spot.lng}) * ${shrink}, 2) end`,
   ];
 }
 
@@ -460,6 +461,16 @@ export class DriversService {
     return this.account(meId, id);
   }
 
+  /** Before deleting him: 409 while an order not yet delivered is his, nobody else could finish it. */
+  async assertNoCurrentOrders(meId: number, id: number): Promise<void> {
+    await this.account(meId, id);
+    const [row] = await this.db
+      .select({ n: sql<number>`count(*)` })
+      .from(orders)
+      .where(and(eq(orders.driverId, id), inArray(orders.status, CURRENT_STATUSES)));
+    if (Number(row?.n ?? 0) > 0) throw conflict('DRIVER_HAS_ORDERS', 'He is on an order not yet delivered');
+  }
+
   /** His own week, or null to follow the global one. */
   async setSchedule(meId: number, id: number, schedule: WeekSchedule | null): Promise<DriverAccount> {
     await this.account(meId, id);
@@ -507,6 +518,9 @@ export class DriversService {
         throw conflict('ORDER_STATUS', `The order is ${order.status}; it cannot be given to a delivery man now`);
       }
       if (order.driverId === driverId) return order;
+      // Read again under a lock: disabling or deleting him waits for this, or this sees it.
+      const [still] = await tx.select({ disabledAt: users.disabledAt, deletedAt: users.deletedAt }).from(users).where(eq(users.id, driverId)).for('update');
+      if (!still || still.disabledAt || still.deletedAt) throw driverNotFound();
       const him = await this.driverRow(tx, driverId);
       await tx
         .update(orders)

@@ -123,6 +123,8 @@ describe('الشكاوى والاقتراحات (contract §11; real API)', () =
 
     await user.click(screen.getByRole('checkbox', { name: 'المُبلَّغ عنها بس' }));
     await waitFor(() => expect(screen.queryByText('ممتاز')).not.toBeInTheDocument());
+    // While the filtered list loads, the table is gone for a moment.
+    await screen.findByText('كلام مسيء');
 
     await user.click(within(row()).getByRole('button', { name: 'إخفاء' }));
     expect(await within(row()).findByText('مخفي')).toBeInTheDocument();
@@ -130,6 +132,11 @@ describe('الشكاوى والاقتراحات (contract §11; real API)', () =
     expect(saved!.hidden_at).not.toBeNull();
     await user.click(within(row()).getByRole('button', { name: 'إظهار' }));
     expect(await within(row()).findByText('ظاهر')).toBeInTheDocument();
+
+    // Gone meanwhile: the row says it failed.
+    await sql('DELETE FROM ratings WHERE id = ?', [bad]);
+    await user.click(within(row()).getByRole('button', { name: 'إخفاء' }));
+    expect(await within(row()).findByRole('alert')).toBeInTheDocument();
   });
 
   it('says when there is nothing yet', async () => {

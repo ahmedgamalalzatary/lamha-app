@@ -148,6 +148,9 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     expect((await reviews()).reviews.map((r: { id: number }) => r.id)).toContain(review.id);
     expect((await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries[0]).toMatchObject({ action: 'rating.show' });
     await http().patch('/v1/admin/ratings/999999').set(admin).send({ hidden: true }).expect(404);
+    // Its words blanked (the author deleted the account): not shown, so not reported either.
+    await sql("UPDATE ratings SET text = '' WHERE id = ?", [review.id]);
+    await report({ reason: 'abusive' }).expect(404);
   });
 
   it('a review with an insult is refused; a customer can block a reviewer, whose reviews then disappear for them only (S8 g)', async () => {

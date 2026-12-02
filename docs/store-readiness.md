@@ -90,6 +90,7 @@ Nothing is used for tracking or ads, and nothing is sold. No ads SDK, no analyti
 | **Health info:** prescription photos and pharmacy requests | Send the request to the pharmacy | Optional (pharmacy only) |
 | Messages (support chat, complaints, suggestions) and reviews | Support, store ratings | Optional |
 | Purchase history (orders) | App functionality | Required to order |
+| Search history: the words searched in the app | The popular searches list; the server keeps only the words, without the account, 30 days (Apple: "Search History", App Functionality, not linked). Recent searches stay on the phone | Automatic when searching |
 | App activity: the days the app is opened, the app build and platform | Reports, the update check | Automatic |
 | Device IDs: the push token | Notifications | Optional |
 | Diagnostics: crash reports (تقارير الأعطال) | Fixing crashes | Automatic |

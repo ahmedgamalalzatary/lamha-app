@@ -67,7 +67,7 @@ export class RetentionService {
       .where(and(isNotNull(orders.requestImage), inArray(orders.status, [...ENDED]), lt(orders.createdAt, before)));
     if (done.length) {
       await this.db.update(orders).set({ requestImage: null }).where(inArray(orders.id, done.map((o) => o.id)));
-      for (const o of done) await removePrivate(o.image);
+      await this.removeUnused(done.map((o) => o.image));
     }
     const old = await this.db
       .select({ id: tickets.id, photos: tickets.photos })
@@ -75,7 +75,7 @@ export class RetentionService {
       .where(and(lt(tickets.createdAt, before), sql`json_length(${tickets.photos}) > 0`));
     if (old.length) {
       await this.db.update(tickets).set({ photos: [] }).where(inArray(tickets.id, old.map((t) => t.id)));
-      for (const t of old) for (const p of t.photos) await removePrivate(p);
+      await this.removeUnused(old.flatMap((t) => t.photos));
     }
   }
 
@@ -86,7 +86,14 @@ export class RetentionService {
     const old = await this.db.select({ id: supportMessages.id, photos: supportMessages.photos }).from(supportMessages).where(lt(supportMessages.createdAt, before));
     if (old.length) {
       await this.db.delete(supportMessages).where(inArray(supportMessages.id, old.map((m) => m.id)));
-      for (const m of old) for (const p of m.photos) await removePrivate(p);
+      await this.removeUnused(old.flatMap((m) => m.photos));
+      // A chat that stays counts no more unread than the messages left from the other side.
+      const left = (sender: 'admin' | 'customer') =>
+        sql`(select count(*) from ${supportMessages} where ${supportMessages.chatId} = ${supportChats.id} and ${supportMessages.sender} = ${sender})`;
+      await this.db
+        .update(supportChats)
+        .set({ customerUnread: sql`least(${supportChats.customerUnread}, ${left('admin')})`, adminUnread: sql`least(${supportChats.adminUnread}, ${left('customer')})` })
+        .where(sql`${supportChats.customerUnread} > ${left('admin')} or ${supportChats.adminUnread} > ${left('customer')}`);
     }
     // A chat with nothing left in it goes too.
     await this.db
@@ -103,11 +110,47 @@ export class RetentionService {
   private async oldOrders(now: number): Promise<void> {
     const before = ago(now, RETENTION_DAYS.orders * DAY);
     const old = await this.db.select({ image: orders.requestImage }).from(orders).where(and(lt(orders.createdAt, before), isNotNull(orders.requestImage)));
-    for (const o of old) await removePrivate(o.image);
     await this.db
       .update(orders)
-      .set({ addressText: null, phone: null, lat: null, lng: null, note: '', requestText: null, requestImage: null })
-      .where(and(lt(orders.createdAt, before), or(isNotNull(orders.addressText), isNotNull(orders.phone), isNotNull(orders.lat), ne(orders.note, ''), isNotNull(orders.requestText))));
+      .set({ addressText: null, phone: null, lat: null, lng: null, note: '', requestText: null, requestImage: null, sendFromText: null, sendToText: null })
+      .where(
+        and(
+          lt(orders.createdAt, before),
+          or(
+            isNotNull(orders.addressText),
+            isNotNull(orders.phone),
+            isNotNull(orders.lat),
+            ne(orders.note, ''),
+            isNotNull(orders.requestText),
+            isNotNull(orders.requestImage),
+            isNotNull(orders.sendFromText),
+            isNotNull(orders.sendToText),
+          ),
+        ),
+      );
+    await this.removeUnused(old.map((o) => o.image));
+  }
+
+  /**
+   * Deletes the files of photos taken off their records, unless another record still has them: a
+   * request sent again to another pharmacy keeps the first one's photo.
+   */
+  private async removeUnused(stored: (string | null)[]): Promise<void> {
+    const paths = [...new Set(stored.filter((p): p is string => !!p && REQUEST_IMAGE_PATTERN.test(p)))];
+    if (!paths.length) return;
+    const used = await this.usedPhotos();
+    for (const p of paths) if (!used.has(p)) await removePrivate(p);
+  }
+
+  /** Every private photo an order, a complaint or a support message still has. */
+  private async usedPhotos(): Promise<Set<string>> {
+    const used = new Set<string>();
+    for (const r of await this.db.select({ image: orders.requestImage }).from(orders).where(isNotNull(orders.requestImage))) used.add(r.image!);
+    for (const r of await this.db.select({ photos: tickets.photos }).from(tickets).where(sql`json_length(${tickets.photos}) > 0`)) r.photos.forEach((p) => used.add(p));
+    for (const r of await this.db.select({ photos: supportMessages.photos }).from(supportMessages).where(sql`json_length(${supportMessages.photos}) > 0`)) {
+      r.photos.forEach((p) => used.add(p));
+    }
+    return used;
   }
 
   /**
@@ -117,12 +160,7 @@ export class RetentionService {
   private async orphans(now: number): Promise<void> {
     const names = await readdir(PRIVATE_DIR()).catch(() => [] as string[]);
     if (!names.length) return;
-    const used = new Set<string>();
-    for (const r of await this.db.select({ image: orders.requestImage }).from(orders).where(isNotNull(orders.requestImage))) used.add(r.image!);
-    for (const r of await this.db.select({ photos: tickets.photos }).from(tickets).where(sql`json_length(${tickets.photos}) > 0`)) r.photos.forEach((p) => used.add(p));
-    for (const r of await this.db.select({ photos: supportMessages.photos }).from(supportMessages).where(sql`json_length(${supportMessages.photos}) > 0`)) {
-      r.photos.forEach((p) => used.add(p));
-    }
+    const used = await this.usedPhotos();
     for (const name of names) {
       const stored = `/uploads/requests/${name}`;
       if (used.has(stored) || !REQUEST_IMAGE_PATTERN.test(stored)) continue;

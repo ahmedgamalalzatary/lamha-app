@@ -223,7 +223,7 @@ export class SupportService {
       .select({ id: ratings.id })
       .from(ratings)
       .innerJoin(stores, eq(stores.id, ratings.storeId))
-      .where(and(eq(ratings.id, ratingId), isNull(ratings.hiddenAt), eq(stores.active, true)));
+      .where(and(eq(ratings.id, ratingId), ne(ratings.text, ''), isNull(ratings.hiddenAt), eq(stores.active, true)));
     if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No shown review has this id');
     await this.db.insert(reviewReports).values({ ratingId, reporterId, reason }).onDuplicateKeyUpdate({ set: { reason } });
   }

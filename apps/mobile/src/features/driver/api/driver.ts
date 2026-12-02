@@ -45,9 +45,13 @@ export function useDriverOffers() {
   return useQuery({
     queryKey: [...driverKey, id, 'offers'],
     queryFn: async () => {
-      const shift = queries.getQueryData<DriverShiftState>([...driverKey, id, 'shift']);
-      const working = shift?.status === 'on' && !shift.blockedUntil;
-      return api<DriverOffer[]>('/driver/offers', { headers: working ? await spotHeaders() : undefined });
+      const working = () => {
+        const shift = queries.getQueryData<DriverShiftState>([...driverKey, id, 'shift']);
+        return shift?.status === 'on' && !shift.blockedUntil;
+      };
+      const headers = working() ? await spotHeaders() : undefined;
+      // Asked again after the read: a shift ended meanwhile sends no spot.
+      return api<DriverOffer[]>('/driver/offers', { headers: working() ? headers : undefined });
     },
     enabled: id !== undefined && shiftKnown,
     refetchInterval: 30_000,

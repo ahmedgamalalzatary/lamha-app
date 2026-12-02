@@ -241,9 +241,16 @@ const RATING_COLUMNS: Column<AdminRating>[] = [
 function RatingActions({ rating: r }: { rating: AdminRating }) {
   const setHidden = useSetRatingHidden();
   return (
-    <Button tone="soft" className="h-9 px-4" loading={setHidden.isPending} onClick={() => setHidden.mutate({ id: r.id, hidden: !r.hidden })}>
-      {r.hidden ? 'إظهار' : 'إخفاء'}
-    </Button>
+    <div className="flex flex-col items-start gap-1">
+      <Button tone="soft" className="h-9 px-4" loading={setHidden.isPending} onClick={() => setHidden.mutate({ id: r.id, hidden: !r.hidden })}>
+        {r.hidden ? 'إظهار' : 'إخفاء'}
+      </Button>
+      {setHidden.isError ? (
+        <p role="alert" className="text-xs font-medium text-tw-danger">
+          {errorMessage(setHidden.error)}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

@@ -176,8 +176,12 @@ export class AdminDriversController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a delivery man (S8 b): signed out, shift ended, his details erased; his past orders stay without his name' })
   async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
-    // Disabling first ends his sessions and his shift (404 for anyone who is not a delivery man).
+    // Not while he is on an order not yet delivered (409; 404 for anyone who is not a delivery man).
+    await this.drivers.assertNoCurrentOrders(me.id, id);
+    // Disabling ends his sessions and his shift, and no order is given to him after it (assign).
     await this.drivers.setDisabled(me.id, id, true);
+    // Again, for one given to him in between; he then stays disabled, and the admin is told why.
+    await this.drivers.assertNoCurrentOrders(me.id, id);
     // Logged while his name is still there.
     await this.audit.recordAccount(me.id, 'driver.delete', id);
     await this.users.deleteStaff(id, 'driver');

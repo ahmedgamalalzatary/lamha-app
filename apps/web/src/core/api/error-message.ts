@@ -24,6 +24,7 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   CONFLICT: 'حدث تغيير في نفس اللحظة، حاول مرة أخرى',
   EMAIL_TAKEN: 'البريد الإلكتروني مستخدم في حساب آخر',
   ORDER_STATUS: 'تغيرت حالة الطلب، راجعه مرة أخرى',
+  DRIVER_HAS_ORDERS: 'المندوب معاه طلبات لسه ما اتسلمتش، احذفه بعد ما يسلّمها',
   SHIFT_NOT_OPEN: 'لا توجد نوبة عمل يمكن بدؤها الآن',
   WALLET_BALANCE: 'الرصيد أقل من مبلغ الخصم',
   POINTS_BALANCE: 'النقاط أقل من عدد الخصم',

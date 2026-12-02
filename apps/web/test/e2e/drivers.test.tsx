@@ -94,6 +94,23 @@ describe('المندوبين (contract §10, §11; real API)', () => {
     expect(await screen.findByText('لا يوجد مندوبين')).toBeInTheDocument();
     expect(await sql('SELECT deleted_at IS NOT NULL AS gone FROM users WHERE id = ?', [id])).toEqual([{ gone: 1 }]);
   });
+
+  it('says why a delivery man still on an order is not deleted', async () => {
+    const id = await insertUser('driver', '01011111111', 'كريم', 'سعيد');
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    await sql(
+      `INSERT INTO orders (customer_id, store_id, driver_id, request_id, status, mode, phone, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
+       VALUES (?, ?, ?, UUID(), 'out_for_delivery', 'delivery', '01554459196', '', 170, 30, 200, 'app_share', 10, 17, 153, 153)`,
+      [customer, store, id],
+    );
+    renderWith(<DriversPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف حساب كريم سعيد' }));
+    await user.click(screen.getByRole('button', { name: 'تأكيد' }));
+    expect(await screen.findByText('المندوب معاه طلبات لسه ما اتسلمتش، احذفه بعد ما يسلّمها')).toBeInTheDocument();
+    expect(await sql('SELECT deleted_at IS NULL AS kept FROM users WHERE id = ?', [id])).toEqual([{ kept: 1 }]);
+  });
 });
 
 describe('نوبات العمل والقواعد (contract §15.1 #5; real API)', () => {

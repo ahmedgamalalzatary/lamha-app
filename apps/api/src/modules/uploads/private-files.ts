@@ -18,7 +18,8 @@ const signatureOf = (name: string, exp: number): string => {
   return createHmac('sha256', key).update(`${name}.${exp}`).digest('hex');
 };
 
-const sameSignature = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/** `b` must be 64 hex characters first: one as long in letters but not in bytes would make timingSafeEqual throw. */
+const sameSignature = (a: string, b: string) => /^[0-9a-f]{64}$/.test(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** A stored private photo as a signed link; anything else (a catalog image, null) is returned as it is. */
 export function signedFile<T extends string | null>(stored: T, now = new Date()): T {

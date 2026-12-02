@@ -80,6 +80,9 @@ describe('pharmacy requests (e2e, contract §8.11)', () => {
     const stored = (await upload().expect(201)).body.url as string;
     // The stored path does not open: nobody may read /uploads/requests directly.
     await http().get(stored).expect(404);
+    // Spelled another way, the folder is still refused.
+    await http().get(stored.replace('/requests/', '/%72equests/')).expect(404);
+    await http().get(stored.replace('/requests/', '/REQUESTS/')).expect(404);
 
     const req = ask({ kind: 'prescription', image: stored, text: '' });
     const { order } = (await place((await quote(req).expect(200)).body, req).expect(201)).body;
@@ -94,6 +97,8 @@ describe('pharmacy requests (e2e, contract §8.11)', () => {
     await http().get(seen.replace(/sig=[0-9a-f]/, (s) => (s.endsWith('0') ? 'sig=1' : 'sig=0'))).expect(404);
     await http().get(seen.replace(/exp=\d+/, (e) => `exp=${Number(e.slice(4)) + 3600}`)).expect(404);
     await http().get(seen.replace(/exp=\d+/, 'exp=1')).expect(404);
+    // As long as the real one, but not hex: 404, not a crash.
+    await http().get(seen.replace(/sig=[0-9a-f]{64}/, `sig=${encodeURIComponent('é'.repeat(64))}`)).expect(404);
     // In the database it stays the stored path.
     expect(await sql('SELECT request_image FROM orders WHERE id = ?', [order.id])).toEqual([{ request_image: stored }]);
 

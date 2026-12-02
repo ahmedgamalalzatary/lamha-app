@@ -108,4 +108,35 @@ describe('retention sweep (e2e)', () => {
       { address_text: null, phone: null, lat: null, lng: null, note: '', request_text: null, total: '30.00' },
     ]);
   });
+
+  it('keeps a photo another order still uses, erases courier addresses, and fixes unread counts (review fixes)', async () => {
+    const customer = await insertUser('customer', '01554459196', 'secret123');
+    const store = await insertStore({ name: 'صيدلية علاجي' });
+    const dir = path.resolve(UPLOADS_DIR, 'requests');
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, 'shared-rx.jpg'), 'jpg');
+    const shared = '/uploads/requests/shared-rx.jpg';
+    const order = async (daysAgo: number, image: string | null, extra = { from: null as string | null, to: null as string | null }) =>
+      (await sql<ResultSetHeader>(
+        `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, phone, note, items_total, delivery_fee, total, payout_option,
+           app_percent, app_share, store_gets, store_from_driver, request_kind, request_image, send_from_text, send_to_text, created_at)
+         VALUES (?, ?, UUID(), 'delivered', 'delivery', NULL, NULL, '', 0, 30, 30, 'app_share', 10, 0, 0, 0, 'prescription', ?, ?, ?, UTC_TIMESTAMP() - INTERVAL ? DAY)`,
+        [customer, store, image, extra.from, extra.to, daysAgo],
+      )).insertId;
+    // Sent again to another pharmacy: the newer order keeps the same photo.
+    const first = await order(100, shared);
+    await order(10, shared);
+    const send = await order(6 * 365, null, { from: 'عمارة 4 الدور التاني', to: 'شارع الجيش' });
+    // A chat that survives the 2 years, with one unread admin message older than that.
+    const chat = (await sql<ResultSetHeader>('INSERT INTO support_chats (customer_id, last_message_at, customer_unread, admin_unread) VALUES (?, UTC_TIMESTAMP(), 2, 0)', [customer])).insertId;
+    await sql("INSERT INTO support_messages (chat_id, sender, text, photos, created_at) VALUES (?, 'admin', 'قديمة', '[]', UTC_TIMESTAMP() - INTERVAL 3 YEAR)", [chat]);
+    await sql("INSERT INTO support_messages (chat_id, sender, text, photos, created_at) VALUES (?, 'admin', 'جديدة', '[]', UTC_TIMESTAMP())", [chat]);
+
+    await app.get(RetentionService).sweep();
+
+    expect(await sql('SELECT request_image FROM orders WHERE id = ?', [first])).toEqual([{ request_image: null }]);
+    expect(await stat(path.join(dir, 'shared-rx.jpg')).then(() => true, () => false)).toBe(true);
+    expect(await sql('SELECT send_from_text, send_to_text FROM orders WHERE id = ?', [send])).toEqual([{ send_from_text: null, send_to_text: null }]);
+    expect(await sql('SELECT customer_unread, admin_unread FROM support_chats WHERE id = ?', [chat])).toEqual([{ customer_unread: 1, admin_unread: 0 }]);
+  });
 });

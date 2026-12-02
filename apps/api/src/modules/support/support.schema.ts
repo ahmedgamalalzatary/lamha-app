@@ -58,7 +58,7 @@ export const reviewReports = mysqlTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     reason: mysqlEnum('reason', REVIEW_REPORT_REASONS).notNull(),
-    createdAt: timestamp('created_at').notNull().defaultNow().onUpdateNow(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [uniqueIndex('review_reports_once').on(t.ratingId, t.reporterId)],
 );

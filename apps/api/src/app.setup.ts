@@ -49,7 +49,16 @@ export function configureApp(app: INestApplication): void {
   // Uploaded images live under /uploads. In production nginx serves that folder itself.
   if (dev) {
     // Private photos (S8 a) open only through a signed link (/v1/files/requests), here as behind nginx.
-    (app as NestExpressApplication).use('/uploads/requests', (_req: unknown, res: { status: (n: number) => { end: () => void } }) => res.status(404).end());
+    // Decoded and in any case first: /uploads/%72equests or /uploads/REQUESTS reach the same folder.
+    (app as NestExpressApplication).use('/uploads', (req: { path: string }, res: { status: (n: number) => { end: () => void } }, next: () => void) => {
+      let folder: string;
+      try {
+        folder = decodeURIComponent(req.path).split(/[\\/]+/).find(Boolean)?.toLowerCase() ?? '';
+      } catch {
+        return res.status(404).end();
+      }
+      return folder === 'requests' ? res.status(404).end() : next();
+    });
     (app as NestExpressApplication).useStaticAssets(path.resolve(UPLOADS_DIR), {
       prefix: '/uploads/',
       maxAge: '7d',

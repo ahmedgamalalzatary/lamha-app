@@ -173,6 +173,25 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     await http().delete(`/v1/admin/drivers/${id}`).set(admin).expect(404);
   });
 
+  it('a delivery man with an order not yet delivered is not deleted; a disabled one is not assigned (review fix)', async () => {
+    const busy = await newDriver('01011111111');
+    const order = await acceptedOrder();
+    await http().post(`/v1/admin/orders/${order}/driver`).set(admin).send({ driverId: busy.id }).expect(204);
+    await http()
+      .delete(`/v1/admin/drivers/${busy.id}`)
+      .set(admin)
+      .expect(409)
+      .expect(({ body }) => expect(body.code).toBe('DRIVER_HAS_ORDERS'));
+    // Nothing changed: still signed in, still on the order.
+    expect((await http().get(`/v1/driver/orders/${order}`).set(busy.auth).expect(200)).body.id).toBe(order);
+    await sql("UPDATE orders SET status = 'delivered' WHERE id = ?", [order]);
+    await http().delete(`/v1/admin/drivers/${busy.id}`).set(admin).expect(204);
+
+    const off = await newDriver('01033333333');
+    await http().patch(`/v1/admin/drivers/${off.id}`).set(admin).send({ disabled: true }).expect(200);
+    await http().post(`/v1/admin/orders/${await acceptedOrder()}/driver`).set(admin).send({ driverId: off.id }).expect(404);
+  });
+
   it('starts a shift from 30 minutes before it until 15 after; extends 3 times; ends', async () => {
     const { auth } = await newDriver('01011111111');
     const defaults = (await http().get('/v1/admin/settings/drivers').set(admin).expect(200)).body;
