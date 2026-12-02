@@ -351,6 +351,13 @@
       "when": 1796059564391,
       "tag": "0049_product_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "5",
+      "when": 1796196317240,
+      "tag": "0050_app_versions",
+      "breakpoints": true
     }
   ]
 }

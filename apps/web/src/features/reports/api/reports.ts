@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { CancelsReport, CourierReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
+import type { AppVersionsReport, CancelsReport, CourierReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -70,4 +70,11 @@ export const useCourierReport = (period: ReportPeriod) =>
     queryKey: ['admin', 'reports', 'couriers', period.from, period.to],
     queryFn: () => api.request<CourierReport>(`/admin/reports/couriers?${reportSearch(period)}`),
     placeholderData: keepPreviousData,
+  });
+
+/** إصدارات التطبيق (contract §14): the last 30 days, no period. */
+export const useAppVersionsReport = () =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'app-versions'],
+    queryFn: () => api.request<AppVersionsReport>('/admin/reports/app-versions'),
   });

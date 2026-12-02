@@ -127,6 +127,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'العملاء الأوفياء لكل مورد', href: '/reports/loyal-customers' },
       // D16: the couriers' delivered orders, per courier and zone, times coloured by speed.
       { label: 'إحصائيات المندوبين', href: '/reports/couriers' },
+      // Contract §14 (2026-12-02): accounts per app build, before raising minBuild.
+      { label: 'إصدارات التطبيق', href: '/reports/app-versions' },
     ],
   },
   {

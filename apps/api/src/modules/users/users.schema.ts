@@ -1,4 +1,4 @@
-import { GENDERS, ROLES } from '@tawsela/shared';
+import { APP_PLATFORMS, GENDERS, ROLES } from '@tawsela/shared';
 import { boolean, datetime, decimal, int, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { stores } from '../catalog/catalog.schema.js';
 
@@ -43,7 +43,15 @@ export const users = mysqlTable('users', {
    * Goes up when every session must end (password reset, disable, deletion, a copied refresh
    * token). Tokens carry the version they were issued under and stop working once it moves on.
    */
-  sessionVersion: int('session_version', { unsigned: true }).notNull().default(0),  createdAt: timestamp('created_at').notNull().defaultNow(),
+  sessionVersion: int('session_version', { unsigned: true }).notNull().default(0),
+  /**
+   * The app build and platform of the account's last signed-in call, and when (UTC), for the app
+   * versions report (contract §14). Written at most once every 6 hours for the same build.
+   */
+  appBuild: int('app_build', { unsigned: true }),
+  appPlatform: mysqlEnum('app_platform', APP_PLATFORMS),
+  appSeenAt: datetime('app_seen_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
 });
 

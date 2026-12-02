@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { AppVersionModule } from '../app-version/app-version.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { PointsModule } from '../points/points.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { AdminAppVersionsReportController, AppVersionsReportService } from './app-versions-report.js';
 import { AdminCancelReportController, CancelReportService } from './cancel-report.js';
 import { AdminCourierReportController, CourierReportService } from './courier-report.js';
 import { AdminCustomerReportsController, CustomerReportsService } from './customer-reports.js';
@@ -15,7 +17,7 @@ import { AdminSpeedReportController, SpeedReportService } from './speed-report.j
 
 /** D0: the reports' shared parts. Each report (D2, D4, D8–D17) adds its controller here. */
 @Module({
-  imports: [UsersModule, CatalogModule, PointsModule],
+  imports: [UsersModule, CatalogModule, PointsModule, AppVersionModule],
   controllers: [
     AdminHomeReportController,
     AdminCancelReportController,
@@ -27,7 +29,8 @@ import { AdminSpeedReportController, SpeedReportService } from './speed-report.j
     AdminMoneyReportController,
     AdminRevenueReportController,
     StoreReportController,
+    AdminAppVersionsReportController,
   ],
-  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService, LoyaltyReportService, CourierReportService, MoneyReportService],
+  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService, LoyaltyReportService, CourierReportService, MoneyReportService, AppVersionsReportService],
 })
 export class ReportsModule {}

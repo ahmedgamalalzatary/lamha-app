@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Role, SocialProvider } from '@tawsela/shared';
+import type { AppPlatform, Role, SocialProvider } from '@tawsela/shared';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { addresses } from '../addresses/addresses.schema.js';
@@ -16,6 +16,11 @@ export class UsersRepository {
   async findLiveById(id: number): Promise<UserRow | undefined> {
     const [row] = await this.db.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt)));
     return row;
+  }
+
+  /** The account's app build, platform and now (contract §14); `updated_at` stays as it was. */
+  async recordApp(id: number, build: number, platform: AppPlatform): Promise<void> {
+    await this.db.update(users).set({ appBuild: build, appPlatform: platform, appSeenAt: new Date(), updatedAt: sql`${users.updatedAt}` }).where(eq(users.id, id));
   }
 
   /** Oldest first. */
