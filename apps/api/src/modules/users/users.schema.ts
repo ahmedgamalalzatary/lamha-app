@@ -29,6 +29,8 @@ export const users = mysqlTable('users', {
   notificationsEnabled: boolean('notifications_enabled').notNull().default(true),
   /** "صوت الإشعار" (L5 #20): off, pushes go silent on the "silent" Android channel. */
   notificationSound: boolean('notification_sound').notNull().default(true),
+  /** "العروض والخصومات" (S8 c, Apple 4.5.4): yes to marketing pushes; off until the customer turns it on. */
+  offersOptIn: boolean('offers_opt_in').notNull().default(false),
   /** رصيد المحفظة (§8.15): the sum of wallet_transactions, never below 0. */
   walletBalance: decimal('wallet_balance', { precision: 10, scale: 2, mode: 'number' }).notNull().default(0),
   /** رصيد النقاط (§8.16): the sum of points_transactions, never below 0. */

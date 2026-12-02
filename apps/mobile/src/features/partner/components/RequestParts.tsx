@@ -1,6 +1,7 @@
-import type { OrderRequest } from '@tawsela/shared';
+import { type OrderRequest, type PharmacyRequestKind, prescriptionCheckNeeded } from '@tawsela/shared';
 import { Image } from 'expo-image';
-import { Linking, StyleSheet, TextInput, View } from 'react-native';
+import { Check } from 'lucide-react-native';
+import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { mediaUrl } from '@/core/api/client';
@@ -35,7 +36,19 @@ export function RequestDetails({ request }: { request: OrderRequest }) {
 }
 
 /** "سعر الطلب": the items price the pharmacy sets before قبول. */
-export function PriceField({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+export function PriceField({
+  value,
+  onChange,
+  kind,
+  checked,
+  onChecked,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  kind: PharmacyRequestKind;
+  checked: boolean;
+  onChecked: (on: boolean) => void;
+}) {
   const t = useT();
   const textAlign = useTextStart();
   return (
@@ -51,15 +64,31 @@ export function PriceField({ value, onChange }: { value: string; onChange: (text
         style={[styles.input, { textAlign }]}
       />
       <AppText size={fontSizes.caption} color={colors.ink2}>{t('pharmacy.priceHint')}</AppText>
+      {/* S8 f: a prescription is priced only once the pharmacy confirms it checked it. */}
+      {kind === 'prescription' ? (
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={t('pharmacy.checked')} onPress={() => onChecked(!checked)} style={styles.check}>
+          <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Check size={14} color={colors.sheet} /> : null}</View>
+          <AppText size={fontSizes.caption + 1} style={styles.grow}>
+            {t('pharmacy.checked')}
+          </AppText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
+
+/** قبول of a request is ready with a valid price, and for a prescription the pharmacy's check (S8 f). */
+export const priceReady = (price: number | null, kind: PharmacyRequestKind, checked: boolean) => price !== null && !prescriptionCheckNeeded(kind, checked);
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
   photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.paper },
   text: { gap: spacing.xs, backgroundColor: colors.paper, borderRadius: radius.md, padding: spacing.md },
   price: { gap: spacing.xs },
+  check: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
+  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.ink3, alignItems: 'center', justifyContent: 'center' },
+  boxOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  grow: { flex: 1 },
   input: { minHeight: 52, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.paper, paddingHorizontal: spacing.md,
     fontFamily: fonts.regular, fontSize: fontSizes.listTitle, color: colors.ink },
 });

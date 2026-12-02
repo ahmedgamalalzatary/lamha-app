@@ -22,6 +22,7 @@ import { stores } from '../catalog/catalog.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
 import { orders } from '../orders/orders.schema.js';
+import { signedFiles } from '../uploads/private-files.js';
 import { users } from '../users/users.schema.js';
 import { faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessageRow, supportMessages } from './chat.schema.js';
 
@@ -278,7 +279,8 @@ function toMessage(m: SupportMessageRow, order: OrderBits, store: string | null)
     id: m.id,
     from: m.sender,
     text: m.text,
-    photos: m.photos,
+    // S8 a: signed links, never the stored paths.
+    photos: signedFiles(m.photos),
     order: order ? { id: order.id, code: codeOf(order.id), store: store ?? '', status: order.status, total: Number(order.total) } : null,
     createdAt: m.createdAt.toISOString(),
   };

@@ -66,6 +66,9 @@ export const useSetPartnerDisabled = () =>
     api.request<PartnerAccount>(`/admin/partners/${id}`, { method: 'PATCH', body: { disabled } }),
   );
 
+/** S8 b: deletes a partner account; the store and its orders stay. */
+export const useDeletePartner = () => useCatalogMutation((id: number) => api.request<void>(`/admin/partners/${id}`, { method: 'DELETE' }));
+
 // Categories and products
 
 /**

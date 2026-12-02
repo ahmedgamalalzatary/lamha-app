@@ -30,6 +30,9 @@ export const useResetDriverPassword = () =>
 export const useSetDriverDisabled = () =>
   useDriverMutation(({ id, disabled }: { id: number; disabled: boolean }) => api.request<DriverAccount>(`/admin/drivers/${id}`, { method: 'PATCH', body: { disabled } }));
 
+/** S8 b: deletes the account; his past orders stay without his name. */
+export const useDeleteDriver = () => useDriverMutation((id: number) => api.request<void>(`/admin/drivers/${id}`, { method: 'DELETE' }));
+
 export const useSetDriverSchedule = () =>
   useDriverMutation(({ id, schedule }: { id: number; schedule: WeekSchedule | null }) =>
     api.request<DriverAccount>(`/admin/drivers/${id}/schedule`, { method: 'PUT', body: { schedule } }),

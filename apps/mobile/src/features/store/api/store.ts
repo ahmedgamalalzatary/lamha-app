@@ -37,6 +37,17 @@ export function useReportReview() {
   });
 }
 
+/** "حظر" (store review S8 g): that review's author's reviews stop showing to this customer. */
+export function useBlockReviewer() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/catalog/reviews/${id}/block`, { method: 'POST' }),
+    // Not awaited: the refreshed list drops the review (and its form), and the caller's own onSuccess
+    // (the toast) must run before that.
+    onSuccess: () => void queries.invalidateQueries({ queryKey: ['store-reviews'] }),
+  });
+}
+
 const FAVORITES = ['favorites'] as const;
 
 const isGuest = () => useSession.getState().status === 'signedOut';

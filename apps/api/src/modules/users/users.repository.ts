@@ -7,6 +7,7 @@ import { otpCodes, refreshTokens } from '../auth/auth.schema.js';
 import { carts } from '../cart/cart.schema.js';
 import { favoriteStores } from '../favorites/favorites.schema.js';
 import { notifications, pushTokens } from '../notifications/notifications.schema.js';
+import { ratings } from '../support/support.schema.js';
 import { type NewUser, type UserRow, users } from './users.schema.js';
 
 /** Database access for accounts. "Live" means not deleted (a disabled account is still live). */
@@ -127,6 +128,8 @@ export class UsersRepository {
       await tx.delete(addresses).where(eq(addresses.userId, id));
       await tx.delete(pushTokens).where(eq(pushTokens.userId, id));
       await tx.delete(notifications).where(eq(notifications.userId, id));
+      // S8 b: their published words go; the stars stay in the store's rating, without a name.
+      await tx.update(ratings).set({ text: '' }).where(eq(ratings.customerId, id));
       return true;
     });
   }

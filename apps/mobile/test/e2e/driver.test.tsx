@@ -20,6 +20,8 @@ import { renderApp, testQueryClient } from '../utils/render';
 
 /** The phone's location: permission and the location service (Tawsilty asks for both first), and where it is. */
 const mockLocation = { granted: true, services: true, at: null as { latitude: number; longitude: number } | null };
+/** Every read of where the phone is (S8 d: never off shift). */
+const mockFixReads = jest.fn();
 const mockRequest = jest.fn(async () => {
   mockLocation.granted = true;
   return { granted: true, canAskAgain: true };
@@ -32,8 +34,12 @@ jest.mock('expo-location', () => ({
   enableNetworkProviderAsync: async () => {
     mockLocation.services = true;
   },
-  getLastKnownPositionAsync: async () => null,
+  getLastKnownPositionAsync: async () => {
+    mockFixReads();
+    return null;
+  },
   getCurrentPositionAsync: async () => {
+    mockFixReads();
     if (!mockLocation.at) throw new Error('no fix');
     return { coords: mockLocation.at };
   },
@@ -116,6 +122,7 @@ beforeEach(async () => {
   mockLocation.services = true;
   mockLocation.at = null;
   mockRequest.mockClear();
+  mockFixReads.mockClear();
   client = testQueryClient();
   await AsyncStorage.clear();
   await session.signOutLocally();
@@ -223,6 +230,18 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     // The cards, nearest first, then the popup over them, which shows the nearest too.
     await waitFor(() => expect(screen.getAllByText(/كم منك$/).map((n) => n.props.children)).toEqual(['على بعد 0.1 كم منك', 'على بعد 2.8 كم منك', 'على بعد 0.1 كم منك']));
     expect(screen.getAllByText(/^مشوار جديد #/).map((n) => n.props.children)).toEqual([`مشوار جديد #${code(close)}`, `مشوار جديد #${code(far)}`, `مشوار جديد #${code(close)}`]);
+  });
+
+  it('off shift the app never reads where he is; on shift it does (S8 d)', async () => {
+    mockLocation.at = { latitude: 29.3205, longitude: 30.8364 };
+    await renderApp(ROUTES, { initialUrl: '/driver' });
+    expect(await screen.findByText('نوبة عمل محجوزة')).toBeTruthy();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(mockFixReads).not.toHaveBeenCalled();
+
+    await press('بدء نوبة العمل');
+    expect(await screen.findByText('بندوّرلك على مشوار قريب')).toBeTruthy();
+    await waitFor(() => expect(mockFixReads).toHaveBeenCalled());
   });
 
   it('without a fix on his location, the offers still come, oldest first and with no distance', async () => {

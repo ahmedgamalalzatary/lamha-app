@@ -365,6 +365,13 @@
       "when": 1796231031309,
       "tag": "0051_store_review_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "5",
+      "when": 1796235714228,
+      "tag": "0052_store_review_s8",
+      "breakpoints": true
     }
   ]
 }

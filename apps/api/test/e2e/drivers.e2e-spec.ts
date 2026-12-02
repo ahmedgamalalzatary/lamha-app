@@ -154,6 +154,25 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect(actions.map((a) => a.action)).toEqual(expect.arrayContaining(['driver.create', 'driver.password', 'driver.disable']));
   });
 
+  it('the admin deletes a delivery man: his details go, he is signed out, his old orders stay without his name (S8 b)', async () => {
+    const { id, auth } = await newDriver('01011111111');
+    await sql("INSERT INTO push_tokens (user_id, token) VALUES (?, 'ExponentPushToken[driver]')", [id]);
+    await http().delete(`/v1/admin/drivers/${id}`).set(partner).expect(403);
+    await http().delete(`/v1/admin/drivers/${await insertUser('customer', '01022222222', PASSWORD)}`).set(admin).expect(404);
+    const log = async () => (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries[0];
+    await http().delete(`/v1/admin/drivers/${id}`).set(admin).expect(204);
+    expect(await log()).toMatchObject({ action: 'driver.delete', target: { type: 'account', id, name: 'كريم سعيد' } });
+    await http().get('/v1/driver/shift').set(auth).expect(401);
+    expect(await sql('SELECT phone, first_name, last_name, email, password_hash, deleted_at IS NOT NULL AS gone FROM users WHERE id = ?', [id])).toEqual([
+      { phone: `deleted-${id}`, first_name: '', last_name: '', email: null, password_hash: '', gone: 1 },
+    ]);
+    expect(await sql('SELECT id FROM push_tokens WHERE user_id = ?', [id])).toEqual([]);
+    expect((await http().get('/v1/admin/drivers').set(admin).expect(200)).body).toEqual([]);
+    // The number is free for a new account.
+    await http().post('/v1/admin/drivers').set(admin).send({ firstName: 'تاني', phone: '01011111111' }).expect(201);
+    await http().delete(`/v1/admin/drivers/${id}`).set(admin).expect(404);
+  });
+
   it('starts a shift from 30 minutes before it until 15 after; extends 3 times; ends', async () => {
     const { auth } = await newDriver('01011111111');
     const defaults = (await http().get('/v1/admin/settings/drivers').set(admin).expect(200)).body;

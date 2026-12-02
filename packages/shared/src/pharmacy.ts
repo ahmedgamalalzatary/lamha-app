@@ -8,9 +8,6 @@ export type PharmacyRequestKind = (typeof PHARMACY_REQUEST_KINDS)[number];
 /** "اكتب طلبك" [Derived: Tawsilty's limit is not captured]. */
 export const PHARMACY_REQUEST_TEXT_LIMIT = 500;
 
-/** The photo path the API gave back (POST /v1/me/uploads); requests only take photos from there. */
-export const REQUEST_IMAGE_PATTERN = /^\/uploads\/requests\/[\w-]+\.jpg$/;
-
 /** What the customer sends: a photo, a text, or both. */
 export interface PharmacyRequest {
   kind: PharmacyRequestKind;
@@ -38,10 +35,23 @@ export function minutesLeft(until: string, now: Date): number {
   return Math.max(0, Math.ceil((new Date(until).getTime() - now.getTime()) / 60_000));
 }
 
-/** "يرجى رفع صورة او كتابة طلبك" until there is a photo or some text. */
-export function requestComplete(request: Pick<PharmacyRequest, 'image' | 'text'>): boolean {
+/**
+ * A prescription is its photo (store review S8 f): words alone are not one, so a "روشتة طبية" request
+ * needs the photo. "صورة المنتج" may still go as text alone.
+ */
+export const prescriptionPhotoMissing = (request: Pick<PharmacyRequest, 'kind' | 'image'>): boolean => request.kind === 'prescription' && request.image === null;
+
+/** "يرجى رفع صورة او كتابة طلبك" until there is a photo or some text; a prescription needs its photo. */
+export function requestComplete(request: Pick<PharmacyRequest, 'kind' | 'image' | 'text'>): boolean {
+  if (prescriptionPhotoMissing(request)) return false;
   return request.image !== null || request.text.trim().length > 0;
 }
+
+/**
+ * "قبول" of a prescription (S8 f): the pharmacy confirms it checked the prescription is valid and covers
+ * what it is pricing, or the API answers 422 PRESCRIPTION_CHECK.
+ */
+export const prescriptionCheckNeeded = (kind: PharmacyRequestKind | null, checked: boolean | undefined): boolean => kind === 'prescription' && checked !== true;
 
 /** The most a pharmacy may price a request at [Derived]: matches the API's check. */
 export const REQUEST_PRICE_MAX = 100_000;

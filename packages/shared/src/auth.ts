@@ -47,6 +47,11 @@ export interface Me {
   notificationsEnabled: boolean;
   /** "صوت الإشعار" (L5 #20): off, pushes arrive silent. */
   notificationSound: boolean;
+  /**
+   * "العروض والخصومات" (S8 c, Apple 4.5.4): the customer's own yes to marketing pushes (الإشعارات
+   * التفاعلية, the send window, coupon reminders). Off until they turn it on.
+   */
+  offersEnabled: boolean;
 }
 
 export interface AuthResponse {
@@ -110,6 +115,8 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'CART_STORE_CLOSED'
   | 'ORDER_PRICE_REQUIRED'
+  | 'PRESCRIPTION_CHECK'
+  | 'TEXT_NOT_ALLOWED'
   | 'ORDER_APPROVAL_EXPIRED'
   | 'SEND_OFF'
   | 'SEND_NO_PRICE'

@@ -42,10 +42,13 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
   const send = (body: object, as: Auth = admin) => http().post('/v1/admin/outreach').set(as).send(body);
   const pushedTo = (token: string) => pushOutbox.filter((m) => m.to === token);
 
-  /** A customer by first name; with a phone registered unless `push` is false. */
-  async function customer(phone: string, first: string, push = true): Promise<number> {
+  /**
+   * A customer by first name; with a phone registered unless `push` is false, and with "العروض
+   * والخصومات" on unless `offers` is false (S8 c).
+   */
+  async function customer(phone: string, first: string, push = true, offers = true): Promise<number> {
     const id = await insertUser('customer', phone, PASSWORD);
-    await sql("UPDATE users SET first_name = ?, last_name = '' WHERE id = ?", [first, id]);
+    await sql("UPDATE users SET first_name = ?, last_name = '', offers_opt_in = ? WHERE id = ?", [first, offers, id]);
     if (push) await sql('INSERT INTO push_tokens (user_id, token) VALUES (?, ?)', [id, `ExponentPushToken[${phone}]`]);
     return id;
   }
@@ -85,14 +88,16 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
     await sql('UPDATE users SET disabled_at = NOW() WHERE id = ?', [disabled]);
     const deleted = await customer('01000000015', 'ريم');
     await sql('UPDATE users SET deleted_at = NOW() WHERE id = ?', [deleted]);
+    // Never turned on "العروض والخصومات": no marketing push (S8 c, Apple 4.5.4).
+    const noOffers = await customer('01000000016', 'نهى', true, false);
 
-    const body = { userIds: [mona, noPhone, off, disabled, deleted, 9999, adminId, mona], title: 'وحشتنا يا {الاسم}', body: 'اطلب النهارده يا {الاسم}' };
+    const body = { userIds: [mona, noPhone, off, disabled, deleted, noOffers, 9999, adminId, mona], title: 'وحشتنا يا {الاسم}', body: 'اطلب النهارده يا {الاسم}' };
     await preview(body, await signIn('01000000011')).expect(403);
     const res = (await preview(body).expect(200)).body;
     expect(res).toMatchObject({
-      total: 7,
+      total: 8,
       reach: 1,
-      counts: { deleted: 3, disabled: 1, no_push: 2, sent_today: 0 },
+      counts: { deleted: 3, disabled: 1, no_offers: 1, no_push: 2, sent_today: 0 },
       large: false,
       duplicate: false,
       sample: { title: 'وحشتنا يا منى', body: 'اطلب النهارده يا منى' },
@@ -103,10 +108,11 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
         { id: off, name: 'هالة', phone: '01000000013', reason: 'no_push' },
         { id: disabled, name: 'علا', phone: '01000000014', reason: 'disabled' },
         { id: deleted, name: 'ريم', phone: '01000000015', reason: 'deleted' },
+        { id: noOffers, name: 'نهى', phone: '01000000016', reason: 'no_offers' },
         { id: 9999, name: '', phone: '', reason: 'deleted' },
       ]),
     );
-    expect(res.skipped).toHaveLength(6);
+    expect(res.skipped).toHaveLength(7);
     expect(pushOutbox).toEqual([]);
   });
 
@@ -169,7 +175,7 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
 
   it('over 500 customers needs one more confirmation', async () => {
     const first = (await sql<ResultSetHeader>(
-      `INSERT INTO users (role, phone, first_name, last_name, password_hash) VALUES ${Array.from({ length: 501 }, (_, i) => `('customer', '0120${String(i).padStart(7, '0')}', 'ع', '', 'x')`).join(',')}`,
+      `INSERT INTO users (role, phone, first_name, last_name, password_hash, offers_opt_in) VALUES ${Array.from({ length: 501 }, (_, i) => `('customer', '0120${String(i).padStart(7, '0')}', 'ع', '', 'x', 1)`).join(',')}`,
     )).insertId;
     const ids = Array.from({ length: 501 }, (_, i) => first + i);
     await sql(`INSERT INTO push_tokens (user_id, token) VALUES ${ids.map((id) => `(${id}, 'ExponentPushToken[bulk-${id}]')`).join(',')}`);

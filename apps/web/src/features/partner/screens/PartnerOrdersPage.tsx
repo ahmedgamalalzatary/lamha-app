@@ -21,7 +21,7 @@ import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill } from '@/compon
 import { ORDER_TABS } from '../../orders/screens/OrdersPage';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
-import { PriceInput, RequestBlock } from '../components/RequestBlock';
+import { PriceInput, priceReady, RequestBlock } from '../components/RequestBlock';
 
 const CAIRO = 'Africa/Cairo';
 
@@ -127,14 +127,18 @@ function NewOrderPopup() {
   const next = pending.data?.findLast((o) => !dismissed.has(o.id));
   const order = usePartnerOrder(next?.id);
   const step = usePartnerStep();
-  const [typed, setTyped] = useState<{ id: number; text: string }>({ id: 0, text: '' });
+  const [typed, setTyped] = useState<{ id: number; text: string; checked: boolean }>({ id: 0, text: '', checked: false });
   if (!next || !order.data) return null;
   const o = order.data;
-  const priceText = typed.id === o.id ? typed.text : '';
+  const mine = typed.id === o.id ? typed : { id: o.id, text: '', checked: false };
   const needsPrice = o.request !== null && !o.request.priced;
-  const price = needsPrice ? parseRequestPrice(priceText) : null;
+  const price = needsPrice ? parseRequestPrice(mine.text) : null;
+  const ready = !needsPrice || priceReady(price, o.request!.kind, mine.checked);
   const answer = (action: PartnerAction, why?: PartnerRejectWhy) =>
-    step.mutate({ id: o.id, action, price: action === 'accept' && price !== null ? price : undefined, why }, { onSuccess: () => step.reset() });
+    step.mutate(
+      { id: o.id, action, price: action === 'accept' && price !== null ? price : undefined, prescriptionChecked: action === 'accept' && mine.checked ? true : undefined, why },
+      { onSuccess: () => step.reset() },
+    );
   return (
     <Dialog title={`طلب رقم # ${o.code}`} onClose={() => setDismissed((s) => new Set(s).add(o.id))}>
       <p className="font-medium">هل تريد قبول أو رفض الطلب ?</p>
@@ -145,7 +149,15 @@ function NewOrderPopup() {
         </div>
       ) : null}
       {o.request ? <RequestBlock request={o.request} /> : <p className="font-bold text-tw">المنتجات {o.lines.length}</p>}
-      {needsPrice ? <PriceInput value={priceText} onChange={(text) => setTyped({ id: o.id, text })} /> : null}
+      {needsPrice ? (
+        <PriceInput
+          value={mine.text}
+          onChange={(text) => setTyped({ ...mine, text })}
+          kind={o.request!.kind}
+          checked={mine.checked}
+          onChecked={(checked) => setTyped({ ...mine, checked })}
+        />
+      ) : null}
       <ul className="flex flex-col gap-3">
         {o.lines.map((line, i) => (
           <li key={i} className="flex items-center gap-3">
@@ -165,7 +177,7 @@ function NewOrderPopup() {
         <span className="font-bold">{formatMoney(o.total)}</span>
       </div>
       {step.error ? <ErrorLine>{errorMessage(step.error)}</ErrorLine> : null}
-      <AcceptOrReject key={o.id} busy={step.isPending} acceptReady={!(needsPrice && price === null)} onAccept={() => answer('accept')} onReject={(why) => answer('reject', why)} />
+      <AcceptOrReject key={o.id} busy={step.isPending} acceptReady={ready} onAccept={() => answer('accept')} onReject={(why) => answer('reject', why)} />
     </Dialog>
   );
 }
@@ -198,7 +210,12 @@ function OrderDetailsDialog({ id, onClose }: { id: number; onClose: () => void }
       {order.isPending || order.isError ? (
         <LoadState error={order.isError ? errorMessage(order.error) : undefined} onRetry={() => void order.refetch()} />
       ) : (
-        <Details order={order.data} busy={step.isPending} onStep={(action, price, why) => step.mutate({ id, action, price, why })} error={step.error ? errorMessage(step.error) : undefined} />
+        <Details
+        order={order.data}
+        busy={step.isPending}
+        onStep={(action, price, why, prescriptionChecked) => step.mutate({ id, action, price, why, prescriptionChecked })}
+        error={step.error ? errorMessage(step.error) : undefined}
+      />
       )}
     </Dialog>
   );
@@ -266,12 +283,15 @@ function Details({
 }: {
   order: PartnerOrderDetails;
   busy: boolean;
-  onStep: (a: PartnerAction, price?: number, why?: PartnerRejectWhy) => void;
+  onStep: (a: PartnerAction, price?: number, why?: PartnerRejectWhy, prescriptionChecked?: boolean) => void;
   error?: string;
 }) {
   const [priceText, setPriceText] = useState('');
+  // S8 f: the pharmacy's "راجعت الروشتة" before pricing a prescription.
+  const [checked, setChecked] = useState(false);
   const needsPrice = o.status === 'pending_review' && o.request !== null && !o.request.priced;
   const price = needsPrice ? parseRequestPrice(priceText) : null;
+  const ready = !needsPrice || priceReady(price, o.request!.kind, checked);
   const collects = o.mode === 'delivery' && o.deliveredBy === 'platform' && o.payoutOption !== 'nothing';
   return (
     <div className="flex flex-col gap-4">
@@ -376,9 +396,9 @@ function Details({
         </div>
       ) : null}
       {error ? <ErrorLine>{error}</ErrorLine> : null}
-      {needsPrice ? <PriceInput value={priceText} onChange={setPriceText} /> : null}
+      {needsPrice ? <PriceInput value={priceText} onChange={setPriceText} kind={o.request!.kind} checked={checked} onChecked={setChecked} /> : null}
       {o.status === 'pending_review' ? (
-        <AcceptOrReject busy={busy} acceptReady={!(needsPrice && price === null)} onAccept={() => onStep('accept', price ?? undefined)} onReject={(why) => onStep('reject', undefined, why)} />
+        <AcceptOrReject busy={busy} acceptReady={ready} onAccept={() => onStep('accept', price ?? undefined, undefined, checked || undefined)} onReject={(why) => onStep('reject', undefined, why)} />
       ) : o.status === 'awaiting_approval' ? (
         <>
           <p role="status" className="text-center font-semibold text-tw-ink-2">

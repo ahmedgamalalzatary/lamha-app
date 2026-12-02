@@ -36,6 +36,8 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   OUTREACH_COUPON: 'الكوبون ده مش شغال دلوقتي',
   REMINDER_TODAY: 'الكوبون ده اتبعتله تذكير النهارده',
   ORDER_PRICE_REQUIRED: 'اكتب سعر الطلب قبل القبول',
+  PRESCRIPTION_CHECK: 'أكّد إنك راجعت الروشتة قبل ما تسعّرها',
+  TEXT_NOT_ALLOWED: 'الكلام فيه ألفاظ مش مسموحة. عدّله وابعته تاني',
   CANCEL_REASON: 'اختار سبب من القائمة، ولو "غير ذلك" اكتب السبب',
   REPORT_PERIOD: 'اختار فترة صحيحة: البداية قبل النهاية، لحد النهارده، وسنة على الأكتر',
   RECORD_WHO: 'اختار المندوب أو المورد اللي اللائحة دي ليه',

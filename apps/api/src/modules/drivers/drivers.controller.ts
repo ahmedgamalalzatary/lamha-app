@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   DRIVER_LOCATION_HEADER,
@@ -26,6 +26,7 @@ import { type AuthUser, CurrentUser } from '../../common/decorators/current-user
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CreateAdminDto, SetDisabledDto } from '../admins/dto/admins.dto.js';
 import { AuditService } from '../audit/audit.service.js';
+import { UsersService } from '../users/users.service.js';
 import { DriverMoneyService } from './driver-money.service.js';
 import { AssignDriverDto, DriverFeeDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, SettleDto } from './dto/drivers.dto.js';
 import { DriversService } from './drivers.service.js';
@@ -142,6 +143,7 @@ export class AdminDriversController {
     private readonly drivers: DriversService,
     private readonly money: DriverMoneyService,
     private readonly audit: AuditService,
+    private readonly users: UsersService,
   ) {}
 
   @Get()
@@ -168,6 +170,17 @@ export class AdminDriversController {
     const account = await this.drivers.setDisabled(me.id, id, body.disabled);
     await this.audit.recordAccount(me.id, body.disabled ? 'driver.disable' : 'driver.enable', id);
     return account;
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a delivery man (S8 b): signed out, shift ended, his details erased; his past orders stay without his name' })
+  async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
+    // Disabling first ends his sessions and his shift (404 for anyone who is not a delivery man).
+    await this.drivers.setDisabled(me.id, id, true);
+    // Logged while his name is still there.
+    await this.audit.recordAccount(me.id, 'driver.delete', id);
+    await this.users.deleteStaff(id, 'driver');
   }
 
   @Put(':id/schedule')

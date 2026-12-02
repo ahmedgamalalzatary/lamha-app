@@ -20,9 +20,12 @@ export function NotificationSettingsScreen() {
   const t = useT();
   const enabled = useSession((s) => s.user?.notificationsEnabled ?? true);
   const sound = useSession((s) => s.user?.notificationSound ?? true);
+  const offers = useSession((s) => s.user?.offersEnabled ?? false);
+  // Only customers get marketing pushes (S8 c).
+  const customer = useSession((s) => s.user?.role === 'customer');
   const [busy, setBusy] = useState(false);
 
-  async function change(patch: { notificationsEnabled?: boolean; notificationSound?: boolean }) {
+  async function change(patch: { notificationsEnabled?: boolean; notificationSound?: boolean; offersEnabled?: boolean }) {
     const generation = session.generation();
     setBusy(true);
     try {
@@ -45,9 +48,15 @@ export function NotificationSettingsScreen() {
         <Row label={t('notifications.enable')} hint={t('notifications.enableHint')}>
           <Switch label={t('notifications.enable')} value={enabled} disabled={busy} onChange={(on) => void change({ notificationsEnabled: on })} />
         </Row>
-        <Row label={t('notifications.sound')} hint={t('notifications.soundHint')} last>
+        <Row label={t('notifications.sound')} hint={t('notifications.soundHint')} last={!customer}>
           <Switch label={t('notifications.sound')} value={sound} disabled={busy || !enabled} onChange={(on) => void change({ notificationSound: on })} />
         </Row>
+        {/* S8 c (Apple 4.5.4): marketing pushes only with the customer's own yes, off until then. */}
+        {customer ? (
+          <Row label={t('notifications.offers')} hint={t('notifications.offersHint')} last>
+            <Switch label={t('notifications.offers')} value={offers} disabled={busy} onChange={(on) => void change({ offersEnabled: on })} />
+          </Row>
+        ) : null}
       </View>
     </SafeAreaView>
   );

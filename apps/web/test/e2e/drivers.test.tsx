@@ -83,6 +83,17 @@ describe('المندوبين (contract §10, §11; real API)', () => {
     expect(await within(row).findByText('في الشفت')).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: 'بدء الشفت لـ كريم سعيد' })).toBeNull();
   });
+
+  it('deletes a delivery man after asking; his details go (store review S8 b)', async () => {
+    const id = await insertUser('driver', '01011111111', 'كريم', 'سعيد');
+    renderWith(<DriversPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حذف حساب كريم سعيد' }));
+    expect(screen.getByText(/هيتمسح اسم ورقم وبريد كريم سعيد/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'تأكيد' }));
+    expect(await screen.findByText('لا يوجد مندوبين')).toBeInTheDocument();
+    expect(await sql('SELECT deleted_at IS NOT NULL AS gone FROM users WHERE id = ?', [id])).toEqual([{ gone: 1 }]);
+  });
 });
 
 describe('نوبات العمل والقواعد (contract §15.1 #5; real API)', () => {

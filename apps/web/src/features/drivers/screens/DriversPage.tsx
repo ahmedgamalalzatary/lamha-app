@@ -1,13 +1,22 @@
 'use client';
 
 import { type DriverAccount, isEgyptianMobile, normalizePhone, WEEK_DAYS, type WeekSchedule } from '@tawsela/shared';
-import { Ban, Bike, CalendarClock, CircleCheck, KeyRound, Play, Plus, ReceiptText, Wallet } from 'lucide-react';
+import { Ban, Bike, CalendarClock, CircleCheck, KeyRound, Play, Plus, ReceiptText, Trash2, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { PasswordShown } from '@/components/PasswordShown';
 import { DataTable } from '@/components/DataTable';
 import { Button, ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, Pill, Switch, TextField } from '@/components/ui';
-import { useCreateDriver, useDrivers, useDriverSettings, useResetDriverPassword, useSetDriverDisabled, useSetDriverSchedule, useStartDriverShift } from '../api/drivers';
+import {
+  useCreateDriver,
+  useDeleteDriver,
+  useDrivers,
+  useDriverSettings,
+  useResetDriverPassword,
+  useSetDriverDisabled,
+  useSetDriverSchedule,
+  useStartDriverShift,
+} from '../api/drivers';
 import { DriverFeeDialog, DriverMoneyDialog } from '../components/DriverMoneyDialogs';
 import { isWeekReady, WeekEditor } from '../components/WeekEditor';
 
@@ -17,7 +26,7 @@ const CAIRO_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', 
 /** "10:45" in Cairo time, Latin digits (contract §7). */
 export const cairoTime = (iso: string) => CAIRO_TIME.format(new Date(iso));
 
-type Pending = { kind: 'reset' | 'disable' | 'enable' | 'start'; account: DriverAccount };
+type Pending = { kind: 'reset' | 'disable' | 'enable' | 'start' | 'delete'; account: DriverAccount };
 
 /** Where he stands now: blocked for skipping, working, or not. */
 export function ShiftPill({ driver }: { driver: Pick<DriverAccount, 'onShift' | 'blockedUntil'> }) {
@@ -36,6 +45,7 @@ export function DriversPage() {
   const reset = useResetDriverPassword();
   const setDisabled = useSetDriverDisabled();
   const start = useStartDriverShift();
+  const remove = useDeleteDriver();
   const [adding, setAdding] = useState(false);
   const [scheduling, setScheduling] = useState<DriverAccount | null>(null);
   const [money, setMoney] = useState<DriverAccount | null>(null);
@@ -51,6 +61,7 @@ export function DriversPage() {
       const { kind, account } = pending;
       if (kind === 'reset') setPassword((await reset.mutateAsync(account.id)).password);
       else if (kind === 'start') await start.mutateAsync(account.id);
+      else if (kind === 'delete') await remove.mutateAsync(account.id);
       else await setDisabled.mutateAsync({ id: account.id, disabled: kind === 'disable' });
     } catch (e) {
       setActionError(errorMessage(e));
@@ -123,6 +134,9 @@ export function DriversPage() {
                       <Ban className="size-4" aria-hidden />
                     </IconButton>
                   )}
+                  <IconButton label={`حذف حساب ${fullName(d)}`} onClick={() => setPending({ kind: 'delete', account: d })}>
+                    <Trash2 className="size-4 text-tw-danger" aria-hidden />
+                  </IconButton>
                 </div>
               ),
             },
@@ -146,7 +160,7 @@ export function DriversPage() {
         <ConfirmDialog
           title={TITLES[pending.kind]}
           message={MESSAGES[pending.kind](fullName(pending.account))}
-          busy={reset.isPending || setDisabled.isPending || start.isPending}
+          busy={reset.isPending || setDisabled.isPending || start.isPending || remove.isPending}
           onConfirm={() => void confirm()}
           onClose={() => setPending(null)}
         />
@@ -156,8 +170,9 @@ export function DriversPage() {
   );
 }
 
-const TITLES = { reset: 'إعادة تعيين كلمة المرور', disable: 'إيقاف الحساب', enable: 'تفعيل الحساب', start: 'بدء الشفت' } as const;
+const TITLES = { reset: 'إعادة تعيين كلمة المرور', disable: 'إيقاف الحساب', enable: 'تفعيل الحساب', start: 'بدء الشفت', delete: 'حذف الحساب' } as const;
 const MESSAGES = {
+  delete: (name: string) => `هيتمسح اسم ورقم وبريد ${name} وكلمة مروره، ويخرج من كل الأجهزة وتنتهي نوبته. طلباته القديمة بتفضل من غير اسمه. مينفعش ترجّعه.`,
   reset: (name: string) => `ستُنشأ كلمة مرور جديدة لـ ${name}، وتتوقف القديمة ويُسجَّل خروجه من كل الأجهزة.`,
   disable: (name: string) => `لن يستطيع ${name} الدخول، ويُسجَّل خروجه فوراً وتنتهي نوبته.`,
   enable: (name: string) => `سيستطيع ${name} الدخول مرة أخرى بكلمة مروره.`,

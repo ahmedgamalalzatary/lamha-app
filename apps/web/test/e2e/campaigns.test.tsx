@@ -22,7 +22,9 @@ beforeEach(async () => {
   await resetDb();
   await insertUser('admin', '01000000001');
   const a = await insertUser('customer', '01554459196');
-  await insertUser('customer', '01100000001');
+  const b = await insertUser('customer', '01100000001');
+  // Both turned on "العروض والخصومات": marketing pushes need the customer's yes (S8 c).
+  await sql('UPDATE users SET offers_opt_in = 1 WHERE id IN (?, ?)', [a, b]);
   const zone = (await sql<ResultSetHeader>("INSERT INTO zones (name, polygon) VALUES ('الفيوم', ?)", [FAYOUM])).insertId;
   await sql(
     `INSERT INTO addresses (user_id, zone_id, type, building, apartment, street, landmark, phone, lat, lng, is_default)

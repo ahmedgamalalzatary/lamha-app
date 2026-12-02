@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { SIGNED_FILE_PATTERN } from '@tawsela/shared';
 import type { ResultSetHeader } from 'mysql2/promise';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -149,6 +150,23 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     await http().patch('/v1/admin/ratings/999999').set(admin).send({ hidden: true }).expect(404);
   });
 
+  it('a review with an insult is refused; a customer can block a reviewer, whose reviews then disappear for them only (S8 g)', async () => {
+    await rate(await insertOrder('delivered'), { stars: 1, tags: ['bad_taste'], text: 'المحل ده عرص' })
+      .expect(422)
+      .expect(({ body }) => expect(body.code).toBe('TEXT_NOT_ALLOWED'));
+    await rate(await insertOrder('delivered'), { stars: 2, tags: ['bad_taste'], text: 'الزبادي كان بايظ' }).expect(201);
+    const reviews = async (as: Auth) => (await http().get(`/v1/catalog/stores/${store}/reviews`).set(as).expect(200)).body.reviews as { id: number }[];
+    const [review] = await reviews(other);
+    await http().post(`/v1/catalog/reviews/${review!.id}/block`).set(admin).expect(403);
+    await http().post('/v1/catalog/reviews/999999/block').set(other).expect(404);
+    await http().post(`/v1/catalog/reviews/${review!.id}/block`).set(other).expect(204);
+    await http().post(`/v1/catalog/reviews/${review!.id}/block`).set(other).expect(204);
+    expect(await reviews(other)).toEqual([]);
+    // Everyone else still sees it, the author too.
+    expect((await reviews(customer)).map((r) => r.id)).toEqual([review!.id]);
+    expect((await http().get(`/v1/catalog/stores/${store}/reviews`).expect(200)).body.reviews).toHaveLength(1);
+  });
+
   it('pages the reviews twenty at a time', async () => {
     for (let i = 0; i < 21; i++) await rate(await insertOrder('delivered'), { stars: 5, tags: [], text: `رقم ${i}` }).expect(201);
     const first = (await http().get(`/v1/catalog/stores/${store}/reviews`).set(customer).expect(200)).body;
@@ -229,8 +247,10 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     await send({ text: 'التطبيق بطيء', photos: [photo] }).expect(201);
 
     const [general, aboutOrder] = (await http().get('/v1/admin/tickets').set(admin).expect(200)).body;
-    expect(aboutOrder).toMatchObject({ text: 'البطاطس ناقصة', items: ['1 × بطاطس'], photos: [photo], order: { id } });
-    expect(general).toMatchObject({ order: null, items: [], photos: [photo] });
+    // S8 a: the admin gets signed links (pharmacy.e2e opens one); the stored paths stay in the database.
+    expect(aboutOrder).toMatchObject({ text: 'البطاطس ناقصة', items: ['1 × بطاطس'], photos: [expect.stringMatching(SIGNED_FILE_PATTERN)], order: { id } });
+    expect(general).toMatchObject({ order: null, items: [], photos: [expect.stringMatching(SIGNED_FILE_PATTERN)] });
+    expect(await sql('SELECT photos FROM tickets ORDER BY id')).toEqual([{ photos: [photo] }, { photos: [photo] }]);
   });
 
   it('the admin lists ratings, newest first, with the order, store and customer', async () => {

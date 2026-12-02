@@ -152,7 +152,7 @@ export class OutreachService {
 
     const now = new Date();
     const today = cairoDay(now);
-    const people = new Map<number, { firstName: string; lastName: string; phone: string; deleted: boolean; disabled: boolean; canPush: boolean }>();
+    const people = new Map<number, { firstName: string; lastName: string; phone: string; deleted: boolean; disabled: boolean; offers: boolean; canPush: boolean }>();
     const sentToday = new Set<number>();
     const since = cairoDayRange(today, today).from;
     for (const part of chunks(picked)) {
@@ -165,13 +165,22 @@ export class OutreachService {
           deletedAt: users.deletedAt,
           disabledAt: users.disabledAt,
           enabled: users.notificationsEnabled,
+          offers: users.offersOptIn,
           // Table names written out: inside the subquery a bare `id` would be the token's.
           hasToken: sql<boolean>`EXISTS (SELECT 1 FROM ${pushTokens} pt WHERE pt.user_id = ${users}.id)`.mapWith((v: unknown) => Number(v) === 1),
         })
         .from(users)
         .where(and(inArray(users.id, part), eq(users.role, 'customer')));
       for (const r of rows) {
-        people.set(r.id, { firstName: r.firstName, lastName: r.lastName, phone: r.phone, deleted: r.deletedAt !== null, disabled: r.disabledAt !== null, canPush: r.enabled && r.hasToken });
+        people.set(r.id, {
+          firstName: r.firstName,
+          lastName: r.lastName,
+          phone: r.phone,
+          deleted: r.deletedAt !== null,
+          disabled: r.disabledAt !== null,
+          offers: r.offers,
+          canPush: r.enabled && r.hasToken,
+        });
       }
       const sent = await this.db
         .selectDistinct({ id: outreachRecipients.userId })

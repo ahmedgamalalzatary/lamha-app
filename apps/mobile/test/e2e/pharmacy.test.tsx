@@ -122,8 +122,16 @@ describe('pharmacy requests (contract §8.11; real API)', () => {
     expect(screen).toHaveSearchParams({ pharmacy: String(pharmacy), kind: 'prescription' });
   });
 
-  it('asks for a photo or a text, then pays only the fee and tells the customer the price comes later', async () => {
+  it('a prescription needs its photo: words alone are refused (store review S8 f)', async () => {
     await renderApp(ROUTES, { initialUrl: `/pharmacy-request?pharmacy=${pharmacy}&kind=prescription` });
+    await fireEvent.changeText(await screen.findByPlaceholderText('مثال: علبة بنادول'), 'أوجمنتين 1 جم');
+    await press('التالي');
+    expect(await screen.findByText('الروشتة لازم تبقى صورة. صوّرها أو اختارها من المعرض')).toBeTruthy();
+    expect(screen.queryByText('أكّد طلبك')).toBeNull();
+  });
+
+  it('asks for a photo or a text, then pays only the fee and tells the customer the price comes later', async () => {
+    await renderApp(ROUTES, { initialUrl: `/pharmacy-request?pharmacy=${pharmacy}&kind=product` });
     await press('التالي');
     expect(await screen.findByText('يرجى رفع صورة او كتابة طلبك')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'اختر الصورة' }));
@@ -152,7 +160,7 @@ describe('pharmacy requests (contract §8.11; real API)', () => {
     const [order] = await sql<{ id: number; request_kind: string; request_text: string; items_total: string; total: string }[]>(
       'SELECT id, request_kind, request_text, items_total, total FROM orders',
     );
-    expect(order).toMatchObject({ request_kind: 'prescription', request_text: 'علبة بنادول', items_total: '0.00', total: '30.00' });
+    expect(order).toMatchObject({ request_kind: 'product', request_text: 'علبة بنادول', items_total: '0.00', total: '30.00' });
   });
 
   it('a priced request asks for the OK with the price and the minutes left; موافق sends it to be prepared (L7 #19)', async () => {

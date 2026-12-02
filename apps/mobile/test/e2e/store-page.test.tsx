@@ -539,6 +539,19 @@ describe('store page extras: reviews, info, share and a note per item (L2 #5, #6
     expect(reports).toEqual([{ reason: 'abusive' }]);
   });
 
+  it('"حظر" hides that reviewer\'s reviews from this customer (store review S8 g)', async () => {
+    const store = await insertStore('شاورما الساقية');
+    const author = await insertUser('customer', '01100000009', { firstName: 'سعيد' });
+    await insertRating(store, author, 1, 'كلام مش لطيف');
+    await renderApp(ROUTES, { initialUrl: `/store/${store}` });
+    await fireEvent.press(await screen.findByRole('button', { name: 'شوف التقييمات' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'إبلاغ عن التقييم' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'حظر سعيد' }));
+    expect(await screen.findByText('مش هتشوف تقييمات الشخص ده تاني')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('كلام مش لطيف')).toBeNull());
+    expect(await sql('SELECT blocked_id FROM review_blocks')).toEqual([{ blocked_id: author }]);
+  });
+
   it('a store without written reviews says so', async () => {
     const store = await insertStore('ماكي');
     const [{ id: customer }] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");

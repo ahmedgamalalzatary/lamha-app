@@ -1,6 +1,6 @@
 'use client';
 
-import type { OrderRequest } from '@tawsela/shared';
+import { type OrderRequest, type PharmacyRequestKind, prescriptionCheckNeeded } from '@tawsela/shared';
 import { mediaUrl } from '@/core/api/client';
 
 const KIND = { prescription: 'روشتة طبية', product: 'صورة المنتج' } as const;
@@ -31,18 +31,42 @@ export function RequestBlock({ request }: { request: OrderRequest }) {
 }
 
 /** "سعر الطلب": the medicine price, without the delivery, set before قبول. */
-export function PriceInput({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+export function PriceInput({
+  value,
+  onChange,
+  kind,
+  checked,
+  onChecked,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  kind: PharmacyRequestKind;
+  checked: boolean;
+  onChecked: (on: boolean) => void;
+}) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="font-bold">سعر الطلب</span>
-      <input
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="مثال: 120"
-        className="h-11 rounded-md border border-tw-line px-3"
-      />
-      <span className="text-xs text-tw-ink-2">سعر الأدوية بدون التوصيل، يصل للعميل مع القبول ويوافق عليه</span>
-    </label>
+    <div className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1">
+        <span className="font-bold">سعر الطلب</span>
+        <input
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="مثال: 120"
+          className="h-11 rounded-md border border-tw-line px-3"
+        />
+        <span className="text-xs text-tw-ink-2">سعر الأدوية بدون التوصيل، يصل للعميل مع القبول ويوافق عليه</span>
+      </label>
+      {/* S8 f: a prescription is priced only once the pharmacy confirms it checked it. */}
+      {kind === 'prescription' ? (
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" checked={checked} onChange={(e) => onChecked(e.target.checked)} className="size-4 accent-tw" />
+          راجعت الروشتة: سليمة وتخص الأدوية اللي بسعّرها
+        </label>
+      ) : null}
+    </div>
   );
 }
+
+/** قبول of a request is ready with a valid price, and for a prescription the pharmacy's check (S8 f). */
+export const priceReady = (price: number | null, kind: PharmacyRequestKind, checked: boolean) => price !== null && !prescriptionCheckNeeded(kind, checked);

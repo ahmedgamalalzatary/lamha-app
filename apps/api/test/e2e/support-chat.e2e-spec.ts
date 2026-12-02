@@ -101,7 +101,8 @@ describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () 
     expect(rows[0]).toMatchObject({ status: 'open', customer: { id: customerId, name: 'منى السيد', phone: '01554459196' }, last: { from: 'customer', text: '', photos: 1 }, unread: 2 });
     const t = await thread(rows[0].id);
     expect(t.messages.map((m: { text: string }) => m.text)).toEqual(['', 'فين طلبي؟']);
-    expect(t.messages[0].photos).toEqual(['/uploads/requests/me-a.jpg']);
+    // S8 a: a signed link to the photo, never its stored path.
+    expect(t.messages[0].photos).toEqual([expect.stringMatching(/^\/v1\/files\/requests\/me-a\.jpg\?exp=\d+&sig=[0-9a-f]{64}$/)]);
 
     await http().post(`/v1/admin/support/chats/${rows[0].id}/read`).set(admin).expect(204);
     expect((await inbox())[0].unread).toBe(0);

@@ -17,7 +17,7 @@ import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerStep } from '../api/partner';
 import { LineChoices, orderDate, useWhen } from '../components/parts';
-import { PriceField, RequestDetails } from '../components/RequestParts';
+import { PriceField, priceReady, RequestDetails } from '../components/RequestParts';
 
 /**
  * The store's order details (contract §9, partner/partner-order-details-preparing-receive-from-driver.png
@@ -49,7 +49,7 @@ export function PartnerOrderScreen() {
           order={order.data}
           busy={step.isPending}
           error={step.error ? errorMessage(step.error) : undefined}
-          onStep={(action, price, why) => step.mutate({ id: order.data.id, action, price, why })}
+          onStep={(action, price, why, prescriptionChecked) => step.mutate({ id: order.data.id, action, price, why, prescriptionChecked })}
         />
       )}
     </SafeAreaView>
@@ -81,10 +81,12 @@ function Details({
   order: PartnerOrderDetails;
   busy: boolean;
   error?: string;
-  onStep: (action: PartnerAction, price?: number, why?: PartnerRejectWhy) => void;
+  onStep: (action: PartnerAction, price?: number, why?: PartnerRejectWhy, prescriptionChecked?: boolean) => void;
 }) {
   const t = useT();
   const [priceText, setPriceText] = useState('');
+  // S8 f: the pharmacy's "راجعت الروشتة" before pricing a prescription.
+  const [checked, setChecked] = useState(false);
   // D1: "رفض" first asks why; "رجوع" goes back without sending.
   const [why, setWhy] = useState<ReasonValue | null>(null);
   const reject = why ? (
@@ -108,6 +110,7 @@ function Details({
   ) : null;
   const needsPrice = o.status === 'pending_review' && o.request !== null && !o.request.priced;
   const price = needsPrice ? parseRequestPrice(priceText) : null;
+  const blocked = needsPrice && !priceReady(price, o.request!.kind, checked);
   const locale = useLocale();
   const when = useWhen();
   const money = (n: number) => formatMoney(n, locale);
@@ -253,7 +256,7 @@ function Details({
 
       {needsPrice ? (
         <Card>
-          <PriceField value={priceText} onChange={setPriceText} />
+          <PriceField value={priceText} onChange={setPriceText} kind={o.request!.kind} checked={checked} onChecked={setChecked} />
         </Card>
       ) : null}
 
@@ -264,9 +267,9 @@ function Details({
           <Button
             label={t('partner.accept')}
             loading={busy}
-            disabled={needsPrice && price === null}
-            onPress={() => onStep('accept', price ?? undefined)}
-            style={[styles.grow, needsPrice && price === null ? null : { backgroundColor: colors.success }]}
+            disabled={blocked}
+            onPress={() => onStep('accept', price ?? undefined, undefined, checked || undefined)}
+            style={[styles.grow, blocked ? null : { backgroundColor: colors.success }]}
           />
           <Button label={t('partner.reject')} variant="danger" disabled={busy} onPress={() => setWhy(NO_REASON)} style={styles.grow} />
         </View>

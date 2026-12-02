@@ -106,6 +106,12 @@ describe('/v1/me (e2e, contract §8.14 profile)', () => {
     await sql('INSERT INTO favorite_stores (user_id, store_id) VALUES (?, ?)', [id, store]);
     await sql("INSERT INTO push_tokens (user_id, token) VALUES (?, 'ExponentPushToken[deleted-me]')", [id]);
     await sql("INSERT INTO notifications (user_id, kind, title, body) VALUES (?, 'campaign', 'عرض', 'خصم النهارده')", [id]);
+    const order = await sql<ResultSetHeader>(
+      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
+       VALUES (?, ?, UUID(), 'delivered', 'delivery', '', 100, 20, 120, 'app_share', 10, 10, 90, 90)`,
+      [id, store],
+    );
+    await sql("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text) VALUES (?, ?, ?, 2, '[]', 'الأكل وصل بارد يا منى')", [order.insertId, id, store]);
     const { accessToken, refreshToken } = await signIn('01554459196');
     await http().post('/v1/me/phone/code').set('Authorization', `Bearer ${accessToken}`).send({ phone: '01550000001' }).expect(201);
     const wrong = await http().delete('/v1/me').set('Authorization', `Bearer ${accessToken}`).send({ password: 'wrongpass' }).expect(403);
@@ -121,6 +127,8 @@ describe('/v1/me (e2e, contract §8.14 profile)', () => {
     // The phone stops getting pushes and the inbox goes, as the privacy policy says (store review S2).
     expect(await sql<unknown[]>('SELECT id FROM push_tokens WHERE user_id = ?', [id])).toHaveLength(0);
     expect(await sql<unknown[]>('SELECT id FROM notifications WHERE user_id = ?', [id])).toHaveLength(0);
+    // Their published words go too; the stars stay in the store's rating (S8 b).
+    expect(await sql('SELECT stars, text FROM ratings WHERE customer_id = ?', [id])).toEqual([{ stars: 2, text: '' }]);
     await http().post('/v1/auth/login').send({ phone: '01554459196', password: PASSWORD }).expect(401);
     await http().post('/v1/auth/signup/code').send({ phone: '01554459196', email: 'ahmed@gmail.com' }).expect(201);
   });

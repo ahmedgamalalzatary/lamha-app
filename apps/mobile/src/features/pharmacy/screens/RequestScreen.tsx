@@ -1,4 +1,11 @@
-import { PHARMACY_REQUEST_KINDS, PHARMACY_REQUEST_TEXT_LIMIT, type PharmacyRequestKind, REQUEST_IMAGE_PATTERN, requestComplete } from '@tawsela/shared';
+import {
+  PHARMACY_REQUEST_KINDS,
+  PHARMACY_REQUEST_TEXT_LIMIT,
+  type PharmacyRequestKind,
+  prescriptionPhotoMissing,
+  REQUEST_IMAGE_PATTERN,
+  requestComplete,
+} from '@tawsela/shared';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -56,8 +63,10 @@ export function RequestScreen() {
   });
 
   const next = useSubmit(async () => {
-    if (!requestComplete({ image: photo?.uri ?? null, text })) {
-      toast.show(t('pharmacy.missing'), 'error');
+    const asked = { kind, image: photo?.uri ?? null, text };
+    if (!requestComplete(asked)) {
+      // S8 f: a prescription is its photo; words alone are not one.
+      toast.show(t(prescriptionPhotoMissing(asked) ? 'pharmacy.photoNeeded' : 'pharmacy.missing'), 'error');
       return;
     }
     try {

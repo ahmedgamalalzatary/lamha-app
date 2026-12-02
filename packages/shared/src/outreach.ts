@@ -20,12 +20,13 @@ export const OUTREACH_MAX = 5000;
 export const OUTREACH_LARGE = 500;
 
 /** Why a picked customer is left out, in the order they are checked. */
-export const OUTREACH_SKIPS = ['deleted', 'disabled', 'no_push', 'sent_today'] as const;
+export const OUTREACH_SKIPS = ['deleted', 'disabled', 'no_offers', 'no_push', 'sent_today'] as const;
 export type OutreachSkip = (typeof OUTREACH_SKIPS)[number];
 
 export const OUTREACH_SKIP_LABELS: Record<OutreachSkip, string> = {
   deleted: 'حسابه اتمسح',
   disabled: 'حسابه موقوف',
+  no_offers: 'مش مشترك في العروض',
   no_push: 'مالوش إشعارات',
   sent_today: 'اتبعتله النهارده',
 };
@@ -33,9 +34,14 @@ export const OUTREACH_SKIP_LABELS: Record<OutreachSkip, string> = {
 /** The coupon reminder's text; the admin may change it before sending. */
 export const REMINDER_TEXT = { title: 'كود الخصم لسه مستنيك', body: `يا ${NAME_TOKEN}، لسه ما استخدمتش كود الخصم بتاعك. اطلب دلوقتي ووفّر!` };
 
-export function outreachSkip(c: { deleted: boolean; disabled: boolean; canPush: boolean; sentToday: boolean }): OutreachSkip | null {
+/**
+ * `offers`: the customer turned on "العروض والخصومات" (S8 c, Apple 4.5.4). Everything sent from this
+ * window is marketing, so it goes only to those who did.
+ */
+export function outreachSkip(c: { deleted: boolean; disabled: boolean; offers: boolean; canPush: boolean; sentToday: boolean }): OutreachSkip | null {
   if (c.deleted) return 'deleted';
   if (c.disabled) return 'disabled';
+  if (!c.offers) return 'no_offers';
   if (!c.canPush) return 'no_push';
   if (c.sentToday) return 'sent_today';
   return null;

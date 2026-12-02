@@ -294,6 +294,9 @@ describe('the store\'s orders, products and hours (e2e, contract §9, §11.1)', 
     const id = mine.reviews[0].id;
 
     await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'ش' }).expect(400);
+    // A reply with an insult is refused, as a review is (S8 g).
+    await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'يلعن أبوك' }).expect(422)
+      .expect(({ body }) => expect(body.code).toBe('TEXT_NOT_ALLOWED'));
     const replied = (await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: '  شكراً لتقييمك  ' }).expect(200)).body;
     expect(replied).toMatchObject({ id, reply: 'شكراً لتقييمك' });
     // Changed later: the new words replace the old.

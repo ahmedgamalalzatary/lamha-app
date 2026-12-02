@@ -23,14 +23,15 @@ export function DeleteAccountPage() {
           items={[
             'الاسم ورقم الموبايل والبريد الإلكتروني وكلمة المرور وصورة الحساب.',
             'العناوين والمفضلة والسلات والإشعارات، وتسجيل الموبايل لاستقبال الإشعارات.',
+            'كلام تقييماتك على المحلات (النجوم بتفضل في تقييم المحل من غير اسمك).',
             'كل الأجهزة اللي فاتحة الحساب بتخرج منه.',
             'رصيد المحفظة والنقاط بيضيع ومش بيرجع.',
           ]}
         />
         <H3>اللي بيفضل، ومن غير اسمك</H3>
         <p>
-          سجلات الطلبات اللي اتعملت (المنتجات والمبالغ والعنوان والرقم اللي اتكتبوا على كل طلب، وصور الروشتات مع طلباتها)، والتقييمات والشكاوى ورسائل الدعم. بنحتفظ
-          بيها للحسابات وحل أي خلاف وما يطلبه القانون، ومش بتبقى مربوطة باسمك. رقمك وبريدك بيبقوا متاحين تعمل بيهم حساب جديد.
+          سجلات الطلبات اللي اتعملت (المنتجات والمبالغ والعنوان والرقم اللي اتكتبوا على كل طلب) 5 سنين للضرايب والحسابات؛ صور الروشتات والشكاوى 90 يوم؛ ومحادثات
+          الدعم والشكاوى سنتين. بعد كده بتتمسح لوحدها، وطول المدة دي مش مربوطة باسمك. رقمك وبريدك بيبقوا متاحين تعمل بيهم حساب جديد.
         </p>
       </Half>
       <Half lang="en">
@@ -49,15 +50,16 @@ export function DeleteAccountPage() {
           items={[
             'Your name, mobile number, email, password and profile photo.',
             'Your addresses, favourites, carts and notifications, and your phone’s registration for push notifications.',
+            'The words of your reviews of stores (their stars stay in the store’s rating, without your name).',
             'Every device signed in to the account is signed out.',
             'Any wallet balance and points are lost for good.',
           ]}
         />
         <H3>What is kept, without your name</H3>
         <p>
-          The records of orders already placed (items, amounts, the address and phone written on each order, and prescription photos with their orders), ratings,
-          complaints and support messages. We keep them for accounting, to settle disputes and as the law requires; they are no longer linked to your name. Your number
-          and email are free to sign up again.
+          The records of orders already placed (items, amounts, and the address and phone written on each order) for 5 years, for tax and accounting; prescription and
+          complaint photos for 90 days; support chats and complaints for 2 years. Then they are deleted on their own, and meanwhile they are not linked to your name.
+          Your number and email are free to sign up again.
         </p>
       </Half>
     </SiteShell>

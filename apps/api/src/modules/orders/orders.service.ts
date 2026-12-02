@@ -51,6 +51,7 @@ import {
   storeItemsBase,
   type OrderRequest,
   type PharmacyRequest,
+  prescriptionCheckNeeded,
   requestComplete,
   requestPricedNotice,
   APPROVAL_MINUTES,
@@ -81,6 +82,7 @@ import { PointsService } from '../points/points.service.js';
 import { InvitesService } from '../invites/invites.service.js';
 import { type AppliedCoupon, OffersService } from '../offers/offers.service.js';
 import { nameOf } from '../audit/audit.service.js';
+import { signedFile } from '../uploads/private-files.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { noSendPrice, sendOff, SendService } from './send.service.js';
 
@@ -617,6 +619,7 @@ export class OrdersService {
     action: PartnerAction,
     price?: number,
     why: { reason?: string; note?: string } = {},
+    prescriptionChecked?: boolean,
   ): Promise<PartnerOrderDetails> {
     // D1: "رفض" asks why. An app built before D1 sends none: kept as uncategorized.
     if (action === 'reject' && why.reason !== undefined) checkReason(STORE_REJECT_REASONS, { reason: why.reason, note: why.note });
@@ -633,6 +636,10 @@ export class OrdersService {
       if (price !== undefined && !pricing) throw new BadRequestException('A price is set only when accepting a pharmacy request');
       if (pricing) {
         if (price === undefined) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_PRICE_REQUIRED', 'Accepting a pharmacy request needs its price');
+        // S8 f: a prescription is priced only once the pharmacy confirms it checked it.
+        if (prescriptionCheckNeeded(row.requestKind, prescriptionChecked)) {
+          throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'PRESCRIPTION_CHECK', 'Confirm the prescription was checked before pricing it');
+        }
         row = { ...row, ...(await this.priced(tx, row, price)) };
       }
       if (next === 'rejected') {
@@ -868,7 +875,7 @@ export class OrdersService {
    * since its price comes later.
    */
   private async requestSource(tx: Tx, input: PharmacyRequest & { storeId: number }) {
-    if (!requestComplete(input)) throw new BadRequestException('Add a photo or write the request');
+    if (!requestComplete(input)) throw new BadRequestException(input.kind === 'prescription' ? 'A prescription needs its photo' : 'Add a photo or write the request');
     const [store] = await tx.select().from(stores).where(eq(stores.id, input.storeId));
     if (!store?.active || store.vertical !== 'pharmacy') throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No pharmacy has this id');
     if (!storeIsOpen(store, new Date())) throw new ApiException(HttpStatus.CONFLICT, 'CART_STORE_CLOSED', 'The store is closed');
@@ -982,7 +989,8 @@ function requestOf(row: OrderRow): OrderRequest | null {
   const waiting = row.status === 'awaiting_approval' && row.pricedAt !== null;
   return {
     kind: row.requestKind,
-    image: row.requestImage,
+    // S8 a: a signed link, never the stored path; only people allowed to see the order get this.
+    image: signedFile(row.requestImage),
     text: row.requestText ?? '',
     priced: row.pricedAt !== null,
     approveBy: waiting ? approveBy(row.pricedAt!).toISOString() : null,

@@ -68,7 +68,7 @@ export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePag
         <View style={styles.list}>
           {list.map((r) => (
             <Review key={r.id} review={r}>
-              {canReport ? <ReportReview reviewId={r.id} /> : null}
+              {canReport ? <ReportReview reviewId={r.id} author={r.name} /> : null}
             </Review>
           ))}
           {reviews.hasNextPage ? (

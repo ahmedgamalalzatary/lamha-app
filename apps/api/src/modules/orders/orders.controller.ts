@@ -130,7 +130,7 @@ export class PartnerOrdersController {
     @Body() body: PartnerStepDto,
   ): Promise<PartnerOrderDetails> {
     if (!(PARTNER_ACTIONS as readonly string[]).includes(action)) throw new NotFoundException();
-    return this.orders.partnerStep(store, me.id, id, action as PartnerAction, body.price, { reason: body.reason, note: body.note });
+    return this.orders.partnerStep(store, me.id, id, action as PartnerAction, body.price, { reason: body.reason, note: body.note }, body.prescriptionChecked);
   }
 }
 

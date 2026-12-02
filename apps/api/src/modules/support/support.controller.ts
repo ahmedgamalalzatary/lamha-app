@@ -52,6 +52,13 @@ export class SupportController {
     return this.support.report(id, me.id, body.reason);
   }
 
+  @Post('catalog/reviews/:id/block')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: '"حظر" (S8 g): the customer stops seeing the reviews of this review\'s author; 404 for a review not shown' })
+  block(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.support.block(id, me.id);
+  }
+
   @Post('me/tickets')
   @Roles('customer', 'driver')
   @ApiOperation({ summary: 'A complaint (general or about a past order of theirs) or a suggestion; delivery men too (§10)' })
@@ -88,8 +95,9 @@ export class StoreReviewsController {
 
   @Get('catalog/stores/:id/reviews')
   @ApiOperation({ summary: "The store page's reviews (L2 #5): the stars per level, then the ones with words, newest first, 20 a page" })
-  reviews(@Param('id', ParseIntPipe) id: number, @Query() query: StoreReviewsQuery): Promise<StoreReviews> {
-    return this.support.storeReviews(id, query.before);
+  reviews(@CurrentUser() me: AuthUser | undefined, @Param('id', ParseIntPipe) id: number, @Query() query: StoreReviewsQuery): Promise<StoreReviews> {
+    // A signed-in customer does not see the reviews of people they blocked (S8 g).
+    return this.support.storeReviews(id, query.before, me?.id);
   }
 }
 

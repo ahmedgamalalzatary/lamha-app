@@ -26,6 +26,11 @@ export class UpdateMeDto {
   @IsOptional()
   @IsBoolean()
   notificationSound?: boolean;
+
+  @ApiPropertyOptional({ description: '"العروض والخصومات" (S8 c): yes to marketing pushes (campaigns, the send window, coupon reminders); off by default' })
+  @IsOptional()
+  @IsBoolean()
+  offersEnabled?: boolean;
 }
 
 /** DELETE /v1/me: the password confirms it is really the owner. */

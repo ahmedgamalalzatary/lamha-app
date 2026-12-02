@@ -31,10 +31,11 @@ async function oldOrder(customer: number) {
   );
 }
 
-/** A customer with a phone registered. */
+/** A customer with a phone registered who turned on "العروض والخصومات" (S8 c). */
 async function reachable(phone: string, first: string) {
   const id = await insertUser('customer', phone, first);
   await sql('INSERT INTO push_tokens (user_id, token) VALUES (?, ?)', [id, `ExponentPushToken[${phone}]`]);
+  await sql('UPDATE users SET offers_opt_in = 1 WHERE id = ?', [id]);
   return id;
 }
 
@@ -56,7 +57,9 @@ beforeEach(async () => {
 describe('the send window (D13; real API)', () => {
   it('sends to the picked rows of a customer report: who gets it, who is left out and why, then each their own notice', async () => {
     const mona = await reachable('01100000001', 'منى');
+    // Subscribed to offers, but no phone registered: left out for "مالوش إشعارات".
     const sara = await insertUser('customer', '01100000002', 'سارة');
+    await sql('UPDATE users SET offers_opt_in = 1 WHERE id = ?', [sara]);
     await oldOrder(mona);
     await oldOrder(sara);
     const code = await coupon('WELCOME20');
@@ -153,7 +156,7 @@ describe('the send window (D13; real API)', () => {
     unmount();
 
     const first = (await sql<ResultSetHeader>(
-      `INSERT INTO users (role, phone, first_name, last_name, password_hash) VALUES ${Array.from({ length: 501 }, (_, i) => `('customer', '0120${String(i).padStart(7, '0')}', 'ع', '', 'x')`).join(',')}`,
+      `INSERT INTO users (role, phone, first_name, last_name, password_hash, offers_opt_in) VALUES ${Array.from({ length: 501 }, (_, i) => `('customer', '0120${String(i).padStart(7, '0')}', 'ع', '', 'x', 1)`).join(',')}`,
     )).insertId;
     const ids = Array.from({ length: 501 }, (_, i) => first + i);
     await sql(`INSERT INTO push_tokens (user_id, token) VALUES ${ids.map((id) => `(${id}, 'ExponentPushToken[bulk-${id}]')`).join(',')}`);

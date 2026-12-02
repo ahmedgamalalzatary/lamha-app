@@ -11,7 +11,7 @@ import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
 import { LineChoices, LineImage } from './parts';
-import { PriceField, RequestDetails } from './RequestParts';
+import { PriceField, priceReady, RequestDetails } from './RequestParts';
 
 /** Mounted once in the partner area: the live connection and the new-order popup over every tab. */
 export function PartnerLive() {
@@ -36,16 +36,20 @@ function NewOrderPopup() {
   const next = pending.data?.findLast((o) => !later.has(o.id));
   const order = usePartnerOrder(next?.id);
   const step = usePartnerStep();
-  const [typed, setTyped] = useState<{ id: number; text: string }>({ id: 0, text: '' });
+  const [typed, setTyped] = useState<{ id: number; text: string; checked: boolean }>({ id: 0, text: '', checked: false });
   // D1: "رفض" first asks why, for this order only.
   const [rejecting, setRejecting] = useState<{ id: number; why: ReasonValue } | null>(null);
   if (!next || !order.data || order.data.status !== 'pending_review') return null;
   const o = order.data;
-  const priceText = typed.id === o.id ? typed.text : '';
+  const mine = typed.id === o.id ? typed : { id: o.id, text: '', checked: false };
   const needsPrice = o.request !== null && !o.request.priced;
-  const price = needsPrice ? parseRequestPrice(priceText) : null;
+  const price = needsPrice ? parseRequestPrice(mine.text) : null;
+  const blocked = needsPrice && !priceReady(price, o.request!.kind, mine.checked);
   const answer = (action: PartnerAction, why?: PartnerRejectWhy) =>
-    step.mutate({ id: o.id, action, price: action === 'accept' && price !== null ? price : undefined, why }, { onSuccess: () => step.reset() });
+    step.mutate(
+      { id: o.id, action, price: action === 'accept' && price !== null ? price : undefined, prescriptionChecked: action === 'accept' && mine.checked ? true : undefined, why },
+      { onSuccess: () => step.reset() },
+    );
   const why = rejecting?.id === o.id ? rejecting.why : null;
   const leave = () => setLater((s) => new Set(s).add(o.id));
 
@@ -76,7 +80,15 @@ function NewOrderPopup() {
             {o.request ? (
               <>
                 <RequestDetails request={o.request} />
-                {needsPrice ? <PriceField value={priceText} onChange={(text) => setTyped({ id: o.id, text })} /> : null}
+                {needsPrice ? (
+                  <PriceField
+                    value={mine.text}
+                    onChange={(text) => setTyped({ ...mine, text })}
+                    kind={o.request.kind}
+                    checked={mine.checked}
+                    onChecked={(checked) => setTyped({ ...mine, checked })}
+                  />
+                ) : null}
               </>
             ) : (
               <AppText weight="bold" size={fontSizes.sectionTitle} color={colors.primary}>
@@ -146,10 +158,10 @@ function NewOrderPopup() {
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel={t('partner.accept')}
-              accessibilityState={{ disabled: step.isPending || (needsPrice && price === null) }}
-              disabled={step.isPending || (needsPrice && price === null)}
+              accessibilityState={{ disabled: step.isPending || blocked }}
+              disabled={step.isPending || blocked}
               onPress={() => answer('accept')}
-              style={[styles.button, { backgroundColor: needsPrice && price === null ? colors.ink2 : colors.success }]}
+              style={[styles.button, { backgroundColor: blocked ? colors.ink2 : colors.success }]}
             >
               <AppText weight="semibold" size={17} color={colors.bg}>
                 {t('partner.accept')}

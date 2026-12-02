@@ -24,6 +24,7 @@ export function toMe(row: UserRow): Me {
     inviteCode: row.inviteCode,
     notificationsEnabled: row.notificationsEnabled,
     notificationSound: row.notificationSound,
+    offersEnabled: row.offersOptIn,
   };
 }
 
@@ -42,7 +43,8 @@ export class UsersService {
 
   /** The profile screen (contract §8.14): gender and language. Name and region stay locked; phone and email change with a code. */
   async updateMe(id: number, body: UpdateMeDto): Promise<Me> {
-    await this.users.update(id, body);
+    const { offersEnabled, ...rest } = body;
+    await this.users.update(id, { ...rest, ...(offersEnabled === undefined ? {} : { offersOptIn: offersEnabled }) });
     return this.getMe(id);
   }
 
@@ -64,6 +66,23 @@ export class UsersService {
     if (!(await verifyPassword(row.passwordHash, password))) {
       throw new ApiException(HttpStatus.FORBIDDEN, 'WRONG_PASSWORD', 'Wrong password');
     }
+    if (!(await this.erase(row))) throw new UnauthorizedException();
+  }
+
+  /**
+   * An admin deletes a delivery man's or a partner's account (store review S8 b; they are made by the
+   * company, so they ask it to). The same as a customer's own deletion; 404 for another role or one
+   * already gone. A driver's running shift ends with it.
+   */
+  async deleteStaff(id: number, role: 'driver' | 'partner'): Promise<void> {
+    const row = await this.users.findLiveById(id);
+    if (!row || row.role !== role) throw new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', `No ${role} has this id`);
+    if (!(await this.erase(row))) throw new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', `No ${role} has this id`);
+  }
+
+  /** Erases an account's personal data (UsersRepository.deleteAccount); false when already gone. */
+  private async erase(row: UserRow): Promise<boolean> {
+    const id = row.id;
     const deleted = await this.users.deleteAccount(id, {
       phone: `deleted-${id}`,
       email: null,
@@ -78,8 +97,8 @@ export class UsersService {
       inviteCode: null,
       deletedAt: new Date(),
     });
-    if (!deleted) throw new UnauthorizedException();
-    await this.uploads.remove(row.avatar);
+    if (deleted) await this.uploads.remove(row.avatar);
+    return deleted;
   }
 
   /** A fresh invite code no one has yet. */

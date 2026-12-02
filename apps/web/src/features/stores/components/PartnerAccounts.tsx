@@ -1,20 +1,21 @@
 'use client';
 
 import { isEgyptianMobile, normalizePhone, type PartnerAccount } from '@tawsela/shared';
-import { Ban, CircleCheck, KeyRound, Plus } from 'lucide-react';
+import { Ban, CircleCheck, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { PasswordShown } from '@/components/PasswordShown';
 import { DataTable } from '@/components/DataTable';
 import { Button, ConfirmDialog, Dialog, ErrorLine, IconButton, LoadState, Pill, TextField } from '@/components/ui';
-import { useCreatePartner, useResetPartnerPassword, useSetPartnerDisabled, useStorePartners } from '../../catalog/api/catalog';
+import { useCreatePartner, useDeletePartner, useResetPartnerPassword, useSetPartnerDisabled, useStorePartners } from '../../catalog/api/catalog';
 
 const fullName = (a: PartnerAccount) => `${a.firstName} ${a.lastName}`.trim();
 
-type Pending = { kind: 'reset' | 'disable' | 'enable'; account: PartnerAccount };
+type Pending = { kind: 'reset' | 'disable' | 'enable' | 'delete'; account: PartnerAccount };
 
-const TITLES = { reset: 'إعادة تعيين كلمة المرور', disable: 'إيقاف الحساب', enable: 'تفعيل الحساب' } as const;
+const TITLES = { reset: 'إعادة تعيين كلمة المرور', disable: 'إيقاف الحساب', enable: 'تفعيل الحساب', delete: 'حذف الحساب' } as const;
 const MESSAGES = {
+  delete: (name: string) => `هيتمسح اسم ورقم وبريد ${name} وكلمة مروره، ويخرج من كل الأجهزة. المتجر وطلباته بيفضلوا. مينفعش ترجّعه.`,
   reset: (name: string) => `ستُنشأ كلمة مرور جديدة لـ ${name}، وتتوقف القديمة ويُسجَّل خروجه من كل الأجهزة.`,
   disable: (name: string) => `لن يستطيع ${name} الدخول، ويُسجَّل خروجه فوراً.`,
   enable: (name: string) => `سيستطيع ${name} الدخول مرة أخرى بكلمة مروره.`,
@@ -25,6 +26,7 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
   const partners = useStorePartners(storeId);
   const reset = useResetPartnerPassword();
   const setDisabled = useSetPartnerDisabled();
+  const remove = useDeletePartner();
   const [adding, setAdding] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [password, setPassword] = useState<string | null>(null);
@@ -35,6 +37,7 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
     setActionError(undefined);
     try {
       if (pending.kind === 'reset') setPassword((await reset.mutateAsync(pending.account.id)).password);
+      else if (pending.kind === 'delete') await remove.mutateAsync(pending.account.id);
       else await setDisabled.mutateAsync({ id: pending.account.id, disabled: pending.kind === 'disable' });
     } catch (e) {
       setActionError(errorMessage(e));
@@ -80,6 +83,9 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
                       <Ban className="size-4" aria-hidden />
                     </IconButton>
                   )}
+                  <IconButton label={`حذف حساب ${fullName(a)}`} onClick={() => setPending({ kind: 'delete', account: a })}>
+                    <Trash2 className="size-4 text-tw-danger" aria-hidden />
+                  </IconButton>
                 </div>
               ),
             },
@@ -101,7 +107,7 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
         <ConfirmDialog
           title={TITLES[pending.kind]}
           message={MESSAGES[pending.kind](fullName(pending.account))}
-          busy={reset.isPending || setDisabled.isPending}
+          busy={reset.isPending || setDisabled.isPending || remove.isPending}
           onConfirm={() => void confirm()}
           onClose={() => setPending(null)}
         />

@@ -31,8 +31,9 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { toStoredPath } from '../../uploads/private-files.js';
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const trim =({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** POST /v1/me/orders/:id/rating. Whether the chips fit the stars is checked by ratingProblem. */
 export class RatingDto {
@@ -82,6 +83,7 @@ export class TicketDto {
 
   @ApiPropertyOptional({ type: [String], description: `Up to ${TICKET_PHOTOS_MAX} photo paths from POST /v1/me/uploads (L4 #13)` })
   @IsOptional()
+  @Transform(toStoredPath)
   @IsArray()
   @ArrayMaxSize(TICKET_PHOTOS_MAX)
   @Matches(REQUEST_IMAGE_PATTERN, { each: true })

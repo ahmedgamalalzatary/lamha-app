@@ -351,6 +351,9 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     await fireEvent.changeText(screen.getByLabelText('سعر الطلب'), 'abc');
     expect(screen.getByRole('button', { name: 'قبول' })).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText('سعر الطلب'), '١٢٠');
+    // A prescription is priced only after the pharmacy confirms it checked it (S8 f).
+    expect(screen.getByRole('button', { name: 'قبول' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'راجعت الروشتة: سليمة وتخص الأدوية اللي بسعّرها' }));
     await press('قبول');
     // Priced, it waits for the customer's OK (L7 #19).
     await waitFor(async () => expect(await statusOf(res.insertId)).toBe('awaiting_approval'));

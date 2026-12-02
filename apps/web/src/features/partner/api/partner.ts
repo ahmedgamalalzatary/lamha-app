@@ -32,8 +32,8 @@ export type PartnerRejectWhy = Pick<PartnerStepInput, 'reason' | 'note'>;
 export function usePartnerStep() {
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, price, why }: { id: number; action: PartnerAction; price?: number; why?: PartnerRejectWhy }) => {
-      const body = { ...(price === undefined ? {} : { price }), ...(why ?? {}) };
+    mutationFn: ({ id, action, price, why, prescriptionChecked }: { id: number; action: PartnerAction; price?: number; why?: PartnerRejectWhy; prescriptionChecked?: boolean }) => {
+      const body = { ...(price === undefined ? {} : { price }), ...(prescriptionChecked ? { prescriptionChecked } : {}), ...(why ?? {}) };
       return api.request<PartnerOrderDetails>(`/partner/orders/${id}/${action}`, { method: 'POST', body: Object.keys(body).length ? body : undefined });
     },
     onSettled: () => queries.invalidateQueries({ queryKey: partnerOrdersKey }),

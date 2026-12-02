@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CHAT, CHAT_STATUSES, type ChatStatus, FAQ_LIMITS, REQUEST_IMAGE_PATTERN } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { toStoredPath } from '../../uploads/private-files.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -15,6 +16,7 @@ export class ChatMessageDto {
 
   @ApiPropertyOptional({ type: [String], description: `Up to ${CHAT.photosMax} photo paths from POST /v1/me/uploads` })
   @IsOptional()
+  @Transform(toStoredPath)
   @IsArray()
   @ArrayMaxSize(CHAT.photosMax)
   @Matches(REQUEST_IMAGE_PATTERN, { each: true })

@@ -2,6 +2,7 @@ import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AdminRating,
   type AdminTicket,
+  hasBannedWords,
   type RatePrompt,
   type RatingInput,
   ratingProblem,
@@ -23,9 +24,15 @@ import { nameOf } from '../audit/audit.service.js';
 import { stores } from '../catalog/catalog.schema.js';
 import { orderLines, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
-import { ratings, reviewReports, supportPhones, type TicketRow, tickets } from './support.schema.js';
+import { signedFiles } from '../uploads/private-files.js';
+import { ratings, reviewBlocks, reviewReports, supportPhones, type TicketRow, tickets } from './support.schema.js';
 
 const codeOf = (id: number) => String(100000 + id);
+
+/** The word filter (S8 g): a review's words or a store's reply with an insult are refused. */
+function refuseInsults(text: string): void {
+  if (hasBannedWords(text)) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'TEXT_NOT_ALLOWED', 'The text holds words that are not allowed');
+}
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
 /** The popup asks only about orders from the last few days [Derived]. */
 const PROMPT_DAYS = 3;
@@ -44,6 +51,7 @@ export class SupportService {
   async rate(userId: number, orderId: number, input: RatingInput): Promise<void> {
     const problem = ratingProblem(input);
     if (problem) throw new BadRequestException(problem === 'reason' ? 'Pick at least one reason for a low rating' : `Invalid rating ${problem}`);
+    refuseInsults(input.text);
     await this.db.transaction(async (tx) => {
       const [order] = await tx
         .select()
@@ -66,10 +74,25 @@ export class SupportService {
    * The store page's reviews (L2 #5): how many ratings gave each number of stars, then the ones with words,
    * newest first, with the customer's first name only and the store's reply.
    */
-  async storeReviews(storeId: number, before?: number): Promise<StoreReviews> {
+  async storeReviews(storeId: number, before?: number, viewerId?: number): Promise<StoreReviews> {
     const [store] = await this.db.select({ active: stores.active }).from(stores).where(eq(stores.id, storeId));
     if (!store?.active) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
-    return this.reviewsOf(storeId, before);
+    return this.reviewsOf(storeId, before, viewerId);
+  }
+
+  /**
+   * "حظر" (store review S8 g): the customer stops seeing the reviews of that review's author. 404 for
+   * a review not shown; blocking twice, or one's own review, changes nothing.
+   */
+  async block(ratingId: number, blockerId: number): Promise<void> {
+    const [row] = await this.db
+      .select({ author: ratings.customerId })
+      .from(ratings)
+      .innerJoin(stores, eq(stores.id, ratings.storeId))
+      .where(and(eq(ratings.id, ratingId), isNull(ratings.hiddenAt), eq(stores.active, true)));
+    if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No shown review has this id');
+    if (row.author === blockerId) return;
+    await this.db.insert(reviewBlocks).values({ blockerId, blockedId: row.author }).onDuplicateKeyUpdate({ set: { blockedId: row.author } });
   }
 
   /** آراء العملاء (L10 #23): the partner's own store's reviews, as the store page shows them, even while switched off. */
@@ -80,6 +103,7 @@ export class SupportService {
   /** "انشر الرد" (L10 #23): the store's reply under one of its reviews; a new one replaces the old. */
   async reply(storeId: number, ratingId: number, text: string): Promise<StoreReview> {
     const reply = text.trim();
+    refuseInsults(reply);
     const [row] = await this.db.select({ id: ratings.id }).from(ratings).where(and(eq(ratings.id, ratingId), eq(ratings.storeId, storeId)));
     if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No review of this store has this id');
     await this.db.update(ratings).set({ reply, repliedAt: new Date() }).where(eq(ratings.id, ratingId));
@@ -91,7 +115,12 @@ export class SupportService {
     return toStoreReview(saved!.rating, saved!.name);
   }
 
-  private async reviewsOf(storeId: number, before?: number): Promise<StoreReviews> {
+  private async reviewsOf(storeId: number, before?: number, viewerId?: number): Promise<StoreReviews> {
+    // Reviews by people this customer blocked (S8 g) are left out for them.
+    const unblocked =
+      viewerId === undefined
+        ? undefined
+        : sql`not exists (select 1 from ${reviewBlocks} where ${reviewBlocks.blockerId} = ${viewerId} and ${reviewBlocks.blockedId} = ${ratings.customerId})`;
     const levels = await this.db.select({ stars: ratings.stars, n: count() }).from(ratings).where(eq(ratings.storeId, storeId)).groupBy(ratings.stars);
     const bars = [5, 4, 3, 2, 1].map((stars) => levels.find((l) => l.stars === stars)?.n ?? 0) as StoreReviews['bars'];
     const rows = await this.db
@@ -99,7 +128,7 @@ export class SupportService {
       .from(ratings)
       .innerJoin(users, eq(users.id, ratings.customerId))
       // A review the admin hid (S4) leaves the list; its stars stay in the bars.
-      .where(and(eq(ratings.storeId, storeId), ne(ratings.text, ''), isNull(ratings.hiddenAt), before === undefined ? undefined : lt(ratings.id, before)))
+      .where(and(eq(ratings.storeId, storeId), ne(ratings.text, ''), isNull(ratings.hiddenAt), unblocked, before === undefined ? undefined : lt(ratings.id, before)))
       .orderBy(desc(ratings.id))
       .limit(STORE_REVIEWS_PAGE + 1);
     const page = rows.slice(0, STORE_REVIEWS_PAGE);
@@ -296,7 +325,8 @@ function toAdminTicket(t: TicketRow, customer: { id: number; firstName: string; 
     customer: { id: customer.id, name: nameOf(customer), phone: customer.phone, role: customer.role === 'driver' ? 'driver' : 'customer' },
     order: t.orderId !== null ? { id: t.orderId, code: codeOf(t.orderId), store: storeName ?? '' } : null,
     items: t.items,
-    photos: t.photos,
+    // S8 a: signed links for the admin, never the stored paths.
+    photos: signedFiles(t.photos),
     createdAt: t.createdAt.toISOString(),
     doneAt: t.doneAt?.toISOString() ?? null,
   };

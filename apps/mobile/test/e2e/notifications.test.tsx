@@ -131,4 +131,14 @@ describe('الإشعارات and push (contract §8.14; real API)', () => {
     await waitFor(async () => expect(await sql('SELECT notification_sound AS on_ FROM users WHERE id = ?', [customer])).toEqual([{ on_: 0 }]));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'صوت الإشعار' }).props.accessibilityState).toMatchObject({ checked: false }));
   });
+
+  it('"العروض والخصومات" is off until the customer turns it on, and says what it sends (S8 c, Apple 4.5.4)', async () => {
+    await renderApp(ROUTES, { initialUrl: '/notification-settings' });
+    const offers = await screen.findByRole('switch', { name: 'العروض والخصومات' });
+    expect(offers.props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.getByText('ابعتولي إشعارات بالعروض والكوبونات والخصومات. تقدر تقفلها في أي وقت.')).toBeTruthy();
+    await fireEvent.press(offers);
+    await waitFor(async () => expect(await sql('SELECT offers_opt_in AS on_ FROM users WHERE id = ?', [customer])).toEqual([{ on_: 1 }]));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'العروض والخصومات' }).props.accessibilityState).toMatchObject({ checked: true }));
+  });
 });

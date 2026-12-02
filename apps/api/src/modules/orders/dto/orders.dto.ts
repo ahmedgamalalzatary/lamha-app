@@ -20,8 +20,9 @@ import {
   TIP_MAX,
 } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { LatLngDto } from '../../addresses/dto/addresses.dto.js';
+import { toStoredPath } from '../../uploads/private-files.js';
 
 /** A pharmacy request (contract §8.11): a photo from POST /v1/me/uploads, a text, or both. */
 export class PharmacyRequestDto {
@@ -33,7 +34,8 @@ export class PharmacyRequestDto {
   @IsIn(PHARMACY_REQUEST_KINDS)
   kind: PharmacyRequestKind;
 
-  @ApiProperty({ type: String, nullable: true, example: '/uploads/requests/0f3c.jpg' })
+  @ApiProperty({ type: String, nullable: true, example: '/uploads/requests/0f3c.jpg', description: 'The stored path, or the signed link the photo was shown as (S8 a)' })
+  @Transform(toStoredPath)
   @ValidateIf((_, value) => value !== null)
   @IsString()
   @Matches(REQUEST_IMAGE_PATTERN)
@@ -138,6 +140,11 @@ export class PartnerStepDto {
   @Min(0.01)
   @Max(REQUEST_PRICE_MAX)
   price?: number;
+
+  @ApiPropertyOptional({ description: '"قبول" of a prescription (S8 f): true once the pharmacy checked the prescription is valid and covers what it prices; 422 PRESCRIPTION_CHECK without' })
+  @IsOptional()
+  @IsBoolean()
+  prescriptionChecked?: boolean;
 
   @ApiPropertyOptional({ description: '"رفض" (D1): a STORE_REJECT_REASONS code; 422 CANCEL_REASON for another, or "other" without a note. Builds before D1 send none' })
   @IsOptional()

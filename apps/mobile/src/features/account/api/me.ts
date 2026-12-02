@@ -3,7 +3,8 @@ import { api } from '@/core/api/client';
 import { photoForm } from '@/core/api/photo-form';
 
 export const meApi = {
-  update: (body: { gender?: Gender; locale?: Locale; notificationsEnabled?: boolean; notificationSound?: boolean }) => api<Me>('/me', { method: 'PATCH', body }),
+  update: (body: { gender?: Gender; locale?: Locale; notificationsEnabled?: boolean; notificationSound?: boolean; offersEnabled?: boolean }) =>
+    api<Me>('/me', { method: 'PATCH', body }),
   /** A new email: the code goes to the new address, which only its owner can read (review F01). */
   sendEmailCode: (email: string) => api<OtpSent>('/me/email/code', { method: 'POST', body: { email } }),
   changeEmail: (email: string, code: string) => api<Me>('/me/email', { method: 'POST', body: { email, code } }),

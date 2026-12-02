@@ -1,5 +1,5 @@
 import { REVIEW_REPORT_LABELS, REVIEW_REPORT_REASONS, type ReviewReportReason } from '@tawsela/shared';
-import { Flag } from 'lucide-react-native';
+import { Ban, Flag } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
@@ -9,18 +9,20 @@ import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
-import { useReportReview } from '../api/store';
+import { useBlockReviewer, useReportReview } from '../api/store';
 
 /**
  * "إبلاغ" under a review (store review S4, Apple 1.2): the reasons open right under it as radio rows,
  * then "ابعت البلاغ". The admin sees the reports in التقييمات and may hide the review.
  */
-export function ReportReview({ reviewId }: { reviewId: number }) {
+export function ReportReview({ reviewId, author }: { reviewId: number; author: string }) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReviewReportReason | null>(null);
   const report = useReportReview();
+  const block = useBlockReviewer();
+  const blockLabel = author ? t('reviews.block', { name: author }) : t('reviews.blockAuthor');
 
   if (!open) {
     return (
@@ -79,6 +81,24 @@ export function ReportReview({ reviewId }: { reviewId: number }) {
         <Button label={t('reviews.reportSend')} size="sm" disabled={!reason} loading={report.isPending} onPress={send} style={styles.grow} />
         <Button label={t('common.cancel')} variant="ghost" size="sm" onPress={() => setOpen(false)} />
       </View>
+      {/* S8 g (Apple 1.2): a customer may block an abusive reviewer; their reviews stop showing to them. */}
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={blockLabel}
+        disabled={block.isPending}
+        onPress={() =>
+          block.mutate(reviewId, {
+            onSuccess: () => toast.show(t('reviews.blocked')),
+            onError: (e) => toast.show(errorMessage(e), 'error'),
+          })
+        }
+        style={styles.open}
+      >
+        <Ban size={13} color={colors.danger} />
+        <AppText size={12.5} color={colors.danger}>
+          {blockLabel}
+        </AppText>
+      </PressableScale>
     </View>
   );
 }

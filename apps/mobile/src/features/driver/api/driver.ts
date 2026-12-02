@@ -34,14 +34,22 @@ export function useShiftAction() {
 
 /**
  * The offers he may take now (none off shift or while blocked). The socket refreshes them; this is the
- * fallback. With his location each says how far its store is, the nearest first (spot.ts).
+ * fallback. With his location each says how far its store is, the nearest first (spot.ts). The phone's
+ * position is read only while his shift runs and he is not blocked (store review S8 d).
  */
 export function useDriverOffers() {
   const id = useDriverId();
+  const queries = useQueryClient();
+  // Asked once his shift is known, so the first request already knows whether to send the spot.
+  const shiftKnown = useDriverShift().data !== undefined;
   return useQuery({
     queryKey: [...driverKey, id, 'offers'],
-    queryFn: async () => api<DriverOffer[]>('/driver/offers', { headers: await spotHeaders() }),
-    enabled: id !== undefined,
+    queryFn: async () => {
+      const shift = queries.getQueryData<DriverShiftState>([...driverKey, id, 'shift']);
+      const working = shift?.status === 'on' && !shift.blockedUntil;
+      return api<DriverOffer[]>('/driver/offers', { headers: working ? await spotHeaders() : undefined });
+    },
+    enabled: id !== undefined && shiftKnown,
     refetchInterval: 30_000,
   });
 }

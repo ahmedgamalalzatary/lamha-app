@@ -12,13 +12,15 @@ import {
   REMINDER_TEXT,
 } from '../../src/outreach.js';
 
-const live = { deleted: false, disabled: false, canPush: true, sentToday: false };
+const live = { deleted: false, disabled: false, offers: true, canPush: true, sentToday: false };
 
 describe('outreachSkip (D13): why a picked customer is left out', () => {
   it('is deleted, then disabled, then no push, then already sent today; a live one with a phone gets it', () => {
     expect(outreachSkip(live)).toBeNull();
-    expect(outreachSkip({ deleted: true, disabled: true, canPush: false, sentToday: true })).toBe('deleted');
-    expect(outreachSkip({ ...live, disabled: true, canPush: false, sentToday: true })).toBe('disabled');
+    expect(outreachSkip({ deleted: true, disabled: true, offers: false, canPush: false, sentToday: true })).toBe('deleted');
+    expect(outreachSkip({ ...live, disabled: true, offers: false, canPush: false, sentToday: true })).toBe('disabled');
+    // S8 c (Apple 4.5.4): only customers who turned on "العروض والخصومات" get a marketing push.
+    expect(outreachSkip({ ...live, offers: false, canPush: false, sentToday: true })).toBe('no_offers');
     expect(outreachSkip({ ...live, canPush: false, sentToday: true })).toBe('no_push');
     expect(outreachSkip({ ...live, sentToday: true })).toBe('sent_today');
     expect(OUTREACH_SKIP_LABELS.no_push).toBe('مالوش إشعارات');

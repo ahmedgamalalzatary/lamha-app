@@ -211,6 +211,24 @@ describe('/partner/products and /partner/store (contract §11.1; real API)', () 
     expect(await within(row).findByText('2')).toBeInTheDocument();
   });
 
+  it('a prescription is priced only after the pharmacy ticks that it checked it (store review S8 f)', async () => {
+    const res = await sql<ResultSetHeader>(
+      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, phone, note, items_total, delivery_fee, total,
+         payout_option, app_percent, app_share, store_gets, store_from_driver, request_kind, request_image, request_text)
+       VALUES (?, ?, UUID(), 'pending_review', 'delivery', 'شارع 2', '01554459196', '', 0, 30, 30, 'app_share', 10, 0, 0, 0, 'prescription', '/uploads/requests/r1.jpg', '')`,
+      [customer, store],
+    );
+    renderWith(<PartnerOrdersPage />);
+    const popup = await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + res.insertId}` });
+    const accept = within(popup).getByRole('button', { name: 'قبول' });
+    await userEvent.type(within(popup).getByLabelText(/سعر الطلب/), '120');
+    expect(accept).toBeDisabled();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: 'راجعت الروشتة: سليمة وتخص الأدوية اللي بسعّرها' }));
+    expect(accept).toBeEnabled();
+    await userEvent.click(accept);
+    await waitFor(async () => expect(await statusOf(res.insertId)).toBe('awaiting_approval'));
+  });
+
   it('a pharmacy request shows its text; قبول waits for the price, which fixes the bill and waits for the customer (§8.11, L7 #19)', async () => {
     const res = await sql<ResultSetHeader>(
       `INSERT INTO orders (customer_id, store_id, request_id, status, mode, address_text, phone, note, items_total, delivery_fee, total,

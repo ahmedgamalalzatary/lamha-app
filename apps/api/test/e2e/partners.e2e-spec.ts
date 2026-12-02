@@ -83,6 +83,21 @@ describe('partner accounts and the store guard (e2e, contract §2, §11.1, §11.
       const driver = await insertUser('driver', '01000000003', PASSWORD);
       await http().post(`/v1/admin/partners/${driver}/password`).set(auth()).expect(404);
       await http().patch(`/v1/admin/partners/${driver}`).set(auth()).send({ disabled: true }).expect(404);
+      await http().delete(`/v1/admin/partners/${driver}`).set(auth()).expect(404);
+    });
+
+    it('deletes a partner account: its details go and it is signed out; the store stays (S8 b)', async () => {
+      const old = await signIn('01000000002');
+      await http().delete(`/v1/admin/partners/${partner}`).set(auth()).expect(204);
+      await http().get('/v1/me').set('Authorization', `Bearer ${old}`).expect(401);
+      expect(await sql('SELECT phone, first_name, email, password_hash, deleted_at IS NOT NULL AS gone FROM users WHERE id = ?', [partner])).toEqual([
+        { phone: `deleted-${partner}`, first_name: '', email: null, password_hash: '', gone: 1 },
+      ]);
+      expect((await http().get('/v1/admin/partners').set(auth()).expect(200)).body).toEqual([]);
+      expect(await sql('SELECT id FROM stores WHERE id = ?', [store])).toEqual([{ id: store }]);
+      const entries = (await http().get('/v1/admin/audit').set(auth()).expect(200)).body.entries;
+      expect(entries[0]).toMatchObject({ action: 'partner.delete', target: { type: 'account', id: partner } });
+      await http().delete(`/v1/admin/partners/${partner}`).set(auth()).expect(404);
     });
   });
 

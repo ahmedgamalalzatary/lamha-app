@@ -30,6 +30,22 @@ export const ratings = mysqlTable(
   (t) => [index('ratings_store_idx').on(t.storeId), index('ratings_created_idx').on(t.createdAt)],
 );
 
+/** A customer blocked a reviewer (store review S8 g): that customer's reviews no longer show to them. */
+export const reviewBlocks = mysqlTable(
+  'review_blocks',
+  {
+    id: id('id').autoincrement().primaryKey(),
+    blockerId: id('blocker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: id('blocked_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('review_blocks_once').on(t.blockerId, t.blockedId)],
+);
+
 /** "إبلاغ" on a review (store review S4): one per customer and review; a second report changes the reason. */
 export const reviewReports = mysqlTable(
   'review_reports',

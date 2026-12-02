@@ -109,7 +109,10 @@ export class NotificationsService {
       .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
   }
 
-  /** الإشعارات التفاعلية: sent now to every live customer, or those with an address in the zone [Owner]. */
+  /**
+   * الإشعارات التفاعلية: sent now to every live customer, or those with an address in the zone [Owner],
+   * who turned on "العروض والخصومات" (S8 c, Apple 4.5.4: marketing pushes need the customer's yes).
+   */
   async sendCampaign(adminId: number, input: CampaignInput): Promise<Campaign> {
     let zone: { id: number; name: string } | null = null;
     if (input.zoneId !== null) {
@@ -128,7 +131,7 @@ export class NotificationsService {
     const rows = await this.db
       .select({ id: users.id })
       .from(users)
-      .where(and(eq(users.role, 'customer'), isNull(users.deletedAt), isNull(users.disabledAt), inZone));
+      .where(and(eq(users.role, 'customer'), isNull(users.deletedAt), isNull(users.disabledAt), eq(users.offersOptIn, true), inZone));
     const ids = rows.map((r) => r.id);
     // The campaign and every customer's الإشعارات entry are saved together before the answer, so
     // "تم الإرسال" never stands for a campaign half kept; only the pushes go after.

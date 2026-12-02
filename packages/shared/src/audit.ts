@@ -74,6 +74,9 @@ export const AUDIT_ACTIONS = [
   /** S4: a store review hidden from the store page, or shown again. */
   'rating.hide',
   'rating.show',
+  /** S8 b: an admin deleted a delivery man's or a partner's account. */
+  'driver.delete',
+  'partner.delete',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

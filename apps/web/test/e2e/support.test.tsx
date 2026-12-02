@@ -76,7 +76,11 @@ describe('الشكاوى والاقتراحات (contract §11; real API)', () =
     const row = (await screen.findByText('البطاطس ناقصة')).closest('tr')!;
     expect(within(row).getByText('1 × بطاطس')).toBeInTheDocument();
     const photos = within(row).getAllByRole('link', { name: /^صورة الشكوى/ });
-    expect(photos.map((a) => a.getAttribute('href'))).toEqual([expect.stringMatching(/\/uploads\/requests\/a\.jpg$/), expect.stringMatching(/\/uploads\/requests\/b\.jpg$/)]);
+    // S8 a: private photos open through signed links, never their stored paths.
+    expect(photos.map((a) => a.getAttribute('href'))).toEqual([
+      expect.stringMatching(/\/v1\/files\/requests\/a\.jpg\?exp=\d+&sig=[0-9a-f]{64}$/),
+      expect.stringMatching(/\/v1\/files\/requests\/b\.jpg\?exp=\d+&sig=[0-9a-f]{64}$/),
+    ]);
   });
 
   it('shows the ratings with their stars and reasons', async () => {

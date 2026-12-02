@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { CreatedAccount, GeneratedPassword, PartnerAccount } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { SetDisabledDto } from '../admins/dto/admins.dto.js';
 import { AuditService } from '../audit/audit.service.js';
+import { UsersService } from '../users/users.service.js';
 import { AdminPartnersService } from './admin-partners.service.js';
 import { CreatePartnerDto, PartnersQuery } from './dto/partners.dto.js';
 
@@ -17,6 +18,7 @@ export class AdminPartnersController {
   constructor(
     private readonly partners: AdminPartnersService,
     private readonly audit: AuditService,
+    private readonly users: UsersService,
   ) {}
 
   @Get()
@@ -43,5 +45,15 @@ export class AdminPartnersController {
     const account = await this.partners.setDisabled(me.id, id, body.disabled);
     await this.audit.recordAccount(me.id, body.disabled ? 'partner.disable' : 'partner.enable', id);
     return account;
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a partner account (S8 b): signed out and its details erased; the store stays' })
+  async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
+    // Disabling first ends its sessions (404 for anyone who is not a partner).
+    await this.partners.setDisabled(me.id, id, true);
+    await this.audit.recordAccount(me.id, 'partner.delete', id);
+    await this.users.deleteStaff(id, 'partner');
   }
 }
