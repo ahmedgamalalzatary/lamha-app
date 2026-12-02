@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack } from 'expo-router';
 import { fireEvent, screen } from 'expo-router/testing-library';
+import * as WebBrowser from 'expo-web-browser';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { renderApp, testQueryClient } from '../utils/render';
 import { Share, Text } from 'react-native';
@@ -98,6 +99,32 @@ describe('حسابي (contract §8.14; real API)', () => {
     await press('مشاركة التطبيق');
     expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('وصّل') });
     share.mockRestore();
+  });
+
+  it('التطبيق links the privacy policy and the terms on wassal.team, for every role (store review S3)', async () => {
+    const open = jest.spyOn(WebBrowser, 'openBrowserAsync').mockResolvedValue({ type: WebBrowser.WebBrowserResultType.DISMISS });
+    await signedInCustomer();
+    await renderApp(ROUTES, { initialUrl: '/customer/account' });
+    await press('سياسة الخصوصية');
+    expect(open).toHaveBeenLastCalledWith('https://wassal.team/privacy');
+    await press('الشروط والأحكام');
+    expect(open).toHaveBeenLastCalledWith('https://wassal.team/terms');
+    // Customers get help in the app (المساعدة), so no web support row.
+    expect(screen.queryByRole('button', { name: 'الدعم والتواصل' })).toBeNull();
+    open.mockRestore();
+  });
+
+  it('a driver gets the same links and the support page, since المساعدة is for customers (store review S3)', async () => {
+    const open = jest.spyOn(WebBrowser, 'openBrowserAsync').mockResolvedValue({ type: WebBrowser.WebBrowserResultType.DISMISS });
+    await insertUser('driver', '01000000003');
+    await session.signIn(await signInAs('01000000003'));
+    await renderApp(ROUTES, { initialUrl: '/driver/account' });
+    await press('الدعم والتواصل');
+    expect(open).toHaveBeenLastCalledWith('https://wassal.team/support');
+    await press('سياسة الخصوصية');
+    expect(open).toHaveBeenLastCalledWith('https://wassal.team/privacy');
+    expect(screen.getByRole('button', { name: 'الشروط والأحكام' })).toBeTruthy();
+    open.mockRestore();
   });
 
   it('deletes a customer account after the password', async () => {

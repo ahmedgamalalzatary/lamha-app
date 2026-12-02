@@ -1,6 +1,27 @@
 import { formatMoney } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { Bell, BellRing, ChevronLeft, Clock, Heart, Languages, Lightbulb, LogOut, MapPin, ReceiptText, Settings, Share2, Star, Ticket, TriangleAlert, Trash2, Wallet } from 'lucide-react-native';
+import {
+  Bell,
+  BellRing,
+  ChevronLeft,
+  Clock,
+  FileText,
+  Heart,
+  Languages,
+  LifeBuoy,
+  Lightbulb,
+  LogOut,
+  MapPin,
+  ReceiptText,
+  Settings,
+  Share2,
+  ShieldCheck,
+  Star,
+  Ticket,
+  TriangleAlert,
+  Trash2,
+  Wallet,
+} from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +38,7 @@ import { session, useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT } from '@/core/i18n';
 import { localePreference } from '@/core/i18n/locale';
+import { openSitePage } from '@/core/site';
 import { colors, spacing } from '@/core/theme';
 import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { meApi } from '../api/me';
@@ -268,14 +290,18 @@ export function AccountScreen() {
         ) : null}
         <AccountRow icon={BellRing} label={t('notifications.settingsRow')} onPress={() => router.push('/notification-settings')} />
 
+        {/* التطبيق for every role (store review S3): the public pages on wassal.team. Customers get
+            help in the app (المساعدة above), the others the support page. */}
+        <GroupTitle label={t('account.groupApp')} />
         {user.role === 'customer' ? (
-          <>
-            <GroupTitle label={t('account.groupApp')} />
-            {/* customer/account/account-app-group-share-app.png. [Open] Tawsilty's shared text is not captured. */}
-            <AccountRow icon={Share2} label={t('account.shareApp')} onPress={() => void Share.share({ message: t('account.shareAppMessage') })} />
-            <AccountRow icon={Trash2} label={t('account.delete')} danger onPress={() => setDeleting(true)} />
-          </>
-        ) : null}
+          // customer/account/account-app-group-share-app.png. [Open] Tawsilty's shared text is not captured.
+          <AccountRow icon={Share2} label={t('account.shareApp')} onPress={() => void Share.share({ message: t('account.shareAppMessage') })} />
+        ) : (
+          <AccountRow icon={LifeBuoy} label={t('account.supportPage')} onPress={() => openSitePage('support')} />
+        )}
+        <AccountRow icon={ShieldCheck} label={t('account.privacy')} onPress={() => openSitePage('privacy')} />
+        <AccountRow icon={FileText} label={t('account.terms')} onPress={() => openSitePage('terms')} />
+        {user.role === 'customer' ? <AccountRow icon={Trash2} label={t('account.delete')} danger onPress={() => setDeleting(true)} /> : null}
 
         <PressableScale
           accessibilityRole="button"

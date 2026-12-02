@@ -1,12 +1,13 @@
 import { isEgyptianMobile, normalizePhone } from '@tawsela/shared';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
 import { useOnboarding } from '@/core/onboarding';
+import { openSitePage } from '@/core/site';
 import { colors, spacing } from '@/core/theme';
 import { authApi } from '../api/auth';
 import { AuthLayout } from '../components/AuthLayout';
@@ -58,9 +59,17 @@ export function PhoneScreen() {
               <AppText color={colors.primary}>{t('guest.browse')}</AppText>
             </Pressable>
           )}
-          <AppText size={12} color={colors.ink3} style={styles.terms}>
-            {t('auth.phoneStep.terms')}
-          </AppText>
+          {/* The terms and the privacy policy on wassal.team (store review S3). */}
+          <View style={styles.terms}>
+            <AppText size={12} color={colors.ink3}>
+              {t('auth.phoneStep.terms')}
+            </AppText>
+            <TermsLink label={t('account.terms')} onPress={() => openSitePage('terms')} />
+            <AppText size={12} color={colors.ink3}>
+              {t('auth.phoneStep.and')}
+            </AppText>
+            <TermsLink label={t('account.privacy')} onPress={() => openSitePage('privacy')} />
+          </View>
         </>
       }
     >
@@ -69,7 +78,17 @@ export function PhoneScreen() {
   );
 }
 
+function TermsLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={8}>
+      <AppText size={12} color={colors.primary}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   browse: { alignSelf: 'center', paddingVertical: spacing.sm },
-  terms: { textAlign: 'center', marginTop: spacing.md },
+  terms: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 4, marginTop: spacing.md },
 });

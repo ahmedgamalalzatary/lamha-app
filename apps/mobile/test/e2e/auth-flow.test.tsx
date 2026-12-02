@@ -1,6 +1,7 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import * as WebBrowser from 'expo-web-browser';
 import { Text } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
 import { session, useSession } from '@/core/auth/session';
@@ -98,6 +99,17 @@ describe('sign-in: welcome → phone → password (every role, contract §2, §8
     await type('رقم الهاتف', '0123');
     await press('كمّل');
     expect(screen.getByText('أدخل رقم موبايل مصري صحيح')).toBeTruthy();
+  });
+
+  it('the terms line opens the terms and the privacy policy on wassal.team (store review S3)', async () => {
+    const open = jest.spyOn(WebBrowser, 'openBrowserAsync').mockResolvedValue({ type: WebBrowser.WebBrowserResultType.DISMISS });
+    await renderApp(ROUTES, { initialUrl: '/sign-in' });
+    expect(screen.getByText('بالمتابعة إنت موافق على')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: 'الشروط والأحكام' }));
+    expect(open).toHaveBeenLastCalledWith('https://wassal.team/terms');
+    await fireEvent.press(screen.getByRole('link', { name: 'سياسة الخصوصية' }));
+    expect(open).toHaveBeenLastCalledWith('https://wassal.team/privacy');
+    open.mockRestore();
   });
 });
 
