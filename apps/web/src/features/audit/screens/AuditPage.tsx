@@ -49,6 +49,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'expense_category.delete': 'حذف قسم مصاريف',
   'outreach.send': 'إرسال إشعار لعملاء من تقرير',
   'coupon.remind': 'تذكير بكوبون',
+  'rating.hide': 'إخفاء تقييم',
+  'rating.show': 'إظهار تقييم',
   'settings.drivers': 'تعديل نوبات العمل وقواعد المندوبين',
   'ticket.done': 'تغيير حالة شكوى أو اقتراح',
   'settings.support': 'تعديل أرقام التواصل',

@@ -522,6 +522,23 @@ describe('store page extras: reviews, info, share and a note per item (L2 #5, #6
     expect(screen.getAllByText('النهارده')).toHaveLength(2);
   });
 
+  it('"إبلاغ" on a review: pick a reason and send it; the admin sees it (store review S4, Apple 1.2)', async () => {
+    const store = await insertStore('شاورما الساقية');
+    const [{ id: customer }] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");
+    await insertRating(store, customer!, 1, 'كلام مسيء');
+    await renderApp(ROUTES, { initialUrl: `/store/${store}` });
+    await fireEvent.press(await screen.findByRole('button', { name: 'شوف التقييمات' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'إبلاغ عن التقييم' }));
+    expect(screen.getByText('ليه بتبلّغ عن التقييم ده؟')).toBeTruthy();
+    // No reason yet: nothing to send.
+    expect(screen.getByRole('button', { name: 'ابعت البلاغ' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'فيه شتيمة أو إساءة' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'ابعت البلاغ' }));
+    expect(await screen.findByText('وصل بلاغك، وهنراجع التقييم')).toBeTruthy();
+    const reports = await sql<{ reason: string }[]>('SELECT reason FROM review_reports');
+    expect(reports).toEqual([{ reason: 'abusive' }]);
+  });
+
   it('a store without written reviews says so', async () => {
     const store = await insertStore('ماكي');
     const [{ id: customer }] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");

@@ -18,7 +18,20 @@ export function useSetTicketStatus() {
   });
 }
 
-export const useRatings = () => useQuery({ queryKey: ['admin', 'ratings'], queryFn: () => api.request<AdminRating[]>('/admin/ratings') });
+const RATINGS = ['admin', 'ratings'] as const;
+
+/** التقييمات; `reported` keeps only the reviews customers reported (S4). */
+export const useRatings = (reported = false) =>
+  useQuery({ queryKey: [...RATINGS, reported], queryFn: () => api.request<AdminRating[]>(`/admin/ratings${reported ? '?reported=true' : ''}`) });
+
+/** Hides a review from the store page, or shows it again (S4). */
+export function useSetRatingHidden() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, hidden }: { id: number; hidden: boolean }) => api.request<AdminRating>(`/admin/ratings/${id}`, { method: 'PATCH', body: { hidden } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: RATINGS }),
+  });
+}
 
 export const useSupportPhones = () => useQuery({ queryKey: PHONES, queryFn: () => api.request<SupportPhone[]>('/admin/settings/support-phones') });
 

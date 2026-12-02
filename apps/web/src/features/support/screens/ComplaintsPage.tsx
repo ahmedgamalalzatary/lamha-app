@@ -1,13 +1,13 @@
 'use client';
 
-import { type AdminRating, type AdminTicket, ratingTagLabel, type TicketType } from '@tawsela/shared';
+import { type AdminRating, type AdminTicket, ratingTagLabel, REVIEW_REPORT_LABELS, type TicketType } from '@tawsela/shared';
 import { MessageSquareWarning, Star } from 'lucide-react';
 import { useState } from 'react';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
 import { Button, EmptyState, LoadState, Pill } from '@/components/ui';
-import { useRatings, useSetTicketStatus, useTickets } from '../api/support';
+import { useRatings, useSetRatingHidden, useSetTicketStatus, useTickets } from '../api/support';
 
 const TABS = [
   { key: 'complaint', label: 'الشكاوى' },
@@ -206,13 +206,66 @@ const RATING_COLUMNS: Column<AdminRating>[] = [
   },
   { key: 'text', label: 'التعليق', wrap: true, value: (r) => r.text || null },
   { key: 'date', label: 'التاريخ', value: (r) => r.createdAt, render: (r) => <span dir="ltr">{when(r.createdAt)}</span> },
+  // S4: what customers reported, and whether the store page shows it.
+  {
+    key: 'reports',
+    label: 'البلاغات',
+    kind: 'number',
+    value: (r) => r.reports.count,
+    render: (r) =>
+      r.reports.count ? (
+        <div className="flex flex-col gap-1">
+          <span className="font-semibold text-tw-danger">{r.reports.count} بلاغ</span>
+          <div className="flex flex-wrap gap-1">
+            {[...new Set(r.reports.reasons)].map((reason) => (
+              <Pill key={reason} tone="danger">
+                {REVIEW_REPORT_LABELS[reason].ar}
+              </Pill>
+            ))}
+          </div>
+        </div>
+      ) : (
+        '—'
+      ),
+  },
+  {
+    key: 'shown',
+    label: 'في صفحة المحل',
+    value: (r) => (r.hidden ? 'مخفي' : 'ظاهر'),
+    render: (r) => <Pill tone={r.hidden ? 'muted' : 'ok'}>{r.hidden ? 'مخفي' : 'ظاهر'}</Pill>,
+  },
+  { key: 'actions', label: 'العمليات', render: (r) => <RatingActions rating={r} /> },
 ];
 
+/** إخفاء hides the review from the store page (its stars still count); إظهار brings it back. Both are logged. */
+function RatingActions({ rating: r }: { rating: AdminRating }) {
+  const setHidden = useSetRatingHidden();
+  return (
+    <Button tone="soft" className="h-9 px-4" loading={setHidden.isPending} onClick={() => setHidden.mutate({ id: r.id, hidden: !r.hidden })}>
+      {r.hidden ? 'إظهار' : 'إخفاء'}
+    </Button>
+  );
+}
+
 function Ratings() {
-  const ratings = useRatings();
-  if (ratings.isPending || ratings.isError) {
-    return <LoadState error={ratings.isError ? errorMessage(ratings.error) : undefined} onRetry={() => void ratings.refetch()} />;
-  }
-  if (ratings.data.length === 0) return <EmptyState icon={Star} title="لا توجد تقييمات" />;
-  return <DataTable label="التقييمات" columns={RATING_COLUMNS} rows={ratings.data} rowKey={(r) => r.id} />;
+  const [reported, setReported] = useState(false);
+  const ratings = useRatings(reported);
+  const filter = (
+    <label className="flex w-fit items-center gap-2 text-sm font-semibold">
+      <input type="checkbox" checked={reported} onChange={(e) => setReported(e.target.checked)} className="size-4 accent-tw" />
+      المُبلَّغ عنها بس
+    </label>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      {filter}
+      {ratings.isPending || ratings.isError ? (
+        <LoadState error={ratings.isError ? errorMessage(ratings.error) : undefined} onRetry={() => void ratings.refetch()} />
+      ) : ratings.data.length === 0 ? (
+        <EmptyState icon={Star} title={reported ? 'لا توجد تقييمات مُبلَّغ عنها' : 'لا توجد تقييمات'} />
+      ) : (
+        <DataTable label="التقييمات" columns={RATING_COLUMNS} rows={ratings.data} rowKey={(r) => r.id} />
+      )}
+    </div>
+  );
 }

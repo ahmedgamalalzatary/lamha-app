@@ -1,5 +1,5 @@
-import { RATING_TEXT_LIMIT, type RatingTag, TICKET_STATUSES, TICKET_TEXT_LIMIT, TICKET_TYPES } from '@tawsela/shared';
-import { datetime, index, int, json, mysqlEnum, mysqlTable, smallint, timestamp, tinyint, varchar } from 'drizzle-orm/mysql-core';
+import { RATING_TEXT_LIMIT, type RatingTag, REVIEW_REPORT_REASONS, TICKET_STATUSES, TICKET_TEXT_LIMIT, TICKET_TYPES } from '@tawsela/shared';
+import { datetime, index, int, json, mysqlEnum, mysqlTable, smallint, timestamp, tinyint, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
 import { stores } from '../catalog/catalog.schema.js';
 import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
@@ -24,8 +24,27 @@ export const ratings = mysqlTable(
     reply: varchar('reply', { length: RATING_TEXT_LIMIT }),
     repliedAt: timestamp('replied_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
+    /** S4: hidden from the store page by the admin (after reports); null while shown. */
+    hiddenAt: datetime('hidden_at'),
   },
   (t) => [index('ratings_store_idx').on(t.storeId), index('ratings_created_idx').on(t.createdAt)],
+);
+
+/** "إبلاغ" on a review (store review S4): one per customer and review; a second report changes the reason. */
+export const reviewReports = mysqlTable(
+  'review_reports',
+  {
+    id: id('id').autoincrement().primaryKey(),
+    ratingId: id('rating_id')
+      .notNull()
+      .references(() => ratings.id, { onDelete: 'cascade' }),
+    reporterId: id('reporter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reason: mysqlEnum('reason', REVIEW_REPORT_REASONS).notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow().onUpdateNow(),
+  },
+  (t) => [uniqueIndex('review_reports_once').on(t.ratingId, t.reporterId)],
 );
 
 /** تقديم شكوى and تقديم مقترح (§8.14): the admin reads them, calls or WhatsApps, and marks them done [Owner]. */

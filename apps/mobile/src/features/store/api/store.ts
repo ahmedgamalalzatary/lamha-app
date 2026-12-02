@@ -1,4 +1,4 @@
-import type { CatalogStore, StorePage, StoreReviews } from '@tawsela/shared';
+import type { CatalogStore, ReviewReportInput, StorePage, StoreReviews } from '@tawsela/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
@@ -27,6 +27,13 @@ export function useStoreReviews(id: number, enabled: boolean) {
     initialPageParam: 0,
     getNextPageParam: (last) => last.next ?? undefined,
     enabled,
+  });
+}
+
+/** "إبلاغ" on a review (store review S4): once per customer; a second report changes the reason. */
+export function useReportReview() {
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: number } & ReviewReportInput) => api<void>(`/catalog/reviews/${id}/report`, { method: 'POST', body: { reason } }),
   });
 }
 

@@ -5,6 +5,8 @@ import {
   type RatingTag,
   REQUEST_IMAGE_PATTERN,
   REVIEW_REPLY,
+  REVIEW_REPORT_REASONS,
+  type ReviewReportReason,
   TICKET_PHOTOS_MAX,
   TICKET_STATUSES,
   TICKET_TEXT_LIMIT,
@@ -17,6 +19,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -140,6 +143,29 @@ export class ReviewReplyDto {
 }
 
 /** GET /v1/catalog/stores/:id/reviews: `before` is the last page's `next`. */
+/** "إبلاغ" on a review (store review S4). */
+export class ReviewReportDto {
+  @ApiProperty({ enum: REVIEW_REPORT_REASONS })
+  @IsIn(REVIEW_REPORT_REASONS)
+  reason: ReviewReportReason;
+}
+
+/** The admin hides a review from the store page, or shows it again (S4). */
+export class RatingVisibilityDto {
+  @ApiProperty()
+  @IsBoolean()
+  hidden: boolean;
+}
+
+/** التقييمات: `reported=true` keeps only the reported ones (S4). */
+export class AdminRatingsQuery {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  reported?: boolean;
+}
+
 export class StoreReviewsQuery {
   @ApiPropertyOptional()
   @IsOptional()

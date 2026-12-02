@@ -108,6 +108,47 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     await reviews().expect(404);
   });
 
+  it('a customer reports a review; the admin sees the reports and hides it from the store page, logged (store review S4, Apple 1.2)', async () => {
+    const reviews = async () => (await http().get(`/v1/catalog/stores/${store}/reviews`).set(customer).expect(200)).body;
+    await rate(await insertOrder('delivered'), { stars: 1, tags: ['bad_taste'], text: 'كلام مسيء' }).expect(201);
+    const [review] = (await reviews()).reviews;
+    const report = (body: object, as: Auth | null = other) => {
+      const req = http().post(`/v1/catalog/reviews/${review.id}/report`);
+      return (as ? req.set(as) : req).send(body);
+    };
+    await report({ reason: 'nonsense' }).expect(400);
+    await report({ reason: 'abusive' }, null).expect(401);
+    await report({ reason: 'abusive' }, admin).expect(403);
+    await http().post('/v1/catalog/reviews/999999/report').set(other).send({ reason: 'abusive' }).expect(404);
+    await report({ reason: 'abusive' }).expect(204);
+    // Once per customer: a second report changes the reason, it does not count twice.
+    await report({ reason: 'personal' }).expect(204);
+    await report({ reason: 'spam' }, customer).expect(204);
+
+    const ratings = async (q = '') => (await http().get(`/v1/admin/ratings${q}`).set(admin).expect(200)).body;
+    const [listed] = await ratings();
+    expect(listed).toMatchObject({ id: review.id, hidden: false, reports: { count: 2, reasons: ['spam', 'personal'] } });
+    await rate(await insertOrder('delivered'), { stars: 5, tags: [], text: 'ممتاز' }).expect(201);
+    expect((await ratings('?reported=true')).map((r: { id: number }) => r.id)).toEqual([review.id]);
+
+    const hide = (hidden: unknown, as = admin) => http().patch(`/v1/admin/ratings/${review.id}`).set(as).send({ hidden });
+    await hide(true, customer).expect(403);
+    await hide('yes').expect(400);
+    expect((await hide(true).expect(200)).body).toMatchObject({ id: review.id, hidden: true });
+    // Hidden: off the store page; its stars still count, they are not anyone's words.
+    const page = await reviews();
+    expect(page.reviews.map((r: { id: number }) => r.id)).not.toContain(review.id);
+    expect(page.bars).toEqual([1, 0, 0, 0, 1]);
+    await report({ reason: 'abusive' }).expect(404);
+    const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
+    expect(log[0]).toMatchObject({ action: 'rating.hide', target: { type: 'rating', id: review.id } });
+
+    expect((await hide(false).expect(200)).body.hidden).toBe(false);
+    expect((await reviews()).reviews.map((r: { id: number }) => r.id)).toContain(review.id);
+    expect((await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries[0]).toMatchObject({ action: 'rating.show' });
+    await http().patch('/v1/admin/ratings/999999').set(admin).send({ hidden: true }).expect(404);
+  });
+
   it('pages the reviews twenty at a time', async () => {
     for (let i = 0; i < 21; i++) await rate(await insertOrder('delivered'), { stars: 5, tags: [], text: `رقم ${i}` }).expect(201);
     const first = (await http().get(`/v1/catalog/stores/${store}/reviews`).set(customer).expect(200)).body;

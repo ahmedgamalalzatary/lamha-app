@@ -5,6 +5,7 @@ import {
   type RatePrompt,
   type RatingInput,
   ratingProblem,
+  type ReviewReportReason,
   type Role,
   STORE_REVIEWS_PAGE,
   type StoreReview,
@@ -22,7 +23,7 @@ import { nameOf } from '../audit/audit.service.js';
 import { stores } from '../catalog/catalog.schema.js';
 import { orderLines, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
-import { ratings, supportPhones, type TicketRow, tickets } from './support.schema.js';
+import { ratings, reviewReports, supportPhones, type TicketRow, tickets } from './support.schema.js';
 
 const codeOf = (id: number) => String(100000 + id);
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
@@ -97,7 +98,8 @@ export class SupportService {
       .select({ rating: ratings, name: users.firstName })
       .from(ratings)
       .innerJoin(users, eq(users.id, ratings.customerId))
-      .where(and(eq(ratings.storeId, storeId), ne(ratings.text, ''), before === undefined ? undefined : lt(ratings.id, before)))
+      // A review the admin hid (S4) leaves the list; its stars stay in the bars.
+      .where(and(eq(ratings.storeId, storeId), ne(ratings.text, ''), isNull(ratings.hiddenAt), before === undefined ? undefined : lt(ratings.id, before)))
       .orderBy(desc(ratings.id))
       .limit(STORE_REVIEWS_PAGE + 1);
     const page = rows.slice(0, STORE_REVIEWS_PAGE);
@@ -183,24 +185,72 @@ export class SupportService {
     return row!;
   }
 
-  async adminRatings(): Promise<AdminRating[]> {
+  /**
+   * "إبلاغ" (store review S4): a signed-in customer reports a shown review; once each, a second report
+   * changes the reason. 404 for a review that is gone, hidden or on a switched-off store.
+   */
+  async report(ratingId: number, reporterId: number, reason: ReviewReportReason): Promise<void> {
+    const [row] = await this.db
+      .select({ id: ratings.id })
+      .from(ratings)
+      .innerJoin(stores, eq(stores.id, ratings.storeId))
+      .where(and(eq(ratings.id, ratingId), isNull(ratings.hiddenAt), eq(stores.active, true)));
+    if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No shown review has this id');
+    await this.db.insert(reviewReports).values({ ratingId, reporterId, reason }).onDuplicateKeyUpdate({ set: { reason } });
+  }
+
+  /** التقييمات: newest first, with each one's reports; `reported` keeps only the reported ones (S4). */
+  async adminRatings(filter: { reported?: boolean; id?: number } = {}): Promise<AdminRating[]> {
     const rows = await this.db
       .select({ rating: ratings, store: { id: stores.id, name: stores.name }, customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone } })
       .from(ratings)
       .innerJoin(stores, eq(stores.id, ratings.storeId))
       .innerJoin(users, eq(users.id, ratings.customerId))
+      .where(
+        and(
+          filter.id === undefined ? undefined : eq(ratings.id, filter.id),
+          filter.reported ? sql`exists (select 1 from ${reviewReports} where ${reviewReports.ratingId} = ${ratings.id})` : undefined,
+        ),
+      )
       .orderBy(desc(ratings.id))
       .limit(300);
-    return rows.map(({ rating, store, customer }) => ({
-      id: rating.id,
-      stars: rating.stars,
-      tags: rating.tags,
-      text: rating.text,
-      customer: { id: customer.id, name: nameOf(customer), phone: customer.phone },
-      order: { id: rating.orderId, code: codeOf(rating.orderId) },
-      store,
-      createdAt: rating.createdAt.toISOString(),
-    }));
+    const ids = rows.map((r) => r.rating.id);
+    const reports = new Map<number, ReviewReportReason[]>();
+    if (ids.length) {
+      const found = await this.db
+        .select({ ratingId: reviewReports.ratingId, reason: reviewReports.reason })
+        .from(reviewReports)
+        .where(inArray(reviewReports.ratingId, ids))
+        .orderBy(desc(reviewReports.createdAt), desc(reviewReports.id));
+      for (const r of found) reports.set(r.ratingId, [...(reports.get(r.ratingId) ?? []), r.reason]);
+    }
+    return rows.map(({ rating, store, customer }) => {
+      const reasons = reports.get(rating.id) ?? [];
+      return {
+        id: rating.id,
+        stars: rating.stars,
+        tags: rating.tags,
+        text: rating.text,
+        customer: { id: customer.id, name: nameOf(customer), phone: customer.phone },
+        order: { id: rating.orderId, code: codeOf(rating.orderId) },
+        store,
+        createdAt: rating.createdAt.toISOString(),
+        hidden: rating.hiddenAt !== null,
+        reports: { count: reasons.length, reasons },
+      };
+    });
+  }
+
+  /** Hides a review from the store page, or shows it again (S4). */
+  async setHidden(id: number, hidden: boolean): Promise<AdminRating> {
+    const [row] = await this.db.select({ id: ratings.id }).from(ratings).where(eq(ratings.id, id));
+    if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No rating has this id');
+    await this.db
+      .update(ratings)
+      .set({ hiddenAt: hidden ? new Date() : null })
+      .where(eq(ratings.id, id));
+    const [rating] = await this.adminRatings({ id });
+    return rating!;
   }
 
   /** Replaces the whole list, in the order given. */

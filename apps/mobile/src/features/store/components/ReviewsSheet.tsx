@@ -6,9 +6,11 @@ import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
+import { useSession } from '@/core/auth/session';
 import { useT } from '@/core/i18n';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
 import { useStoreReviews } from '../api/store';
+import { ReportReview } from './ReportReview';
 import { daysAgo } from '../store-info';
 
 /**
@@ -17,6 +19,8 @@ import { daysAgo } from '../store-info';
  */
 export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePage, 'id' | 'name' | 'rating' | 'ratingCount'>; visible: boolean; onClose: () => void }) {
   const t = useT();
+  // Signed-in customers may report a review (S4); guests and staff read only.
+  const canReport = useSession((s) => s.user?.role === 'customer');
   const reviews = useStoreReviews(store.id, visible);
   const pages = reviews.data?.pages ?? [];
   const bars = pages[0]?.bars ?? [0, 0, 0, 0, 0];
@@ -63,7 +67,9 @@ export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePag
       ) : (
         <View style={styles.list}>
           {list.map((r) => (
-            <Review key={r.id} review={r} />
+            <Review key={r.id} review={r}>
+              {canReport ? <ReportReview reviewId={r.id} /> : null}
+            </Review>
           ))}
           {reviews.hasNextPage ? (
             <Button label={t('reviews.more')} variant="ghost" size="sm" loading={reviews.isFetchingNextPage} onPress={() => void reviews.fetchNextPage()} />

@@ -98,6 +98,36 @@ describe('الشكاوى والاقتراحات (contract §11; real API)', () =
     expect(within(row).getByText('بطاطس & دوريتوس')).toBeInTheDocument();
   });
 
+  it('shows the customers’ reports on a review, filters to the reported ones, and hides or shows it (store review S4)', async () => {
+    const rated = async (text: string) => {
+      const res = await sql<ResultSetHeader>("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text) VALUES (?, ?, ?, 1, '[]', ?)", [await insertOrder(), customer, store, text]);
+      return res.insertId;
+    };
+    const bad = await rated('كلام مسيء');
+    await rated('ممتاز');
+    const reporter = await insertUser('customer', '01100000001');
+    await sql("INSERT INTO review_reports (rating_id, reporter_id, reason) VALUES (?, ?, 'abusive'), (?, ?, 'personal')", [bad, customer, bad, reporter]);
+    renderWith(<ComplaintsPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'التقييمات' }));
+
+    const row = () => screen.getByText('كلام مسيء').closest('tr')!;
+    await screen.findByText('كلام مسيء');
+    expect(within(row()).getByText('2 بلاغ')).toBeInTheDocument();
+    expect(within(row()).getByText('فيه شتيمة أو إساءة')).toBeInTheDocument();
+    expect(within(row()).getByText('ظاهر')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'المُبلَّغ عنها بس' }));
+    await waitFor(() => expect(screen.queryByText('ممتاز')).not.toBeInTheDocument());
+
+    await user.click(within(row()).getByRole('button', { name: 'إخفاء' }));
+    expect(await within(row()).findByText('مخفي')).toBeInTheDocument();
+    const [saved] = await sql<{ hidden_at: Date | null }[]>('SELECT hidden_at FROM ratings WHERE id = ?', [bad]);
+    expect(saved!.hidden_at).not.toBeNull();
+    await user.click(within(row()).getByRole('button', { name: 'إظهار' }));
+    expect(await within(row()).findByText('ظاهر')).toBeInTheDocument();
+  });
+
   it('says when there is nothing yet', async () => {
     renderWith(<ComplaintsPage />);
     expect(await screen.findByText('لا توجد شكاوى')).toBeInTheDocument();

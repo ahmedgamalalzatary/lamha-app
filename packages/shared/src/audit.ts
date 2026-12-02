@@ -71,10 +71,29 @@ export const AUDIT_ACTIONS = [
   /** D13: the send window, and a coupon's reminder through it. */
   'outreach.send',
   'coupon.remind',
+  /** S4: a store review hidden from the store page, or shown again. */
+  'rating.hide',
+  'rating.show',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditTargetType = 'account' | 'store' | 'zone' | 'settings' | 'order' | 'ticket' | 'campaign' | 'coupon' | 'banner' | 'product' | 'category' | 'regulation' | 'record' | 'expense' | 'expense_category';
+export type AuditTargetType =
+  | 'account'
+  | 'store'
+  | 'zone'
+  | 'settings'
+  | 'order'
+  | 'ticket'
+  | 'campaign'
+  | 'coupon'
+  | 'banner'
+  | 'product'
+  | 'category'
+  | 'regulation'
+  | 'record'
+  | 'expense'
+  | 'expense_category'
+  | 'rating';
 
 export interface AuditEntry {
   id: number;

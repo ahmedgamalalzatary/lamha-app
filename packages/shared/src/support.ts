@@ -114,6 +114,40 @@ export interface AdminRating {
   order: { id: number; code: string };
   store: { id: number; name: string };
   createdAt: string;
+  /** S4: hidden from the store page by the admin; its stars still count. */
+  hidden: boolean;
+  /** S4: customers' reports on it, one each; their reasons, newest first. */
+  reports: { count: number; reasons: ReviewReportReason[] };
+}
+
+/**
+ * "إبلاغ" on a review (store review S4, Apple 1.2): any signed-in customer may report a review once
+ * (a second report changes the reason); the admin sees the reports and may hide it.
+ */
+export const REVIEW_REPORT_REASONS = ['abusive', 'personal', 'spam', 'fake', 'other'] as const;
+export type ReviewReportReason = (typeof REVIEW_REPORT_REASONS)[number];
+
+export const REVIEW_REPORT_LABELS: Record<ReviewReportReason, { ar: string; en: string }> = {
+  abusive: { ar: 'فيه شتيمة أو إساءة', en: 'Abusive or insulting' },
+  personal: { ar: 'فيه بيانات شخصية', en: 'Shares personal information' },
+  spam: { ar: 'إعلان أو كلام ملوش علاقة', en: 'Advertising or off-topic' },
+  fake: { ar: 'تقييم مش حقيقي', en: 'Not a genuine review' },
+  other: { ar: 'سبب تاني', en: 'Something else' },
+};
+
+/** POST /v1/catalog/reviews/:id/report */
+export interface ReviewReportInput {
+  reason: ReviewReportReason;
+}
+
+/** PATCH /v1/admin/ratings/:id */
+export interface RatingVisibilityInput {
+  hidden: boolean;
+}
+
+/** GET /v1/admin/ratings?reported=true lists only the reported ones. */
+export interface AdminRatingsQuery {
+  reported?: boolean;
 }
 
 /** A review on the store page (L2 #5): only ratings with words are listed; every rating counts in the bars. */

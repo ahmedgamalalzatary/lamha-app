@@ -5,7 +5,17 @@ import { type AuthUser, CurrentUser } from '../../common/decorators/current-user
 import { GuestAllowed, Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
-import { RatingDto, StoreReviewsQuery, SupportPhonesDto, TicketDto, TicketStatusDto, TicketsQuery } from './dto/support.dto.js';
+import {
+  AdminRatingsQuery,
+  RatingDto,
+  RatingVisibilityDto,
+  ReviewReportDto,
+  StoreReviewsQuery,
+  SupportPhonesDto,
+  TicketDto,
+  TicketStatusDto,
+  TicketsQuery,
+} from './dto/support.dto.js';
 import { SupportService } from './support.service.js';
 
 /** قيّم طلبك, تقديم شكوى, تقديم مقترح and تواصل معنا (contract §8.8, §8.14). Customers only. */
@@ -33,6 +43,13 @@ export class SupportController {
   @ApiOperation({ summary: '✕ on the rating popup: not asked again for this order' })
   skip(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.support.skipPrompt(me.id, id);
+  }
+
+  @Post('catalog/reviews/:id/report')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: '"إبلاغ" on a store review (S4): once per customer, a second report changes the reason; 404 for a review not shown' })
+  report(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ReviewReportDto): Promise<void> {
+    return this.support.report(id, me.id, body.reason);
   }
 
   @Post('me/tickets')
@@ -101,8 +118,17 @@ export class AdminSupportController {
   }
 
   @Get('ratings')
-  ratings(): Promise<AdminRating[]> {
-    return this.support.adminRatings();
+  @ApiOperation({ summary: 'التقييمات, newest first, each with its reports and whether it is hidden; reported=true for the reported ones only (S4)' })
+  ratings(@Query() query: AdminRatingsQuery): Promise<AdminRating[]> {
+    return this.support.adminRatings({ reported: query.reported });
+  }
+
+  @Patch('ratings/:id')
+  @ApiOperation({ summary: 'Hide a review from the store page, or show it again (S4); logged' })
+  async setHidden(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: RatingVisibilityDto): Promise<AdminRating> {
+    const rating = await this.support.setHidden(id, body.hidden);
+    await this.audit.record(me.id, body.hidden ? 'rating.hide' : 'rating.show', { type: 'rating', id, name: `${rating.store.name} #${rating.order.code}` }, { stars: rating.stars, text: rating.text });
+    return rating;
   }
 
   @Get('settings/support-phones')
