@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AdminRating, AdminTicket, RatePrompt, StoreReviews, SupportPhone } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { GuestAllowed } from '../../common/decorators/public.decorator.js';
+import { GuestAllowed, Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RatingDto, StoreReviewsQuery, SupportPhonesDto, TicketDto, TicketStatusDto, TicketsQuery } from './dto/support.dto.js';
@@ -42,7 +42,17 @@ export class SupportController {
     return this.support.createTicket(me, body);
   }
 
+}
+
+/** تواصل معنا: the admin's contact numbers, open to anyone; the app and the website's support page show them (store review S2). */
+@ApiTags('support')
+@Public()
+@Controller()
+export class SupportPhonesController {
+  constructor(private readonly support: SupportService) {}
+
   @Get('support/phones')
+  @ApiOperation({ summary: "The admin's contact numbers; no sign-in needed" })
   phones(): Promise<SupportPhone[]> {
     return this.support.phones();
   }

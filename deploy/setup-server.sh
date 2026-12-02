@@ -69,46 +69,8 @@ install_site() {
   exit 1
 }
 
-NAMES="-d $API_HOST -d $ADMIN_HOST"
-[ -z "$OLD" ] || NAMES="$NAMES -d api.$OLD -d admin.$OLD"
-CERT="/etc/letsencrypt/live/$API_HOST/cert.pem"
-covered=1
-for name in $NAMES; do
-  [ "$name" = -d ] && continue
-  [ -f "$CERT" ] && openssl x509 -in "$CERT" -noout -ext subjectAltName | grep -q "DNS:$name\(,\|$\)" || covered=
-done
-if [ -z "$covered" ]; then
-  # Port 80 only, just long enough to prove the new names, beside whatever site is live (its own
-  # link, so a live site keeps serving). The old names, if any, are served by the live site, whose
-  # port 80 answers the same challenge folder.
-  acme=/etc/nginx/sites-available/tawsela-acme
-  acme_link=/etc/nginx/sites-enabled/zz-tawsela-acme
-  cat > "$acme" <<EOF
-server {
-    listen 80;
-    listen [::]:80;
-    server_name $API_HOST $ADMIN_HOST;
-    location /.well-known/acme-challenge/ { root /var/www/tawsela-acme; }
-    location / { return 404; }
-}
-EOF
-  ln -sf "$acme" "$acme_link"
-  if ! { nginx -t 2>/dev/null && systemctl reload nginx; }; then
-    rm -f "$acme_link" "$acme"
-    nginx -t
-    echo "nginx refused the certificate check site; nothing else changed" >&2
-    exit 1
-  fi
-  # shellcheck disable=SC2086 # NAMES is a list of -d flags
-  if ! certbot certonly --webroot -w /var/www/tawsela-acme $NAMES --cert-name "$API_HOST" --expand \
-    --non-interactive --agree-tos --register-unsafely-without-email --deploy-hook 'nginx -t && systemctl reload nginx'; then
-    rm -f "$acme_link" "$acme"
-    systemctl reload nginx
-    echo "certbot could not prove the names: do they all point at this server yet?" >&2
-    exit 1
-  fi
-  rm -f "$acme_link" "$acme"
-fi
+# One certificate for every name, proved before the site that uses it (deploy/certificate.sh).
+sh "$SRC/deploy/certificate.sh" "$DOMAIN" "$OLD"
 sh "$SRC/deploy/render-nginx.sh" "$DOMAIN" "$OLD" > /etc/nginx/sites-available/tawsela.new
 install_site tawsela /etc/nginx/sites-available/tawsela.new
 

@@ -60,6 +60,7 @@ finish() {
     checkout) echo "The server's clone may be on the new commit, but nothing was built or restarted." ;;
     setup) echo "The server setup stopped (see above); nothing was built or restarted." ;;
     server) echo "See the SERVER STEP FAILED block above for what the server did and what still runs." ;;
+    certificate) echo "The new API and dashboard are live; the certificate could not take a new name (does its DNS point here?), so the old site stays." ;;
     nginx) echo "The new API and dashboard are live; nginx refused the new site, so the old one stays." ;;
     live-check) echo "Every step ran, but the live check through nginx failed (see above)." ;;
   esac
@@ -105,6 +106,11 @@ fi
 STEP=server
 $SSH "sh $DIR/deploy/server-deploy.sh $TAG $DEPLOY_DOMAIN"
 
+# The certificate first: a name the site serves must be on it (deploy/certificate.sh; nothing
+# happens when every name already is).
+STEP=certificate
+$SSH "sh $DIR/deploy/certificate.sh $DEPLOY_DOMAIN $DEPLOY_OLD_DOMAIN"
+
 # The site, only when this commit changed it. A broken file would take nginx down, so the new
 # file must pass nginx -t before any reload; if it does not, the previous file is put back.
 STEP=nginx
@@ -132,7 +138,7 @@ $SSH "set -eu
 # The live check goes through nginx from outside, as a phone or a browser would.
 STEP=live-check
 echo "== Checking the live site"
-URLS="200 https://api.$DEPLOY_DOMAIN/v1/health 200 https://admin.$DEPLOY_DOMAIN/sign-in"
+URLS="200 https://api.$DEPLOY_DOMAIN/v1/health 200 https://admin.$DEPLOY_DOMAIN/sign-in 200 https://$DEPLOY_DOMAIN/privacy 200 https://$DEPLOY_DOMAIN/support 301 https://www.$DEPLOY_DOMAIN/privacy"
 [ -z "$DEPLOY_OLD_DOMAIN" ] || URLS="$URLS 200 https://api.$DEPLOY_OLD_DOMAIN/v1/health 301 https://admin.$DEPLOY_OLD_DOMAIN/sign-in"
 set -- $URLS
 while [ $# -gt 0 ]; do

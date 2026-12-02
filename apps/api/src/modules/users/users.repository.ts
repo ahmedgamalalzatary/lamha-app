@@ -6,6 +6,7 @@ import { addresses } from '../addresses/addresses.schema.js';
 import { otpCodes, refreshTokens } from '../auth/auth.schema.js';
 import { carts } from '../cart/cart.schema.js';
 import { favoriteStores } from '../favorites/favorites.schema.js';
+import { notifications, pushTokens } from '../notifications/notifications.schema.js';
 import { type NewUser, type UserRow, users } from './users.schema.js';
 
 /** Database access for accounts. "Live" means not deleted (a disabled account is still live). */
@@ -103,8 +104,9 @@ export class UsersRepository {
   /**
    * "حذف الحساب" in one transaction (review F04): the account row is locked (address writes lock it
    * too, so none lands after), its personal data goes, every session ends, and its addresses,
-   * favourites and the codes sent to its phone or email go (F13). An interruption leaves the account
-   * as it was, so the customer can try again. False when already gone.
+   * favourites and the codes sent to its phone or email go (F13), and its push tokens and inbox
+   * (store review S2: the privacy policy says so). An interruption leaves the account as it was, so
+   * the customer can try again. False when already gone.
    */
   async deleteAccount(id: number, scrub: Partial<NewUser>): Promise<boolean> {
     return this.db.transaction(async (tx) => {
@@ -123,6 +125,8 @@ export class UsersRepository {
         .where(eq(users.id, id));
       await tx.update(refreshTokens).set({ revokedAt: new Date() }).where(and(eq(refreshTokens.userId, id), isNull(refreshTokens.revokedAt)));
       await tx.delete(addresses).where(eq(addresses.userId, id));
+      await tx.delete(pushTokens).where(eq(pushTokens.userId, id));
+      await tx.delete(notifications).where(eq(notifications.userId, id));
       return true;
     });
   }

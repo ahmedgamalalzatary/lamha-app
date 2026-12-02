@@ -222,6 +222,8 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
       { label: 'هاتف 1', phone: '01021846434' },
       { label: 'واتساب', phone: '01100000009' },
     ]);
+    // Open to anyone: the public support page on the website shows them too (store review S2).
+    expect((await http().get('/v1/support/phones').expect(200)).body).toHaveLength(2);
     await put([{ label: 'هاتف 1', phone: '01021846435' }]).expect(200);
     expect((await http().get('/v1/admin/settings/support-phones').set(admin).expect(200)).body).toEqual([{ label: 'هاتف 1', phone: '01021846435' }]);
     const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;

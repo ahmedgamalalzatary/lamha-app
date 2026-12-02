@@ -104,6 +104,8 @@ describe('/v1/me (e2e, contract §8.14 profile)', () => {
     );
     const store = await insertStore();
     await sql('INSERT INTO favorite_stores (user_id, store_id) VALUES (?, ?)', [id, store]);
+    await sql("INSERT INTO push_tokens (user_id, token) VALUES (?, 'ExponentPushToken[deleted-me]')", [id]);
+    await sql("INSERT INTO notifications (user_id, kind, title, body) VALUES (?, 'campaign', 'عرض', 'خصم النهارده')", [id]);
     const { accessToken, refreshToken } = await signIn('01554459196');
     await http().post('/v1/me/phone/code').set('Authorization', `Bearer ${accessToken}`).send({ phone: '01550000001' }).expect(201);
     const wrong = await http().delete('/v1/me').set('Authorization', `Bearer ${accessToken}`).send({ password: 'wrongpass' }).expect(403);
@@ -116,6 +118,9 @@ describe('/v1/me (e2e, contract §8.14 profile)', () => {
     // Its favourites and the codes sent to its phone or email go too (review F13).
     expect(await sql<unknown[]>('SELECT store_id FROM favorite_stores WHERE user_id = ?', [id])).toHaveLength(0);
     expect(await sql<unknown[]>("SELECT id FROM otp_codes WHERE phone = '01554459196' OR email = 'ahmed@gmail.com'")).toHaveLength(0);
+    // The phone stops getting pushes and the inbox goes, as the privacy policy says (store review S2).
+    expect(await sql<unknown[]>('SELECT id FROM push_tokens WHERE user_id = ?', [id])).toHaveLength(0);
+    expect(await sql<unknown[]>('SELECT id FROM notifications WHERE user_id = ?', [id])).toHaveLength(0);
     await http().post('/v1/auth/login').send({ phone: '01554459196', password: PASSWORD }).expect(401);
     await http().post('/v1/auth/signup/code').send({ phone: '01554459196', email: 'ahmed@gmail.com' }).expect(201);
   });
