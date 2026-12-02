@@ -1,0 +1,137 @@
+# Store readiness: Google Play and the App Store
+
+Checked 2026-12-02, the day before the first review of both stores. The goal is to pass on the first try.
+
+How it was checked:
+1. The stores' current rules, read online first (sources at the end).
+2. What the builds really contain, read with `npx expo config --type introspect` in `apps/mobile`: the final `Info.plist` and the Android permissions, not guessed from `app.config.ts`.
+3. The code, the live domain and the dashboard.
+4. MQR's first-time pass (the `realestate` repo, its `docs/store-readiness.md`), used as a helper only: Tawsela has three roles in one app, a pharmacy, public store reviews, cash orders and a wallet, which MQR never had.
+
+The phases that fix all this are S1–S7 in `docs/phases.md`.
+
+Marks: ✅ done · ❌ missing (code) · 📝 store console (no code) · ⚠️ check on the first real upload · ❓ owner decision.
+
+## 1. Accounts (owner, 2026-12-02)
+
+| Store | Account | What it means |
+|---|---|---|
+| App Store | **Individual** | The seller shown is a person, not a company. Apple may want apps in healthcare (the pharmacy) to come from an **organization** account whose seller is the business behind the service (5.1.1(ix)). See R3. |
+| Google Play | **Personal, made before 2023-11-13** | No closed-test rule (12 testers for 14 days): the build can go straight to production review. |
+
+The business is وصّل / Wassal. Support email: `applamha3@gmail.com` (the store listings and the public pages), beside the admin's contact numbers (الإعدادات › أرقام التواصل, phone numbers only).
+
+## 2. Rejection risks, in order
+
+| # | Store | Risk | Rule | Status |
+|---|---|---|---|---|
+| R1 | Both | **No privacy policy anywhere.** `wassal.team` is a Hostinger parked page; `admin.wassal.team/privacy`, `/terms`, `/delete-account` and `/support` answer 404; the sign-up line "بالمتابعة إنت موافق على الشروط وسياسة الخصوصية" is plain text; حسابي has no privacy, terms or support row. | Apple 5.1.1(i): a URL in App Store Connect **and** a link in the app. Play: in the listing **and** in the app | ❌ S2, S3 |
+| R2 | Play | **No web page to ask for account deletion** without the app. | Play account deletion policy (since 2024) | ❌ S2 |
+| R3 | App Store | **Pharmacy on an individual account.** Prescription photos are health data; Apple has rejected pharmacy apps under 5.1.1(ix) when the account was not an organization matching the provider. | 5.1.1(ix) | ❓ S5 |
+| R4 | App Store | **Vague permission texts:** photos, camera and microphone were Expo's defaults ("Allow $(PRODUCT_NAME) to access your photos"); location "when in use" was Arabic only. Now each names its real use, in Arabic (the base) and English (`locales.en`). | 5.1.1 purpose strings | ✅ S1 |
+| R5 | Both | **Permissions the app never uses.** iOS: "Always" location (two keys), microphone, motion, Face ID, temporary full accuracy. Android: `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE`, `SYSTEM_ALERT_WINDOW`, `ACCESS_BACKGROUND_LOCATION`. All removed or blocked; `READ_EXTERNAL_STORAGE` stays for gallery picks on Android 12 and older. | Apple 5.1.1, 2.5.4; Play permissions policy | ✅ S1 |
+| R6 | App Store | **The driver's home was locked behind location, but the app never read or sent the driver's location** (`LocationGate`). Forcing a permission the app does not use. [Owner, 2026-12-02] Keep the gate and use the location: each offer shows "على بعد … كم منك" and the nearest come first (contract §10). The location text names this use too (R4). | 5.1.1(iv) | ✅ S1 |
+| R7 | Both | **Public store reviews with no way to report them.** Customers' reviews and the store's replies show to everyone; nobody can report one and the admin cannot hide one. | Apple 1.2 (filter, report, block, contact); Play UGC policy | ❌ S4 |
+| R8 | App Store | **No privacy manifest.** AsyncStorage, react-native-maps and React Native use "required reason" APIs; iOS links them statically, so their own manifests don't reach the app (MQR needed the same, its commit `1e4223f`). Now `ios.privacyManifests` holds the union of the installed libraries' declarations. | ITMS-91053 at upload | ✅ S1 (⚠️ watch for the e-mail on the first upload) |
+| R9 | App Store | **Push entitlement is `development`** in the config. An App Store build must sign with `production`. | Upload / push | ⚠️ S7 |
+| R10 | Both | **Closed stores at review time.** Apple reviews in US hours (Cairo's night). If every store is outside its hours, the app looks empty. | 2.1 completeness | 📝 S6 |
+| R11 | Both | **Reviewers need working accounts for every role.** Sign-in is phone + password, so no code is needed. Driver and partner accounts are made by the admin. | Apple 2.1; Play App access | 📝 S6 |
+| R12 | Both | **Copying Tawsilty.** The contract calls the app a full copy of Tawsilty. Nothing in the listing, screenshots, seed data or store photos may show Tawsilty's name, logo or pictures. | Apple 4.1, 5.2; Play impersonation | 📝 S6 |
+| R13 | Both | **The update screen.** If `latestBuild` or `minBuild` is above the reviewed build, the reviewer sees an update prompt that leads nowhere. | 2.1 | 📝 S7 |
+
+Low risk, and why:
+- **Payments:** cash on delivery only; the wallet holds only invite credit, admin additions and refunds, with no top-up (contract §8.15). These are physical goods and services, so in-app purchase does not apply (3.1.3(e)). Play's financial features: "None".
+- **Location in the background:** none. Customers use it on the map picker and drivers on الشغل, both only while the app is open. No Play background-location declaration, no foreground-service video.
+- **Google and Apple sign-in:** built but hidden. If Google is ever shown, Apple's must be too (4.8). The `applesignin` entitlement while hidden is harmless.
+- **Guest browsing:** guests browse and sign in at checkout, which is what 5.1.1 wants.
+- **Account deletion in the app:** customers have حذف الحساب (password, then the account goes at once). Driver and partner accounts are made by the company, not signed up for in the app; say so in the review notes.
+- **Export compliance:** `ITSAppUsesNonExemptEncryption = NO` ✅.
+- **Target API, SDK:** Expo SDK 58 targets Android 16 (API 36) ✅. iOS uploads must be built with Xcode 26 / the iOS 26 SDK (since 2026-04-28) ⚠️: print `xcodebuild -version` in the iOS workflow.
+- **iPad:** `supportsTablet: false`, so iPhone screenshots only. Reviewers sometimes test on an iPad in compatibility mode: open the app once on an iPad simulator.
+- **App Transport Security:** the config allows plain `http` (`NSAllowsArbitraryLoads`, Expo's default, needed for a local API in development). The release talks only to `https://api.wassal.team`; Apple no longer asks to justify this, so it stays ⚠️ only.
+
+## 3. What the build asks for (introspect, after S1)
+
+iOS `Info.plist`:
+
+| Key | Before S1 | Now |
+|---|---|---|
+| `NSLocationWhenInUseUsageDescription` | Arabic only, the map picker only | Names both uses (the delivery point on the map; for drivers, how far each order's store is, nearest first), Arabic and English |
+| `NSLocationAlwaysAndWhenInUseUsageDescription`, `NSLocationAlwaysUsageDescription` | Default text, unused | Removed |
+| `NSLocationTemporaryUsageDescriptionDictionary` | Default text, unused | Removed |
+| `NSPhotoLibraryUsageDescription` | Default | Profile photo, pharmacy, complaints, support chat; Arabic and English |
+| `NSCameraUsageDescription` | Default | Profile photo, pharmacy, complaints; Arabic and English |
+| `NSMicrophoneUsageDescription` | Default, unused (images only) | Removed |
+| `NSMotionUsageDescription` | Default, unused | Removed |
+| `NSFaceIDUsageDescription` | Default, unused | Removed |
+
+Android permissions now: `INTERNET`, `VIBRATE`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, `READ_EXTERNAL_STORAGE`; `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE`, `SYSTEM_ALERT_WINDOW` and `ACCESS_BACKGROUND_LOCATION` are removed (`tools:node="remove"`). Re-check the release AAB's merged manifest on the first upload (notifications, wake lock, boot and the like come from libraries).
+
+## 4. Store console answers (from the code)
+
+### 4.1 Data collected (Play Data safety, Apple App Privacy)
+
+Nothing is used for tracking or ads, and nothing is sold. No ads SDK, no analytics SDK. Everything goes over HTTPS. Users can delete their account in the app and on the web page (S2).
+
+| Data | Why | Required? |
+|---|---|---|
+| Name, phone, email | Account, sign-in, codes by email | Required |
+| Delivery addresses and their map point | Delivery | Required to order |
+| Precise location (map picker, while in use) | Pick the delivery point | Optional |
+| Drivers' location (while الشغل is open) | The distance to each offer and the nearest first; used for that answer only, never stored ("processed ephemerally" on Play) | Asked before the driver's home |
+| Photos (profile, pharmacy requests, complaints, support chat) | App functionality | Optional |
+| **Health info:** prescription photos and pharmacy requests | Send the request to the pharmacy | Optional (pharmacy only) |
+| Messages (support chat, complaints, suggestions) and reviews | Support, store ratings | Optional |
+| Purchase history (orders) | App functionality | Required to order |
+| App activity: the days the app is opened, the app build and platform | Reports, the update check | Automatic |
+| Device IDs: the push token | Notifications | Optional |
+| Diagnostics: crash reports (تقارير الأعطال) | Fixing crashes | Automatic |
+
+Service providers (not "sharing"): Expo's push service with Google FCM and Apple APNs, Gmail SMTP for codes, Google Maps. The stores (partners) and drivers see what an order needs: name, phone and address.
+
+### 4.2 Play App content
+
+| Declaration | Answer |
+|---|---|
+| Privacy policy | `https://wassal.team/privacy` (S2) |
+| App access | Restricted: the three review accounts with phone and password, in English (S6) |
+| Ads | No |
+| Content rating (IARC) | Shopping / food delivery; users can interact (reviews, support chat): yes; shares location: no |
+| Target audience | 18+ |
+| Data safety | §4.1 |
+| Account deletion | Yes: in the app, and `https://wassal.team/delete-account` |
+| Financial features | None |
+| **Health apps** | Pharmacy services (prescription requests sent to pharmacies) |
+| Government, news | No |
+| Advertising ID | Not used; check the release manifest has no `AD_ID` |
+
+### 4.3 App Store Connect
+
+- App Privacy: §4.1, tracking = no, so no tracking prompt.
+- Age rating questionnaire (13+/16+/18+ levels): user-generated content yes, medical info: the pharmacy is a service, not advice.
+- Support URL `https://wassal.team/support`, privacy URL `https://wassal.team/privacy`.
+- EU trader status: declare it, or leave the EU out of Availability (Egypt and the region).
+- Screenshots: the 6.9-inch iPhone set; nothing that looks like Android (2.3.10).
+
+### 4.4 Review notes (English, both stores)
+
+Draft for S6, finished there with the accounts:
+- What the app is: food, grocery and pharmacy delivery in Egypt; cash on delivery only, no online payment.
+- Three kinds of account in one app. Customers sign up in the app. Drivers and store partners are made by the company in its dashboard, so they have no sign-up and no in-app deletion; their accounts are closed by the company.
+- Customer account deletion: حسابي (Account) › حذف الحساب (Delete account).
+- English: حسابي › Language › English.
+- Location, only while the app is open, never in the background: customers pick a delivery point on the map; drivers see how far each offered order's store is from them, nearest first (the driver's home asks for it first).
+- The accounts (phone and password) and which stores are open around the clock for the review.
+
+## 5. During the review
+
+- Don't deploy, reset the database or change the version policy while a review is open. Apple takes about 1 to 2 days; Google's first review up to a week.
+- The API stays up with valid HTTPS; nothing blocks visitors from the US or EU.
+- The builds use `https://api.wassal.team/v1`.
+
+## Sources
+
+- Apple: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), [5.1.1 account deletion](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion), [Offering account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app), [5.1.1 purpose strings](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-purpose-strings), [SDK minimums](https://developer.apple.com/news/upcoming-requirements/), [Expo: minimum SDK 26](https://expo.dev/blog/app-store-connect-minimum-sdk-26), [Expo: privacy manifests](https://docs.expo.dev/guides/apple-privacy/)
+- Apple forums (anecdotal): [pharmacy app rejected](https://developer.apple.com/forums/thread/772599), [5.1.1(ix)](https://developer.apple.com/forums/thread/750018), [1.2 user content](https://developer.apple.com/forums/thread/807358), [OTP and demo login](https://developer.apple.com/forums/thread/750326), [forced sign-up](https://developer.apple.com/forums/thread/759910), [4.3 spam](https://developer.apple.com/forums/thread/774834)
+- Google Play: [testing rule for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465), [target API level](https://support.google.com/googleplay/android-developer/answer/11926878), [background location](https://support.google.com/googleplay/android-developer/answer/9799150), [foreground service types](https://support.google.com/googleplay/android-developer/answer/13392821), [app access credentials](https://support.google.com/googleplay/android-developer/answer/15748846), [health apps](https://support.google.com/googleplay/android-developer/answer/13996823), [user-generated content](https://support.google.com/googleplay/android-developer/answer/9876937), [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111)
+- Round-ups (secondhand): [CatDoes 2026](https://catdoes.com/blog/app-store-rejection-reasons), [QAwerk 2026](https://qawerk.com/blog/google-play-rejection-reasons/)

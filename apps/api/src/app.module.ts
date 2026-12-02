@@ -54,7 +54,8 @@ import { OutreachModule } from './modules/outreach/outreach.module.js';
             level: env === 'test' ? 'silent' : env === 'production' ? 'info' : 'debug',
             // pino-pretty is a dev dependency, so only development uses it.
             transport: env === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
-            redact: ['req.headers.authorization', 'req.headers.cookie'],
+            // The driver's spot (DRIVER_LOCATION_HEADER) is never kept, not even in the logs.
+            redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-driver-location"]'],
           },
         };
       },

@@ -577,6 +577,7 @@ export const en: Record<TranslationKey, string> = {
   'driver.prepaid': 'Paid',
   'driver.deliveryFee': 'Delivery fee',
   'driver.distance': '{km} km',
+  'driver.fromYou': '{km} km from you',
   'driver.productsCount': '{count} product|{count} products',
   'driver.accept': 'Accept the trip',
   'driver.skip': 'Skip',

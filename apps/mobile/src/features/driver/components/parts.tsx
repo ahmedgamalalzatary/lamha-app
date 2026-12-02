@@ -97,6 +97,12 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
                     {offer.store.area}
                   </AppText>
                 ) : null}
+                {/* From his location (owner, 2026-12-02): how far the store is from him now. */}
+                {offer.pickupKm !== null && offer.pickupKm !== undefined ? (
+                  <AppText size={12.5} weight="semibold" color={colors.primary}>
+                    {t('driver.fromYou', { km: offer.pickupKm.toFixed(1) })}
+                  </AppText>
+                ) : null}
               </View>
             </View>
             <View style={styles.row}>

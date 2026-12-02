@@ -575,6 +575,7 @@ export const ar = {
   'driver.prepaid': 'الطلب مدفوع',
   'driver.deliveryFee': 'رسوم التوصيل',
   'driver.distance': '{km} كم',
+  'driver.fromYou': 'على بعد {km} كم منك',
   'driver.productsCount': '{count} منتج',
   'driver.accept': 'اقبل المشوار',
   'driver.skip': 'تخطّي',

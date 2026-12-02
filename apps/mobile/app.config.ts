@@ -54,6 +54,45 @@ const LOCAL_GOOGLE_SERVICES = '../../keys/google-services.json';
 const GOOGLE_SERVICES_FILE =
   process.env.GOOGLE_SERVICES_JSON || (fs.existsSync(path.resolve(__dirname, LOCAL_GOOGLE_SERVICES)) ? LOCAL_GOOGLE_SERVICES : undefined);
 
+/**
+ * The permission texts iOS shows (store review R4, 2026-12-02; Apple 5.1.1): each names what the app
+ * really does with it. Arabic is the base (the app's region); English phones get `en`, so App Review
+ * reads them in English. Asked only while the app is open; nothing in the background.
+ */
+const PERMISSION_TEXTS = {
+  ar: {
+    NSLocationWhenInUseUsageDescription:
+      'وصّل بيستخدم موقعك وإنت فاتح التطبيق بس: علشان تحدد عنوان التوصيل على الخريطة، ولو إنت مندوب علشان نوريك كل طلب المحل بتاعه بعيد عنك قد إيه ونرتب الأقرب الأول.',
+    NSPhotoLibraryUsageDescription: 'وصّل بيفتح صورك بس لما تختار صورة: صورة حسابك، روشتة أو منتج للصيدلية، صورة لمشكلة في طلب، أو صورة في محادثة الدعم.',
+    NSCameraUsageDescription: 'وصّل بيفتح الكاميرا بس لما تختار تصوّر: صورة حسابك، روشتة أو منتج للصيدلية، أو صورة لمشكلة في طلب.',
+  },
+  en: {
+    NSLocationWhenInUseUsageDescription:
+      "Wassal uses your location only while the app is open: to pin your delivery address on the map, and for drivers, to show how far each order's store is and list the nearest first.",
+    NSPhotoLibraryUsageDescription:
+      'Wassal opens your photos only when you pick one: your profile photo, a prescription or product for the pharmacy, a photo of a problem with an order, or a photo in the support chat.',
+    NSCameraUsageDescription: 'Wassal opens the camera only when you choose to take a photo: your profile photo, a prescription or product for the pharmacy, or a photo of a problem with an order.',
+  },
+} as const;
+
+/**
+ * Apple's "required reason" APIs (store review R8, 2026-12-02). iOS links the libraries statically, so
+ * their own privacy manifests don't reach the app; Expo writes this into the app's
+ * PrivacyInfo.xcprivacy instead. It is the union of what the installed native libraries declare in
+ * node_modules (React Native, AsyncStorage, react-native-maps and its Google Maps bundle,
+ * expo-constants, -device, -localization, -notifications, -system-ui). Re-check after adding a native
+ * library. No tracking; the data the app collects is declared in App Store Connect, not here.
+ */
+const PRIVACY_MANIFEST = {
+  NSPrivacyTracking: false,
+  NSPrivacyAccessedAPITypes: [
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1', '1C8F.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['85F4.1'] },
+  ],
+};
+
 /** The Expo (EAS) project, for push tokens (contract §15.1 #7). */
 const EXPO_PROJECT_ID = 'ad88a569-be7d-4cf2-84fc-d66d0722ec2a';
 
@@ -68,13 +107,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: 'light',
   // The name under the icon on phones set to Arabic (owner, 2026-11-26); other languages show `name`.
   locales: {
-    ar: { ios: { CFBundleDisplayName: IDENTITY.nameAr }, android: { app_name: IDENTITY.nameAr } },
+    ar: { ios: { CFBundleDisplayName: IDENTITY.nameAr, ...PERMISSION_TEXTS.ar }, android: { app_name: IDENTITY.nameAr } },
+    en: { ios: { CFBundleDisplayName: IDENTITY.name, ...PERMISSION_TEXTS.en } },
   },
   ios: {
     bundleIdentifier: IDENTITY.id,
     buildNumber: String(buildNumber()),
     supportsTablet: false,
     usesAppleSignIn: true,
+    privacyManifests: PRIVACY_MANIFEST,
     infoPlist: {
       CFBundleDisplayName: IDENTITY.name,
       CFBundleDevelopmentRegion: 'ar',
@@ -92,6 +133,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    // Store review R5: permissions libraries add that the app never uses (no audio, no overlay, no
+    // location in the background, no file writes). READ_EXTERNAL_STORAGE stays: Android 12 and older
+    // need it before picking a photo from the gallery.
+    blockedPermissions: [
+      'android.permission.RECORD_AUDIO',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
+    ],
     // [Open] No key yet (contract §8.9): without one the app shows a stand-in instead of the map.
     ...(GOOGLE_MAPS_API_KEY ? { config: { googleMaps: { apiKey: GOOGLE_MAPS_API_KEY } } } : {}),
   },
@@ -112,12 +162,35 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 76,
       },
     ],
-    'expo-secure-store',
+    // No Face ID: the secure store never asks for it (store review R5).
+    ['expo-secure-store', { faceIDPermission: false }],
     // The phone's own layout stays left-to-right: the root view's `direction` style lays the app out
     // for the chosen language, so switching Arabic/English needs no restart (as in MQR, 2026-11-29).
     ['expo-localization', { supportsRTL: false, forcesRTL: false }],
     'expo-sharing',
-    ['expo-location', { locationWhenInUsePermission: 'وصّل يستخدم موقعك لتحديد عنوان التوصيل على الخريطة.' }],
+    // While in use only (store review R5): no "Always", no motion, no temporary full accuracy.
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission: PERMISSION_TEXTS.ar.NSLocationWhenInUseUsageDescription,
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        locationFullAccuracyPermission: false,
+        isIosBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: false,
+        isAndroidForegroundServiceEnabled: false,
+      },
+    ],
+    // Photos only, never video, so no microphone (store review R4, R5).
+    [
+      'expo-image-picker',
+      {
+        photosPermission: PERMISSION_TEXTS.ar.NSPhotoLibraryUsageDescription,
+        cameraPermission: PERMISSION_TEXTS.ar.NSCameraUsageDescription,
+        microphonePermission: false,
+      },
+    ],
     'expo-asset',
     // Push (contract §15.1 #7): the small icon tint on Android.
     ['expo-notifications', { color: IDENTITY.brandColor }],

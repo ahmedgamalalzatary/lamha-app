@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DriverAction, DriverEarnings, DriverHistory, DriverMoney, DriverOffer, DriverOrder, DriverOrderDetails, DriverPoints, DriverShiftState, SkipResult } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
+import { spotHeaders } from './spot';
 
 /** The signed-in delivery man, so one never sees the previous one's cached shift or orders. */
 const useDriverId = () => useSession((s) => (s.user?.role === 'driver' ? s.user.id : undefined));
@@ -31,12 +32,15 @@ export function useShiftAction() {
   });
 }
 
-/** The offers he may take now (none off shift or while blocked). The socket refreshes them; this is the fallback. */
+/**
+ * The offers he may take now (none off shift or while blocked). The socket refreshes them; this is the
+ * fallback. With his location each says how far its store is, the nearest first (spot.ts).
+ */
 export function useDriverOffers() {
   const id = useDriverId();
   return useQuery({
     queryKey: [...driverKey, id, 'offers'],
-    queryFn: () => api<DriverOffer[]>('/driver/offers'),
+    queryFn: async () => api<DriverOffer[]>('/driver/offers', { headers: await spotHeaders() }),
     enabled: id !== undefined,
     refetchInterval: 30_000,
   });

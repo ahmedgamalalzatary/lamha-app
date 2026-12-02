@@ -220,6 +220,12 @@ export interface DriverOffer {
   total: number;
   deliveryFee: number;
   distanceKm: number | null;
+  /**
+   * How far the pickup is from him, in km (owner, 2026-12-02): from the spot his app sent with the
+   * request (DRIVER_LOCATION_HEADER). null without it, for a store with no map point, and for "ابعت
+   * أي حاجة" (its pickup is a zone and a description, not a point).
+   */
+  pickupKm: number | null;
   /** ملاحظات العميل: for "اطلب دليفري" it says what to pick up and where (§8.12). */
   note: string;
   /** "ابعت أي حاجة" (L7 #18): where to pick up and drop off; he collects the cash at pickup. */

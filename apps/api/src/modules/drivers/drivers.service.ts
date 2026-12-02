@@ -19,7 +19,10 @@ import {
   driverStep,
   notice,
   type GeneratedPassword,
+  type LatLng,
+  nearestFirst,
   type OrderStatus,
+  pickupKm,
   shiftAt,
   type ShiftTime,
   type SkipResult,
@@ -176,14 +179,18 @@ export class DriversService {
 
   // Offers.
 
-  /** The offers he sees: none off shift or while blocked; never one he skipped. Oldest first. */
-  async offers(driverId: number): Promise<DriverOffer[]> {
+  /**
+   * The offers he sees: none off shift or while blocked; never one he skipped. Oldest first, or with
+   * his spot (owner, 2026-12-02) the nearest pickup first, each with its distance. The spot is used for
+   * this answer only and never stored.
+   */
+  async offers(driverId: number, spot: LatLng | null = null): Promise<DriverOffer[]> {
     const now = new Date();
     const me = await this.driverRow(this.db, driverId);
     if (me.blockedUntil && me.blockedUntil > now) return [];
     if (!(await this.activeShift(this.db, driverId, now))) return [];
     const rows = await this.db
-      .select({ order: orders, store: { name: stores.name }, storeArea: storeZones.name, area: customerZones.name })
+      .select({ order: orders, store: { name: stores.name, lat: stores.lat, lng: stores.lng }, storeArea: storeZones.name, area: customerZones.name })
       .from(orders)
       .innerJoin(stores, eq(stores.id, orders.storeId))
       .leftJoin(storeZones, eq(storeZones.id, stores.zoneId))
@@ -210,7 +217,7 @@ export class DriversService {
         .where(and(inArray(orderEvents.orderId, ids), eq(orderEvents.status, 'preparing')));
       for (const e of events) accepted.set(e.orderId, e.at);
     }
-    return rows.map(({ order, store, storeArea, area }) => ({
+    const offers = rows.map(({ order, store, storeArea, area }) => ({
       id: order.id,
       code: codeOf(order.id),
       // "ابعت أي حاجة" (L7 #18): picked up in its from-zone, dropped in its to-zone.
@@ -223,9 +230,12 @@ export class DriversService {
       total: cashDue(order),
       deliveryFee: order.deliveryFee,
       distanceKm: order.distanceKm,
+      // "ابعت أي حاجة" is picked up from a zone and a description, not the store's point.
+      pickupKm: order.sendWhat ? null : pickupKm(spot, locationOf(store)),
       note: order.note,
       offeredAt: (accepted.get(order.id) ?? order.createdAt).toISOString(),
     }));
+    return spot ? nearestFirst(offers) : offers;
   }
 
   /**

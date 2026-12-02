@@ -1,6 +1,8 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  DRIVER_LOCATION_HEADER,
+  parseDriverSpot,
   type AdminDriverMoney,
   type CreatedAccount,
   type DriverEarnings,
@@ -66,9 +68,10 @@ export class DriverController {
   }
 
   @Get('offers')
-  @ApiOperation({ summary: 'Orders waiting for a delivery man; none off shift or while blocked' })
-  offers(@CurrentUser() me: AuthUser): Promise<DriverOffer[]> {
-    return this.drivers.offers(me.id);
+  @ApiOperation({ summary: 'Orders waiting for a delivery man; none off shift or while blocked. With his spot, each has pickupKm and the nearest come first' })
+  @ApiHeader({ name: DRIVER_LOCATION_HEADER, required: false, description: '"lat,lng" of the phone now; used for this answer only, never stored. Without it (or unreadable): oldest first' })
+  offers(@CurrentUser() me: AuthUser, @Headers(DRIVER_LOCATION_HEADER) spot?: string): Promise<DriverOffer[]> {
+    return this.drivers.offers(me.id, parseDriverSpot(spot));
   }
 
   @Post('offers/:id/accept')

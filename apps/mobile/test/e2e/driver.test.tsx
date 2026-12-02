@@ -18,18 +18,24 @@ import { insertUser, resetDb, signInAs, sql } from '../utils/db';
 import { API_URL } from '../utils/env';
 import { renderApp, testQueryClient } from '../utils/render';
 
-/** The phone's location: permission and the location service (Tawsilty asks for both first). */
-const mockLocation = { granted: true, services: true };
+/** The phone's location: permission and the location service (Tawsilty asks for both first), and where it is. */
+const mockLocation = { granted: true, services: true, at: null as { latitude: number; longitude: number } | null };
 const mockRequest = jest.fn(async () => {
   mockLocation.granted = true;
   return { granted: true, canAskAgain: true };
 });
 jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3 },
   getForegroundPermissionsAsync: async () => ({ granted: mockLocation.granted, canAskAgain: true }),
   requestForegroundPermissionsAsync: () => mockRequest(),
   hasServicesEnabledAsync: async () => mockLocation.services,
   enableNetworkProviderAsync: async () => {
     mockLocation.services = true;
+  },
+  getLastKnownPositionAsync: async () => null,
+  getCurrentPositionAsync: async () => {
+    if (!mockLocation.at) throw new Error('no fix');
+    return { coords: mockLocation.at };
   },
 }));
 
@@ -108,6 +114,7 @@ const code = (id: number) => String(100000 + id);
 beforeEach(async () => {
   mockLocation.granted = true;
   mockLocation.services = true;
+  mockLocation.at = null;
   mockRequest.mockClear();
   client = testQueryClient();
   await AsyncStorage.clear();
@@ -200,6 +207,31 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     expect(await screen.findByText(`تفاصيل الطلب #${code(id)}`)).toBeTruthy();
     const [row] = await sql<{ driver_id: number }[]>('SELECT driver_id FROM orders WHERE id = ?', [id]);
     expect(row!.driver_id).toBe(driver);
+  });
+
+  it('uses his location: each offer says how far the store is from him, the nearest first (store review R6)', async () => {
+    const near = await insertStore('كشري التحرير');
+    await sql('UPDATE stores SET lat = 29.3, lng = 30.82 WHERE id = ?', [store]);
+    await sql('UPDATE stores SET lat = 29.321, lng = 30.837 WHERE id = ?', [near]);
+    const far = await insertOrder('preparing');
+    const close = await insertOrder('preparing');
+    await sql('UPDATE orders SET store_id = ? WHERE id = ?', [near, close]);
+    mockLocation.at = { latitude: 29.3205, longitude: 30.8364 };
+    await call('/driver/shift/start', driverToken);
+    await renderApp(ROUTES, { initialUrl: '/driver' });
+
+    // The cards, nearest first, then the popup over them, which shows the nearest too.
+    await waitFor(() => expect(screen.getAllByText(/كم منك$/).map((n) => n.props.children)).toEqual(['على بعد 0.1 كم منك', 'على بعد 2.8 كم منك', 'على بعد 0.1 كم منك']));
+    expect(screen.getAllByText(/^مشوار جديد #/).map((n) => n.props.children)).toEqual([`مشوار جديد #${code(close)}`, `مشوار جديد #${code(far)}`, `مشوار جديد #${code(close)}`]);
+  });
+
+  it('without a fix on his location, the offers still come, oldest first and with no distance', async () => {
+    await sql('UPDATE stores SET lat = 29.3, lng = 30.82 WHERE id = ?', [store]);
+    const first = await insertOrder('preparing');
+    await call('/driver/shift/start', driverToken);
+    await renderApp(ROUTES, { initialUrl: '/driver' });
+    expect((await screen.findAllByText(`مشوار جديد #${code(first)}`)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/كم منك/)).toBeNull();
   });
 
   it('"اطلب دليفري": the offer and his order show what to pick up and where (§8.12)', async () => {

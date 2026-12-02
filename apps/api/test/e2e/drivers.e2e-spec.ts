@@ -1,7 +1,16 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
-import { DRIVER_SOCKET_EVENTS, type DriverAccount, ORDER_SOCKET_EVENTS, type DriverOffer, type WeekSchedule } from '@tawsela/shared';
+import {
+  DRIVER_LOCATION_HEADER,
+  DRIVER_SOCKET_EVENTS,
+  type DriverAccount,
+  driverSpotHeader,
+  ORDER_SOCKET_EVENTS,
+  type DriverOffer,
+  pickupKm,
+  type WeekSchedule,
+} from '@tawsela/shared';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -243,6 +252,40 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect((await http().get(`/v1/partner/orders/${id}`).set(partner).expect(200)).body.driver).toEqual({ name: winner === a ? 'كريم سعيد' : 'سامح سعيد' });
     const [row] = (await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body;
     expect(row).toMatchObject({ hasDriver: true, driver: { id: winner.id }, deliveredBy: 'platform' });
+  });
+
+  it('with his spot, each offer says how far its pickup is and the nearest come first; without it, oldest first (store review R6)', async () => {
+    await setWeek(everyDay(10));
+    const { auth } = await newDriver('01011111111');
+    await startShift(auth).expect(200);
+    const [far, near, unknown] = [await acceptedOrder(), await acceptedOrder(), await acceptedOrder()];
+    // The same customer's orders, moved to a store next to him and to one with no map point.
+    const nearStore = await insertStore({ name: 'كشري التحرير' });
+    const pinless = await insertStore({ name: 'فطاطري' });
+    await sql('UPDATE stores SET lat = 29.321, lng = 30.837 WHERE id = ?', [nearStore]);
+    await sql('UPDATE stores SET lat = NULL, lng = NULL WHERE id = ?', [pinless]);
+    await sql('UPDATE orders SET store_id = ? WHERE id = ?', [nearStore, near]);
+    await sql('UPDATE orders SET store_id = ? WHERE id = ?', [pinless, unknown]);
+
+    const spot = { lat: 29.3205, lng: 30.8364 };
+    const located: DriverOffer[] = (await http().get('/v1/driver/offers').set(auth).set(DRIVER_LOCATION_HEADER, driverSpotHeader(spot)).expect(200)).body;
+    expect(located.map((o) => [o.id, o.pickupKm])).toEqual([
+      [near, pickupKm(spot, { lat: 29.321, lng: 30.837 })],
+      [far, pickupKm(spot, { lat: 29.3, lng: 30.82 })],
+      [unknown, null],
+    ]);
+    expect(located[0]!.pickupKm).toBeLessThan(0.5);
+    expect(located[1]!.pickupKm).toBeGreaterThan(2);
+
+    for (const header of [undefined, 'nowhere', '95,30']) {
+      const req = http().get('/v1/driver/offers').set(auth);
+      const plain: DriverOffer[] = (await (header ? req.set(DRIVER_LOCATION_HEADER, header) : req).expect(200)).body;
+      expect(plain.map((o) => [o.id, o.pickupKm])).toEqual([
+        [far, null],
+        [near, null],
+        [unknown, null],
+      ]);
+    }
   });
 
   it('skips in a row: a warning after 2, a 15-minute block after 3; an accept starts the count again', async () => {

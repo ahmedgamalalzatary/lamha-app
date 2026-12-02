@@ -21,6 +21,8 @@ interface RequestOptions {
   body?: unknown;
   /** false for the sign-in routes: no token is sent and a 401 is not retried. */
   auth?: boolean;
+  /** Extra headers for this call (the driver's spot on his offers). */
+  headers?: Record<string, string>;
 }
 
 /** EXPO_PUBLIC_API_URL from the root .env (e.g. http://192.168.1.5:4000/v1 for a phone on the same Wi-Fi). */
@@ -33,7 +35,7 @@ export const apiOrigin = (): string => baseUrl().replace(/\/v1\/?$/, '');
 export const mediaUrl = (path: string | null): string | null => (path ? new URL(path, baseUrl()).href : null);
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' };
   // A photo goes as a form; fetch sets its multipart type and boundary itself.
   const form = options.body instanceof FormData;
   if (options.body !== undefined && !form) headers['Content-Type'] = 'application/json';
