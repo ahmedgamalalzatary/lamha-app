@@ -9,13 +9,14 @@ import { OffersModule } from '../offers/offers.module.js';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogRepository } from './catalog.repository.js';
 import { CatalogService } from './catalog.service.js';
+import { SearchLogBuffer } from './search-log.js';
 import { HomeLayoutService } from './home-layout.service.js';
 import { AdminCommissionController, CommissionService } from './commission.controller.js';
 
 @Module({
   imports: [UsersModule, AddressesModule, SettingsModule, InvitesModule, OffersModule],
   controllers: [CatalogController, AdminCatalogController, AdminCommissionController],
-  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService],
+  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer],
   exports: [CatalogRepository, CatalogService, AdminCatalogService],
 })
 export class CatalogModule {}

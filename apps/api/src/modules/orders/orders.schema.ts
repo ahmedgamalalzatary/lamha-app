@@ -135,6 +135,8 @@ export const orders = mysqlTable(
     index('orders_store_status_idx').on(t.storeId, t.status),
     index('orders_status_idx').on(t.status, t.createdAt),
     index('orders_cancelled_idx').on(t.cancelledAt),
+    // A report's period of orders (load test F6).
+    index('orders_created_idx').on(t.createdAt),
   ],
 );
 
@@ -174,7 +176,12 @@ export const orderEvents = mysqlTable(
     byUserId: id('by_user_id').references(() => users.id),
     at: timestamp('at').notNull().defaultNow(),
   },
-  (t) => [index('order_events_order_idx').on(t.orderId)],
+  (t) => [
+    index('order_events_order_idx').on(t.orderId),
+    // Reports (load test F6): when an order reached a status, and the orders that reached one in a period.
+    index('order_events_order_status_idx').on(t.orderId, t.status, t.at),
+    index('order_events_status_at_idx').on(t.status, t.at, t.orderId),
+  ],
 );
 
 /**

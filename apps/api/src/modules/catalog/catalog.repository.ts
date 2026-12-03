@@ -538,8 +538,9 @@ export class CatalogRepository {
 
   // Search words (L1 #4)
 
-  async logSearch(term: string): Promise<void> {
-    await this.db.insert(searchLogs).values({ term });
+  /** Search words, in one insert (SearchLogBuffer). */
+  async logSearches(terms: string[]): Promise<void> {
+    if (terms.length) await this.db.insert(searchLogs).values(terms.map((term) => ({ term })));
   }
 
   /** The most searched words since `since`, most first. */

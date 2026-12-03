@@ -31,6 +31,7 @@ import { SettingsService } from '../settings/settings.service.js';
 import { InvitesService } from '../invites/invites.service.js';
 import { OffersService } from '../offers/offers.service.js';
 import { HomeLayoutService } from './home-layout.service.js';
+import { SearchLogBuffer } from './search-log.js';
 import { feeFrom, toCatalogStore, toCategory, toCuisine, toHomeTile } from './store-view.js';
 
 /** Suggestions shown while typing. */
@@ -86,6 +87,7 @@ export class CatalogService {
     private readonly invites: InvitesService,
     private readonly offers: OffersService,
     private readonly layout: HomeLayoutService,
+    private readonly searchLog: SearchLogBuffer,
     config: ConfigService<Env, true>,
   ) {
     const ms = config.get('CATALOG_CACHE_SECONDS', { infer: true }) * 1000;
@@ -148,12 +150,13 @@ export class CatalogService {
     const stores = this.toStores(found.list, from).filter((s) => inSearchScope(s.vertical, scope));
     const results = stores.map((store) => ({ store, products: products.filter((p) => p.storeId === store.id) }));
     // Only the "all" tab counts: switching tabs is the same search (L1 #4).
-    if (scope === 'all' && results.length) await this.catalog.logSearch(searchTerm(q));
+    if (scope === 'all' && results.length) this.searchLog.add(searchTerm(q));
     return results;
   }
 
   /** "الفيوم بتطلب إيه النهارده" (L1 #4): the week's most searched words that found something. */
   async trending(): Promise<string[]> {
+    await this.searchLog.flush();
     return this.catalog.topSearches(new Date(Date.now() - TRENDING_DAYS * 24 * 3600_000), TRENDING_COUNT);
   }
 

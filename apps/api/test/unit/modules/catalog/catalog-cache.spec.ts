@@ -35,7 +35,7 @@ function setup(seconds = 30) {
     homeSectionStoreIds: vi.fn(async () => new Map()),
     storeIdsWithProduct: vi.fn(async () => [2]),
     searchProducts: vi.fn(async () => []),
-    logSearch: vi.fn(async () => undefined),
+    topSearches: vi.fn(async () => ['pizza']),
   };
   const addresses = {
     findOf: vi.fn(async (_userId: number, id: number) => ({ zoneId: 1, lat: 30 + id / 10, lng: 31 })),
@@ -49,6 +49,7 @@ function setup(seconds = 30) {
     homeRailPicks: vi.fn(async () => new Map()),
   };
   const layout = { forCustomer: vi.fn(async () => []), texts: vi.fn(async () => ({})) };
+  const searchLog = { add: vi.fn(), flush: vi.fn(async () => undefined) };
   const config = { get: () => seconds };
   const service = new CatalogService(
     catalog as never,
@@ -57,9 +58,10 @@ function setup(seconds = 30) {
     invites as never,
     offers as never,
     layout as never,
+    searchLog as never,
     config as never,
   );
-  return { service, catalog, addresses, offers, layout };
+  return { service, catalog, addresses, offers, layout, searchLog };
 }
 
 describe('catalog cache (load test F2)', () => {
@@ -117,12 +119,19 @@ describe('catalog cache (load test F2)', () => {
     expect(catalog.findStore).toHaveBeenCalledTimes(1);
   });
 
-  it('searches once per word, but logs every search', async () => {
-    const { service, catalog } = setup();
+  it('searches once per word, but logs every search (in batches, load test F7)', async () => {
+    const { service, catalog, searchLog } = setup();
     await service.search(undefined, 'pizza', 'all', { zoneId: 1 });
     await service.search(undefined, ' pizza ', 'all', { zoneId: 1 });
     expect(catalog.searchProducts).toHaveBeenCalledTimes(1);
-    expect(catalog.logSearch).toHaveBeenCalledTimes(2);
+    expect(searchLog.add).toHaveBeenCalledTimes(2);
+    expect(searchLog.add).toHaveBeenCalledWith('pizza');
+  });
+
+  it('writes the waiting search words before reading the trending ones', async () => {
+    const { service, catalog, searchLog } = setup();
+    expect(await service.trending()).toEqual(['pizza']);
+    expect(searchLog.flush.mock.invocationCallOrder[0]).toBeLessThan(catalog.topSearches.mock.invocationCallOrder[0]!);
   });
 
   it('with 0 seconds (tests), reads everything every time', async () => {
