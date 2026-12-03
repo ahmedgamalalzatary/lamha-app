@@ -79,6 +79,7 @@ export class CatalogService {
   private readonly lists: TtlCache<StoreList>;
   private readonly searches: TtlCache<{ list: StoreList; products: Product[] }>;
   private readonly pages: TtlCache<PageBase | null>;
+  private readonly trends: TtlCache<string[]>;
 
   constructor(
     private readonly catalog: CatalogRepository,
@@ -95,6 +96,7 @@ export class CatalogService {
     this.lists = new TtlCache(ms, 500);
     this.searches = new TtlCache(ms, 1000);
     this.pages = new TtlCache(ms, 2000);
+    this.trends = new TtlCache(ms, 1);
   }
 
   /**
@@ -150,14 +152,15 @@ export class CatalogService {
     const stores = this.toStores(found.list, from).filter((s) => inSearchScope(s.vertical, scope));
     const results = stores.map((store) => ({ store, products: products.filter((p) => p.storeId === store.id) }));
     // Only the "all" tab counts: switching tabs is the same search (L1 #4).
-    if (scope === 'all' && results.length) this.searchLog.add(searchTerm(q));
+    if (scope === 'all' && results.length) await this.searchLog.add(searchTerm(q));
     return results;
   }
 
   /** "الفيوم بتطلب إيه النهارده" (L1 #4): the week's most searched words that found something. */
   async trending(): Promise<string[]> {
-    await this.searchLog.flush();
-    return this.catalog.topSearches(new Date(Date.now() - TRENDING_DAYS * 24 * 3600_000), TRENDING_COUNT);
+    // A week's count, the same for everyone: kept like the catalog; words searched in the last few
+    // seconds (still in SearchLogBuffer) join at its next write.
+    return this.trends.get('', () => this.catalog.topSearches(new Date(Date.now() - TRENDING_DAYS * 24 * 3600_000), TRENDING_COUNT));
   }
 
   /** Product names while typing, from the stores that deliver to the chosen address (review F32). */

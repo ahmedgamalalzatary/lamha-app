@@ -49,7 +49,7 @@ function setup(seconds = 30) {
     homeRailPicks: vi.fn(async () => new Map()),
   };
   const layout = { forCustomer: vi.fn(async () => []), texts: vi.fn(async () => ({})) };
-  const searchLog = { add: vi.fn(), flush: vi.fn(async () => undefined) };
+  const searchLog = { add: vi.fn(async () => undefined), flush: vi.fn(async () => undefined) };
   const config = { get: () => seconds };
   const service = new CatalogService(
     catalog as never,
@@ -128,10 +128,12 @@ describe('catalog cache (load test F2)', () => {
     expect(searchLog.add).toHaveBeenCalledWith('pizza');
   });
 
-  it('writes the waiting search words before reading the trending ones', async () => {
+  it('reads trending once per 30 s, and never waits for the search words (stress re-test)', async () => {
     const { service, catalog, searchLog } = setup();
     expect(await service.trending()).toEqual(['pizza']);
-    expect(searchLog.flush.mock.invocationCallOrder[0]).toBeLessThan(catalog.topSearches.mock.invocationCallOrder[0]!);
+    expect(await service.trending()).toEqual(['pizza']);
+    expect(catalog.topSearches).toHaveBeenCalledTimes(1);
+    expect(searchLog.flush).not.toHaveBeenCalled();
   });
 
   it('with 0 seconds (tests), reads everything every time', async () => {

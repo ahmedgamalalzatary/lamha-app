@@ -12,15 +12,17 @@ const BATCH = 200;
  * 2026-12-03: one insert per search was the most frequent small write at peak): every 5 s, or at
  * once past 200 words, and what is left when the API stops. A crash loses at most those seconds of
  * words. A failed write is logged and those words are dropped; nobody's search fails for it.
- * Writes run one after another; `flush` also waits for one still running. Tests, which read right
- * after they search, write each word at once.
+ * One write at a time: a flush while one runs starts nothing, and those words go with the next
+ * (stress re-test, 2026-12-03: queued writes each waited for a connection and trending, which waited
+ * for them, timed out). In production a search never waits for the database; tests, which read
+ * right after they search, write each word at once and wait for it.
  */
 @Injectable()
 export class SearchLogBuffer implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SearchLogBuffer.name);
   private readonly max: number;
   private terms: string[] = [];
-  private writing: Promise<void> = Promise.resolve();
+  private writing: Promise<void> | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(
@@ -37,22 +39,28 @@ export class SearchLogBuffer implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     clearInterval(this.timer);
+    await this.writing;
     await this.flush();
   }
 
-  add(term: string): void {
+  /** Resolves at once in production; in tests once the word is written. */
+  add(term: string): Promise<void> {
     this.terms.push(term);
-    if (this.terms.length >= this.max) void this.flush();
+    if (this.terms.length < this.max) return Promise.resolve();
+    const written = this.flush();
+    return this.max === 1 ? written : Promise.resolve();
   }
 
+  /** Writes the waiting words, unless a write is running (then they wait for the next flush). */
   flush(): Promise<void> {
+    if (this.writing) return this.writing;
+    if (!this.terms.length) return Promise.resolve();
     const terms = this.terms;
     this.terms = [];
-    if (terms.length) {
-      this.writing = this.writing.then(() =>
-        this.catalog.logSearches(terms).catch((err: unknown) => this.logger.warn(`Search words not saved (${terms.length}): ${String(err)}`)),
-      );
-    }
+    this.writing = this.catalog
+      .logSearches(terms)
+      .catch((err: unknown) => this.logger.warn(`Search words not saved (${terms.length}): ${String(err)}`))
+      .finally(() => (this.writing = null));
     return this.writing;
   }
 }

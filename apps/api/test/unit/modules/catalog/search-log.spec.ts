@@ -26,26 +26,34 @@ describe('search words written in batches (load test F7)', () => {
     expect(catalog.logSearches.mock.calls[0]![0]).toHaveLength(200);
   });
 
-  it('in tests, writes each word at once', async () => {
+  it('in tests, the search waits for its word to be written', async () => {
     const { buffer, catalog } = setup('test');
-    buffer.add('a');
-    await buffer.flush();
+    await buffer.add('a');
     expect(catalog.logSearches).toHaveBeenCalledWith(['a']);
   });
 
-  it('a flush waits for a write still running', async () => {
+  it('in production, a search never waits for the database', async () => {
+    const { buffer, catalog } = setup();
+    catalog.logSearches.mockImplementation(() => new Promise(() => undefined));
+    for (let i = 0; i < 200; i++) await buffer.add(`w${i}`);
+    expect(catalog.logSearches).toHaveBeenCalledTimes(1);
+  });
+
+  it('a flush while a write runs starts no second one; those words go with the next (stress re-test)', async () => {
     const { buffer, catalog } = setup();
     let finish!: () => void;
     catalog.logSearches.mockImplementationOnce(() => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))));
     buffer.add('a');
     const first = buffer.flush();
-    let waited = false;
-    const second = buffer.flush().then(() => (waited = true));
-    await Promise.resolve();
-    expect(waited).toBe(false);
+    buffer.add('b');
+    void buffer.flush();
+    void buffer.flush();
+    expect(catalog.logSearches).toHaveBeenCalledTimes(1);
     finish();
-    await Promise.all([first, second]);
-    expect(waited).toBe(true);
+    await first;
+    await buffer.flush();
+    expect(catalog.logSearches).toHaveBeenCalledTimes(2);
+    expect(catalog.logSearches).toHaveBeenLastCalledWith(['b']);
   });
 
   it('writes nothing when there is nothing', async () => {
@@ -64,10 +72,16 @@ describe('search words written in batches (load test F7)', () => {
     expect(catalog.logSearches).toHaveBeenLastCalledWith(['b']);
   });
 
-  it('writes what is left when the API stops', async () => {
+  it('writes what is left when the API stops, after a write still running', async () => {
     const { buffer, catalog } = setup();
+    let finish!: () => void;
+    catalog.logSearches.mockImplementationOnce(() => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))));
     buffer.add('a');
-    await buffer.onModuleDestroy();
-    expect(catalog.logSearches).toHaveBeenCalledWith(['a']);
+    void buffer.flush();
+    buffer.add('b');
+    const stopped = buffer.onModuleDestroy();
+    finish();
+    await stopped;
+    expect(catalog.logSearches).toHaveBeenLastCalledWith(['b']);
   });
 });
