@@ -3,6 +3,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { createAccount, parseAccountArgs } from '../../src/core/db/create-account.js';
 import { createTestApp } from '../utils/app.js';
+import { insertStore } from '../utils/catalog.js';
 import { insertUser, resetDb, sql } from '../utils/db.js';
 
 // `node dist/core/db/create-account.js`: the first admin on an empty server, and review accounts.
@@ -44,6 +45,31 @@ describe('create-account (server command)', () => {
     await http().post('/v1/auth/login').send({ phone: '01000000007', password }).expect(201);
   });
 
+  it('makes a partner who runs an existing store', async () => {
+    const storeId = await insertStore();
+    const { id, password } = await createAccount(url(), parseAccountArgs(['--role', 'partner', '--phone', '01000000002', '--first', 'Store', '--store', String(storeId)]));
+
+    expect(await sql('SELECT role, store_id AS storeId FROM users WHERE id = ?', [id])).toEqual([{ role: 'partner', storeId }]);
+    const { accessToken } = (await http().post('/v1/auth/login').send({ phone: '01000000002', password }).expect(201)).body;
+    await http().get('/v1/partner/store').set('Authorization', `Bearer ${accessToken}`).expect(200);
+  });
+
+  it('refuses a partner without a store, or with a store that does not exist', async () => {
+    expect(() => parseAccountArgs(['--role', 'partner', '--phone', '01000000002', '--first', 'A'])).toThrow('--store is required for a partner');
+    await expect(createAccount(url(), parseAccountArgs(['--role', 'partner', '--phone', '01000000002', '--first', 'A', '--store', '99']))).rejects.toThrow(
+      'No store has this id',
+    );
+    expect(await sql('SELECT COUNT(*) AS n FROM users')).toEqual([{ n: 0 }]);
+  });
+
+  it('makes a driver with his driver record, who can open the driver app', async () => {
+    const { id, password } = await createAccount(url(), parseAccountArgs(['--role', 'driver', '--phone', '01000000003', '--first', 'Driver']));
+
+    expect(await sql('SELECT user_id AS userId FROM drivers')).toEqual([{ userId: id }]);
+    const { accessToken } = (await http().post('/v1/auth/login').send({ phone: '01000000003', password }).expect(201)).body;
+    await http().get('/v1/driver/shift').set('Authorization', `Bearer ${accessToken}`).expect(200);
+  });
+
   it('refuses a phone or an email that already has an account', async () => {
     await insertUser('customer', '01000000007', 'secret123', 'taken@example.com');
 
@@ -57,10 +83,8 @@ describe('create-account (server command)', () => {
   });
 
   it('checks what it is given before touching the database', () => {
-    expect(() => parseAccountArgs(['--phone', '01000000007', '--first', 'A'])).toThrow('--role must be admin or customer');
-    expect(() => parseAccountArgs(['--role', 'partner', '--phone', '01000000007', '--first', 'A'])).toThrow(
-      'Partners and drivers are made in the dashboard',
-    );
+    expect(() => parseAccountArgs(['--phone', '01000000007', '--first', 'A'])).toThrow('--role must be admin, partner, driver or customer');
+    expect(() => parseAccountArgs(['--role', 'owner', '--phone', '01000000007', '--first', 'A'])).toThrow('--role must be admin, partner, driver or customer');
     expect(() => parseAccountArgs(['--role', 'admin', '--phone', '0123', '--first', 'A'])).toThrow('--phone must be an Egyptian mobile');
     expect(() => parseAccountArgs(['--role', 'admin', '--phone', '01000000007'])).toThrow('--first is required');
     expect(() => parseAccountArgs(['--role', 'customer', '--phone', '01000000007', '--first', 'A'])).toThrow('--email is required for a customer');

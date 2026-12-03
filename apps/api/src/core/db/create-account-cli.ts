@@ -1,5 +1,5 @@
 // On the server: `docker exec tawsela-api node dist/core/db/create-account-cli.js --role admin --phone 01xxxxxxxxx --first <name>`
-// (add `--email <email>` for a customer). Prints the generated password once; it is not stored anywhere else.
+// (`--role admin|partner|driver|customer`; a customer also needs `--email <email>`, a partner `--store <id>` of an existing store). Prints the generated password once; it is not stored anywhere else.
 import { createAccount, parseAccountArgs } from './create-account.js';
 
 const url = process.env.DATABASE_URL;
