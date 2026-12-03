@@ -18,8 +18,8 @@ export const InjectDb = () => Inject(DB);
  * so a MySQL running in Cairo time on a dev PC does not shift `created_at`. Cairo time is applied
  * only when showing times (contract §7).
  */
-export function utcPool(uri: string): Pool {
-  const pool = createPool({ uri, connectionLimit: 10, timezone: 'Z' });
+export function utcPool(uri: string, size = 10): Pool {
+  const pool = createPool({ uri, connectionLimit: size, timezone: 'Z' });
   pool.on('connection', (conn) => void conn.query("SET time_zone = '+00:00'"));
   return pool;
 }
@@ -30,7 +30,7 @@ export function utcPool(uri: string): Pool {
     {
       provide: DB_POOL,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => utcPool(config.get('DATABASE_URL', { infer: true })),
+      useFactory: (config: ConfigService<Env, true>) => utcPool(config.get('DATABASE_URL', { infer: true }), config.get('DB_POOL_SIZE', { infer: true })),
     },
     {
       provide: DB,

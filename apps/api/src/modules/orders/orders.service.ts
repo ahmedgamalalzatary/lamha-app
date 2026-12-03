@@ -834,11 +834,11 @@ export class OrdersService {
       return { ...base, deliveryFee: 0, usualDeliveryFee: 0, total: cents(itemsTotal - couponOff), distanceKm: null, address: null, spot: null };
     }
     if (input.addressId === undefined) throw new BadRequestException('addressId is required for a delivery');
-    const address = await this.addresses.findOf(userId, input.addressId);
+    const address = await this.addresses.findOf(userId, input.addressId, tx);
     if (store.zoneId !== null && store.zoneId !== address.zoneId) throw badAddress();
     const spot = input.location ? { lat: input.location.lat, lng: input.location.lng } : { lat: address.lat, lng: address.lng };
     if (input.location) {
-      const { zone } = await this.addresses.check(spot);
+      const { zone } = await this.addresses.check(spot, tx);
       if (!zone || zone.id !== address.zoneId) throw badAddress();
     }
     const from = locationOf(store);

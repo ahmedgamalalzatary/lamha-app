@@ -12,8 +12,9 @@ export class AddressesRepository {
 
   // Zones
 
-  async listZones(activeOnly = false): Promise<ZoneRow[]> {
-    return this.db
+  /** `db` is the caller's transaction when it has one, so the read does not wait for a second connection. */
+  async listZones(activeOnly = false, db: Db | Tx = this.db): Promise<ZoneRow[]> {
+    return db
       .select()
       .from(zones)
       .where(activeOnly ? eq(zones.active, true) : undefined)
@@ -47,8 +48,8 @@ export class AddressesRepository {
     return rows.map((r) => ({ ...r.address, zoneName: r.zoneName }));
   }
 
-  async findOf(userId: number, id: number): Promise<AddressRow | undefined> {
-    const [row] = await this.db
+  async findOf(userId: number, id: number, db: Db | Tx = this.db): Promise<AddressRow | undefined> {
+    const [row] = await db
       .select()
       .from(addresses)
       .where(and(eq(addresses.id, id), eq(addresses.userId, userId)));

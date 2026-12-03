@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { type Address, type LatLng, type Zone, type ZoneCheck, type ZoneOption, zoneAt, zoneShapeError } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
+import type { Tx } from '../catalog/catalog.repository.js';
 import { AddressesRepository } from './addresses.repository.js';
 import type { AddressRow, ZoneRow } from './addresses.schema.js';
 import type { AddressDto, UpdateZoneDto, ZoneDto } from './dto/addresses.dto.js';
@@ -53,9 +54,9 @@ export class AddressesService {
     if (!(await this.repo.findZone(id))) throw notFound('zone');
   }
 
-  /** The switched-on zone a spot is in ("التوصيل متاح لهذا الموقع"). */
-  async check(spot: LatLng): Promise<ZoneCheck> {
-    const zone = zoneAt(spot, await this.repo.listZones(true));
+  /** The switched-on zone a spot is in ("التوصيل متاح لهذا الموقع"); `tx` when the caller is in a transaction. */
+  async check(spot: LatLng, tx?: Tx): Promise<ZoneCheck> {
+    const zone = zoneAt(spot, await this.repo.listZones(true, tx));
     return { zone: zone ? { id: zone.id, name: zone.name } : null };
   }
 
@@ -83,8 +84,8 @@ export class AddressesService {
   }
 
   /** The customer's own address, for listing the stores that deliver to it. */
-  async findOf(userId: number, id: number): Promise<AddressRow> {
-    const row = await this.repo.findOf(userId, id);
+  async findOf(userId: number, id: number, tx?: Tx): Promise<AddressRow> {
+    const row = await this.repo.findOf(userId, id, tx);
     if (!row) throw notFound('address');
     return row;
   }

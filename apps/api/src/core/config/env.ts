@@ -93,6 +93,16 @@ export class Env {
   @Max(10)
   TRUST_PROXY = 0;
 
+  /**
+   * MySQL connections the API keeps open. The e2e tests run with 1, so code that asks for a second
+   * connection while a transaction holds the first hangs there instead of under load in production.
+   */
+  @Transform(({ value }) => (value === undefined || value === '' ? 10 : Number(value)))
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  DB_POOL_SIZE = 10;
+
   /** Password for the seeded admin, partner and driver. Only the seed script reads it. */
   @IsOptional()
   @IsString()
