@@ -3,6 +3,7 @@ import { SIGNED_FILE_PATTERN } from '@tawsela/shared';
 import type { ResultSetHeader } from 'mysql2/promise';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { SupportService } from '../../src/modules/support/support.service.js';
 import { createTestApp } from '../utils/app.js';
 import { insertCategory, insertProduct, insertStore } from '../utils/catalog.js';
 import { insertUser, resetDb, sql } from '../utils/db.js';
@@ -176,6 +177,25 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     await http().delete(`/v1/admin/ratings/${id}/reply`).set(customer).expect(403);
     expect((await http().delete(`/v1/admin/ratings/${id}/reply`).set(admin).expect(200)).body.reply).toBeNull();
     expect(await shown()).toMatchObject({ reply: null });
+  });
+
+  it('two admins replying at once: each gets back and logs the words they saved (review fix)', async () => {
+    await rate(await insertOrder('delivered'), { stars: 2, tags: ['not_hot'], text: 'وصلت باردة' }).expect(201);
+    const [{ id }] = (await http().get('/v1/admin/ratings').set(admin).expect(200)).body;
+    // Another admin's reply lands between this save and its read back.
+    const support = app.get(SupportService) as unknown as { adminRatings: (...args: unknown[]) => Promise<unknown> };
+    const read = support.adminRatings.bind(support);
+    const spy = vi.spyOn(support, 'adminRatings').mockImplementationOnce(async (...args: unknown[]) => {
+      await sql("UPDATE ratings SET reply = 'رد تاني' WHERE id = ?", [id]);
+      return read(...args);
+    });
+    try {
+      expect((await http().put(`/v1/admin/ratings/${id}/reply`).set(admin).send({ reply: 'آسفين' }).expect(200)).body.reply).toBe('آسفين');
+      const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
+      expect(log[0]).toMatchObject({ action: 'rating.reply', details: { reply: 'آسفين' } });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('a review with an insult is refused; a customer can block a reviewer, whose reviews then disappear for them only (S8 g)', async () => {

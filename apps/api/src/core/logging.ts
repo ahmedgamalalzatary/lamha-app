@@ -17,7 +17,8 @@ interface LoggedRequest {
  * pino-http's options. Each request's line keeps only what finds it again: method, address, the
  * client's address (behind nginx, TRUST_PROXY), the app build and platform, the status and the time
  * (load test F12, 2026-12-03: whole headers made 1.5 KB a line, and Docker kept 5 minutes of a peak).
- * No header is kept, so the token, cookies and the driver's spot never reach the logs.
+ * No header is kept, so the token, cookies and the driver's spot never reach the logs; a private
+ * photo link's signature (/v1/files/requests/...?sig=) is blanked, as it opens the photo until it ends.
  */
 export function httpLogOptions(env: NodeEnv) {
   return {
@@ -28,7 +29,7 @@ export function httpLogOptions(env: NodeEnv) {
       req: (req: LoggedRequest) => ({
         id: req.id,
         method: req.method,
-        url: req.url,
+        url: req.url.replace(/([?&]sig=)[^&]*/g, '$1[redacted]'),
         ip: req.raw?.ip,
         build: req.headers['x-app-build'],
         platform: req.headers['x-app-platform'],

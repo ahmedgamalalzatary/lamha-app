@@ -15,6 +15,11 @@ describe('request log (load test F12)', () => {
     expect(serializers.req(req)).toEqual({ id: 7, method: 'GET', url: '/v1/catalog/home?zoneId=1', ip: '41.1.2.3', build: '141', platform: 'android' });
   });
 
+  it('never keeps the signature of a private photo link (review fix)', () => {
+    const logged = serializers.req({ ...req, url: '/v1/files/requests/a1b2.jpg?exp=1796310000&sig=0123456789abcdef' });
+    expect(logged.url).toBe('/v1/files/requests/a1b2.jpg?exp=1796310000&sig=[redacted]');
+  });
+
   it('keeps only the status of the answer', () => {
     const res = { statusCode: 200, headers: { 'content-type': 'application/json' } };
     expect(serializers.res(res)).toEqual({ statusCode: 200 });

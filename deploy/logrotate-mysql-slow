@@ -1,0 +1,15 @@
+# MySQL's slow log (docker-compose.yml: queries over 0.5 s) lives in the database's own volume, so it
+# shares the disk with the data: rotated weekly or past 50 MB, 4 old ones kept, compressed. MySQL
+# keeps writing to the same file (copytruncate), so it needs no restart or flush. Installed by
+# deploy.sh and setup-server.sh as /etc/logrotate.d/tawsela-mysql-slow.
+/var/lib/docker/volumes/tawsela_mysql-data/_data/slow.log {
+    su root root
+    weekly
+    maxsize 50M
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

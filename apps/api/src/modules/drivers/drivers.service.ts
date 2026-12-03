@@ -261,6 +261,10 @@ export class DriversService {
       if (me.blockedUntil && me.blockedUntil > now) throw conflict('DRIVER_BLOCKED', 'Blocked for skipping offers');
       if (!(await this.activeShift(tx, driverId, now))) throw conflict('NOT_ON_SHIFT', 'Offers need a shift running now');
       const order = await this.lockOffer(tx, orderId);
+      // Read again under a lock, as assign does: while he waited for the order, an admin may have
+      // disabled or deleted him (which ends his shift). Disabling or deleting waits for this, or this sees it.
+      const [still] = await tx.select({ disabledAt: users.disabledAt, deletedAt: users.deletedAt }).from(users).where(eq(users.id, driverId)).for('update');
+      if (!still || still.disabledAt || still.deletedAt) throw conflict('NOT_ON_SHIFT', 'Offers need a shift running now');
       // What he earns on it is fixed now, by his own fee rule if he has one (§8.7).
       await tx.update(orders).set({ driverId, takenAt: now, driverFee: driverEarning(order, feeRuleOf(me)) }).where(eq(orders.id, orderId));
       await tx.update(drivers).set({ skipsInRow: 0 }).where(eq(drivers.userId, driverId));

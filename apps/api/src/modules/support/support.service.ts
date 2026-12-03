@@ -282,7 +282,8 @@ export class SupportService {
       .set({ reply, repliedAt: reply === null ? null : new Date() })
       .where(eq(ratings.id, id));
     const [rating] = await this.adminRatings({ id });
-    return rating!;
+    // The words this call saved, not another admin's saved meanwhile (the audit logs them).
+    return { ...rating!, reply };
   }
 
   /** Replaces the whole list, in the order given. */

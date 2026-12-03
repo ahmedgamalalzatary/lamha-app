@@ -32,6 +32,17 @@ describe('search words written in batches (load test F7)', () => {
     expect(catalog.logSearches).toHaveBeenCalledWith(['a']);
   });
 
+  it('in tests, a word added while another is being written is written before the search answers (review fix)', async () => {
+    const { buffer, catalog } = setup('test');
+    let finish!: () => void;
+    catalog.logSearches.mockImplementationOnce(() => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))));
+    const a = buffer.add('a');
+    const b = buffer.add('b');
+    finish();
+    await Promise.all([a, b]);
+    expect(catalog.logSearches).toHaveBeenLastCalledWith(['b']);
+  });
+
   it('in production, a search never waits for the database', async () => {
     const { buffer, catalog } = setup();
     catalog.logSearches.mockImplementation(() => new Promise(() => undefined));

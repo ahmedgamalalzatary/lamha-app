@@ -13,14 +13,14 @@ OPEN_FILES=40000
 CONF="${1:-/etc/nginx/nginx.conf}"
 
 if grep -Eq "^[[:space:]]*worker_connections[[:space:]]+$CONNECTIONS;" "$CONF" &&
-  grep -Eq "^worker_rlimit_nofile[[:space:]]+$OPEN_FILES;" "$CONF"; then
+  grep -Eq "^[[:space:]]*worker_rlimit_nofile[[:space:]]+$OPEN_FILES;" "$CONF"; then
   exit 0
 fi
 
 cp "$CONF" "$CONF.previous"
 sed -i -E "s/^([[:space:]]*)worker_connections[[:space:]]+[0-9]+;.*/\1worker_connections $CONNECTIONS;/" "$CONF"
-if grep -Eq '^worker_rlimit_nofile' "$CONF"; then
-  sed -i -E "s/^worker_rlimit_nofile[[:space:]]+[0-9]+;.*/worker_rlimit_nofile $OPEN_FILES;/" "$CONF"
+if grep -Eq '^[[:space:]]*worker_rlimit_nofile' "$CONF"; then
+  sed -i -E "s/^([[:space:]]*)worker_rlimit_nofile[[:space:]]+[0-9]+;.*/\1worker_rlimit_nofile $OPEN_FILES;/" "$CONF"
 else
   sed -i -E "s/^(worker_processes[^;]*;.*)$/\1\nworker_rlimit_nofile $OPEN_FILES;/" "$CONF"
 fi

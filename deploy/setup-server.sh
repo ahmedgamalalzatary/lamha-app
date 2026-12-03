@@ -71,6 +71,8 @@ install_site() {
 
 # One certificate for every name, proved before the site that uses it (deploy/certificate.sh).
 sh "$SRC/deploy/certificate.sh" "$DOMAIN" "$OLD"
+# MySQL's slow log, in the database's volume, is rotated (deploy/logrotate-mysql-slow).
+install -m 644 "$SRC/deploy/logrotate-mysql-slow" /etc/logrotate.d/tawsela-mysql-slow
 # nginx's server-wide connection limits for the live sockets (deploy/nginx-limits.sh).
 sh "$SRC/deploy/nginx-limits.sh"
 sh "$SRC/deploy/render-nginx.sh" "$DOMAIN" "$OLD" > /etc/nginx/sites-available/tawsela.new

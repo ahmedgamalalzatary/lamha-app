@@ -62,6 +62,7 @@ finish() {
     server) echo "See the SERVER STEP FAILED block above for what the server did and what still runs." ;;
     certificate) echo "The new API and dashboard are live; the certificate could not take a new name (does its DNS point here?), so the old site stays." ;;
     nginx) echo "The new API and dashboard are live; nginx refused the new site, so the old one stays." ;;
+    logrotate) echo "The new API, dashboard and site are live; only the slow log's rotation could not be installed." ;;
     live-check) echo "Every step ran, but the live check through nginx failed (see above)." ;;
   esac
   [ -z "$BACKUP" ] || echo "Database backup kept on the server: $BACKUP (if the server got as far as taking it)"
@@ -137,6 +138,10 @@ $SSH "set -eu
       exit 1
     fi
   fi"
+
+# MySQL's slow log is rotated (deploy/logrotate-mysql-slow); installing it again changes nothing.
+STEP=logrotate
+$SSH "install -m 644 $DIR/deploy/logrotate-mysql-slow /etc/logrotate.d/tawsela-mysql-slow"
 
 # The live check goes through nginx from outside, as a phone or a browser would.
 STEP=live-check

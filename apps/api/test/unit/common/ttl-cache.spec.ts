@@ -36,6 +36,23 @@ describe('TtlCache (load test F2)', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it('a load still running past the time is shared, and the time starts when it ends (review fix)', async () => {
+    const cache = new TtlCache<number>(1_000, 100, clock);
+    let finish!: (n: number) => void;
+    const load = vi.fn(() => new Promise<number>((resolve) => (finish = resolve)));
+    const first = cache.get('k', load);
+    now += 5_000;
+    const second = cache.get('k', load);
+    expect(load).toHaveBeenCalledTimes(1);
+    finish(3);
+    expect(await Promise.all([first, second])).toEqual([3, 3]);
+    await Promise.resolve();
+    now += 999;
+    expect(await cache.get('k', async () => 4)).toBe(3);
+    now += 1;
+    expect(await cache.get('k', async () => 4)).toBe(4);
+  });
+
   it('does not keep a failure: the next call loads again', async () => {
     const cache = new TtlCache<number>(30_000, 100, clock);
     await expect(cache.get('k', () => Promise.reject(new Error('db down')))).rejects.toThrow('db down');

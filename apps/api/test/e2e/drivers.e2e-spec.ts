@@ -16,6 +16,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { createTestApp } from '../utils/app.js';
 import { insertCategory, insertProduct, insertStore, linkPartner } from '../utils/catalog.js';
+import { createConnection } from 'mysql2/promise';
 import { insertUser, resetDb, sql } from '../utils/db.js';
 
 const PASSWORD = 'secret123';
@@ -290,6 +291,29 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect((await http().get(`/v1/partner/orders/${id}`).set(partner).expect(200)).body.driver).toEqual({ name: winner === a ? 'كريم سعيد' : 'سامح سعيد' });
     const [row] = (await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body;
     expect(row).toMatchObject({ hasDriver: true, driver: { id: winner.id }, deliveredBy: 'platform' });
+  });
+
+  it('an accept waiting for the order does not give it to a man disabled meanwhile (review: accept vs delete)', async () => {
+    await setWeek(everyDay(10));
+    const a = await newDriver('01011111111');
+    await startShift(a.auth).expect(200);
+    const id = await acceptedOrder();
+    // Another transaction holds the order, so his accept waits for it, past his sign-in check.
+    const holder = await createConnection({ uri: process.env.DATABASE_URL! });
+    try {
+      await holder.beginTransaction();
+      await holder.query('SELECT id FROM orders WHERE id = ? FOR UPDATE', [id]);
+      const accepting = http().post(`/v1/driver/offers/${id}/accept`).set(a.auth).then((r) => r);
+      await new Promise((r) => setTimeout(r, 500));
+      // Meanwhile the admin disables him (as deleting does first).
+      await sql('UPDATE users SET disabled_at = NOW() WHERE id = ?', [a.id]);
+      await holder.rollback();
+      const res = await accepting;
+      expect(res.status).toBe(409);
+      expect((await sql<{ driver_id: number | null }[]>('SELECT driver_id FROM orders WHERE id = ?', [id]))[0]!.driver_id).toBeNull();
+    } finally {
+      await holder.end();
+    }
   });
 
   it('with his spot, each offer says how far its pickup is and the nearest come first; without it, oldest first (store review R6)', async () => {

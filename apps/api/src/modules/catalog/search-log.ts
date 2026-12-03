@@ -47,8 +47,14 @@ export class SearchLogBuffer implements OnModuleInit, OnModuleDestroy {
   add(term: string): Promise<void> {
     this.terms.push(term);
     if (this.terms.length < this.max) return Promise.resolve();
-    const written = this.flush();
-    return this.max === 1 ? written : Promise.resolve();
+    if (this.max === 1) return this.drain();
+    void this.flush();
+    return Promise.resolve();
+  }
+
+  /** Tests: until every waiting word is written, after any write still running. */
+  private async drain(): Promise<void> {
+    while (this.writing || this.terms.length) await this.flush();
   }
 
   /** Writes the waiting words, unless a write is running (then they wait for the next flush). */
