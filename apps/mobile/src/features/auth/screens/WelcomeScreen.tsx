@@ -12,8 +12,8 @@ import { type TranslationKey, useLocale, useT } from '@/core/i18n';
 import { useOnboarding } from '@/core/onboarding';
 import { colors, radius, shadows, spacing } from '@/core/theme';
 import { formatMoney } from '@tawsela/shared';
-// The owner's logo (docs/brand/wassal-logo.png), on a transparent background.
-import LOGO_AR from '../../../../assets/images/logo-ar.png';
+// The owner's logo (docs/brand/logo.png), on a transparent background.
+import LOGO from '../../../../assets/images/logo.png';
 
 const SLIDES: { title: TranslationKey; body: TranslationKey; art: () => React.JSX.Element }[] = [
   { title: 'intro.billTitle', body: 'intro.billBody', art: BillArt },
@@ -40,7 +40,7 @@ export function WelcomeScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.top}>
-        <Image source={LOGO_AR} contentFit="contain" style={styles.logo} accessible accessibilityRole="image" accessibilityLabel={t('app.name')} accessibilityIgnoresInvertColors />
+        <Image source={LOGO} contentFit="contain" style={styles.logo} accessible accessibilityRole="image" accessibilityLabel={t('app.name')} accessibilityIgnoresInvertColors />
         <Pressable accessibilityRole="button" hitSlop={10} onPress={done}>
           <AppText color={colors.ink2}>{t('intro.skip')}</AppText>
         </Pressable>

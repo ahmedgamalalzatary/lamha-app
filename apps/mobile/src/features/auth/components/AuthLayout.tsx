@@ -6,8 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
 import { colors, radius, spacing } from '@/core/theme';
-// The owner's logo (docs/brand/wassal-logo.png), on a transparent background.
-import LOGO_AR from '../../../../assets/images/logo-ar.png';
+// The owner's logo (docs/brand/logo.png), on a transparent background.
+import LOGO from '../../../../assets/images/logo.png';
 
 interface Props {
   title: string;
@@ -32,7 +32,7 @@ export function AuthLayout({ title, subtitle, back = true, icon: Icon, children,
       <SafeAreaView edges={['top']} style={styles.band}>
         <View style={styles.backRow}>{back ? <BackButton onDark /> : null}</View>
         <View style={styles.logo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Image source={LOGO_AR} contentFit="contain" style={styles.logoImage} />
+          <Image source={LOGO} contentFit="contain" style={styles.logoImage} />
         </View>
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={styles.sheet}>
