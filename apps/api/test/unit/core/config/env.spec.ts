@@ -10,6 +10,13 @@ describe('validateEnv', () => {
     expect(validateEnv(valid)).toMatchObject({ PORT: 4000, DATABASE_URL: valid.DATABASE_URL });
   });
 
+  it('keeps catalog answers 30 s by default, none in tests, or the seconds given', () => {
+    expect(validateEnv(valid).CATALOG_CACHE_SECONDS).toBe(30);
+    expect(validateEnv({ ...valid, NODE_ENV: 'test' }).CATALOG_CACHE_SECONDS).toBe(0);
+    expect(validateEnv({ ...valid, NODE_ENV: 'test', CATALOG_CACHE_SECONDS: '5' }).CATALOG_CACHE_SECONDS).toBe(5);
+    expect(() => validateEnv({ ...valid, CATALOG_CACHE_SECONDS: '-1' })).toThrow(/CATALOG_CACHE_SECONDS/);
+  });
+
   it('turns PORT into a number', () => {
     expect(validateEnv({ ...valid, PORT: '4001' }).PORT).toBe(4001);
   });

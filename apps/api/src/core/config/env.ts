@@ -103,6 +103,17 @@ export class Env {
   @Max(100)
   DB_POOL_SIZE = 10;
 
+  /**
+   * How long the catalog (home, store lists, store pages, search) is kept in memory, in seconds (load
+   * test F2) [Owner, 2026-12-03: 30]. Admin and store edits show within this time. 0 in tests, which
+   * read right after they write.
+   */
+  @Transform(({ value }) => (value === undefined || value === '' ? 30 : Number(value)))
+  @IsInt()
+  @Min(0)
+  @Max(3600)
+  CATALOG_CACHE_SECONDS = 30;
+
   /** Password for the seeded admin, partner and driver. Only the seed script reads it. */
   @IsOptional()
   @IsString()
@@ -112,6 +123,8 @@ export class Env {
 /** Used by ConfigModule's `validate`. Throws one error that lists every bad variable. */
 export function validateEnv(raw: Record<string, unknown>): Env {
   const env = plainToInstance(Env, raw, { exposeDefaultValues: true });
+  // Tests read right after they write: no catalog cache unless one is asked for.
+  if (env.NODE_ENV === 'test' && (raw.CATALOG_CACHE_SECONDS ?? '') === '') env.CATALOG_CACHE_SECONDS = 0;
   const errors = validateSync(env, { skipMissingProperties: false });
   const lines = errors.map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`);
   // Production sends real sign-up and reset codes: without a mail server they would never arrive.

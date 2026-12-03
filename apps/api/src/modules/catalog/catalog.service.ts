@@ -1,22 +1,29 @@
 import { HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   applyStoreFilter,
   type CatalogStore,
+  type Category,
   type Cuisine,
+  type DeliveryFeeRule,
   hasOffer,
   type HomeScreen,
   type HomeSection,
   inSearchScope,
   type OffersQuery,
   type LatLng,
+  type Product,
   type SearchResult,
   type SearchScope,
   type SearchSuggestion,
   type StoreFilter,
+  type StoreOffers,
   type StorePage,
   type Vertical,
 } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
+import { cacheKey, TtlCache } from '../../common/ttl-cache.js';
+import type { Env } from '../../core/config/env.js';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CatalogRepository } from './catalog.repository.js';
 import type { StoreRow } from './catalog.schema.js';
@@ -32,15 +39,46 @@ const SUGGESTIONS = 8;
 const TRENDING_DAYS = 7;
 const TRENDING_COUNT = 8;
 
+/**
+ * Stores as read for a list, before anything about one customer: the rows, their cuisines, offers and
+ * the fee rule. `toStores` adds the fee to the customer's address.
+ */
+interface StoreList {
+  rows: StoreRow[];
+  cuisineIds: Map<number, number[]>;
+  offers: Map<number, StoreOffers>;
+  rule: DeliveryFeeRule;
+}
+
+/** A store page before anything about one customer (the fee to their address and their vouchers). */
+interface PageBase {
+  row: StoreRow;
+  cuisineIds: number[];
+  offers: StoreOffers;
+  rule: DeliveryFeeRule;
+  categories: (Category & { products: Product[] })[];
+  area: string | null;
+}
+
 /** One spelling per word: trimmed, single spaces, lower case. */
 export const searchTerm = (q: string) => q.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 100);
 
 /**
  * What the apps read (contract §8.2–§8.4): active stores, their categories and the products
  * customers may see. Phases 5–7 add the home sections, filters, sort and search on top.
+ *
+ * Load test F2 (2026-12-03): home, store lists, search and store pages were 60% of the server's work
+ * and the same for everyone in a zone, so their shared parts are kept CATALOG_CACHE_SECONDS (30 s)
+ * per zone, query or store [Owner, 2026-12-03: edits show within 30 s]. The customer's address, the
+ * fee to it and their vouchers are worked out on every call.
  */
 @Injectable()
 export class CatalogService {
+  private readonly homes: TtlCache<HomeScreen>;
+  private readonly lists: TtlCache<StoreList>;
+  private readonly searches: TtlCache<{ list: StoreList; products: Product[] }>;
+  private readonly pages: TtlCache<PageBase | null>;
+
   constructor(
     private readonly catalog: CatalogRepository,
     private readonly addresses: AddressesService,
@@ -48,7 +86,14 @@ export class CatalogService {
     private readonly invites: InvitesService,
     private readonly offers: OffersService,
     private readonly layout: HomeLayoutService,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    const ms = config.get('CATALOG_CACHE_SECONDS', { infer: true }) * 1000;
+    this.homes = new TtlCache(ms, 200);
+    this.lists = new TtlCache(ms, 500);
+    this.searches = new TtlCache(ms, 1000);
+    this.pages = new TtlCache(ms, 2000);
+  }
 
   /**
    * The chosen address's zone and spot; without one, the zone picked in "نوصلك فين؟" (L8 #17), with no
@@ -68,31 +113,39 @@ export class CatalogService {
   ): Promise<CatalogStore[]> {
     const { sort, minRating, fast, pickup, discounts, freeDelivery, addressId, zoneId: picked, ...where } = query;
     const { zoneId, from } = await this.deliverTo(userId, { addressId, zoneId: picked });
-    const rows = await this.catalog.listStores({ ...where, zoneId, activeOnly: true });
-    return applyStoreFilter(await this.toStores(rows, from), { sort, minRating, fast, pickup, discounts, freeDelivery }, from);
+    const list = await this.listed({ ...where, zoneId, activeOnly: true });
+    return applyStoreFilter(this.toStores(list, from), { sort, minRating, fast, pickup, discounts, freeDelivery }, from);
+  }
+
+  /** The active stores matching `where`, kept for the cache's time. */
+  private listed(where: Parameters<CatalogRepository['listStores']>[0] & {}): Promise<StoreList> {
+    return this.lists.get(cacheKey(where), async () => this.storeList(await this.catalog.listStores(where)));
   }
 
   /** The offers screen (§8.10): the stores with this kind of offer, in a tab's scope. */
   async offerStores(userId: number | undefined, query: OffersQuery & { zoneId?: number }): Promise<CatalogStore[]> {
     const { zoneId, from } = await this.deliverTo(userId, query);
-    const rows = (await this.catalog.listStores({ zoneId, activeOnly: true })).filter((r) => inSearchScope(r.vertical, query.scope));
-    return (await this.toStores(rows, from)).filter((s) => hasOffer(s.offers, query.kind));
+    const list = await this.listed({ zoneId, activeOnly: true });
+    const rows = list.rows.filter((r) => inSearchScope(r.vertical, query.scope));
+    return this.toStores({ ...list, rows }, from).filter((s) => hasOffer(s.offers, query.kind));
   }
 
   /** Search (§8.13): stores whose name matches, and stores with matching products, each with those products. */
   async search(userId: number | undefined, q: string, scope: SearchScope, where: { addressId?: number; zoneId?: number } = {}): Promise<SearchResult[]> {
     const { zoneId, from } = await this.deliverTo(userId, where);
-    // The zone limits every query before its own limit (review F31).
-    const [byName, byProduct, rows] = await Promise.all([
-      this.catalog.listStores({ q, zoneId, activeOnly: true }),
-      this.catalog.storeIdsWithProduct(q, scope, zoneId),
-      this.catalog.searchProducts(q, scope, zoneId),
-    ]);
-    const products = await this.catalog.withChoices(rows);
-    const ids = new Set([...byName.map((s) => s.id), ...byProduct]);
-    const stores = (await this.toStores(await this.catalog.listStores({ ids: [...ids], zoneId, activeOnly: true }), from)).filter((s) =>
-      inSearchScope(s.vertical, scope),
-    );
+    const found = await this.searches.get(cacheKey({ q: q.trim(), scope, zoneId }), async () => {
+      // The zone limits every query before its own limit (review F31).
+      const [byName, byProduct, rows] = await Promise.all([
+        this.catalog.listStores({ q, zoneId, activeOnly: true }),
+        this.catalog.storeIdsWithProduct(q, scope, zoneId),
+        this.catalog.searchProducts(q, scope, zoneId),
+      ]);
+      const products = await this.catalog.withChoices(rows);
+      const ids = new Set([...byName.map((s) => s.id), ...byProduct]);
+      return { list: await this.storeList(await this.catalog.listStores({ ids: [...ids], zoneId, activeOnly: true })), products };
+    });
+    const { products } = found;
+    const stores = this.toStores(found.list, from).filter((s) => inSearchScope(s.vertical, scope));
     const results = stores.map((store) => ({ store, products: products.filter((p) => p.storeId === store.id) }));
     // Only the "all" tab counts: switching tabs is the same search (L1 #4).
     if (scope === 'all' && results.length) await this.catalog.logSearch(searchTerm(q));
@@ -112,7 +165,7 @@ export class CatalogService {
 
   /** These stores as the apps list them, in the given order; hidden ones are left out. */
   async storesByIds(ids: number[], zoneId?: number): Promise<CatalogStore[]> {
-    const stores = await this.toStores(await this.catalog.listStores({ ids, zoneId, activeOnly: true }));
+    const stores = this.toStores(await this.storeList(await this.catalog.listStores({ ids, zoneId, activeOnly: true })));
     const byId = new Map(stores.map((s) => [s.id, s]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   }
@@ -122,9 +175,14 @@ export class CatalogService {
     return (await this.catalog.findStore(id))?.active === true;
   }
 
-  /** With `from` (the chosen address's spot), each store's delivery fee to it (§8.7). */
-  private async toStores(rows: StoreRow[], from?: LatLng): Promise<CatalogStore[]> {
+  /** What every customer shares about these stores: their cuisines, offers and the fee rule. */
+  private async storeList(rows: StoreRow[]): Promise<StoreList> {
     const [cuisineIds, rule, offers] = await Promise.all([this.catalog.cuisineIdsOf(rows.map((r) => r.id)), this.settings.delivery(), this.offers.storeOffers(rows)]);
+    return { rows, cuisineIds, offers, rule };
+  }
+
+  /** With `from` (the chosen address's spot), each store's delivery fee to it (§8.7). */
+  private toStores({ rows, cuisineIds, offers, rule }: StoreList, from?: LatLng): CatalogStore[] {
     const now = new Date();
     return rows.map((row) => toCatalogStore(row, cuisineIds.get(row.id) ?? [], now, feeFrom(row, from, rule), offers.get(row.id)!));
   }
@@ -135,17 +193,31 @@ export class CatalogService {
    * the one to that address.
    */
   async store(id: number, userId?: number, addressId?: number): Promise<StorePage> {
-    const row = await this.catalog.findStore(id);
-    if (!row?.active) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
+    const base = await this.pages.get(String(id), () => this.pageBase(id));
+    if (!base) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
+    const { row } = base;
     const { from } = await this.deliverTo(userId, { addressId });
-    const [cuisineIds, categories, rows, rule, offers, vouchers, area] = await Promise.all([
+    const vouchers = await this.offers.vouchersFor(id, userId);
+    return {
+      ...toCatalogStore(row, base.cuisineIds, new Date(), feeFrom(row, from, base.rule), base.offers),
+      categories: base.categories,
+      vouchers,
+      hours: { opensAt: row.opensAt.slice(0, 5), closesAt: row.closesAt.slice(0, 5) },
+      area: base.area,
+    };
+  }
+
+  /** A store page's shared part; null when customers cannot see the store. */
+  private async pageBase(id: number): Promise<PageBase | null> {
+    const row = await this.catalog.findStore(id);
+    if (!row?.active) return null;
+    const [cuisineIds, categories, rows, rule, offers, area] = await Promise.all([
       this.catalog.cuisineIdsOf([id]),
       this.catalog.listCategories(id),
       // Switched-off products come too: the app greys them with "غير متوفر", as Tawsilty does.
       this.catalog.listProducts(id),
       this.settings.delivery(),
       this.offers.storeOffers([row]),
-      this.offers.vouchersFor(id, userId),
       this.catalog.zoneName(row.zoneId),
     ]);
     const products = await this.catalog.withChoices(rows);
@@ -154,13 +226,7 @@ export class CatalogService {
       return { ...toCategory(c, items.length), products: items };
     });
     const filled = new Set(all.filter((c) => c.products.length).flatMap((c) => (c.parentId ? [c.id, c.parentId] : [c.id])));
-    return {
-      ...toCatalogStore(row, cuisineIds.get(id) ?? [], new Date(), feeFrom(row, from, rule), offers.get(id)!),
-      categories: all.filter((c) => filled.has(c.id)),
-      vouchers,
-      hours: { opensAt: row.opensAt.slice(0, 5), closesAt: row.closesAt.slice(0, 5) },
-      area,
-    };
+    return { row, cuisineIds: cuisineIds.get(id) ?? [], offers: offers.get(id)!, rule, categories: all.filter((c) => filled.has(c.id)), area };
   }
 
   /**
@@ -169,8 +235,20 @@ export class CatalogService {
    */
   async home(userId?: number, scope: { addressId?: number; zoneId?: number } = {}): Promise<HomeScreen> {
     const { zoneId } = await this.deliverTo(userId, scope);
-    const tiles = (await this.catalog.listVisibleHomeTiles()).map(toHomeTile);
-    const rows = await this.offers.homeBanners();
+    return this.homes.get(String(zoneId ?? ''), () => this.buildHome(zoneId));
+  }
+
+  /** The home of one zone (or of no zone): the same for every customer in it. */
+  private async buildHome(zoneId?: number): Promise<HomeScreen> {
+    // What does not depend on anything else is read at once.
+    const [tileRows, rows, sections, invite, texts] = await Promise.all([
+      this.catalog.listVisibleHomeTiles(),
+      this.offers.homeBanners(),
+      this.homeSections(zoneId),
+      this.invites.rewards(),
+      this.layout.texts(),
+    ]);
+    const tiles = tileRows.map(toHomeTile);
     const picks = await this.offers.homeRailPicks(rows.filter((r) => r.banner.place === 'rail').map((r) => r.banner.id));
     const banners = await Promise.all(
       rows.map(async ({ banner, store: { logo, ...store } }) => {
@@ -197,7 +275,6 @@ export class CatalogService {
         };
       }),
     );
-    const sections = await this.homeSections(zoneId);
     const layout = await this.layout.forCustomer(({ kind, id }) => {
       if (kind === 'tiles') return tiles.length > 0;
       if (kind === 'carousel') return banners.some((b) => b.place === 'carousel');
@@ -205,7 +282,7 @@ export class CatalogService {
       if (kind === 'rail') return banners.some((b) => b.place === 'rail' && b.id === id && b.items.length > 0);
       return true;
     }, zoneId);
-    return { tiles, invite: await this.invites.rewards(), banners, sections, layout, texts: await this.layout.texts() };
+    return { tiles, invite, banners, sections, layout, texts };
   }
 
   /**
