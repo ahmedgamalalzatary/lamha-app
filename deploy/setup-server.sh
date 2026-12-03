@@ -71,6 +71,8 @@ install_site() {
 
 # One certificate for every name, proved before the site that uses it (deploy/certificate.sh).
 sh "$SRC/deploy/certificate.sh" "$DOMAIN" "$OLD"
+# nginx's server-wide connection limits for the live sockets (deploy/nginx-limits.sh).
+sh "$SRC/deploy/nginx-limits.sh"
 sh "$SRC/deploy/render-nginx.sh" "$DOMAIN" "$OLD" > /etc/nginx/sites-available/tawsela.new
 install_site tawsela /etc/nginx/sites-available/tawsela.new
 

@@ -113,8 +113,11 @@ $SSH "sh $DIR/deploy/certificate.sh $DEPLOY_DOMAIN $DEPLOY_OLD_DOMAIN"
 
 # The site, only when this commit changed it. A broken file would take nginx down, so the new
 # file must pass nginx -t before any reload; if it does not, the previous file is put back.
+# nginx's server-wide connection limits come first (deploy/nginx-limits.sh; nothing happens when
+# they are already set).
 STEP=nginx
 $SSH "set -eu
+  sh $DIR/deploy/nginx-limits.sh
   LIVE=/etc/nginx/sites-available/tawsela
   sh $DIR/deploy/render-nginx.sh $DEPLOY_DOMAIN $DEPLOY_OLD_DOMAIN > \"\$LIVE.new\"
   if cmp -s \"\$LIVE.new\" \"\$LIVE\"; then
