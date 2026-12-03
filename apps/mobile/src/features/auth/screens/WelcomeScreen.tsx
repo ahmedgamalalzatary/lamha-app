@@ -12,7 +12,7 @@ import { type TranslationKey, useLocale, useT } from '@/core/i18n';
 import { useOnboarding } from '@/core/onboarding';
 import { colors, radius, shadows, spacing } from '@/core/theme';
 import { formatMoney } from '@tawsela/shared';
-// The owner's Arabic logo, cut from the lockup (docs/brand).
+// The owner's logo (docs/brand/wassal-logo.png), on a transparent background.
 import LOGO_AR from '../../../../assets/images/logo-ar.png';
 
 const SLIDES: { title: TranslationKey; body: TranslationKey; art: () => React.JSX.Element }[] = [
@@ -116,7 +116,7 @@ function AllArt() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper, paddingHorizontal: spacing.xl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md },
-  logo: { width: 92, height: 34 },
+  logo: { width: 92, height: 50 },
   art: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bill: { width: 260 },
   totalRow: { flexDirection: 'row', alignItems: 'center' },

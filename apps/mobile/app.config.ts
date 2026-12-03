@@ -21,8 +21,10 @@ const IDENTITY = {
   slug: 'tawsela',
   scheme: 'wassal',
   id: 'com.wassal.app',
-  /** Splash and adaptive-icon background: the logo's rust (contract §6.1). */
+  /** The logo's rust (contract §6.1): the push icon tint. */
   brandColor: '#B44A0E',
+  /** The owner's logo sits on black (2026-12-03): the icon, the adaptive icon and the splash behind it. */
+  logoBackground: '#000000',
 } as const;
 
 /** Shown in the store and in Settings > About. Raise it for each store release. */
@@ -127,7 +129,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ...(GOOGLE_SERVICES_FILE ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
     versionCode: buildNumber(),
     adaptiveIcon: {
-      backgroundColor: IDENTITY.brandColor,
+      backgroundColor: IDENTITY.logoBackground,
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -157,9 +159,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: IDENTITY.brandColor,
+        backgroundColor: IDENTITY.logoBackground,
         image: './assets/images/splash-icon.png',
-        imageWidth: 76,
+        imageWidth: 240,
       },
     ],
     // No Face ID: the secure store never asks for it (store review R5).

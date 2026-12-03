@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
 import { colors, radius, spacing } from '@/core/theme';
-// The owner's Arabic logo, cut from the lockup (docs/brand).
+// The owner's logo (docs/brand/wassal-logo.png), on a transparent background.
 import LOGO_AR from '../../../../assets/images/logo-ar.png';
 
 interface Props {
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   band: { backgroundColor: colors.primary, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl + spacing.md },
   backRow: { minHeight: 44, alignItems: 'flex-start', justifyContent: 'center' },
   logo: { alignSelf: 'flex-end', marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.md, backgroundColor: colors.sheet },
-  logoImage: { width: 96, height: 36 },
+  logoImage: { width: 96, height: 52 },
   sheet: { flex: 1, marginTop: -spacing.xl, borderTopStartRadius: 28, borderTopEndRadius: 28, backgroundColor: colors.paper, overflow: 'hidden' },
   fill: { flex: 1 },
   content: { paddingHorizontal: spacing.lg + spacing.xs, paddingTop: spacing.xl, paddingBottom: spacing.xxl },
