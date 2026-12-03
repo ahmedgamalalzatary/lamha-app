@@ -51,6 +51,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'coupon.remind': 'تذكير بكوبون',
   'rating.hide': 'إخفاء تقييم',
   'rating.show': 'إظهار تقييم',
+  'rating.reply': 'رد على تقييم',
   'driver.delete': 'حذف حساب مندوب',
   'partner.delete': 'حذف حساب شريك',
   'settings.drivers': 'تعديل نوبات العمل وقواعد المندوبين',

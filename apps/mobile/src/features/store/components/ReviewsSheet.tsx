@@ -15,7 +15,7 @@ import { daysAgo } from '../store-info';
 
 /**
  * "تقييمات <store>" (L2 #5, the lamha demo's reviews sheet): the average, how many ratings, a bar per number
- * of stars, then each written review with the first name, stars, words, its age and the store's reply.
+ * of stars, then each written review with the first name, stars, words, its age and the admin's reply.
  */
 export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePage, 'id' | 'name' | 'rating' | 'ratingCount'>; visible: boolean; onClose: () => void }) {
   const t = useT();
@@ -81,10 +81,10 @@ export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePag
 }
 
 /**
- * One review: the first name, the stars, the words, its age and the store's reply. The partner's آراء
- * العملاء (L10 #23) shows the same row with its reply button under it (`children`), and its own label.
+ * One review: the first name, the stars, the words, its age and "رد وصّل", the admin's reply. The
+ * customer's report button goes under it (`children`); the partner's آراء العملاء (L10 #23) shows it read only.
  */
-export function Review({ review, replyLabel, children }: { review: StoreReview; replyLabel?: string; children?: ReactNode }) {
+export function Review({ review, children }: { review: StoreReview; children?: ReactNode }) {
   const t = useT();
   const days = daysAgo(review.createdAt);
   return (
@@ -104,7 +104,7 @@ export function Review({ review, replyLabel, children }: { review: StoreReview; 
       {review.reply ? (
         <View style={styles.reply}>
           <AppText weight="semibold" size={fontSizes.caption}>
-            {replyLabel ?? t('reviews.reply')}
+            {t('reviews.reply')}
           </AppText>
           <AppText size={fontSizes.caption} color={colors.ink2}>
             {review.reply}

@@ -134,7 +134,7 @@ export class SupportPhonesDto {
   phones: SupportPhoneDto[];
 }
 
-/** PUT /v1/partner/reviews/:id/reply (L10 #23): trimmed, 2 to 500 letters. */
+/** PUT /v1/admin/ratings/:id/reply ("رد وصّل"): trimmed, 2 to 500 letters. */
 export class ReviewReplyDto {
   @ApiProperty({ minLength: REVIEW_REPLY.min, maxLength: REVIEW_REPLY.max })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))

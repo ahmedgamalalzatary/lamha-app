@@ -74,6 +74,8 @@ export const AUDIT_ACTIONS = [
   /** S4: a store review hidden from the store page, or shown again. */
   'rating.hide',
   'rating.show',
+  /** The admin's public reply under a review ("رد وصّل"), posted, changed or removed. */
+  'rating.reply',
   /** S8 b: an admin deleted a delivery man's or a partner's account. */
   'driver.delete',
   'partner.delete',

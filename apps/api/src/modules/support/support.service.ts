@@ -29,7 +29,7 @@ import { ratings, reviewBlocks, reviewReports, supportPhones, type TicketRow, ti
 
 const codeOf = (id: number) => String(100000 + id);
 
-/** The word filter (S8 g): a review's words or a store's reply with an insult are refused. */
+/** The word filter (S8 g): a review's words or the admin's reply with an insult are refused. */
 function refuseInsults(text: string): void {
   if (hasBannedWords(text)) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'TEXT_NOT_ALLOWED', 'The text holds words that are not allowed');
 }
@@ -98,21 +98,6 @@ export class SupportService {
   /** آراء العملاء (L10 #23): the partner's own store's reviews, as the store page shows them, even while switched off. */
   partnerReviews(storeId: number, before?: number): Promise<StoreReviews> {
     return this.reviewsOf(storeId, before);
-  }
-
-  /** "انشر الرد" (L10 #23): the store's reply under one of its reviews; a new one replaces the old. */
-  async reply(storeId: number, ratingId: number, text: string): Promise<StoreReview> {
-    const reply = text.trim();
-    refuseInsults(reply);
-    const [row] = await this.db.select({ id: ratings.id }).from(ratings).where(and(eq(ratings.id, ratingId), eq(ratings.storeId, storeId)));
-    if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No review of this store has this id');
-    await this.db.update(ratings).set({ reply, repliedAt: new Date() }).where(eq(ratings.id, ratingId));
-    const [saved] = await this.db
-      .select({ rating: ratings, name: users.firstName })
-      .from(ratings)
-      .innerJoin(users, eq(users.id, ratings.customerId))
-      .where(eq(ratings.id, ratingId));
-    return toStoreReview(saved!.rating, saved!.name);
   }
 
   private async reviewsOf(storeId: number, before?: number, viewerId?: number): Promise<StoreReviews> {
@@ -266,6 +251,7 @@ export class SupportService {
         createdAt: rating.createdAt.toISOString(),
         hidden: rating.hiddenAt !== null,
         reports: { count: reasons.length, reasons },
+        reply: rating.reply,
       };
     });
   }
@@ -277,6 +263,23 @@ export class SupportService {
     await this.db
       .update(ratings)
       .set({ hiddenAt: hidden ? new Date() : null })
+      .where(eq(ratings.id, id));
+    const [rating] = await this.adminRatings({ id });
+    return rating!;
+  }
+
+  /**
+   * "رد وصّل": the admin's public reply under a review; a new one replaces the old, null removes it.
+   * Only the admin replies; the store owner only reads [Owner, 2026-12-03].
+   */
+  async setReply(id: number, text: string | null): Promise<AdminRating> {
+    const reply = text === null ? null : text.trim();
+    if (reply !== null) refuseInsults(reply);
+    const [row] = await this.db.select({ id: ratings.id }).from(ratings).where(eq(ratings.id, id));
+    if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No rating has this id');
+    await this.db
+      .update(ratings)
+      .set({ reply, repliedAt: reply === null ? null : new Date() })
       .where(eq(ratings.id, id));
     const [rating] = await this.adminRatings({ id });
     return rating!;
@@ -311,7 +314,7 @@ export class SupportService {
   }
 }
 
-/** A review as the store page and آراء العملاء show it: the customer's first name only, and the store's reply. */
+/** A review as the store page and آراء العملاء show it: the customer's first name only, and the admin's reply. */
 function toStoreReview(rating: typeof ratings.$inferSelect, name: string): StoreReview {
   return { id: rating.id, name, stars: rating.stars, text: rating.text, createdAt: rating.createdAt.toISOString(), reply: rating.reply };
 }

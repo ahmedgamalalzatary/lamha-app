@@ -139,6 +139,42 @@ describe('الشكاوى والاقتراحات (contract §11; real API)', () =
     expect(await within(row()).findByRole('alert')).toBeInTheDocument();
   });
 
+  it('the admin replies under a review ("رد وصّل"), changes the reply and removes it', async () => {
+    const res = await sql<ResultSetHeader>("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text) VALUES (?, ?, ?, 2, '[]', 'وصلت باردة')", [
+      await insertOrder(),
+      customer,
+      store,
+    ]);
+    const reply = async () => (await sql<{ reply: string | null }[]>('SELECT reply FROM ratings WHERE id = ?', [res.insertId]))[0]!.reply;
+    renderWith(<ComplaintsPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'التقييمات' }));
+    const row = () => screen.getByText('وصلت باردة').closest('tr')!;
+    await screen.findByText('وصلت باردة');
+
+    await user.click(within(row()).getByRole('button', { name: 'رد' }));
+    const box = within(row()).getByRole('textbox', { name: 'رد وصّل' });
+    await user.type(box, 'ش');
+    expect(within(row()).getByRole('button', { name: 'انشر الرد' })).toBeDisabled();
+    await user.type(box, 'كراً، هنعوضك');
+    await user.click(within(row()).getByRole('button', { name: 'انشر الرد' }));
+    // The list reloads after a save, and the table's rows are drawn again.
+    await waitFor(() => expect(within(row()).getByText('شكراً، هنعوضك', { selector: 'p' })).toBeInTheDocument());
+    expect(await reply()).toBe('شكراً، هنعوضك');
+
+    await user.click(within(row()).getByRole('button', { name: 'عدّل الرد' }));
+    const edit = within(row()).getByRole('textbox', { name: 'رد وصّل' });
+    expect(edit).toHaveValue('شكراً، هنعوضك');
+    await user.clear(edit);
+    await user.type(edit, 'كلمنا على الدعم');
+    await user.click(within(row()).getByRole('button', { name: 'انشر الرد' }));
+    await waitFor(() => expect(within(row()).getByText('كلمنا على الدعم', { selector: 'p' })).toBeInTheDocument());
+
+    await user.click(within(row()).getByRole('button', { name: 'امسح الرد' }));
+    await waitFor(async () => expect(await reply()).toBeNull());
+    await waitFor(() => expect(within(row()).getByRole('button', { name: 'رد' })).toBeInTheDocument());
+  });
+
   it('says when there is nothing yet', async () => {
     renderWith(<ComplaintsPage />);
     expect(await screen.findByText('لا توجد شكاوى')).toBeInTheDocument();

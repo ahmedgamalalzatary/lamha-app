@@ -276,7 +276,7 @@ describe('the store\'s orders, products and hours (e2e, contract §9, §11.1)', 
     ]);
   });
 
-  it('the partner reads the store\'s reviews and replies to one; the reply shows on the store page (L10 #23)', async () => {
+  it('the partner reads the store\'s reviews, and cannot reply: only the admin does (L10 #23)', async () => {
     const [c] = await sql<{ id: number }[]>("SELECT id FROM users WHERE phone = '01554459196'");
     /** A delivered order of this store, rated (another store's rating is set on the row). */
     const rate = async (s: number, stars: number, text: string) => {
@@ -293,20 +293,12 @@ describe('the store\'s orders, products and hours (e2e, contract §9, §11.1)', 
     expect(mine.reviews).toEqual([expect.objectContaining({ stars: 5, text: 'الشاورما سخنة وحلوة', reply: null })]);
     const id = mine.reviews[0].id;
 
-    await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'ش' }).expect(400);
-    // A reply with an insult is refused, as a review is (S8 g).
-    await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'يلعن أبوك' }).expect(422)
-      .expect(({ body }) => expect(body.code).toBe('TEXT_NOT_ALLOWED'));
-    const replied = (await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: '  شكراً لتقييمك  ' }).expect(200)).body;
-    expect(replied).toMatchObject({ id, reply: 'شكراً لتقييمك' });
-    // Changed later: the new words replace the old.
-    await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'شكراً، نورتنا' }).expect(200);
-    const shown = (await http().get(`/v1/catalog/stores/${store}/reviews`).expect(200)).body;
-    expect(shown.reviews[0]).toMatchObject({ id, reply: 'شكراً، نورتنا' });
-
-    // Another store's review is out of reach.
-    const theirs = (await http().get('/v1/partner/reviews').set(rival).expect(200)).body.reviews[0].id;
-    await http().put(`/v1/partner/reviews/${theirs}/reply`).set(partner).send({ reply: 'شكراً جداً' }).expect(404);
+    // The store owner only reads; the admin's reply shows here as on the store page [Owner, 2026-12-03].
+    await http().put(`/v1/partner/reviews/${id}/reply`).set(partner).send({ reply: 'شكراً لتقييمك' }).expect(404);
+    await http().put(`/v1/admin/ratings/${id}/reply`).set(partner).send({ reply: 'شكراً لتقييمك' }).expect(403);
+    await sql("UPDATE ratings SET reply = 'شكراً لتقييمك' WHERE id = ?", [id]);
+    expect((await http().get('/v1/partner/reviews').set(partner).expect(200)).body.reviews[0]).toMatchObject({ id, reply: 'شكراً لتقييمك' });
+    expect((await http().get('/v1/partner/reviews').set(rival).expect(200)).body.reviews.map((r: { id: number }) => r.id)).not.toContain(id);
     await http().get('/v1/partner/reviews').set(customer).expect(403);
   });
 });

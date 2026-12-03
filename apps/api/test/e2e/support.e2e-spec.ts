@@ -153,6 +153,31 @@ describe('ratings, complaints, suggestions and contact numbers (e2e, contract §
     await report({ reason: 'abusive' }).expect(404);
   });
 
+  it('the admin replies under a review ("رد وصّل"): everyone sees it on the store page; changed or removed, logged', async () => {
+    await rate(await insertOrder('delivered'), { stars: 2, tags: ['not_hot'], text: 'وصلت باردة' }).expect(201);
+    const [{ id }] = (await http().get('/v1/admin/ratings').set(admin).expect(200)).body;
+    const reply = (body: object, as = admin) => http().put(`/v1/admin/ratings/${id}/reply`).set(as).send(body);
+    const shown = async () => (await http().get(`/v1/catalog/stores/${store}/reviews`).expect(200)).body.reviews[0];
+
+    await reply({ reply: 'آسفين' }, customer).expect(403);
+    await reply({ reply: 'ش' }).expect(400);
+    await reply({ reply: 'يلعن أبوك' })
+      .expect(422)
+      .expect(({ body }) => expect(body.code).toBe('TEXT_NOT_ALLOWED'));
+    await http().put('/v1/admin/ratings/999999/reply').set(admin).send({ reply: 'آسفين' }).expect(404);
+    expect((await reply({ reply: '  آسفين، هنعوضك  ' }).expect(200)).body).toMatchObject({ id, reply: 'آسفين، هنعوضك' });
+    expect(await shown()).toMatchObject({ id, reply: 'آسفين، هنعوضك' });
+    // Changed: the new words replace the old.
+    await reply({ reply: 'كلمنا على الدعم' }).expect(200);
+    expect(await shown()).toMatchObject({ reply: 'كلمنا على الدعم' });
+    const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
+    expect(log[0]).toMatchObject({ action: 'rating.reply', target: { type: 'rating', id }, details: { reply: 'كلمنا على الدعم' } });
+
+    await http().delete(`/v1/admin/ratings/${id}/reply`).set(customer).expect(403);
+    expect((await http().delete(`/v1/admin/ratings/${id}/reply`).set(admin).expect(200)).body.reply).toBeNull();
+    expect(await shown()).toMatchObject({ reply: null });
+  });
+
   it('a review with an insult is refused; a customer can block a reviewer, whose reviews then disappear for them only (S8 g)', async () => {
     await rate(await insertOrder('delivered'), { stars: 1, tags: ['bad_taste'], text: 'المحل ده عرص' })
       .expect(422)

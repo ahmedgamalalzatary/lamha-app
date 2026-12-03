@@ -153,7 +153,7 @@ export function freeDeliveryLeft(itemsTotal: number, from: number | null): numbe
 /** "وفر 5.0 ج.م": a product's old price less its price. */
 export const productSaving = (p: { price: number; oldPrice: number | null }) => (p.oldPrice !== null && p.oldPrice > p.price ? cents(p.oldPrice - p.price) : 0);
 
-/** A store's product discounts: "خصم 30 ج.م على منتجات", or "خصم حتى 60 ج.م" when they differ. */
+/** A store's product discounts: the biggest saving, read "خصم حتى 60 ج.م", and whether they are all the same. */
 export interface DiscountRange {
   upTo: number;
   same: boolean;

@@ -33,6 +33,16 @@ export function useSetRatingHidden() {
   });
 }
 
+/** "رد وصّل": the admin's public reply under a review; a new one replaces the old, null removes it. */
+export function useSetRatingReply() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reply }: { id: number; reply: string | null }) =>
+      api.request<AdminRating>(`/admin/ratings/${id}/reply`, reply === null ? { method: 'DELETE' } : { method: 'PUT', body: { reply } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: RATINGS }),
+  });
+}
+
 export const useSupportPhones = () => useQuery({ queryKey: PHONES, queryFn: () => api.request<SupportPhone[]>('/admin/settings/support-phones') });
 
 export function useSaveSupportPhones() {

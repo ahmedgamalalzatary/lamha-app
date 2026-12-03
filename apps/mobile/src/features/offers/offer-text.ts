@@ -12,6 +12,5 @@ export const voucherText = (t: T, v: CouponTerms & { minOrder: number }, locale:
     ? t('offers.voucherText', { amount: off(v, locale), min: formatAmount(v.minOrder, locale) })
     : t('offers.voucherAny', { amount: off(v, locale) });
 
-/** "خصم 30 ج.م على منتجات", or "خصم حتى 60 ج.م على منتجات" when the savings differ. */
-export const discountText = (t: T, d: DiscountRange, locale: Locale) =>
-  t(d.same ? 'offers.discount' : 'offers.discountUpTo', { amount: formatAmount(d.upTo, locale) });
+/** "خصم حتى 60 ج.م": the biggest saving only, even when every saving is the same [Owner, 2026-12-03]. */
+export const discountText = (t: T, d: DiscountRange, locale: Locale) => t('offers.discountUpTo', { amount: formatAmount(d.upTo, locale) });

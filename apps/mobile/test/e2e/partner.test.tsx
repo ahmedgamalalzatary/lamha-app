@@ -314,25 +314,17 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     expect(screen.getByText('مفيش طلبات اتسلمت في الفترة دي')).toBeTruthy();
   });
 
-  it('آراء العملاء: the reviews with words, and the reply that customers see under one (L10 #23)', async () => {
+  it('آراء العملاء: the reviews with words and the admin reply, read only (L10 #23; only the admin replies)', async () => {
     const id = await insertOrder('delivered');
-    const rating = (
-      await sql<ResultSetHeader>("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text) VALUES (?, ?, ?, 4, '[]', 'حلوة بس البطاطس ساقعة')", [id, customer, store])
-    ).insertId;
+    await sql("INSERT INTO ratings (order_id, customer_id, store_id, stars, tags, text, reply) VALUES (?, ?, ?, 4, '[]', 'حلوة بس البطاطس ساقعة', 'آسفين، هنعوضك')", [id, customer, store]);
     await renderApp(ROUTES, { initialUrl: '/partner/account' });
     await fireEvent.press(await screen.findByRole('button', { name: /^آراء العملاء/ }));
     expect(await screen.findByText('حلوة بس البطاطس ساقعة')).toBeTruthy();
     expect(screen.getByText('منى')).toBeTruthy();
-    await press('رد على التقييم');
-    expect(await screen.findByText('الرد بيظهر للكل تحت التقييم.')).toBeTruthy();
-    const text = screen.getByLabelText('ردك على العميل');
-    await fireEvent.changeText(text, 'ش');
-    expect(screen.getByRole('button', { name: 'انشر الرد' })).toBeDisabled();
-    await fireEvent.changeText(text, 'شكراً لتقييمك، هنظبط البطاطس');
-    await press('انشر الرد');
-    await waitFor(async () => expect((await sql<{ reply: string }[]>('SELECT reply FROM ratings WHERE id = ?', [rating]))[0]!.reply).toBe('شكراً لتقييمك، هنظبط البطاطس'));
-    expect(await screen.findByText('شكراً لتقييمك، هنظبط البطاطس')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'عدّل الرد' })).toBeTruthy();
+    expect(screen.getByText('رد وصّل')).toBeTruthy();
+    expect(screen.getByText('آسفين، هنعوضك')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'رد على التقييم' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'عدّل الرد' })).toBeNull();
   });
 
   it('a pharmacy request shows its text, and قبول waits for the price, which fixes the bill (§8.11)', async () => {

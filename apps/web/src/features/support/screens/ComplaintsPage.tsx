@@ -1,13 +1,13 @@
 'use client';
 
-import { type AdminRating, type AdminTicket, ratingTagLabel, REVIEW_REPORT_LABELS, type TicketType } from '@tawsela/shared';
+import { type AdminRating, type AdminTicket, ratingTagLabel, REVIEW_REPLY, REVIEW_REPORT_LABELS, type TicketType } from '@tawsela/shared';
 import { MessageSquareWarning, Star } from 'lucide-react';
 import { useState } from 'react';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
 import { Button, EmptyState, LoadState, Pill } from '@/components/ui';
-import { useRatings, useSetRatingHidden, useSetTicketStatus, useTickets } from '../api/support';
+import { useRatings, useSetRatingHidden, useSetRatingReply, useSetTicketStatus, useTickets } from '../api/support';
 
 const TABS = [
   { key: 'complaint', label: 'الشكاوى' },
@@ -23,7 +23,8 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 
 /**
  * العملاء › الشكاوى والاقتراحات (contract §11) [Open: not captured; the orders table's look]. The admin
  * reads each one, calls or WhatsApps the customer, and marks it done; there is no reply in the app
- * [Owner, 2026-11-25]. التقييمات lists the customers' ratings.
+ * [Owner, 2026-11-25]. التقييمات lists the customers' ratings; the admin alone replies under one, in
+ * public ("رد وصّل"), and the store owner only reads [Owner, 2026-12-03].
  */
 export function ComplaintsPage() {
   const [tab, setTab] = useState<Tab>('complaint');
@@ -234,8 +235,75 @@ const RATING_COLUMNS: Column<AdminRating>[] = [
     value: (r) => (r.hidden ? 'مخفي' : 'ظاهر'),
     render: (r) => <Pill tone={r.hidden ? 'muted' : 'ok'}>{r.hidden ? 'مخفي' : 'ظاهر'}</Pill>,
   },
+  { key: 'reply', label: 'رد وصّل', wrap: true, value: (r) => r.reply, render: (r) => <RatingReply rating={r} /> },
   { key: 'actions', label: 'العمليات', render: (r) => <RatingActions rating={r} /> },
 ];
+
+/** "رد وصّل": the reply everyone sees under the review; رد or عدّل الرد opens the box, امسح الرد removes it. */
+function RatingReply({ rating: r }: { rating: AdminRating }) {
+  const save = useSetRatingReply();
+  const [text, setText] = useState<string | null>(null);
+  const ready = text !== null && text.trim().length >= REVIEW_REPLY.min && text.trim().length <= REVIEW_REPLY.max;
+  const error = save.isError ? (
+    <p role="alert" className="text-xs font-medium text-tw-danger">
+      {errorMessage(save.error)}
+    </p>
+  ) : null;
+  if (text !== null) {
+    return (
+      <div className="flex min-w-56 flex-col gap-2">
+        <textarea
+          aria-label="رد وصّل"
+          value={text}
+          maxLength={REVIEW_REPLY.max}
+          rows={3}
+          autoFocus
+          onChange={(e) => setText(e.target.value)}
+          className="resize-none rounded-xl bg-tw-input px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-tw/40"
+        />
+        {error}
+        <div className="flex items-center gap-3">
+          <Button className="h-9 px-4" disabled={!ready} loading={save.isPending} onClick={() => save.mutate({ id: r.id, reply: text.trim() }, { onSuccess: () => setText(null) })}>
+            انشر الرد
+          </Button>
+          <button
+            type="button"
+            onClick={() => {
+              save.reset();
+              setText(null);
+            }}
+            className="text-sm font-semibold text-tw-ink-2 hover:text-tw"
+          >
+            إلغاء
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {r.reply ? <p className="text-sm">{r.reply}</p> : null}
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            save.reset();
+            setText(r.reply ?? '');
+          }}
+          className="text-sm font-semibold text-tw hover:underline"
+        >
+          {r.reply ? 'عدّل الرد' : 'رد'}
+        </button>
+        {r.reply ? (
+          <button type="button" disabled={save.isPending} onClick={() => save.mutate({ id: r.id, reply: null })} className="text-sm font-semibold text-tw-danger hover:underline">
+            امسح الرد
+          </button>
+        ) : null}
+      </div>
+      {error}
+    </div>
+  );
+}
 
 /** إخفاء hides the review from the store page (its stars still count); إظهار brings it back. Both are logged. */
 function RatingActions({ rating: r }: { rating: AdminRating }) {

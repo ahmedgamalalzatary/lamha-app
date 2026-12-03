@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AdminRating, AdminTicket, RatePrompt, StoreReviews, SupportPhone } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -9,6 +9,7 @@ import {
   AdminRatingsQuery,
   RatingDto,
   RatingVisibilityDto,
+  ReviewReplyDto,
   ReviewReportDto,
   StoreReviewsQuery,
   SupportPhonesDto,
@@ -136,6 +137,22 @@ export class AdminSupportController {
   async setHidden(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: RatingVisibilityDto): Promise<AdminRating> {
     const rating = await this.support.setHidden(id, body.hidden);
     await this.audit.record(me.id, body.hidden ? 'rating.hide' : 'rating.show', { type: 'rating', id, name: `${rating.store.name} #${rating.order.code}` }, { stars: rating.stars, text: rating.text });
+    return rating;
+  }
+
+  @Put('ratings/:id/reply')
+  @ApiOperation({ summary: '"رد وصّل": the admin reply under a review, shown to everyone; a new one replaces the old; logged' })
+  async reply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ReviewReplyDto): Promise<AdminRating> {
+    const rating = await this.support.setReply(id, body.reply);
+    await this.audit.record(me.id, 'rating.reply', { type: 'rating', id, name: `${rating.store.name} #${rating.order.code}` }, { reply: rating.reply });
+    return rating;
+  }
+
+  @Delete('ratings/:id/reply')
+  @ApiOperation({ summary: "Removes the admin's reply under a review; logged" })
+  async removeReply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<AdminRating> {
+    const rating = await this.support.setReply(id, null);
+    await this.audit.record(me.id, 'rating.reply', { type: 'rating', id, name: `${rating.store.name} #${rating.order.code}` }, { reply: null });
     return rating;
   }
 

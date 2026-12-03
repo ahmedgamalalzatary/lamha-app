@@ -517,7 +517,8 @@ describe('store page extras: reviews, info, share and a note per item (L2 #5, #6
     expect(screen.getByText('وصلت سخنة وفي ميعادها')).toBeTruthy();
     expect(screen.getAllByText('منى')).toHaveLength(2);
     expect(screen.getByLabelText('2 نجوم')).toBeTruthy();
-    expect(screen.getByText('رد المحل')).toBeTruthy();
+    // The admin's reply [Owner, 2026-12-03].
+    expect(screen.getByText('رد وصّل')).toBeTruthy();
     expect(screen.getByText('آسفين، هنزود الكمية')).toBeTruthy();
     expect(screen.getAllByText('النهارده')).toHaveLength(2);
   });

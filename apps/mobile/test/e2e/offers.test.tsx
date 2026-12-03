@@ -72,7 +72,7 @@ describe('offers on stores (contract §8.3, §8.4, §8.10; real API)', () => {
     expect(within(row).getByText('قسيمة')).toBeTruthy();
     expect(within(row).getByText('خصم 6 ج.م على 150 ج.م')).toBeTruthy();
     expect(within(row).getByText('توصيل مجاني للطلبات من 300 ج.م')).toBeTruthy();
-    expect(within(row).queryByText(/على منتجات/)).toBeNull();
+    expect(within(row).queryByText(/^خصم حتى/)).toBeNull();
   });
 
   it('خصومات and عروض التوصيل keep the stores with those offers', async () => {
@@ -84,7 +84,8 @@ describe('offers on stores (contract §8.3, §8.4, §8.10; real API)', () => {
     expect(await screen.findByText('3 محل')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'خصومات' }));
     expect(await screen.findByText('1 محل')).toBeTruthy();
-    expect(screen.getByText('خصم 15 ج.م على منتجات')).toBeTruthy();
+    // Only "خصم حتى" and the biggest saving, even when every saving is the same [Owner, 2026-12-03].
+    expect(screen.getByText('خصم حتى 15 ج.م')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'خصومات' }));
     await fireEvent.press(screen.getByRole('button', { name: 'عروض التوصيل' }));
     expect(await screen.findByText('1 محل')).toBeTruthy();
@@ -113,7 +114,7 @@ describe('offers on stores (contract §8.3, §8.4, §8.10; real API)', () => {
     await renderApp(ROUTES, { initialUrl: `/store/${mart}` });
     expect(await screen.findByText('توصيل مجاني للطلبات من 1000 ج.م')).toBeTruthy();
     expect(screen.getByText('عند الطلب بقيمة 1000 ج.م أو أكثر')).toBeTruthy();
-    expect(screen.getByText('خصم 5 ج.م على منتجات')).toBeTruthy();
+    expect(screen.getByText('خصم حتى 5 ج.م')).toBeTruthy();
     const deals = screen.getByTestId('store-deals');
     expect(within(deals).getByText('عرض الطماطم')).toBeTruthy();
     expect(within(deals).getByText('وفر 5.00 ج.م')).toBeTruthy();

@@ -118,6 +118,8 @@ export interface AdminRating {
   hidden: boolean;
   /** S4: customers' reports on it, one each; their reasons, newest first. */
   reports: { count: number; reasons: ReviewReportReason[] };
+  /** "رد وصّل": the admin's public reply under it; null until one is posted. */
+  reply: string | null;
 }
 
 /**
@@ -158,7 +160,7 @@ export interface StoreReview {
   stars: number;
   text: string;
   createdAt: string;
-  /** The store's answer (L10 #23); null until it replies. */
+  /** "رد وصّل": the admin's answer, shown to everyone; null until one is posted. */
   reply: string | null;
 }
 
@@ -173,10 +175,13 @@ export interface StoreReviews {
 
 export const STORE_REVIEWS_PAGE = 20;
 
-/** "ردك على العميل" (L10 #23): the store's reply under a review, shown to everyone; 2 to 500 letters. */
+/**
+ * "رد وصّل": the admin's reply under a review, shown to everyone; 2 to 500 letters. Only the admin
+ * replies; the store owner only reads its reviews [Owner, 2026-12-03].
+ */
 export const REVIEW_REPLY = { min: 2, max: RATING_TEXT_LIMIT } as const;
 
-/** PUT /v1/partner/reviews/:id/reply: a new reply replaces the old one. */
+/** PUT /v1/admin/ratings/:id/reply: a new reply replaces the old one; DELETE removes it. */
 export interface ReviewReplyInput {
   reply: string;
 }

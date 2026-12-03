@@ -9,7 +9,6 @@ import type {
   PartnerStepInput,
   PartnerStore,
   Product,
-  StoreReview,
   StoreReviews,
 } from '@tawsela/shared';
 import { api } from '@/core/api/client';
@@ -108,20 +107,6 @@ export function useProductPrice() {
 export function usePartnerReviews() {
   const id = usePartnerId();
   return useQuery({ queryKey: ['partner', 'reviews', id], queryFn: () => api<StoreReviews>('/partner/reviews'), enabled: id !== undefined });
-}
-
-/** "انشر الرد": a new reply replaces the old one, and everyone sees it under the review. */
-export function useReplyReview() {
-  const queries = useQueryClient();
-  const id = usePartnerId();
-  return useMutation({
-    mutationFn: ({ reviewId, reply }: { reviewId: number; reply: string }) =>
-      api<StoreReview>(`/partner/reviews/${reviewId}/reply`, { method: 'PUT', body: { reply } }),
-    onSuccess: (saved) =>
-      queries.setQueryData<StoreReviews>(['partner', 'reviews', id], (page) =>
-        page ? { ...page, reviews: page.reviews.map((r) => (r.id === saved.id ? saved : r)) } : page,
-      ),
-  });
 }
 
 /** The متاح switch: shown at once, put back if the server refuses. */
