@@ -13,6 +13,10 @@ services:
       - --innodb-buffer-pool-size=1073741824
       - --performance-schema=OFF
       - --disable-log-bin
+      # Queries over half a second, kept in the volume (load test F13): the first sign of a slow report or a missing index.
+      - --slow-query-log=ON
+      - --long-query-time=0.5
+      - --slow-query-log-file=/var/lib/mysql/slow.log
     volumes:
       - mysql-data:/var/lib/mysql
     mem_limit: 2g
@@ -33,6 +37,8 @@ services:
       PORT: 4000
       # nginx is the one proxy in front: rate limits count each client, not nginx.
       TRUST_PROXY: 1
+      # MySQL connections (load test F11): a store page reads 7 things at once; MySQL allows 151.
+      DB_POOL_SIZE: 20
     depends_on:
       mysql:
         condition: service_healthy
@@ -42,6 +48,12 @@ services:
       # On the host too, because nginx serves the photos.
       - /srv/tawsela/uploads:/app/apps/api/uploads
     mem_limit: 1g
+    # About 4 hours of a dinner peak's request lines (load test F12; the server's default keeps 30 MB).
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+        max-file: '5'
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s

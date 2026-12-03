@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import { type Env, validateEnv } from './core/config/env.js';
 import { DbModule } from './core/db/db.module.js';
+import { httpLogOptions, RuntimeMonitor } from './core/logging.js';
 import { MailModule } from './core/mail/mailer.js';
 import { PushModule } from './core/push/expo-push.js';
 import { AddressesModule } from './modules/addresses/addresses.module.js';
@@ -48,16 +49,8 @@ import { OutreachModule } from './modules/outreach/outreach.module.js';
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
-        const env = config.get('NODE_ENV', { infer: true });
-        return {
-          pinoHttp: {
-            level: env === 'test' ? 'silent' : env === 'production' ? 'info' : 'debug',
-            // pino-pretty is a dev dependency, so only development uses it.
-            transport: env === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
-            // The driver's spot (DRIVER_LOCATION_HEADER) is never kept, not even in the logs.
-            redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-driver-location"]'],
-          },
-        };
+        // No header is logged: the token, cookies and the driver's spot (DRIVER_LOCATION_HEADER) are never kept.
+        return { pinoHttp: httpLogOptions(config.get('NODE_ENV', { infer: true })) };
       },
     }),
     DbModule,
@@ -93,5 +86,6 @@ import { OutreachModule } from './modules/outreach/outreach.module.js';
     ExpensesModule,
     ActivityModule,
   ],
+  providers: [RuntimeMonitor],
 })
 export class AppModule {}
