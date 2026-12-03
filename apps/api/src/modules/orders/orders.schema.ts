@@ -131,6 +131,8 @@ export const orders = mysqlTable(
     uniqueIndex('orders_request_idx').on(t.customerId, t.requestId),
     index('orders_customer_idx').on(t.customerId, t.createdAt),
     index('orders_store_idx').on(t.storeId, t.createdAt),
+    // The store's counts and status tabs read only this (load test F10).
+    index('orders_store_status_idx').on(t.storeId, t.status),
     index('orders_status_idx').on(t.status, t.createdAt),
     index('orders_cancelled_idx').on(t.cancelledAt),
   ],

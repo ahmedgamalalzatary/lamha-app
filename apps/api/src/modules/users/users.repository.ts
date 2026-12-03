@@ -20,6 +20,15 @@ export class UsersRepository {
     return row;
   }
 
+  /** These live accounts, in one query per 1,000 (the live connections recheck, load test F9). */
+  async findLiveByIds(ids: number[]): Promise<UserRow[]> {
+    const rows: UserRow[] = [];
+    for (let i = 0; i < ids.length; i += 1000) {
+      rows.push(...(await this.db.select().from(users).where(and(inArray(users.id, ids.slice(i, i + 1000)), isNull(users.deletedAt)))));
+    }
+    return rows;
+  }
+
   /** The account's app build, platform and now (contract §14); `updated_at` stays as it was. */
   async recordApp(id: number, build: number, platform: AppPlatform): Promise<void> {
     await this.db.update(users).set({ appBuild: build, appPlatform: platform, appSeenAt: new Date(), updatedAt: sql`${users.updatedAt}` }).where(eq(users.id, id));

@@ -147,6 +147,14 @@ describe('the store\'s orders, products and hours (e2e, contract §9, §11.1)', 
     expect(heard).toEqual([]);
   });
 
+  it('counts and lists a store\'s orders from the store and status index, not every row (load test F10)', async () => {
+    const plan = async (q: string) => (await sql<{ key: string | null; possible_keys: string | null; Extra: string }[]>(`EXPLAIN ${q}`))[0]!;
+    // The counts read the index alone.
+    expect(await plan('SELECT status, count(*) FROM orders WHERE store_id = 1 GROUP BY status')).toMatchObject({ key: 'orders_store_status_idx', Extra: 'Using index' });
+    // A status tab may use it (on an empty test table MySQL's pick says nothing).
+    expect((await plan("SELECT * FROM orders WHERE store_id = 1 AND status = 'placed' ORDER BY id DESC LIMIT 200")).possible_keys).toContain('orders_store_status_idx');
+  });
+
   it('lists the store\'s orders by status and opens one with what the store needs', async () => {
     const id = await order();
     await order('pickup');

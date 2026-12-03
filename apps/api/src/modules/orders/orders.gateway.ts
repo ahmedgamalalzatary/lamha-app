@@ -38,6 +38,8 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
   private readonly logger = new Logger(OrdersGateway.name);
   @WebSocketServer() private readonly server?: Server;
   private timer: ReturnType<typeof setInterval> | undefined;
+  /** A pass still running: the next one is skipped rather than piled on (load test F9). */
+  private rechecking = false;
 
   constructor(
     private readonly jwt: JwtService,
@@ -67,14 +69,27 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     client.emit('ready');
   }
 
-  /** Drops every connection whose account no longer hears the rooms it joined. */
+  /**
+   * Drops every connection whose account no longer hears the rooms it joined. Every connected account
+   * is read in one query (load test F9: one by one, thousands of apps took thousands of queries).
+   */
   async recheck(): Promise<void> {
+    if (this.rechecking) return;
+    this.rechecking = true;
+    try {
+      await this.recheckAll();
+    } finally {
+      this.rechecking = false;
+    }
+  }
+
+  private async recheckAll(): Promise<void> {
     const sockets = this.server ? await this.server.fetchSockets() : [];
-    const byUser = new Map<number, UserRow | undefined>();
+    const ids = [...new Set(sockets.flatMap((s) => ((s.data as Admitted | undefined) ? [(s.data as Admitted).userId] : [])))];
+    const byUser = new Map<number, UserRow>(ids.length ? (await this.users.findLiveByIds(ids)).map((r) => [r.id, r]) : []);
     for (const socket of sockets) {
       const was = socket.data as Admitted | undefined;
       if (!was) continue;
-      if (!byUser.has(was.userId)) byUser.set(was.userId, await this.users.findLiveById(was.userId));
       const row = byUser.get(was.userId);
       const now = row && !row.disabledAt && row.sessionVersion === was.version ? roomsFor(row) : [];
       if (now.join() !== was.rooms.join()) socket.disconnect(true);
