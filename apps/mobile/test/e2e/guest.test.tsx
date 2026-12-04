@@ -94,8 +94,9 @@ describe('browsing without an account (L8 #17; real API)', () => {
     await waitFor(() => expect(screen).toHavePathname('/customer'));
     expect(await screen.findByText('المسلة')).toBeTruthy();
     expect(useOnboarding.getState()).toMatchObject({ introSeen: true, zone: { id: masalla, name: 'المسلة' } });
-    // No points, wallet or invite for a guest.
+    // No points, wallet or invite for a guest; the greeting has no name.
     expect(screen.queryByText('نقاطي')).toBeNull();
+    expect(screen.getByText('صباح الفل 👋')).toBeTruthy();
   });
 
   it('the next launch skips the slides; the lists show the picked area only', async () => {

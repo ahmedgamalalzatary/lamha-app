@@ -52,6 +52,12 @@ describe('customer home (contract §8.2; real API)', () => {
     expect(within(scroll).getByText('الماكيز')).toBeTruthy();
   });
 
+  it('greets the customer by first name under the delivery row (owner, 2026-12-04)', async () => {
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    expect(await screen.findByText('صباح الفل يا احمد 👋')).toBeTruthy();
+    expect(screen.getByText('نفسك في إيه النهارده؟')).toBeTruthy();
+  });
+
   it('shows the delivery header; the search box opens search', async () => {
     await renderApp(ROUTES, { initialUrl: '/customer' });
     expect(await screen.findByText('التوصيل إلى')).toBeTruthy();

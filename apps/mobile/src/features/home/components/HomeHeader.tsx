@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
+import { useSession } from '@/core/auth/session';
 import { useDeliverTo } from '@/features/addresses/hooks/useDeliverTo';
 import { useT } from '@/core/i18n';
 import { colors, sizes, spacing } from '@/core/theme';
@@ -13,12 +14,14 @@ import { RotatingSearch } from './RotatingSearch';
 
 /**
  * The home header (contract §8.2, lamha's): pen fading lighter downwards; "التوصيل إلى <address>", which
- * opens the saved addresses (§8.9), the heart for المفضلة, and the search box.
+ * opens the saved addresses (§8.9), the heart for المفضلة, "صباح الفل يا <first name> 👋" (owner, 2026-12-04;
+ * no name for a guest) over "نفسك في إيه النهارده؟", and the search box.
  */
 export function HomeHeader() {
   const t = useT();
   const deliverTo = useDeliverTo();
   const insets = useSafeAreaInsets();
+  const firstName = useSession((s) => s.user?.firstName.trim() ?? '');
   const words = useMemo(() => t('home.searchWords').split('|'), [t]);
   return (
     <LinearGradient
@@ -50,6 +53,14 @@ export function HomeHeader() {
           <Heart size={22} color={colors.sheet} />
         </PressableScale>
       </View>
+      <View style={styles.hello}>
+        <AppText weight="bold" color={colors.sheet} size={26} numberOfLines={1}>
+          {firstName ? t('home.helloName', { name: firstName }) : t('home.hello')}
+        </AppText>
+        <AppText color={colors.sheet} size={15} style={styles.helloText}>
+          {t('home.helloText')}
+        </AppText>
+      </View>
       <RotatingSearch words={words} onPress={() => router.push('/search')} />
       {deliverTo.sheet}
     </LinearGradient>
@@ -70,4 +81,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   address: { flexShrink: 1 },
+  hello: { gap: 2 },
+  helloText: { opacity: 0.85 },
 });
