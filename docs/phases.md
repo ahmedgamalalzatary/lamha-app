@@ -476,7 +476,7 @@ Owner's answers before the phase (2026-11-25):
   - إعدادات الإشعارات as in the photo, without the SMS switch: "حسابي  اعدادات الخدمات والإشعارات", the orange bell tile, "تفعيل الإشعار".
 - **[Open]**
   - The Expo project exists (2026-11-26); its ID is in `app.config.ts`. Real pushes need an app built by the GitHub workflows (not Expo Go).
-  - Android FCM set up (2026-11-26): Firebase project `wassal-app`, its `google-services.json` in the git-ignored `keys/` (the `GOOGLE_SERVICES_JSON_BASE64` secret on CI, written by the APK and AAB workflows), and its FCM V1 service account key uploaded to the Expo project's credentials for `com.wassal.app`. iOS push waits for the Apple developer account (contract §15.1 #8).
+  - Android FCM set up (2026-11-26): Firebase project `wassal-app`, its `google-services.json` in the git-ignored `keys/` (the `GOOGLE_SERVICES_JSON_BASE64` secret on CI, written by the APK and AAB workflows), and its FCM V1 service account key uploaded to the Expo project's credentials for `com.wassal.app` and, since 2026-12-04, `com.bittech.wassal` (the same key; `google-services.json` lists both). iOS push waits for the Apple developer account (contract §15.1 #8).
   - The notices' wording, the list's rows, the dashboard page (not captured).
 - **[Derived]**
   - An offer pushes once, when the store accepts; the 60-second rounds do not push again.
@@ -727,7 +727,7 @@ Contract §11: الرئيسية overview and التقارير. Also the partner 
 Brand assets, store listings, Android and iOS builds, release checks on real phones.
 
 Brand applied early (owner, 2026-11-26; contract §6, §15.1 #8):
-- The name وصّل / Wassal, `com.wassal.app`, the scheme `wassal://`; phones set to Arabic show وصّل under the icon. The Expo slug stays `tawsela` (it names the push project; only the owner sees it).
+- The name وصّل / Wassal, `com.bittech.wassal` (owner, 2026-12-04: `com.wassal.app` was taken on Google Play), the scheme `wassal://`; phones set to Arabic show وصّل under the icon. The Expo slug stays `tawsela` (it names the push project; only the owner sees it).
 - [Open] The Google Maps key: the owner has no card for Google Cloud billing yet; the map shows its stand-in until then.
 - The logo's rust replaces Tawsilty's orange in the app and the dashboard.
 - The icon, Android adaptive icon (with its monochrome layer), splash and favicons are cut from the owner's 1254 px PNG (`docs/brand/`). iOS uses the plain icon until there is a vector for an Icon Composer one.

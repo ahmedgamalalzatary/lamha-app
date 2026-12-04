@@ -22,7 +22,7 @@ const IDENTITY = {
   nameAr: 'وصّل',
   slug: 'tawsela',
   scheme: 'wassal',
-  id: 'com.wassal.app',
+  id: 'com.bittech.wassal',
   /** The logo's rust (contract §6.1): the push icon tint. */
   brandColor: '#B44A0E',
   /** The owner's logo sits on black (2026-12-03): the icon, the adaptive icon and the splash behind it. */
