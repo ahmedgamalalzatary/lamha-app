@@ -138,6 +138,16 @@ Draft for S6, finished there with the accounts:
 - The API stays up with valid HTTPS; nothing blocks visitors from the US or EU.
 - The builds use `https://api.wassal.team/v1`.
 
+## 6. After the first AAB upload: Google Play's signing SHA-1 for the map (owner, 2026-12-05)
+
+Google Play re-signs the app with its own key (Play App Signing) before people download it. The Android Maps key (`wassal-android`, Google Cloud project `wassal-app-7c8f7`) only accepts apps whose SHA-1 it lists, and today it lists only our upload key (`54:2D:5A:15:A3:3B:3B:05:DA:EE:7E:34:52:E5:4F:84:95:DB:5A:85`). So the APKs we build show the map, but **the version from Google Play shows a blank map until Google's SHA-1 is added**.
+
+1. Play Console › the app › Test and release › App integrity › App signing: copy the SHA-1 under **App signing key certificate** (not "Upload key certificate", which is ours).
+2. Google Cloud (account applamha3@gmail.com) › APIs & Services › Credentials › `wassal-android` › Android apps › Add: package `com.bittech.wassal` and that SHA-1. Keep the upload key's row. Save.
+3. Test: install the app from Google Play (internal testing is enough) and open the map picker (حسابي › عناويني › add an address). The map must draw, not stay grey.
+
+The owner will run the test once Google accepts the app. iPhone and the dashboard are not affected: their keys check the bundle ID and the site, not a signature.
+
 ## Sources
 
 - Apple: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), [5.1.1 account deletion](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion), [Offering account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app), [5.1.1 purpose strings](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-purpose-strings), [SDK minimums](https://developer.apple.com/news/upcoming-requirements/), [Expo: minimum SDK 26](https://expo.dev/blog/app-store-connect-minimum-sdk-26), [Expo: privacy manifests](https://docs.expo.dev/guides/apple-privacy/)
