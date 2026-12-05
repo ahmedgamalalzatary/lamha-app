@@ -48,6 +48,8 @@ function buildNumber(): number {
 
 /** Google Maps for Android (contract §8.9), from the root .env or a CI secret. Not a public value. */
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY ?? '';
+/** Google Maps for iPhone (owner, 2026-12-05), the CI secret GOOGLE_MAPS_IOS_API_KEY; without it iOS draws Apple's map. */
+const GOOGLE_MAPS_IOS_API_KEY = process.env.GOOGLE_MAPS_IOS_API_KEY ?? '';
 
 /**
  * Firebase's Android file, for push through FCM (Firebase project wassal-app, 2026-11-26). It holds no
@@ -146,8 +148,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.ACCESS_BACKGROUND_LOCATION',
     ],
-    // [Open] No key yet (contract §8.9): without one the app shows a stand-in instead of the map.
-    ...(GOOGLE_MAPS_API_KEY ? { config: { googleMaps: { apiKey: GOOGLE_MAPS_API_KEY } } } : {}),
   },
   web: {
     // 'single', not 'server': the app has no API routes and ships no web version, and with 'server'
@@ -196,6 +196,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-asset',
+    // Both phones' Google Maps keys (each restricted to com.bittech.wassal in Google Cloud). The plugin
+    // writes Android's into the manifest and sets up Google Maps on iOS; without a key, Android shows a
+    // stand-in and iOS draws Apple's map.
+    [
+      'react-native-maps',
+      {
+        ...(GOOGLE_MAPS_API_KEY ? { androidGoogleMapsApiKey: GOOGLE_MAPS_API_KEY } : {}),
+        ...(GOOGLE_MAPS_IOS_API_KEY ? { iosGoogleMapsApiKey: GOOGLE_MAPS_IOS_API_KEY } : {}),
+      },
+    ],
     // Push (contract §15.1 #7): the small icon tint on Android.
     ['expo-notifications', { color: IDENTITY.brandColor }],
     // Google and Apple sign-in (L8 #17): hidden until the API has their keys.
@@ -213,6 +223,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     nameAr: IDENTITY.nameAr,
     /** The map picker draws Google's map only with a key (src/features/addresses/map-available.ts). */
     googleMaps: Boolean(GOOGLE_MAPS_API_KEY),
+    googleMapsIos: Boolean(GOOGLE_MAPS_IOS_API_KEY),
     // The Expo project the push tokens belong to (@alzatary/tawsela, made 2026-11-26). Not a secret:
     // it ships in every build. Builds run on GitHub (.github/workflows), not on EAS.
     eas: { projectId: EXPO_PROJECT_ID },

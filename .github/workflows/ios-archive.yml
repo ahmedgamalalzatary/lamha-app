@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 90
     env:
       EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.EXPO_PUBLIC_API_URL }}
+      # Google Maps on iPhone (owner, 2026-12-05); without it the build draws Apple's map.
+      GOOGLE_MAPS_IOS_API_KEY: ${{ secrets.GOOGLE_MAPS_IOS_API_KEY }}
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - name: Check the settings

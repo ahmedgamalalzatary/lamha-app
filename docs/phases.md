@@ -728,7 +728,7 @@ Brand assets, store listings, Android and iOS builds, release checks on real pho
 
 Brand applied early (owner, 2026-11-26; contract §6, §15.1 #8):
 - The name وصّل / Wassal, `com.bittech.wassal` (owner, 2026-12-04: `com.wassal.app` was taken on Google Play), the scheme `wassal://`; phones set to Arabic show وصّل under the icon. The Expo slug stays `tawsela` (it names the push project; only the owner sees it).
-- [Open] The Google Maps key: the owner has no card for Google Cloud billing yet; the map shows its stand-in until then.
+- Google Maps keys set (owner, 2026-12-05): Android, iPhone and the dashboard all draw Google's map (contract §8.9). [Open] Add Google Play's app-signing SHA-1 to the Android key after the first AAB upload.
 - The logo's rust replaces Tawsilty's orange in the app and the dashboard.
 - The icon, Android adaptive icon (with its monochrome layer), splash and favicons are cut from the owner's 1254 px PNG (`docs/brand/`). iOS uses the plain icon until there is a vector for an Icon Composer one.
 - The welcome screen and the dashboard sign-in show the Arabic logo; the sidebar shows the mark. [Open] English screens show the word "Wassal" until the English logo comes.
