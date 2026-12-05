@@ -60,7 +60,11 @@ STEP=build
 echo "== Building tawsela-api:$TAG and tawsela-web:$TAG"
 started=$(date +%s)
 docker build --target api -t "tawsela-api:$TAG" "$SRC"
-docker build --target web -t "tawsela-web:$TAG" --build-arg "NEXT_PUBLIC_API_URL=https://api.$DOMAIN/v1" "$SRC"
+# The dashboard map's Google key is public by nature (Google restricts it to the dashboard's site); it
+# lives in .env.production with the rest of the server's settings.
+MAPS_KEY="$(sed -n 's/^NEXT_PUBLIC_GOOGLE_MAPS_KEY=//p' "$SRC/.env.production" | tail -n 1)"
+[ -n "$MAPS_KEY" ] || echo "Warning: NEXT_PUBLIC_GOOGLE_MAPS_KEY is empty in $SRC/.env.production: the dashboard's map will say so" >&2
+docker build --target web -t "tawsela-web:$TAG" --build-arg "NEXT_PUBLIC_API_URL=https://api.$DOMAIN/v1" --build-arg "NEXT_PUBLIC_GOOGLE_MAPS_KEY=$MAPS_KEY" "$SRC"
 echo "Built both images in $(( $(date +%s) - started ))s"
 
 export TAWSELA_API_TAG="$TAG" TAWSELA_WEB_TAG="$TAG"

@@ -54,6 +54,9 @@ COPY apps/web apps/web
 # The browser code gets the API's address at build time (Next inlines NEXT_PUBLIC_*).
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# The map's Google key (restricted to the dashboard's site); empty builds a dashboard whose map says so.
+ARG NEXT_PUBLIC_GOOGLE_MAPS_KEY=
+ENV NEXT_PUBLIC_GOOGLE_MAPS_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_KEY
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN test -n "$NEXT_PUBLIC_API_URL" || { echo "NEXT_PUBLIC_API_URL is required" >&2; exit 1; }
 RUN --mount=type=cache,id=tawsela-next,target=/repo/apps/web/.next/cache \
