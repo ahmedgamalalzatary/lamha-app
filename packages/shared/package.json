@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@tawsela/tsconfig": "workspace:*",
+    "@vitest/coverage-v8": "4.1.12",
     "oxlint": "^1.91.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
