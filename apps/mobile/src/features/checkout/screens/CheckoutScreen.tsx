@@ -519,7 +519,7 @@ function paidFrom(bill: CheckoutQuote, wallet: boolean, points: boolean) {
   };
 }
 
-/** A radio card: an icon tile, the label (and a grey line), and the dot; rust once chosen (lamha's PayOption). */
+/** A radio card: an icon tile, the label (and a grey line), and the dot; orange once chosen (lamha's PayOption). */
 function Choice({ icon, label, sub, checked, chevron, onPress }: { icon: ReactNode; label: string; sub?: string; checked: boolean; chevron?: boolean; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onPress} scaleTo={0.99} style={[styles.choice, checked && styles.choiceOn]}>

@@ -729,7 +729,7 @@ Brand assets, store listings, Android and iOS builds, release checks on real pho
 Brand applied early (owner, 2026-11-26; contract §6, §15.1 #8):
 - The name وصّل / Wassal, `com.bittech.wassal` (owner, 2026-12-04: `com.wassal.app` was taken on Google Play), the scheme `wassal://`; phones set to Arabic show وصّل under the icon. The Expo slug stays `tawsela` (it names the push project; only the owner sees it).
 - Google Maps keys set (owner, 2026-12-05): Android, iPhone and the dashboard all draw Google's map (contract §8.9). [Open] Add Google Play's app-signing SHA-1 to the Android key after the first AAB upload (`docs/store-readiness.md` §6); the owner tests the store build's map once the app is accepted.
-- The logo's rust replaces Tawsilty's orange in the app and the dashboard.
+- The logo's colour replaces Tawsilty's orange in the app and the dashboard (orange `#D04702` since 2026-12-07, with the logo on white; before that rust `#B44A0E`, on black).
 - The icon, Android adaptive icon (with its monochrome layer), splash and favicons are cut from the owner's 1254 px PNG (`docs/brand/`). iOS uses the plain icon until there is a vector for an Icon Composer one.
 - The welcome screen and the dashboard sign-in show the Arabic logo; the sidebar shows the mark. [Open] English screens show the word "Wassal" until the English logo comes.
 - Still to come: the English logo and a vector file (then redraw every icon), the footer credit, the store accounts.
@@ -748,7 +748,7 @@ Build, lint, typecheck and all 346 unit tests passed. The mobile and dashboard e
 
 ## Lamha UI move (L0–L13)
 
-The client saw the APK and said the lamha demo looks far better (2026-11-28). The mobile app's UI moves to the look of `apps/demo`'s lamha screens (the customer and rider screens, and the partner menu, reports and account): paper background, receipt cards with torn edges, dashed perforations, dotted leaders, highlighter totals, stamps, the pen/stamp/void colour roles and **Noto Sans Arabic**. Where a lamha screen exists, its Arabic wording replaces ours. The main colour stays the logo's rust `#B44A0E` (lamha's `#F55905` is not used). **Scope:** the mobile app only, all four roles; the web dashboard keeps its look. Features stay as built; demo-only features are added only when the owner picks them.
+The client saw the APK and said the lamha demo looks far better (2026-11-28). The mobile app's UI moves to the look of `apps/demo`'s lamha screens (the customer and rider screens, and the partner menu, reports and account): paper background, receipt cards with torn edges, dashed perforations, dotted leaders, highlighter totals, stamps, the pen/stamp/void colour roles and **Noto Sans Arabic**. Where a lamha screen exists, its Arabic wording replaces ours. The main colour stays the logo's (orange `#D04702` since 2026-12-07; lamha's `#F55905` is not used). **Scope:** the mobile app only, all four roles; the web dashboard keeps its look. Features stay as built; demo-only features are added only when the owner picks them.
 
 **Reference shots:** `.impeccable/lamha/` (git-ignored), phone width 390, named `c*` customer, `r*` rider, `p*` partner. The demo runs with `pnpm --filter ./apps/demo dev` (port 3002); delete `apps/demo/AGENTS.md` afterwards.
 

@@ -9,7 +9,7 @@ export function otpMail(to: string, code: string): MailMessage {
   const text = `رمز التحقق الخاص بك في وصّل: ${code}\nالرمز صالح لمدة ${minutes} دقائق. لا تشارك هذا الرمز مع أي شخص.\n\n${why}`;
   const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:16px;color:#1f1f1f">
 <p>رمز التحقق الخاص بك في وصّل:</p>
-<p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#B44A0E">${code}</p>
+<p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#D04702">${code}</p>
 <p style="color:#8a8a8a">الرمز صالح لمدة ${minutes} دقائق. لا تشارك هذا الرمز مع أي شخص.</p>
 <p style="color:#8a8a8a;font-size:13px">${why}</p>
 </div>`;

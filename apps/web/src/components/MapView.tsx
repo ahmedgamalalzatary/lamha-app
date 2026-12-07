@@ -6,7 +6,7 @@ import { type GoogleMap, type GoogleMaps, type MapsOverlay, loadGoogleMaps } fro
 
 /** Fayoum city, Tawsilty's area: where an empty map opens. */
 const FAYOUM: LatLng = { lat: 29.3084, lng: 30.8428 };
-const ORANGE = '#B44A0E';
+const ORANGE = '#D04702';
 
 type Props = {
   /** Read out to screen readers: "حدود المنطقة", "موقع المتجر". */

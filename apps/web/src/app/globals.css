@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
-/* Tawsilty's tokens (contract §6.1) with the owner's brand rust in place of its orange; the same as the mobile app's theme. */
+/* Tawsilty's tokens (contract §6.1) with وصّل's own orange (the logo's, 2026-12-07); the same as the mobile app's theme. */
 @theme {
-  --color-tw: #b44a0e;
-  --color-tw-700: #8f3a0b;
-  --color-tw-400: #cb6b34;
-  --color-tw-100: #f3dccb;
-  --color-tw-50: #faf0e8;
+  --color-tw: #d04702;
+  --color-tw-700: #a63902;
+  --color-tw-400: #de7440;
+  --color-tw-100: #fadccb;
+  --color-tw-50: #fdf0e8;
   --color-tw-ink: #1f1f1f;
   --color-tw-ink-2: #8a8a8a;
   --color-tw-line: #ececec;

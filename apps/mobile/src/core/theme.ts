@@ -1,17 +1,17 @@
 // The lamha demo's design tokens (contract §6, `apps/demo/src/app/globals.css`), with the owner's
-// rust (وصّل's logo, 2026-11-26) in the pen role where lamha has its orange.
+// own orange (وصّل's logo, 2026-12-07) in the pen role.
 
 export const colors = {
   /** lamha's "pen": buttons, active tab, links, prices to act on. */
-  primary: '#B44A0E',
-  primary700: '#8F3A0B',
-  primary900: '#6E2C07',
-  primary400: '#CB6B34',
-  primary100: '#F3DCCB',
-  primary50: '#FAF0E8',
+  primary: '#D04702',
+  primary700: '#A63902',
+  primary900: '#802C01',
+  primary400: '#DE7440',
+  primary100: '#FADCCB',
+  primary50: '#FDF0E8',
   /** Home header, top to bottom: pen fading lighter. */
-  headerFrom: '#B44A0E',
-  headerTo: '#C9652C',
+  headerFrom: '#D04702',
+  headerTo: '#DB6226',
   bg: '#FFFFFF',
   /** lamha's paper: the page behind white sheets and cards. */
   paper: '#F5F5F5',
@@ -113,7 +113,7 @@ export const colors = {
   /** The cart's "you may also like" strip. */
   upsell: '#F6F3ED',
   /** The map picker's pin. */
-  pin: '#8F3A0B',
+  pin: '#A63902',
   /** The dark wash over a store's cover. */
   coverShade: 'rgba(0,0,0,0.25)',
   /** The top of the store cover's fade (lamha's from-black/10). */

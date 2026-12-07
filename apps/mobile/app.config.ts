@@ -23,10 +23,10 @@ const IDENTITY = {
   slug: 'tawsela',
   scheme: 'wassal',
   id: 'com.bittech.wassal',
-  /** The logo's rust (contract §6.1): the push icon tint. */
-  brandColor: '#B44A0E',
-  /** The owner's logo sits on black (2026-12-03): the icon, the adaptive icon and the splash behind it. */
-  logoBackground: '#000000',
+  /** The logo's orange (contract §6.1): the push icon tint. */
+  brandColor: '#D04702',
+  /** The owner's logo sits on white (2026-12-07): the icon, the adaptive icon and the splash behind it. */
+  logoBackground: '#FFFFFF',
 } as const;
 
 /** Shown in the store and in Settings > About. Raise it for each store release. */
