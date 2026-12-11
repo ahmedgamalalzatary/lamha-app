@@ -5,6 +5,7 @@ import { newInviteCode } from '../../modules/users/invite-code.js';
 import { generatePassword } from '../../modules/users/generated-password.js';
 
 const ROLES = ['admin', 'partner', 'driver', 'customer'] as const;
+const OPTIONS = ['role', 'phone', 'first', 'last', 'email', 'store'] as const;
 
 /**
  * An account made on the server itself (`create-account-cli.ts`): the first admin of an empty
@@ -24,8 +25,11 @@ export interface AccountInput {
 export function parseAccountArgs(argv: string[]): AccountInput {
   const flags = new Map<string, string>();
   for (let i = 0; i < argv.length; i += 2) {
-    if (!argv[i].startsWith('--') || argv[i + 1] === undefined) throw new Error(`Unexpected argument: ${argv[i]}`);
-    flags.set(argv[i].slice(2), argv[i + 1].trim());
+    if (!argv[i].startsWith('--')) throw new Error(`Unexpected argument: ${argv[i]}`);
+    // A value may start with a dash; another option in its place means this one has none.
+    const value = argv[i + 1];
+    if (value === undefined || OPTIONS.some((o) => value === `--${o}`)) throw new Error(`${argv[i]} needs a value`);
+    flags.set(argv[i].slice(2), value.trim());
   }
   const role = ROLES.find((r) => r === flags.get('role'));
   if (!role) throw new Error('--role must be admin, partner, driver or customer');

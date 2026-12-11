@@ -39,6 +39,12 @@ describe("a store's new order rings once, whether the live connection or the pus
     expect(pushBehavior({ path: '/order/1' }, false)).toEqual({ ...loud, shouldPlaySound: false });
   });
 
+  it('if the notification could not be made, the push for that order still rings', async () => {
+    jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('no permission'));
+    await ringNewOrder({ id: 10, code: '100010' }, 'ar', true);
+    expect(pushBehavior(ringPush('/partner-order/10'), true)).toEqual(loud);
+  });
+
   it('other pushes are shown as before', () => {
     expect(pushBehavior({ path: '/order/1' }, true)).toEqual(loud);
     expect(pushBehavior(undefined, true)).toEqual(loud);

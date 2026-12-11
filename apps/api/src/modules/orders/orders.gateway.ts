@@ -141,8 +141,8 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
 
 /** The rooms an account hears. */
 function roomsFor(row: UserRow): string[] {
-  // A partner hears its store's orders and its own support chat.
-  if (row.role === 'partner') return row.storeId ? [storeRoom(row.storeId), customerRoom(row.id)] : [];
+  // A partner hears its store's orders, once it has one, and always its own support chat.
+  if (row.role === 'partner') return row.storeId ? [storeRoom(row.storeId), customerRoom(row.id)] : [customerRoom(row.id)];
   if (row.role === 'driver') return [DRIVERS_ROOM, driverRoom(row.id)];
   if (row.role === 'customer') return [customerRoom(row.id)];
   if (row.role === 'admin') return [ADMINS_ROOM];

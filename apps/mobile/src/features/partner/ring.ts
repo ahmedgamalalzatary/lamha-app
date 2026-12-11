@@ -35,7 +35,10 @@ export async function ringNewOrder(order: { id: number; code: string }, locale: 
     content: { title, body, sound: sound ? NEW_ORDER_SOUND : undefined, data: { path, ring: true, local: true } },
     // Android takes the tone and the long vibration from the channel (PushSetup).
     trigger: Platform.OS === 'android' ? { channelId: sound ? 'orders' : 'silent' } : null,
-  }).catch(() => undefined);
+  }).catch(() => {
+    // Not shown (no permission, say): the push for this order rings instead.
+    rung.delete(path);
+  });
 }
 
 /**

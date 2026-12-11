@@ -214,6 +214,16 @@ describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () 
     expect(pushOutbox.find((m) => m.to === 'ExponentPushToken[store]')).toMatchObject({ body: 'هنكلمه حالاً', data: { path: '/support-chat' } });
   });
 
+  it('a partner with no store yet still hears its support chat live', async () => {
+    await insertUser('partner', '01000000009', PASSWORD);
+    const partner = await signIn('01000000009');
+    const live = await connect(partner);
+    await write({ text: 'المتجر لسه مش ظاهر' }, partner).expect(201);
+    const answered = heard(live, 'support:message');
+    await reply((await inbox())[0].id, 'بنضيفه دلوقتي').expect(201);
+    await answered;
+  });
+
   it('only customers and stores chat, only admins answer, and each sees only their own thread', async () => {
     await write({ text: 'سر' }).expect(201);
     expect((await mine(other)).messages).toEqual([]);

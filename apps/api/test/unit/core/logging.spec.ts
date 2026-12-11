@@ -20,6 +20,13 @@ describe('request log (load test F12)', () => {
     expect(logged.url).toBe('/v1/files/requests/a1b2.jpg?exp=1796310000&sig=[redacted]');
   });
 
+  it('blanks the signature under an encoded name too, which the server still reads as sig', () => {
+    const logged = serializers.req({ ...req, url: '/v1/files/requests/a1b2.jpg?exp=1&%73ig=0123456789abcdef&%73%69%67=fedcba' });
+    expect(logged.url).toBe('/v1/files/requests/a1b2.jpg?exp=1&%73ig=[redacted]&%73%69%67=[redacted]');
+    // A name that is not sig, or a broken one, stays as it came.
+    expect(serializers.req({ ...req, url: '/v1/x?signal=1&%E0=2' }).url).toBe('/v1/x?signal=1&%E0=2');
+  });
+
   it('keeps only the status of the answer', () => {
     const res = { statusCode: 200, headers: { 'content-type': 'application/json' } };
     expect(serializers.res(res)).toEqual({ statusCode: 200 });

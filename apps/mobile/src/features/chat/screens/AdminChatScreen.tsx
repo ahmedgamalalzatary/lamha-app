@@ -50,7 +50,7 @@ export function AdminChatScreen() {
               onPress={() => status.mutate(closed ? 'open' : 'closed', { onError: (e) => toast.show(errorMessage(e), 'error') })}
               style={styles.action}
             >
-              <AppText size={14} weight="semibold" color={colors.primary}>
+              <AppText size={14} weight="semibold" color={colors.primary700}>
                 {t(closed ? 'inbox.reopen' : 'inbox.close')}
               </AppText>
             </PressableScale>

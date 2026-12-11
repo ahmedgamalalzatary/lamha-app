@@ -54,6 +54,13 @@ describe('create-account (server command)', () => {
     await http().get('/v1/partner/store').set('Authorization', `Bearer ${accessToken}`).expect(200);
   });
 
+  it('says which option has no value, rather than taking the next option as it', () => {
+    expect(() => parseAccountArgs(['--role', 'admin', '--phone', '01012345678', '--first', '--last', 'وصّل'])).toThrow('--first needs a value');
+    expect(() => parseAccountArgs(['--role', 'admin', '--phone', '01012345678', '--first'])).toThrow('--first needs a value');
+    // A value may still start with a dash.
+    expect(parseAccountArgs(['--role', 'admin', '--phone', '01012345678', '--first', '-Ali-']).firstName).toBe('-Ali-');
+  });
+
   it('refuses a partner without a store, or with a store that does not exist', async () => {
     expect(() => parseAccountArgs(['--role', 'partner', '--phone', '01000000002', '--first', 'A'])).toThrow('--store is required for a partner');
     await expect(createAccount(url(), parseAccountArgs(['--role', 'partner', '--phone', '01000000002', '--first', 'A', '--store', '99']))).rejects.toThrow(

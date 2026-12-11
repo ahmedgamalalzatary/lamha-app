@@ -20,6 +20,29 @@ interface LoggedRequest {
  * No header is kept, so the token, cookies and the driver's spot never reach the logs; a private
  * photo link's signature (/v1/files/requests/...?sig=) is blanked, as it opens the photo until it ends.
  */
+/** The query's name for the signature, read as the server reads it: `%73ig` is sig too. */
+function isSig(name: string): boolean {
+  try {
+    return decodeURIComponent(name) === 'sig';
+  } catch {
+    return false;
+  }
+}
+
+function redactSignature(url: string): string {
+  const at = url.indexOf('?');
+  if (at < 0) return url;
+  const query = url
+    .slice(at + 1)
+    .split('&')
+    .map((part) => {
+      const eq = part.indexOf('=');
+      return eq >= 0 && isSig(part.slice(0, eq)) ? `${part.slice(0, eq)}=[redacted]` : part;
+    })
+    .join('&');
+  return `${url.slice(0, at)}?${query}`;
+}
+
 export function httpLogOptions(env: NodeEnv) {
   return {
     level: env === 'test' ? 'silent' : env === 'production' ? 'info' : 'debug',
@@ -29,7 +52,7 @@ export function httpLogOptions(env: NodeEnv) {
       req: (req: LoggedRequest) => ({
         id: req.id,
         method: req.method,
-        url: req.url.replace(/([?&]sig=)[^&]*/g, '$1[redacted]'),
+        url: redactSignature(req.url),
         ip: req.raw?.ip,
         build: req.headers['x-app-build'],
         platform: req.headers['x-app-platform'],
