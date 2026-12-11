@@ -1,38 +1,54 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { PUSH_CHANNELS } from '@tawsela/shared';
+import { NEW_ORDER_SOUND, type PushChannel } from '@tawsela/shared';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { session, useSession } from '@/core/auth/session';
 import { rememberPushToken, trackRegistration } from '@/core/push/device-token';
+import { pushBehavior } from '@/features/partner/ring';
 import { notificationsApi, notificationsKey } from '../api/notifications';
 
 // A push that arrives while the app is open still shows on top; it rings unless the account turned
-// "صوت الإشعار" off (L5 #20).
+// "صوت الإشعار" off (L5 #20), or it is a store's new order the live connection already rang for.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: useSession.getState().user?.notificationSound ?? true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (n) => pushBehavior(n.request.content.data, useSession.getState().user?.notificationSound ?? true),
 });
 
-async function phoneToken(): Promise<string | null> {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', { name: 'default', importance: AndroidImportance.HIGH });
-    // The API sends here when "صوت الإشعار" is off (L5 #20): Android takes the sound from the channel.
-    await Notifications.setNotificationChannelAsync('silent', { name: 'silent', importance: AndroidImportance.HIGH, sound: null, enableVibrate: false });
+/** A store's new order: its own tone and a long buzz, on the lock screen too. Follows the phone's mode. */
+const NEW_ORDER_VIBRATION = [0, 800, 400, 800, 400, 800];
+
+/** The channels this phone makes, which it tells the API: a store's also rings for new orders. */
+async function makeChannels(store: boolean): Promise<PushChannel[]> {
+  const channels: PushChannel[] = store ? ['default', 'silent', 'orders'] : ['default', 'silent'];
+  if (Platform.OS !== 'android') return channels;
+  await Notifications.setNotificationChannelAsync('default', { name: 'default', importance: AndroidImportance.HIGH });
+  // The API sends here when "صوت الإشعار" is off (L5 #20): Android takes the sound from the channel.
+  await Notifications.setNotificationChannelAsync('silent', { name: 'silent', importance: AndroidImportance.HIGH, sound: null, enableVibrate: false });
+  if (store) {
+    await Notifications.setNotificationChannelAsync('orders', {
+      name: 'طلبات جديدة',
+      importance: AndroidImportance.MAX,
+      sound: NEW_ORDER_SOUND,
+      enableVibrate: true,
+      vibrationPattern: NEW_ORDER_VIBRATION,
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+    });
   }
+  return channels;
+}
+
+/** The channels first: Android 13 asks for the permission only once the app has one. */
+async function phoneToken(store: boolean): Promise<{ token: string; channels: PushChannel[] } | null> {
+  const channels = await makeChannels(store);
   let permission = await Notifications.getPermissionsAsync();
   if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) return null;
   const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
   const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-  return data;
+  return { token: data, channels };
 }
 
 function open(path: unknown) {
@@ -47,20 +63,21 @@ function open(path: unknown) {
 export function PushSetup() {
   const queries = useQueryClient();
   const userId = useSession((s) => s.user?.id);
+  const role = useSession((s) => s.user?.role);
 
   useEffect(() => {
     if (userId === undefined) return;
     const generation = session.generation();
     // Tracked, so signing out waits for it; the token is kept on the phone for that sign-out.
     void trackRegistration(
-      phoneToken().then(async (token) => {
-        if (!token || session.generation() !== generation) return;
-        // The channels made above, so the API sends "silent" only to a phone that has it.
-        await notificationsApi.register(token, [...PUSH_CHANNELS]);
-        await rememberPushToken(token);
+      phoneToken(role === 'partner').then(async (phone) => {
+        if (!phone || session.generation() !== generation) return;
+        // The channels it made, so the API sends "silent" or "orders" only to a phone that has it.
+        await notificationsApi.register(phone.token, phone.channels);
+        await rememberPushToken(phone.token);
       }),
     ).catch(() => undefined);
-  }, [userId]);
+  }, [userId, role]);
 
   useEffect(() => {
     const tapped = Notifications.addNotificationResponseReceivedListener((r) => {

@@ -75,19 +75,26 @@ export function ChatsPage() {
   );
 }
 
+/** A store writes as its partner; the team knows it by the store's name. */
+const shownName = (c: AdminChat) => c.customer.store ?? c.customer.name;
+
 function ChatItem({ chat: c, selected, onOpen }: { chat: AdminChat; selected: boolean; onOpen: () => void }) {
   const last = c.last.text || (c.last.photos ? 'صورة' : '');
+  const who = c.customer.store ? `${c.customer.store}، متجر` : c.customer.name;
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-current={selected ? 'true' : undefined}
-      aria-label={c.unread ? `${c.customer.name}، ${c.unread} غير مقروءة` : c.customer.name}
+      aria-label={c.unread ? `${who}، ${c.unread} غير مقروءة` : who}
       className={`flex w-full items-start gap-3 border-b border-tw-line px-4 py-3 text-start last:border-b-0 ${selected ? 'bg-tw-50' : 'hover:bg-tw-surface'}`}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className={`truncate ${c.unread ? 'font-bold' : 'font-semibold'}`}>{c.customer.name}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={`truncate ${c.unread ? 'font-bold' : 'font-semibold'}`}>{shownName(c)}</span>
+            {c.customer.store ? <Pill tone="muted">متجر</Pill> : null}
+          </span>
           <span className="shrink-0 text-xs text-tw-ink-2" dir="ltr">
             {time(c.last.at)}
           </span>
@@ -124,13 +131,15 @@ function Thread({ id }: { id: number }) {
   const send = () => reply.mutate(text.trim(), { onSuccess: () => setText('') });
 
   return (
-    <section aria-label={`محادثة ${chat!.customer.name}`} className="flex min-h-[32rem] flex-col rounded-xl border border-tw-line">
+    <section aria-label={`محادثة ${shownName(chat!)}`} className="flex min-h-[32rem] flex-col rounded-xl border border-tw-line">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-tw-line px-4 py-3">
         <div>
           <div className="flex items-center gap-2 font-bold">
-            {chat!.customer.name}
+            {shownName(chat!)}
+            {chat!.customer.store ? <Pill tone="muted">متجر</Pill> : null}
             {closed ? <Pill tone="muted">مغلقة</Pill> : null}
           </div>
+          {chat!.customer.store ? <div className="text-sm text-tw-ink-2">{chat!.customer.name}</div> : null}
           <div className="flex items-center gap-3 text-sm text-tw-ink-2" dir="ltr">
             <a href={`tel:${chat!.customer.phone}`}>{chat!.customer.phone}</a>
             <a href={whatsapp(chat!.customer.phone)} target="_blank" rel="noreferrer" aria-label={`واتساب ${chat!.customer.phone}`} className="text-tw-ok">

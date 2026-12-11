@@ -33,11 +33,14 @@ const noFaq = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No ques
 const PUSH_TEXT = 120;
 const preview = (text: string, photos: number) => (text ? (text.length > PUSH_TEXT ? `${text.slice(0, PUSH_TEXT)}…` : text) : photos ? '📷' : '');
 
-type Customer = { id: number; firstName: string; lastName: string; phone: string };
+type Customer = { id: number; firstName: string; lastName: string; phone: string; store: string | null };
+/** Who wrote: the account, and its store's name when it is a store's partner. */
+const WRITER = { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone, store: stores.name };
 
 /**
- * The live support chat and أسئلة بتتكرر (L12 #15). One thread per customer; every change is told live
- * to the customer's phone and to every admin (OrdersGateway). The customer is pushed when the team
+ * The live support chat and أسئلة بتتكرر (L12 #15). One thread per account, a customer's or a store
+ * partner's ("customer" in the tables and the API); every change is told live to that phone and to every
+ * admin (OrdersGateway). The customer is pushed when the team
  * answers; admins are pushed when a customer writes to a thread with nothing unread, so a burst of
  * messages rings once.
  */
@@ -65,10 +68,13 @@ export class ChatService {
     const problem = chatMessageProblem({ text, photos });
     if (problem) throw new BadRequestException(problem === 'empty' ? 'Write a message or add a photo' : `Invalid message (${problem})`);
     if (input.orderId !== undefined) {
+      // A customer's own order; a store's, one placed at its store.
+      const [me] = await this.db.select({ role: users.role, storeId: users.storeId }).from(users).where(eq(users.id, customer.id));
+      const owns = me?.role === 'partner' ? (me.storeId === null ? sql`false` : eq(orders.storeId, me.storeId)) : eq(orders.customerId, customer.id);
       const [order] = await this.db
         .select({ id: orders.id })
         .from(orders)
-        .where(and(eq(orders.id, input.orderId), eq(orders.customerId, customer.id)));
+        .where(and(eq(orders.id, input.orderId), owns));
       if (!order) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
     }
     const now = new Date();
@@ -102,9 +108,10 @@ export class ChatService {
 
   async inbox(status: ChatStatus, offset = 0): Promise<AdminChat[]> {
     const rows = await this.db
-      .select({ chat: supportChats, customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone } })
+      .select({ chat: supportChats, customer: WRITER })
       .from(supportChats)
       .innerJoin(users, eq(users.id, supportChats.customerId))
+      .leftJoin(stores, storeOf())
       .where(eq(supportChats.status, status))
       .orderBy(desc(supportChats.lastMessageAt), desc(supportChats.id))
       .limit(CHAT.inboxPage)
@@ -222,9 +229,10 @@ export class ChatService {
 
   private async adminChat(chatId: number): Promise<AdminChat> {
     const [row] = await this.db
-      .select({ chat: supportChats, customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone } })
+      .select({ chat: supportChats, customer: WRITER })
       .from(supportChats)
       .innerJoin(users, eq(users.id, supportChats.customerId))
+      .leftJoin(stores, storeOf())
       .where(eq(supportChats.id, chatId));
     if (!row) throw noChat();
     const [last] = await this.db.select().from(supportMessages).where(eq(supportMessages.chatId, chatId)).orderBy(desc(supportMessages.id)).limit(1);
@@ -258,7 +266,7 @@ export class ChatService {
   }
 
   private async tellAdmins(customerId: number, text: string, photos: number): Promise<void> {
-    const [customer] = await this.db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, customerId));
+    const [customer] = await this.db.select({ firstName: users.firstName, lastName: users.lastName, store: stores.name }).from(users).leftJoin(stores, storeOf()).where(eq(users.id, customerId));
     const admins = await this.db
       .select({ id: users.id })
       .from(users)
@@ -266,7 +274,8 @@ export class ChatService {
     const [chat] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, customerId));
     this.notifications.tell(
       admins.map((a) => a.id),
-      (locale) => notice('support_message', locale, { name: customer ? nameOf(customer) : '', text: preview(text, photos) }),
+      // A store goes by its name, which the team knows better than its partner's.
+      (locale) => notice('support_message', locale, { name: customer ? (customer.store ?? nameOf(customer)) : '', text: preview(text, photos) }),
       { path: chat ? `/admin-chat/${chat.id}` : null, keep: false },
     );
   }
@@ -290,10 +299,13 @@ function toAdminChat(chat: SupportChatRow, customer: Customer, last: SupportMess
   return {
     id: chat.id,
     status: chat.status,
-    customer: { id: customer.id, name: nameOf(customer), phone: customer.phone },
+    customer: { id: customer.id, name: nameOf(customer), phone: customer.phone, store: customer.store },
     last: { from: last?.sender ?? 'customer', text: last?.text ?? '', photos: last?.photos.length ?? 0, at: (last?.createdAt ?? chat.lastMessageAt).toISOString() },
     unread: chat.adminUnread,
   };
 }
+
+/** A store partner's store; a customer has none. */
+const storeOf = () => and(eq(users.role, 'partner'), eq(stores.id, users.storeId));
 
 const toAdminFaq = ({ id, question, answer, active }: FaqRow): AdminFaq => ({ id, question, answer, active });

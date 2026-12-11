@@ -8,10 +8,10 @@ import { AuditService } from '../audit/audit.service.js';
 import { ChatService } from './chat.service.js';
 import { ChatMessageDto, ChatPageQuery, ChatReplyDto, ChatsQuery, ChatStatusDto, FaqDto, FaqOrderDto, FaqPatchDto } from './dto/chat.dto.js';
 
-/** كلّم الدعم (L12 #15): the customer's own thread. Customers only. */
+/** كلّم الدعم (L12 #15): the account's own thread. Customers, and stores ("احصل على مساعدة"). */
 @ApiTags('support')
 @ApiBearerAuth()
-@Roles('customer')
+@Roles('customer', 'partner')
 @Controller('me/support/chat')
 export class ChatController {
   constructor(private readonly chat: ChatService) {}
@@ -23,7 +23,7 @@ export class ChatController {
   }
 
   @Post('messages')
-  @ApiOperation({ summary: 'Words, up to 3 photos, or both; optionally one of their orders. Opens a closed thread again' })
+  @ApiOperation({ summary: "Words, up to 3 photos, or both; optionally one of their orders (a store: one of its store's). Opens a closed thread again" })
   send(@CurrentUser() me: AuthUser, @Body() body: ChatMessageDto): Promise<ChatMessage> {
     return this.chat.send(me, body);
   }

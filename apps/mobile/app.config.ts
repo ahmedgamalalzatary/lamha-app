@@ -206,8 +206,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ...(GOOGLE_MAPS_IOS_API_KEY ? { iosGoogleMapsApiKey: GOOGLE_MAPS_IOS_API_KEY } : {}),
       },
     ],
-    // Push (contract §15.1 #7): the small icon tint on Android.
-    ['expo-notifications', { color: IDENTITY.brandColor }],
+    // Push (contract §15.1 #7): the small icon tint on Android, and a store's new-order tone (Android
+    // res/raw and the iOS bundle; a push names it as NEW_ORDER_SOUND).
+    ['expo-notifications', { color: IDENTITY.brandColor, sounds: ['./assets/sounds/new_order.wav'] }],
     // Google and Apple sign-in (L8 #17): hidden until the API has their keys.
     'expo-web-browser',
     'expo-apple-authentication',

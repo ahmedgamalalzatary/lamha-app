@@ -26,7 +26,7 @@ interface Admitted {
 
 /**
  * Live orders (contract §12 S3). A partner's phone or /partner tab joins its own store's room, so a
- * store hears only its own orders. A delivery man joins the drivers' room (offers) and his own (his
+ * store hears only its own orders, and its own room (its support chat, L12). A delivery man joins the drivers' room (offers) and his own (his
  * orders). A customer joins their own (their orders' status, §8.8, and their support chat, L12). An admin
  * joins the admins' room (the support inbox). Anyone else is disconnected.
  * "ready" tells the client it is listening. The client sends a fresh token when it reconnects.
@@ -116,7 +116,7 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(customerRoom(order.customerId)).emit(ORDER_SOCKET_EVENTS.status, payload);
   }
 
-  /** The customer's support chat changed (L12 #15): their phone refreshes the thread. */
+  /** The support chat of a customer or a store's partner changed (L12 #15): their phone refreshes the thread. */
   toCustomerChat(customerId: number): void {
     this.server?.to(customerRoom(customerId)).emit(CHAT_SOCKET_EVENTS.customer, {});
   }
@@ -141,7 +141,8 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
 
 /** The rooms an account hears. */
 function roomsFor(row: UserRow): string[] {
-  if (row.role === 'partner') return row.storeId ? [storeRoom(row.storeId)] : [];
+  // A partner hears its store's orders and its own support chat.
+  if (row.role === 'partner') return row.storeId ? [storeRoom(row.storeId), customerRoom(row.id)] : [];
   if (row.role === 'driver') return [DRIVERS_ROOM, driverRoom(row.id)];
   if (row.role === 'customer') return [customerRoom(row.id)];
   if (row.role === 'admin') return [ADMINS_ROOM];

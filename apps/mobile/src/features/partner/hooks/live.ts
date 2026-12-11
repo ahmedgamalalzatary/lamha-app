@@ -1,25 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ORDER_SOCKET_EVENTS } from '@tawsela/shared';
+import { CHAT_SOCKET_EVENTS, ORDER_SOCKET_EVENTS, type PartnerOrder } from '@tawsela/shared';
 import { useEffect } from 'react';
-import { Vibration } from 'react-native';
 import { io } from 'socket.io-client';
 import { create } from 'zustand';
 import { api, apiOrigin } from '@/core/api/client';
 import { session, useSession } from '@/core/auth/session';
 import { renewAndReconnect } from '@/core/api/live-reconnect';
+import { currentLocale } from '@/core/i18n/locale';
+import { CHAT_KEY } from '@/features/chat/api/chat';
 import { partnerOrdersKey } from '../api/partner';
+import { ringNewOrder } from '../ring';
 
 /** Whether the store's live connection is up (shown on الرئيسية). */
 export const useLiveConnected = create<boolean>(() => false);
 
-/** A ring for a new order: vibration only for now; the sound comes with notifications (Phase 16). */
-const RING = [0, 500, 250, 500];
-
 /**
  * The store's live orders (contract §12 S3), while a partner is signed in: a new order rings the
- * phone and refreshes the lists (the popup shows from them); a status change refreshes them. The
- * socket sends the current access token on every (re)connect; when the server drops it (an expired
- * token), one API call renews the token and the socket connects again.
+ * phone (buzz, tone and a notification) and refreshes the lists (the popup shows from them); a status
+ * change refreshes them, and so does an answer in the store's support chat. The socket sends the current
+ * access token on every (re)connect; when the server drops it (an expired token), one API call renews
+ * the token and the socket connects again.
  */
 export function usePartnerLive(): void {
   const queries = useQueryClient();
@@ -38,11 +38,12 @@ export function usePartnerLive(): void {
       // Anything that came while it was away.
       refresh();
     });
-    socket.on(ORDER_SOCKET_EVENTS.placed, () => {
-      Vibration.vibrate(RING);
+    socket.on(ORDER_SOCKET_EVENTS.placed, (payload: { order?: PartnerOrder }) => {
+      if (payload?.order) void ringNewOrder(payload.order, currentLocale(), useSession.getState().user?.notificationSound ?? true);
       refresh();
     });
     socket.on(ORDER_SOCKET_EVENTS.status, refresh);
+    socket.on(CHAT_SOCKET_EVENTS.customer, () => void queries.invalidateQueries({ queryKey: CHAT_KEY }));
     socket.on('disconnect', (reason) => {
       useLiveConnected.setState(false, true);
       if (reason !== 'io server disconnect') return;

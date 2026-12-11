@@ -78,20 +78,22 @@ function ChatRow({ chat }: { chat: AdminChat }) {
   const t = useT();
   const last = chat.last.text || (chat.last.photos ? t('inbox.photo') : '');
   const preview = chat.last.from === 'admin' ? t('inbox.you', { text: last }) : last;
+  // A store writes as its partner; the team knows it by the store's name.
+  const name = chat.customer.store ? t('inbox.store', { store: chat.customer.store }) : chat.customer.name;
   return (
     <PressableScale
-      testID={`chat-${chat.customer.name}`}
+      testID={`chat-${name}`}
       accessibilityRole="button"
-      accessibilityLabel={chat.unread ? `${chat.customer.name}${t('common.comma')}${t('help.unread', { count: chat.unread })}` : chat.customer.name}
+      accessibilityLabel={chat.unread ? `${name}${t('common.comma')}${t('help.unread', { count: chat.unread })}` : name}
       onPress={() => router.push({ pathname: '/admin-chat/[id]', params: { id: String(chat.id) } })}
       scaleTo={0.98}
       style={styles.card}
     >
-      <StoreLogo name={chat.customer.name} logo={null} size={48} />
+      <StoreLogo name={chat.customer.store ?? chat.customer.name} logo={null} size={48} />
       <View style={styles.text}>
         <View style={styles.row}>
           <AppText weight={chat.unread ? 'bold' : 'semibold'} size={16} numberOfLines={1} style={styles.shrink}>
-            {chat.customer.name}
+            {name}
           </AppText>
           <AppText size={12} color={colors.ink3} style={styles.time}>
             {cairoTime(chat.last.at)}

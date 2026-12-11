@@ -188,6 +188,15 @@ describe('الدعم in the admin app (L12 #15; real API)', () => {
     expect(screen.getByRole('button', { name: 'إعادة فتح' })).toBeTruthy();
   });
 
+  it("a store's chat goes by the store's name, with its partner's name and phone", async () => {
+    const partner = await insertUser('partner', '01000000002', { firstName: 'كريم', lastName: 'حسن' });
+    await sql('UPDATE users SET store_id = ? WHERE id = ?', [store, partner]);
+    await apiAs('01000000002', '/me/support/chat/messages', 'POST', { text: 'العميل مش بيرد' });
+    await renderApp(ROUTES, { initialUrl: '/admin/support' });
+    await fireEvent.press(await screen.findByTestId('chat-بطاطس & دوريتوس (متجر)'));
+    expect(await screen.findByText('كريم حسن · 01000000002')).toBeTruthy();
+  });
+
   it('closed chats sit under مغلقة', async () => {
     await apiAs('01000000001', `/admin/support/chats/${await chatId()}`, 'PATCH', { status: 'closed' });
     await renderApp(ROUTES, { initialUrl: '/admin/support' });

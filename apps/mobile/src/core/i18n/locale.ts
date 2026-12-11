@@ -10,6 +10,8 @@ let pending: Promise<void> = Promise.resolve();
 
 export const useLocale = () => usePreference((state) => state.locale);
 export const useLocalePersisted = () => usePreference((state) => state.persisted);
+/** The language now, outside a component (a live event's notification). */
+export const currentLocale = () => usePreference.getState().locale;
 export const isRTL = (locale: Locale) => locale === 'ar';
 /** Where a text box's lines start: inputs take left and right literally. */
 export const useTextStart = () => isRTL(useLocale()) ? 'right' : 'left';

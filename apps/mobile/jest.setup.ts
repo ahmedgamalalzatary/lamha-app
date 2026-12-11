@@ -90,7 +90,9 @@ jest.mock('expo-notifications', () => ({
   setNotificationChannelAsync: jest.fn(async () => null),
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   getLastNotificationResponseAsync: jest.fn(async () => null),
-  AndroidImportance: { HIGH: 4 },
+  scheduleNotificationAsync: jest.fn(async () => 'local-id'),
+  AndroidImportance: { HIGH: 4, MAX: 5 },
+  AndroidNotificationVisibility: { PUBLIC: 1 },
 }));
 
 // expo-secure-store has no native module under Jest: keep values in memory.

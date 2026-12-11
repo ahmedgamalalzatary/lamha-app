@@ -556,7 +556,7 @@ export class OrdersService {
     const [card] = await this.partnerCards(eq(orders.id, id));
     this.live.toStore(order.store.id, ORDER_SOCKET_EVENTS.placed, { order: card });
     const code = order.code;
-    this.notices.tell(await this.notices.storePartners(order.store.id), (locale) => notice('new_order', locale, { code }), { path: `/partner-order/${id}`, keep: true });
+    this.notices.tell(await this.notices.storePartners(order.store.id), (locale) => notice('new_order', locale, { code }), { path: `/partner-order/${id}`, keep: true, ring: true });
   }
 
   // The store's side (contract §9, §11.1). Every query is limited to the partner's own store.

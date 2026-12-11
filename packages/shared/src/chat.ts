@@ -1,5 +1,6 @@
 // The live support chat and أسئلة بتتكرر (L12 #15, owner's picks 2026-11-29): customers chat with the
-// Tawsela team; admins answer from the dashboard and the admin app. One thread per customer; a message
+// Tawsela team, and so do stores (a partner, from an order card); admins answer from the dashboard and
+// the admin app. One thread per account; a message
 // may carry photos and one of the customer's orders. The admin closes a thread; the customer's next
 // message opens it again. The questions are managed in the dashboard.
 import type { OrderStatus } from './enums.js';
@@ -59,7 +60,8 @@ export interface CustomerChat {
 export interface AdminChat {
   id: number;
   status: ChatStatus;
-  customer: { id: number; name: string; phone: string };
+  /** Who writes: a customer, or a store's partner (`store` is then the store's name, else null). */
+  customer: { id: number; name: string; phone: string; store: string | null };
   last: { from: ChatSender; text: string; photos: number; at: string };
   /** The customer's messages no admin has opened yet. */
   unread: number;
@@ -79,6 +81,12 @@ export const CHAT_SOCKET_EVENTS = { customer: 'support:message', admin: 'support
 export const SUPPORT_QUICK: Record<Locale, readonly string[]> = {
   ar: ['فين طلبي؟', 'عايز أغير العنوان', 'في مشكلة في الدفع', 'عايز أكلم حد'],
   en: ['Where is my order?', 'I want to change the address', 'A problem with paying', 'I want to talk to someone'],
+};
+
+/** A store's ready messages ("احصل على مساعدة" on an order card), about the order it came from. */
+export const STORE_SUPPORT_QUICK: Record<Locale, readonly string[]> = {
+  ar: ['المندوب اتأخر', 'العميل مش بيرد', 'صنف مش متوفر', 'عايز ألغي الطلب', 'عايز أكلم حد'],
+  en: ['The courier is late', 'The customer is not answering', 'An item is out of stock', 'I want to cancel the order', 'I want to talk to someone'],
 };
 
 export const FAQ_LIMITS = { question: 200, answer: 1000 } as const;

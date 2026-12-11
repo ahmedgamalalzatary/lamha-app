@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { SUPPORT_QUICK } from '@tawsela/shared';
+import { STORE_SUPPORT_QUICK, SUPPORT_QUICK } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Lock, MessageCircle } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
+import { useSession } from '@/core/auth/session';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
 import { CHAT_KEY, chatApi, useMyChat, useSendChat } from '../api/chat';
@@ -20,12 +21,13 @@ import { Composer, MessageList } from '../components/ChatParts';
 /**
  * كلّم الدعم (L12 #15, lamha's chat sheet as a page): the customer's one thread with the Wassal team,
  * live. The ready messages, photos (up to 3) and, from an order's page, that order attached to the next
- * message. Opening it marks the team's answers read. A closed thread says so; writing opens it again.
+ * message. A store has the same chat, from an order card, with its own ready messages. Opening it marks the team's answers read. A closed thread says so; writing opens it again.
  */
 export function SupportChatScreen() {
   const t = useT();
   const locale = useLocale();
   const client = useQueryClient();
+  const store = useSession((s) => s.user?.role === 'partner');
   const params = useLocalSearchParams<{ orderId?: string; code?: string }>();
   const fromOrder = params.orderId && params.code ? { id: Number(params.orderId), code: params.code } : null;
   const [attached, setAttached] = useState(fromOrder);
@@ -69,7 +71,7 @@ export function SupportChatScreen() {
           />
         )}
         <Composer
-          quick={SUPPORT_QUICK[locale]}
+          quick={(store ? STORE_SUPPORT_QUICK : SUPPORT_QUICK)[locale]}
           photos
           sending={send.isPending}
           attached={attached ? { code: attached.code, onRemove: () => setAttached(null) } : null}

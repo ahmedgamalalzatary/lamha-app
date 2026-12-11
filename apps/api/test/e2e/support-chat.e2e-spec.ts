@@ -6,7 +6,7 @@ import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { createTestApp, pushOutbox } from '../utils/app.js';
-import { insertStore } from '../utils/catalog.js';
+import { insertStore, linkPartner } from '../utils/catalog.js';
 import { insertUser, resetDb, sql } from '../utils/db.js';
 
 const PASSWORD = 'secret123';
@@ -41,11 +41,11 @@ describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () 
     Authorization: `Bearer ${(await http().post('/v1/auth/login').send({ phone, password: PASSWORD }).expect(201)).body.accessToken}`,
   });
 
-  async function insertOrder(ownerId: number): Promise<number> {
+  async function insertOrder(ownerId: number, storeId = store): Promise<number> {
     const res = await sql<ResultSetHeader>(
       `INSERT INTO orders (customer_id, store_id, request_id, status, mode, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
        VALUES (?, ?, UUID(), 'delivered', 'delivery', '', 170, 30, 200, 'app_share', 10, 17, 153, 153)`,
-      [ownerId, store],
+      [ownerId, storeId],
     );
     return res.insertId;
   }
@@ -182,7 +182,39 @@ describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () 
     expect(older.next).toBeNull();
   });
 
-  it('only customers chat, only admins answer, and each customer sees only their own thread', async () => {
+  it('a store writes from an order card: its own orders only; the inbox names the store, and the store hears and is pushed the answer', async () => {
+    const partnerId = await insertUser('partner', '01000000002', PASSWORD);
+    await linkPartner(partnerId, store);
+    await sql("UPDATE users SET first_name = 'كريم', last_name = 'حسن' WHERE id = ?", [partnerId]);
+    const partner = await signIn('01000000002');
+    await http().post('/v1/me/push-tokens').set(partner).send({ token: 'ExponentPushToken[store]' }).expect(204);
+    await http().post('/v1/me/push-tokens').set(admin).send({ token: 'ExponentPushToken[admin]' }).expect(204);
+    const ours = await insertOrder(customerId);
+    const theirs = await insertOrder(customerId, await insertStore({ name: 'كشري التحرير' }));
+
+    await write({ text: 'طلب مش بتاعنا', orderId: theirs }, partner).expect(404);
+    const sent = (await write({ text: 'العميل مش بيرد', orderId: ours }, partner).expect(201)).body;
+    expect(sent).toMatchObject({ from: 'customer', text: 'العميل مش بيرد', order: { id: ours, store: 'شاورما الساقية' } });
+
+    const [row] = await inbox();
+    expect(row).toMatchObject({ customer: { id: partnerId, name: 'كريم حسن', phone: '01000000002', store: 'شاورما الساقية' }, unread: 1 });
+    await expect.poll(() => pushOutbox.filter((m) => m.to === 'ExponentPushToken[admin]')).toHaveLength(1);
+    expect(pushOutbox.find((m) => m.to === 'ExponentPushToken[admin]')).toMatchObject({ body: 'شاورما الساقية: العميل مش بيرد' });
+
+    // A customer's thread names no store.
+    await write({ text: 'فين طلبي؟' }).expect(201);
+    expect((await inbox()).find((c: { customer: { id: number } }) => c.customer.id === customerId).customer.store).toBeNull();
+
+    const live = await connect(partner);
+    const answered = heard(live, 'support:message');
+    await reply(row.id, 'هنكلمه حالاً').expect(201);
+    await answered;
+    expect((await mine(partner)).messages.map((m: { text: string }) => m.text)).toEqual(['هنكلمه حالاً', 'العميل مش بيرد']);
+    await expect.poll(() => pushOutbox.filter((m) => m.to === 'ExponentPushToken[store]')).toHaveLength(1);
+    expect(pushOutbox.find((m) => m.to === 'ExponentPushToken[store]')).toMatchObject({ body: 'هنكلمه حالاً', data: { path: '/support-chat' } });
+  });
+
+  it('only customers and stores chat, only admins answer, and each sees only their own thread', async () => {
     await write({ text: 'سر' }).expect(201);
     expect((await mine(other)).messages).toEqual([]);
     await write({ text: 'x' }, driver).expect(403);

@@ -69,6 +69,15 @@ describe('الإشعارات and push (contract §8.14; real API)', () => {
     await waitFor(async () => expect(await sql('SELECT id FROM push_tokens')).toEqual([]));
   });
 
+  it("a store's phone also names the new-order channel, so its new orders ring with their own tone", async () => {
+    const store = await insertStore('شاورما الساقية');
+    const partner = await insertUser('partner', '01000000002');
+    await sql('UPDATE users SET store_id = ? WHERE id = ?', [store, partner]);
+    await session.signIn(await signInAs('01000000002'));
+    await renderApp(ROUTES, { initialUrl: '/customer/account' });
+    await waitFor(async () => expect(await sql('SELECT user_id, channels FROM push_tokens')).toEqual([{ user_id: partner, channels: 'default,silent,orders' }]));
+  });
+
   it('after a restart, before the app has asked for its token again, signing out still takes it back', async () => {
     const restarted = 'ExponentPushToken[restarted]';
     await sql('INSERT INTO push_tokens (user_id, token) VALUES (?, ?)', [customer, restarted]);

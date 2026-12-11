@@ -67,6 +67,21 @@ describe('العملاء › المحادثات (L12 #15; real API)', () => {
     expect(await sql('SELECT status FROM support_chats')).toEqual([{ status: 'closed' }]);
   });
 
+  it("a store's chat goes by the store's name, marked متجر, with its partner's name and phone", async () => {
+    const partner = await insertUser('partner', '01000000002');
+    await sql("UPDATE users SET first_name = 'كريم', last_name = 'حسن', store_id = ? WHERE id = ?", [store, partner]);
+    customer = partner;
+    await insertChat(['العميل مش بيرد']);
+    renderWith(<ChatsPage />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'بطاطس & دوريتوس، متجر، 1 غير مقروءة' }));
+    const thread = await screen.findByRole('region', { name: 'محادثة بطاطس & دوريتوس' });
+    expect(within(thread).getByText('متجر')).toBeInTheDocument();
+    expect(within(thread).getByText('كريم حسن')).toBeInTheDocument();
+    expect(within(thread).getByRole('link', { name: 'واتساب 01000000002' })).toBeInTheDocument();
+  });
+
   it('an attached order opens with its store, status and total', async () => {
     const order = await sql<ResultSetHeader>(
       `INSERT INTO orders (customer_id, store_id, request_id, status, mode, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)

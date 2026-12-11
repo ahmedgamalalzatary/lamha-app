@@ -133,10 +133,14 @@ export const isExpoPushToken = (token: string) => /^Expo(nent)?PushToken\[.+\]$/
 /**
  * The Android channels a phone made, which it names when it registers its token. A push names a
  * channel the phone has, or Android drops it: a phone that never named "silent" (an older build)
- * gets "default" even with the sound off.
+ * gets "default" even with the sound off. "orders" rings a store's new order with its own tone and a
+ * long vibration.
  */
-export const PUSH_CHANNELS = ['default', 'silent'] as const;
+export const PUSH_CHANNELS = ['default', 'silent', 'orders'] as const;
 export type PushChannel = (typeof PUSH_CHANNELS)[number];
+
+/** The new-order tone, bundled in the app (Android res/raw, iOS bundle); a push names it to play it. */
+export const NEW_ORDER_SOUND = 'new_order.wav';
 
 /** POST /v1/me/push-tokens and DELETE /v1/me/push-tokens */
 export interface PushTokenInput {

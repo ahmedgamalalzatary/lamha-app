@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { Vibration } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
+import { SupportChatScreen } from '@/features/chat/screens/SupportChatScreen';
 import { PartnerHomeScreen } from '@/features/partner/screens/PartnerHomeScreen';
 import { PartnerLive } from '@/features/partner/components/PartnerLive';
 import { PartnerOrderScreen } from '@/features/partner/screens/PartnerOrderScreen';
@@ -38,6 +40,7 @@ const ROUTES = {
   'partner-order/[id]': PartnerOrderScreen,
   'partner-reviews': PartnerReviewsScreen,
   'partner-reports': PartnerReportsScreen,
+  'support-chat': SupportChatScreen,
 };
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -112,6 +115,10 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     const id = await placePickup();
     expect(await screen.findByText(`طلب رقم # ${100000 + id}`, {}, { timeout: 5000 })).toBeTruthy();
     expect(vibrate).toHaveBeenCalled();
+    // The tone and a notification too, as a push would bring with the app closed.
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ content: expect.objectContaining({ title: 'طلب جديد', sound: 'new_order.wav', data: expect.objectContaining({ path: `/partner-order/${id}` }) }) }),
+    );
     expect(screen.getByText('هل تريد قبول أو رفض الطلب ?')).toBeTruthy();
     expect(screen.getAllByText('01021327197 ده رقم الاستلام').length).toBeGreaterThan(0);
     expect(screen.getByText('المنتجات 1')).toBeTruthy();
@@ -177,6 +184,20 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     await press('تم التجهيز');
     await waitFor(async () => expect(await statusOf(id)).toBe('ready'));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'تم التجهيز' })).toBeNull());
+  });
+
+  it('"احصل على مساعدة" on an order card opens the chat with the team about that order', async () => {
+    const id = await insertOrder('preparing');
+    await renderApp(ROUTES, { initialUrl: '/partner/orders' });
+    await press('قيد التجهيز');
+    const card = await screen.findByLabelText(`طلب رقم #${100000 + id}`);
+    await fireEvent.press(within(card).getByRole('button', { name: 'احصل على مساعدة' }));
+
+    expect(await screen.findByText(`عن طلب #${100000 + id}`)).toBeTruthy();
+    // The store's own ready messages, not the customer's.
+    expect(screen.queryByRole('button', { name: 'فين طلبي؟' })).toBeNull();
+    await press('العميل مش بيرد');
+    await waitFor(async () => expect(await sql('SELECT text, order_id FROM support_messages')).toEqual([{ text: 'العميل مش بيرد', order_id: id }]));
   });
 
   it('a ready pickup is handed over with تم الاستلام', async () => {

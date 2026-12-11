@@ -39,8 +39,8 @@ export function AdminChatScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <TopBar
-        title={chat?.customer.name}
-        subtitle={chat?.customer.phone}
+        title={chat?.customer.store ? t('inbox.store', { store: chat.customer.store }) : chat?.customer.name}
+        subtitle={chat?.customer.store ? `${chat.customer.name} · ${chat.customer.phone}` : chat?.customer.phone}
         actions={
           chat ? (
             <PressableScale

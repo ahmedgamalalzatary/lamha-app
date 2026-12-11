@@ -4,7 +4,6 @@ import { Clock, Headset } from 'lucide-react-native';
 import { Image, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
-import { toast } from '@/components/Toast';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
@@ -63,8 +62,8 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={t('partner.help')}
-          // [Open] Support opens with its phase (15).
-          onPress={() => toast.show(t('partner.helpSoon'))}
+          // The chat with the team, about this order (as a customer's "كلّم الدعم").
+          onPress={() => router.push({ pathname: '/support-chat', params: { orderId: String(order.id), code: order.code } })}
           style={styles.help}
         >
           <Headset size={18} color={colors.primary} />

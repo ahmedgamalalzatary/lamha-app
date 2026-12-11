@@ -1,17 +1,23 @@
 import { Global, Injectable, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NEW_ORDER_SOUND, PushChannel } from '@tawsela/shared';
 import type { Env } from '../config/env.js';
 
-/** One push, as Expo's API takes it. `data.path` is where tapping it goes in the app. */
+/**
+ * One push, as Expo's API takes it. `data.path` is where tapping it goes in the app; `data.ring` marks a
+ * store's new order, which the app rings for once even when its live connection heard it first.
+ */
 export interface PushMessage {
   to: string;
   title: string;
   body: string;
-  data: { path: string | null };
-  /** null when the account turned "صوت الإشعار" off (L5 #20). */
-  sound: 'default' | null;
+  data: { path: string | null; ring?: true };
+  /** null when the account turned "صوت الإشعار" off (L5 #20); a store's new order plays its own tone. */
+  sound: 'default' | typeof NEW_ORDER_SOUND | null;
   /** The Android channels the app creates (high importance, so they show on top); "silent" has no sound. */
-  channelId: 'default' | 'silent';
+  channelId: PushChannel;
+  /** A store's new order: delivered at once, even to a phone asleep (Android's Doze). */
+  priority?: 'high';
 }
 
 /** Expo's answer for one message: "error" with DeviceNotRegistered means the app was removed or signed out. */

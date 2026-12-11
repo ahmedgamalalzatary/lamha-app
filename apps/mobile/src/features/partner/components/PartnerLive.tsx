@@ -23,8 +23,8 @@ export function PartnerLive() {
  * The popup as soon as an order arrives (partner/partner-home-new-orders-accept-reject-popup.png):
  * "طلب رقم # 506898", the question, ملاحظات العميل in red, "المنتجات 1" in orange, each product with
  * its round photo, name, orange price and an outlined "1 عناصر" pill, then a green قبول and a red
- * رفض. [Client] It also shows how the customer pays. The print and mute icons wait for a printer
- * and the ring sound (Phase 16). It shows the oldest new order; the back button leaves it for later.
+ * رفض. [Client] It also shows how the customer pays. The print icon waits for a printer; the ring
+ * (tone, buzz and notification) is ringNewOrder's. It shows the oldest new order; the back button leaves it for later.
  * An iPhone has no back button, so there a ✕ does the same [Derived]. A pharmacy request shows its
  * photo and text instead of products, and قبول waits for its price (§8.11).
  */

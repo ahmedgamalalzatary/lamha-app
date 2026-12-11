@@ -155,6 +155,30 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
     expect(pushedTo('ExponentPushToken[customer]')[1]).toMatchObject({ sound: null, channelId: 'silent' });
   });
 
+  it('a new order rings the store: its own tone on the "orders" channel, sent high priority; an older build gets "default"', async () => {
+    await register('ExponentPushToken[ringing]', partner, ['default', 'silent', 'orders']).expect(204);
+    await register('ExponentPushToken[old-store]', partner).expect(204);
+    await register('ExponentPushToken[customer]', customer, ['default', 'silent', 'orders']).expect(204);
+    const id = await placeOrder();
+    await expect.poll(() => pushedTo('ExponentPushToken[ringing]')).toHaveLength(1);
+    expect(pushedTo('ExponentPushToken[ringing]')[0]).toMatchObject({ title: 'طلب جديد', data: { path: `/partner-order/${id}`, ring: true }, sound: 'new_order.wav', channelId: 'orders', priority: 'high' });
+    expect(pushedTo('ExponentPushToken[old-store]')[0]).toMatchObject({ sound: 'default', channelId: 'default', priority: 'high' });
+
+    // Only a new order rings: the customer's news keeps the usual sound.
+    await http().post(`/v1/partner/orders/${id}/accept`).set(partner).expect(200);
+    await expect.poll(() => pushedTo('ExponentPushToken[customer]')).toHaveLength(1);
+    expect(pushedTo('ExponentPushToken[customer]')[0]).toMatchObject({ sound: 'default', channelId: 'default' });
+    expect(pushedTo('ExponentPushToken[customer]')[0]).not.toHaveProperty('priority');
+  });
+
+  it('a store that turned "صوت الإشعار" off gets its new orders silent', async () => {
+    await register('ExponentPushToken[ringing]', partner, ['default', 'silent', 'orders']).expect(204);
+    await http().patch('/v1/me').set(partner).send({ notificationSound: false }).expect(200);
+    await placeOrder();
+    await expect.poll(() => pushedTo('ExponentPushToken[ringing]')).toHaveLength(1);
+    expect(pushedTo('ExponentPushToken[ringing]')[0]).toMatchObject({ sound: null, channelId: 'silent' });
+  });
+
   it('a phone that never said it has the silent channel (an older build) gets "default", so the push still shows', async () => {
     await register('ExponentPushToken[old]', customer, ['nope']).expect(400);
     await register('ExponentPushToken[old]', customer).expect(204);

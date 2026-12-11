@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { type AppNotification, type Campaign, type CampaignInput, type Locale, type Notice, type NotificationsPage, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
+import { type AppNotification, type Campaign, type CampaignInput, type Locale, type Notice, type NotificationsPage, NEW_ORDER_SOUND, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
 import { and, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -21,6 +21,8 @@ interface Send {
   path: string | null;
   /** Kept in الإشعارات too (new offers are pushed only). */
   keep: boolean;
+  /** A store's new order: its own tone and long vibration ("orders" channel), sent high priority. */
+  ring?: boolean;
 }
 
 /**
@@ -208,8 +210,13 @@ export class NotificationsService {
       const { notice: n, sound } = byUser.get(t.userId)!;
       // "صوت الإشعار" off (L5 #20): no sound on iOS, and Android's channel without one when the phone
       // made it; a phone that never did gets "default", which rings but still shows.
-      const silent = !sound && t.channels.split(',').includes('silent');
-      return { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: sound ? 'default' : null, channelId: silent ? 'silent' : 'default' };
+      const has = t.channels.split(',');
+      const message: PushMessage = { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: sound ? 'default' : null, channelId: !sound && has.includes('silent') ? 'silent' : 'default' };
+      if (!send.ring) return message;
+      // A new order rings with its tone, on a phone that made the "orders" channel; an older build
+      // keeps its usual sound. Its sound switch still wins.
+      const ring = sound && has.includes('orders');
+      return { ...message, data: { ...message.data, ring: true as const }, ...(ring ? { sound: NEW_ORDER_SOUND, channelId: 'orders' as const } : {}), priority: 'high' as const };
     });
     const tickets = await this.expo.send(messages);
     const gone = messages.filter((_, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((m) => m.to);
