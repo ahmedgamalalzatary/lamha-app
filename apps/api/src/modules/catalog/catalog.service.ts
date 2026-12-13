@@ -118,7 +118,10 @@ export class CatalogService {
     const { sort, minRating, fast, pickup, discounts, freeDelivery, addressId, zoneId: picked, ...where } = query;
     const { zoneId, from } = await this.deliverTo(userId, { addressId, zoneId: picked });
     const list = await this.listed({ ...where, zoneId, activeOnly: true });
-    return applyStoreFilter(this.toStores(list, from), { sort, minRating, fast, pickup, discounts, freeDelivery }, from);
+    const stores = applyStoreFilter(this.toStores(list, from), { sort, minRating, fast, pickup, discounts, freeDelivery }, from);
+    // Stable sort keeps the selected order within each availability group.
+    if (where.vertical === 'restaurant') stores.sort((a, b) => Number(b.isOpen) - Number(a.isOpen));
+    return stores;
   }
 
   /** The active stores matching `where`, kept for the cache's time. */

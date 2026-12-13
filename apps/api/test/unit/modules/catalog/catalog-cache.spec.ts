@@ -93,6 +93,18 @@ describe('catalog cache (load test F2)', () => {
     expect(catalog.listStores).toHaveBeenCalledTimes(2);
   });
 
+  it('lists open restaurants first while preserving each sort on the same cached list', async () => {
+    const { service, catalog } = setup();
+    const rows = [4, 1, 3, 2].map((id) => ({ ...store(id), closesAt: '00:00:00', closedNow: id > 2 }));
+    catalog.listStores.mockResolvedValue(rows);
+    const query = { vertical: 'restaurant', zoneId: 1 } as const;
+    const regular = await service.stores(undefined, query);
+    const newest = await service.stores(undefined, { ...query, sort: 'newest' });
+    expect(regular.map((s) => s.id)).toEqual([1, 2, 4, 3]);
+    expect(newest.map((s) => s.id)).toEqual([2, 1, 4, 3]);
+    expect(catalog.listStores).toHaveBeenCalledTimes(1);
+  });
+
   it('shares the offers screen list between tabs of the same zone', async () => {
     const { service, catalog } = setup();
     await service.offerStores(undefined, { zoneId: 1, kind: 'discounts', scope: 'all' } as never);
