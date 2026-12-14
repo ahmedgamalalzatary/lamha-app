@@ -1,11 +1,12 @@
 import * as Location from 'expo-location';
 import { LocateFixed, RotateCw, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
+import { turnOnLocation } from '@/core/location/turn-on-location';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 
 async function locationOn(): Promise<boolean> {
@@ -49,25 +50,6 @@ export function useLocationOn() {
   return { on, check };
 }
 
-/** Ask for the permission, then for the location service; the phone's settings when it can't ask. */
-async function turnOn() {
-  let permission = await Location.getForegroundPermissionsAsync();
-  if (!permission.granted) {
-    permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) {
-      if (!permission.canAskAgain) await Linking.openSettings();
-      return;
-    }
-  }
-  if (await Location.hasServicesEnabledAsync()) return;
-  try {
-    // Android shows its own "turn on location" dialog.
-    await Location.enableNetworkProviderAsync();
-  } catch {
-    // Refused, or not on this phone.
-  }
-  if (Platform.OS !== 'android' && !(await Location.hasServicesEnabledAsync())) await Linking.openSettings();
-}
 
 /**
  * الرئيسية with the location off (driver/driver-home-location-off-enable-location.jpg): "يرجى تفعيل
@@ -88,7 +70,7 @@ export function LocationGate({ check }: { check: () => Promise<boolean> }) {
 
   async function enable() {
     setDialog(false);
-    await turnOn();
+    await turnOnLocation();
     await check();
   }
 

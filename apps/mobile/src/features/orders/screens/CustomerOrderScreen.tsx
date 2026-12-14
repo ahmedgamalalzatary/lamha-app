@@ -41,39 +41,42 @@ export function CustomerOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useMyOrder(Number(id));
   // "في مشكلة؟" lives here, above the switch to the live map and back: a form open when the order goes
-  // out for delivery (or arrives) stays open with what was typed.
+  // out for delivery (or arrives) stays open with what was typed. Its sheet comes first: on Android a
+  // modal whose place among the views moves is detached, and closes, so nothing may come before it.
   const problem = useProblem(order.data);
   // On its way with a delivery man: the map takes the whole screen, with its own back button.
   const tracked = order.data?.tracking ? order.data : undefined;
   const delivered = !tracked && order.data?.status === 'delivered';
 
   return (
-    <SafeAreaView edges={tracked ? ['bottom'] : ['top', 'bottom']} style={[styles.screen, delivered && styles.white]}>
-      {tracked ? (
-        <TrackingView order={tracked}>
-          <RunningParts order={tracked} help={problem.button} tracked />
-        </TrackingView>
-      ) : (
-        <>
-          <TopBar title={t('orders.detailsTitle')} tone={delivered ? 'clear' : 'paper'} />
-          {order.isPending ? (
-            <View style={styles.content}>
-              <Skeleton style={styles.skeleton} />
-            </View>
-          ) : order.isError ? (
-            <View style={styles.content}>
-              <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
-              <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
-            </View>
-          ) : order.data.status === 'delivered' ? (
-            <Delivered order={order.data} help={problem.button} />
-          ) : (
-            <Running order={order.data} help={problem.button} />
-          )}
-        </>
-      )}
+    <>
       {problem.sheet}
-    </SafeAreaView>
+      <SafeAreaView edges={tracked ? ['bottom'] : ['top', 'bottom']} style={[styles.screen, delivered && styles.white]}>
+        {tracked ? (
+          <TrackingView order={tracked}>
+            <RunningParts order={tracked} help={problem.button} tracked />
+          </TrackingView>
+        ) : (
+          <>
+            <TopBar title={t('orders.detailsTitle')} tone={delivered ? 'clear' : 'paper'} />
+            {order.isPending ? (
+              <View style={styles.content}>
+                <Skeleton style={styles.skeleton} />
+              </View>
+            ) : order.isError ? (
+              <View style={styles.content}>
+                <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
+                <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
+              </View>
+            ) : order.data.status === 'delivered' ? (
+              <Delivered order={order.data} help={problem.button} />
+            ) : (
+              <Running order={order.data} help={problem.button} />
+            )}
+          </>
+        )}
+      </SafeAreaView>
+    </>
   );
 }
 

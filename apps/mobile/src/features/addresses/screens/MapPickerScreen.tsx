@@ -3,13 +3,14 @@ import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Layers, LocateFixed, LocateOff, MapPin, X, ZoomIn } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
+import { turnOnLocation } from '@/core/location/turn-on-location';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
 import { useAddresses } from '../api/addresses';
 import { mapAvailable, mapProvider } from '../map-available';
@@ -116,14 +117,9 @@ export function MapPickerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** "تفعيل": asks for the location, or opens the phone's settings when it can no longer ask. */
+  /** "تفعيل": the permission, then the phone's location itself (Android's own dialog), then flies there. */
   const enable = async () => {
-    const answer = await Location.requestForegroundPermissionsAsync();
-    if (!answer.granted && !answer.canAskAgain) {
-      void Linking.openSettings();
-      return;
-    }
-    if (answer.granted && !(await Location.hasServicesEnabledAsync())) void Linking.openSettings();
+    await turnOnLocation();
     await locate();
   };
 

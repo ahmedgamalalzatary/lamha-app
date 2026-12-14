@@ -165,6 +165,20 @@ describe('طلباتي: an order\'s details (contract §8.8; real API)', () => {
     expect(screen.getByText('طلبك بيتجهز')).toBeTruthy();
   });
 
+  it('"في مشكلة؟" stays open with what was typed when the order goes out for delivery and the live map takes over', async () => {
+    const driver = await insertUser('driver', '01011111111');
+    const id = await insertOrder('ready', driver);
+    await renderApp(ROUTES, { initialUrl: `/order/${id}` });
+    press(await screen.findByRole('button', { name: 'في مشكلة؟' }).then((b) => b.props.accessibilityLabel ?? 'في مشكلة؟'));
+    fireEvent.changeText(await screen.findByLabelText('اكتب حصل إيه'), 'الأكل وصل بارد');
+
+    await sql("UPDATE orders SET status = 'out_for_delivery' WHERE id = ?", [id]);
+    await client.invalidateQueries();
+    expect(await screen.findByText('مباشر')).toBeTruthy();
+    expect(screen.getByText('إيه المشكلة؟')).toBeTruthy();
+    expect(screen.getByLabelText('اكتب حصل إيه').props.value).toBe('الأكل وصل بارد');
+  });
+
   it('"إلغاء الطلب" while قيد المراجعة asks why, cancels it and tells the store (D1)', async () => {
     const partner = await insertUser('partner', '01000000002');
     await linkPartner(partner, store);

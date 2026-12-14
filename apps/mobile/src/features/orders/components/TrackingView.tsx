@@ -2,7 +2,7 @@ import { awayKm, type CustomerOrderDetails, etaMinutes, type LatLng, spotStale, 
 import { LocateFixed, MapPin, Motorbike } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import MapView, { type MapMarkerProps, Marker, Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
@@ -23,6 +23,20 @@ const EDGES = { top: 120, right: 60, bottom: 60, left: 60 };
 const toCoord = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
 
 /**
+ * A map marker drawn from a view. The map takes a picture of the view and shows that; it keeps redrawing
+ * for the first second, so the icon or logo is in the picture, then stops (redrawing all the time costs
+ * battery). A new key (the rider going grey) draws it again.
+ */
+function ViewMarker(props: MapMarkerProps) {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setDrawn(true), 1500);
+    return () => clearTimeout(id);
+  }, []);
+  return <Marker {...props} tracksViewChanges={!drawn} />;
+}
+
+/**
  * Live tracking (contract §8.8, owner 2026-12-14; look from the owner's reference video, in lamha's
  * colours): the map on top with the store, the home and the delivery man (a dashed straight line from
  * him to the home: no road route), and a sheet over it with "● مباشر", how far he is, "حوالي … دقيقة"
@@ -35,8 +49,6 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
   const { height } = useWindowDimensions();
   const now = useTick();
   const map = useRef<MapView>(null);
-  // Once the sheet reaches the top, the floating buttons get a bar behind them.
-  const [covered, setCovered] = useState(false);
   const tracking = o.tracking!;
   const { spot, home, store } = tracking;
   const stale = spot ? spotStale(spot.at, new Date(now)) : false;
@@ -67,24 +79,24 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
         {mapAvailable() ? (
           <MapView ref={map} provider={mapProvider()} style={StyleSheet.absoluteFill} onMapReady={() => fit(false)} toolbarEnabled={false} showsCompass={false}>
             {store ? (
-              <Marker coordinate={toCoord(store)} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={o.store.name} tracksViewChanges={false}>
+              <ViewMarker coordinate={toCoord(store)} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={o.store.name}>
                 <View style={styles.storePin}>
                   <StoreLogo name={o.store.name} logo={mediaUrl(o.store.logo)} size={30} />
                 </View>
-              </Marker>
+              </ViewMarker>
             ) : null}
             {home ? (
-              <Marker coordinate={toCoord(home)} anchor={{ x: 0.5, y: 1 }} accessibilityLabel={t('tracking.home')} tracksViewChanges={false}>
+              <ViewMarker coordinate={toCoord(home)} anchor={{ x: 0.5, y: 1 }} accessibilityLabel={t('tracking.home')}>
                 <MapPin size={34} color={colors.sheet} fill={colors.danger} strokeWidth={1.5} />
-              </Marker>
+              </ViewMarker>
             ) : null}
             {spot && home ? <Polyline coordinates={[toCoord(spot), toCoord(home)]} strokeColor={colors.primary} strokeWidth={3} lineDashPattern={[8, 8]} /> : null}
             {spot ? (
-              <Marker key={stale ? 'stale' : 'live'} coordinate={toCoord(spot)} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={name} tracksViewChanges={false}>
+              <ViewMarker key={stale ? 'stale' : 'live'} coordinate={toCoord(spot)} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={name}>
                 <View style={[styles.rider, stale && styles.riderStale]}>
                   <Motorbike size={22} color={colors.sheet} />
                 </View>
-              </Marker>
+              </ViewMarker>
             ) : null}
           </MapView>
         ) : (
@@ -94,7 +106,7 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
         )}
       </View>
 
-      <View style={[styles.floatRow, { paddingTop: insets.top + spacing.sm }, covered && styles.floatRowCovered]} pointerEvents="box-none">
+      <View style={[styles.floatRow, { paddingTop: insets.top + spacing.sm }]} pointerEvents="box-none">
         <BackButton variant="round" />
         <View style={styles.pill}>
           <AppText weight="bold" size={14}>
@@ -106,14 +118,10 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
         </PressableScale>
       </View>
 
-      <ScrollView
-        style={StyleSheet.absoluteFill}
-        contentContainerStyle={{ paddingTop: mapHeight, paddingBottom: insets.bottom + spacing.xxl }}
-        scrollEventThrottle={64}
-        onScroll={(e) => setCovered(e.nativeEvent.contentOffset.y > mapHeight - insets.top - 64)}
-      >
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+      {/* The sheet stays under the map and scrolls inside, so the map above it takes every touch (drag, pinch). */}
+      <View style={[styles.sheet, { top: mapHeight }]}>
+        <View style={styles.handle} />
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}>
           <View style={styles.head}>
             <View style={styles.grow}>
               <View style={[styles.liveChip, stale && styles.liveChipStale]}>
@@ -156,8 +164,8 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
           </View>
 
           <View style={styles.rest}>{children}</View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </View>
   );
 }
@@ -178,13 +186,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
-  floatRowCovered: { backgroundColor: colors.paper, ...shadows.sheet },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', ...shadows.sheet },
   pill: { paddingHorizontal: spacing.lg, height: 40, borderRadius: radius.pill, backgroundColor: colors.sheet, justifyContent: 'center', ...shadows.sheet },
   storePin: { padding: 3, borderRadius: 22, backgroundColor: colors.sheet, borderWidth: 2, borderColor: colors.primary },
   rider: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primary, borderWidth: 3, borderColor: colors.sheet, alignItems: 'center', justifyContent: 'center' },
   riderStale: { backgroundColor: colors.lineStrong },
-  sheet: { backgroundColor: colors.paper, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, minHeight: 400, ...shadows.lift },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.paper,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    overflow: 'hidden',
+    ...shadows.lift,
+  },
   handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   grow: { flex: 1, gap: 4 },
