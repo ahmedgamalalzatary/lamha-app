@@ -386,6 +386,13 @@
       "when": 1796308161698,
       "tag": "0054_report_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "5",
+      "when": 1797257788461,
+      "tag": "0055_driver_last_spot",
+      "breakpoints": true
     }
   ]
 }

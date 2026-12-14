@@ -157,6 +157,21 @@ export class AssignDriverDto {
   driverId: number;
 }
 
+/** POST /v1/driver/position (live tracking, §10): where his phone is now. */
+export class DriverPositionDto {
+  @ApiProperty({ minimum: -90, maximum: 90 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  lat: number;
+
+  @ApiProperty({ minimum: -180, maximum: 180 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  lng: number;
+}
+
 export class DriversQuery {
   @ApiPropertyOptional({ description: 'Matches the name or the phone' })
   @IsOptional()

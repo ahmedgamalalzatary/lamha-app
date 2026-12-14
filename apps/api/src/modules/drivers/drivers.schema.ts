@@ -1,5 +1,6 @@
 import { type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
 import { datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, timestamp } from 'drizzle-orm/mysql-core';
+import { degrees } from '../addresses/addresses.schema.js';
 import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 
@@ -41,6 +42,14 @@ export const drivers = mysqlTable('drivers', {
   baseFee: money('base_fee'),
   baseKm: money('base_km'),
   perKm: money('per_km'),
+  /**
+   * His last known spot, for the admins' map (live tracking, §10, §12): one value, overwritten, no
+   * history. The live spot stays in memory; this is written after a quiet time, at a delivery's end,
+   * at the shift's end, on shutdown and at most every 5 minutes while he moves. Null: never seen.
+   */
+  lastLat: degrees('last_lat'),
+  lastLng: degrees('last_lng'),
+  lastSeenAt: datetime('last_seen_at'),
 });
 
 /** A shift he worked: the scheduled times, moved by each extension; ended early when he ends it. */

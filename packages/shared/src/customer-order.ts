@@ -3,6 +3,7 @@ import type { CartMode, CustomerCart } from './cart.js';
 import { type OrderStatus, orderStatusLabel } from './enums.js';
 import type { Locale } from './format.js';
 import type { CustomerOrder, OrderLine } from './order.js';
+import type { OrderTracking } from './tracking.js';
 
 export type StepState = 'done' | 'current' | 'next';
 
@@ -16,7 +17,7 @@ const PICKUP_STEPS: OrderStatus[] = ['pending_review', 'preparing', 'ready', 'de
 
 /**
  * The order's way from review to delivered, and where it is now [Open: Tawsilty's active order screen
- * is not captured; live tracking is out of scope, §15.2]. A rejected or cancelled order has none.
+ * is not captured; live tracking adds the map while out for delivery, §8.8]. A rejected or cancelled order has none.
  */
 export function customerSteps(status: OrderStatus, mode: CartMode): OrderStep[] | null {
   const steps = mode === 'pickup' ? PICKUP_STEPS : DELIVERY_STEPS;
@@ -48,6 +49,8 @@ export interface CustomerOrderDetails extends CustomerOrder {
   paymentMethod: 'cash';
   /** The customer's stars once rated; a delivered order without one offers "قيّم طلبك" (§8.8). */
   rating: { stars: number } | null;
+  /** The live map's points while it is out for delivery (§8.8 "Live tracking"); null otherwise. */
+  tracking: OrderTracking | null;
 }
 
 export interface ReorderResult {

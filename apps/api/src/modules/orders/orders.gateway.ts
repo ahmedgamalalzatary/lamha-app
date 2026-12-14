@@ -116,6 +116,11 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(customerRoom(order.customerId)).emit(ORDER_SOCKET_EVENTS.status, payload);
   }
 
+  /** Sends an event to one customer's connected phones (live tracking, §8.8). */
+  toCustomer(customerId: number, event: string, payload: unknown): void {
+    this.server?.to(customerRoom(customerId)).emit(event, payload);
+  }
+
   /** The support chat of a customer or a store's partner changed (L12 #15): their phone refreshes the thread. */
   toCustomerChat(customerId: number): void {
     this.server?.to(customerRoom(customerId)).emit(CHAT_SOCKET_EVENTS.customer, {});

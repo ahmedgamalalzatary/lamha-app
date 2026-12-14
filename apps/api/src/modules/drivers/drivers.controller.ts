@@ -17,6 +17,7 @@ import {
   type DriverOffer,
   type DriverOrder,
   type DriverOrderDetails,
+  type DriverPositionResult,
   type DriverSettings,
   type DriverShiftState,
   type GeneratedPassword,
@@ -28,7 +29,8 @@ import { CreateAdminDto, SetDisabledDto } from '../admins/dto/admins.dto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { UsersService } from '../users/users.service.js';
 import { DriverMoneyService } from './driver-money.service.js';
-import { AssignDriverDto, DriverFeeDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, SettleDto } from './dto/drivers.dto.js';
+import { AssignDriverDto, DriverFeeDto, DriverPositionDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, SettleDto } from './dto/drivers.dto.js';
+import { TrackingService } from '../orders/tracking.service.js';
 import { DriversService } from './drivers.service.js';
 
 /** The delivery man's app (contract §10): his shift, the offers, and his orders. */
@@ -40,6 +42,7 @@ export class DriverController {
   constructor(
     private readonly drivers: DriversService,
     private readonly money: DriverMoneyService,
+    private readonly tracking: TrackingService,
   ) {}
 
   @Get('shift')
@@ -87,6 +90,16 @@ export class DriverController {
   @ApiOperation({ summary: 'Counts a skip in a row: a warning after 2, a 15 min block after 3' })
   skip(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<SkipResult> {
     return this.drivers.skip(me.id, id);
+  }
+
+  @Post('position')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Live tracking (§10): his spot while he has an order out for delivery, every 10 s or 50 m; told live to its customer, kept in memory, never logged. tracking: false when nothing is on the way (the app stops)',
+  })
+  position(@CurrentUser() me: AuthUser, @Body() body: DriverPositionDto): Promise<DriverPositionResult> {
+    return this.tracking.report(me.id, body);
   }
 
   @Get('orders')

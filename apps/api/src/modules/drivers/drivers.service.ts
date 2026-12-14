@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   canStartShift,
   cashDue,
@@ -45,6 +45,7 @@ import { sendOf } from '../orders/orders.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
+import { TrackingService } from '../orders/tracking.service.js';
 import { orderEvents, orderLines, type OrderRow, orders } from '../orders/orders.schema.js';
 import { generatePassword } from '../users/generated-password.js';
 import { toStaffAccount } from '../users/staff-account.js';
@@ -91,6 +92,8 @@ const isOffer = (order: Pick<OrderRow, 'status' | 'mode' | 'driverId'>, delivere
  */
 @Injectable()
 export class DriversService {
+  private readonly log = new Logger(DriversService.name);
+
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly settings: DriverSettingsService,
@@ -99,6 +102,7 @@ export class DriversService {
     private readonly live: OrdersGateway,
     private readonly notices: NotificationsService,
     private readonly orders: OrdersService,
+    private readonly tracking: TrackingService,
   ) {}
 
   // Shifts.
@@ -184,6 +188,8 @@ export class DriversService {
       if (!active) throw conflict('NOT_ON_SHIFT', 'No shift is running');
       await tx.update(shifts).set({ endedAt: new Date() }).where(eq(shifts.id, active.id));
     });
+    // His last known spot is saved at the shift's end (live tracking, §10).
+    await this.lastSpot(this.tracking.save(driverId));
     return this.state(driverId);
   }
 
@@ -406,11 +412,18 @@ export class DriversService {
       return { row, status: change.status ?? row.status, moved: change.status !== undefined };
     });
     this.live.orderChanged(row, { id: orderId, status });
+    // Delivered: its customer's map ends and his last spot is saved (live tracking, §10).
+    if (status === 'delivered') await this.lastSpot(this.tracking.ended(driverId));
     if (moved) {
       const code = codeOf(orderId);
       this.notices.tell([row.customerId], (locale) => customerStatusNotice(status, row.mode, code, locale), { path: `/order/${orderId}`, keep: true });
     }
     return this.details(driverId, orderId);
+  }
+
+  /** Saving his last spot never fails the step that triggered it; it is retried at the next save. */
+  private async lastSpot(saving: Promise<void>): Promise<void> {
+    await saving.catch((err: unknown) => this.log.warn(`Last known spot not saved: ${String(err)}`));
   }
 
   // The admin's side.

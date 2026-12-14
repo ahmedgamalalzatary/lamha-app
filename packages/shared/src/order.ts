@@ -318,6 +318,8 @@ export const ORDER_SOCKET_EVENTS = {
   placed: 'order.placed',
   /** One of the store's orders changed status: { id, status }. */
   status: 'order.status',
+  /** To the customer: the delivery man of their order on its way moved (DriverSpotEvent; live tracking, §8.8). */
+  driverSpot: 'order.driver_spot',
 } as const;
 
 /** What a partner may change on their store (§11.1): hours, open now and the cover. */

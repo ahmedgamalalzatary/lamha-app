@@ -16,6 +16,7 @@ import {
   resolvePercent,
   type AdminOrder,
   canReorder,
+  isTracked,
   type CustomerOrderDetails,
   type MyOrder,
   customerStatusNotice,
@@ -85,6 +86,7 @@ import { nameOf } from '../audit/audit.service.js';
 import { signedFile } from '../uploads/private-files.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { noSendPrice, sendOff, SendService } from './send.service.js';
+import { TrackingService } from './tracking.service.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
@@ -128,6 +130,7 @@ export class OrdersService {
     private readonly invites: InvitesService,
     private readonly offers: OffersService,
     private readonly send: SendService,
+    private readonly tracking: TrackingService,
   ) {}
 
   quote(userId: number, input: CheckoutQuoteInput): Promise<CheckoutQuote> {
@@ -518,6 +521,9 @@ export class OrdersService {
       .catch((err: unknown) => this.log.warn(`Order ${id} cancel not told to the store: ${String(err)}`));
     if (tell.customer) this.notices.tell([row.customerId], (locale) => notice('order_cancelled', locale, { code }), { path: `/order/${id}`, keep: true });
     if (row.driverId !== null) {
+      // His map for this order ends; his last spot is saved (live tracking, §10).
+      const driverId = row.driverId;
+      void this.tracking.ended(driverId).catch((err: unknown) => this.log.warn(`Driver ${driverId} last spot not saved: ${String(err)}`));
       this.live.toDriver(row.driverId, DRIVER_SOCKET_EVENTS.order, { id });
       this.notices.tell([row.driverId], (locale) => notice('order_cancelled_driver', locale, { code }), { path: `/driver-order/${id}`, keep: true });
     }
@@ -722,6 +728,8 @@ export class OrdersService {
       .select({
         order: orders,
         store: { id: stores.id, name: stores.name, logo: stores.logo },
+        storeLat: stores.lat,
+        storeLng: stores.lng,
         driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName },
         stars: ratings.stars,
       })
@@ -740,6 +748,15 @@ export class OrdersService {
       lines: lines.map(toOrderLine),
       paymentMethod: 'cash',
       rating: row.stars === null ? null : { stars: row.stars },
+      // The live map while it is on the way (§8.8): the store, the home and his latest spot.
+      tracking:
+        isTracked(order.status, order.mode) && order.driverId !== null
+          ? {
+              store: row.storeLat === null || row.storeLng === null ? null : { lat: row.storeLat, lng: row.storeLng },
+              home: order.lat === null || order.lng === null ? null : { lat: order.lat, lng: order.lng },
+              spot: this.tracking.spotOf(order.driverId),
+            }
+          : null,
     };
   }
 
