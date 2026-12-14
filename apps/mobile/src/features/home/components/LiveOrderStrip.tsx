@@ -1,4 +1,4 @@
-import type { CustomerOrder, OrderStatus } from '@tawsela/shared';
+import { awayKm, type CustomerOrder, etaMinutes, type OrderStatus, spotStale } from '@tawsela/shared';
 import { type Href, router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
@@ -12,6 +12,7 @@ import { mediaUrl } from '@/core/api/client';
 import { type TranslationKey, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
 import { useMyOrders } from '@/features/checkout/api/checkout';
+import { useMyOrder } from '@/features/orders/api/orders';
 
 /** The statuses of an order still on its way, in order: the bar fills one step at a time. */
 export const LIVE_STEPS = ['pending_review', 'preparing', 'ready', 'out_for_delivery'] as const satisfies readonly OrderStatus[];
@@ -60,8 +61,8 @@ export function LiveOrderStrip() {
             <AppText size={fontSizes.caption} color={colors.ink3} numberOfLines={1}>
               {t('live.order', { code: order.code, store: order.store.name })}
             </AppText>
-            <AppText weight="semibold" size={15} numberOfLines={1}>
-              {t(title)}
+            <AppText weight="semibold" size={15} numberOfLines={order.status === 'out_for_delivery' ? 2 : 1}>
+              {order.status === 'out_for_delivery' ? <OnTheWayLine id={order.id} fallback={t(title)} /> : t(title)}
             </AppText>
           </View>
           <Stamp key={order.status} label={t(stamp)} tone={order.status === 'pending_review' || order.status === 'awaiting_approval' ? 'primary' : 'success'} size="sm" animate />
@@ -94,3 +95,16 @@ const styles = StyleSheet.create({
   track: { height: 6, marginTop: spacing.md, borderRadius: radius.pill, backgroundColor: colors.primary50, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.primary },
 });
+
+/**
+ * Live tracking (§8.8): while it is out for delivery, "<name> في الطريق • حوالي 11 دقيقة" from his latest
+ * spot (straight line at 20 km/h); the status title while there is no fresh spot.
+ */
+function OnTheWayLine({ id, fallback }: { id: number; fallback: string }) {
+  const t = useT();
+  const details = useMyOrder(id);
+  const tracking = details.data?.tracking;
+  const name = details.data?.driver?.name;
+  const km = tracking?.spot && !spotStale(tracking.spot.at, new Date()) ? awayKm(tracking.spot, tracking.home) : null;
+  return <>{km !== null && name ? t('tracking.homeLine', { name, count: etaMinutes(km) }) : fallback}</>;
+}

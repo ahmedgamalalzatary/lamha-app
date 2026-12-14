@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { CHAT_SOCKET_EVENTS, ORDER_SOCKET_EVENTS } from '@tawsela/shared';
+import { CHAT_SOCKET_EVENTS, type CustomerOrderDetails, type DriverSpotEvent, ORDER_SOCKET_EVENTS } from '@tawsela/shared';
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { apiOrigin } from '@/core/api/client';
@@ -10,7 +10,7 @@ import { ordersApi, ordersKey } from '../api/orders';
 
 /**
  * The customer's orders, live (contract §8.8, §12 S3): a change of status or captain refreshes طلباتي
- * and the open order. Only the status: live tracking is out of scope (§15.2). The socket sends the
+ * and the open order; while one is out for delivery, his spot moves on its map (live tracking, §8.8). The socket sends the
  * current access token on every (re)connect; when the server drops it (an expired token), one API
  * call renews the token and the socket connects again.
  */
@@ -32,6 +32,13 @@ export function useCustomerLive(): void {
       void queries.invalidateQueries({ queryKey: CHAT_KEY });
     });
     socket.on(ORDER_SOCKET_EVENTS.status, refresh);
+    // Live tracking (§8.8): the delivery man moved; his marker moves without reading the order again.
+    socket.on(ORDER_SOCKET_EVENTS.driverSpot, ({ orderId, lat, lng, at }: DriverSpotEvent) => {
+      const key = [...ordersKey, customerId, orderId];
+      const order = queries.getQueryData<CustomerOrderDetails>(key);
+      if (order?.tracking) queries.setQueryData<CustomerOrderDetails>(key, { ...order, tracking: { ...order.tracking, spot: { lat, lng, at } } });
+      else void queries.invalidateQueries({ queryKey: key });
+    });
     // L12 #15: the support chat changed (an answer, a close).
     socket.on(CHAT_SOCKET_EVENTS.customer, () => void queries.invalidateQueries({ queryKey: CHAT_KEY }));
     socket.on('disconnect', (reason) => {

@@ -25,6 +25,7 @@ import { useMyOrder } from '../api/orders';
 import { CancelSheet } from '../components/CancelSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
 import { RequestApproval } from '../components/RequestApproval';
+import { TrackingView } from '../components/TrackingView';
 import { useReorder } from '../hooks/useReorder';
 
 /**
@@ -32,12 +33,24 @@ import { useReorder } from '../hooks/useReorder';
  * the store with the date, time and number, عنوان التوصيل, معلومات المندوب, the lines and totals, then
  * "اطلبه تاني", "في مشكلة؟" and "قيّم الطلب" (or the stars given). Any other status: a receipt with where
  * the order is (title and stamp) and its stamped steps, the delivery man once one has it, then the bill
- * on a second receipt. No service fee (owner, 2026-11-25); no live map (§15.2).
+ * on a second receipt. No service fee (owner, 2026-11-25). Out for delivery: the live map on top and
+ * all that in a sheet over it (live tracking, §8.8, owner 2026-12-14).
  */
 export function CustomerOrderScreen() {
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useMyOrder(Number(id));
+
+  // On its way with a delivery man: the map takes the whole screen, with its own back button.
+  if (order.data?.tracking) {
+    return (
+      <SafeAreaView edges={['bottom']} style={styles.screen}>
+        <TrackingView order={order.data}>
+          <RunningParts order={order.data} tracked />
+        </TrackingView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, order.data?.status === 'delivered' && styles.white]}>
@@ -244,7 +257,16 @@ function Delivered({ order: o }: { order: CustomerOrderDetails }) {
 }
 
 /** An order on its way, or one that ended without delivery: where it is, then its bill. */
-function Running({ order: o }: { order: CustomerOrderDetails }) {
+function Running({ order }: { order: CustomerOrderDetails }) {
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <RunningParts order={order} />
+    </ScrollView>
+  );
+}
+
+/** What Running shows; under the live map's sheet (`tracked`) without the title and stamp the sheet already shows. */
+function RunningParts({ order: o, tracked }: { order: CustomerOrderDetails; tracked?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const when = useWhen();
@@ -256,19 +278,21 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
   const due = cashDue(o);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <>
       <Receipt top>
-        <View style={styles.statusHead}>
-          <View style={styles.grow}>
-            <AppText size={13} color={colors.ink3}>
-              {t('live.order', { code: o.code, store: o.store.name })}
-            </AppText>
-            <AppText weight="bold" size={20}>
-              {words ? t(words.title) : customerStatusLabel(o.status, o.mode, locale)}
-            </AppText>
+        {tracked ? null : (
+          <View style={styles.statusHead}>
+            <View style={styles.grow}>
+              <AppText size={13} color={colors.ink3}>
+                {t('live.order', { code: o.code, store: o.store.name })}
+              </AppText>
+              <AppText weight="bold" size={20}>
+                {words ? t(words.title) : customerStatusLabel(o.status, o.mode, locale)}
+              </AppText>
+            </View>
+            <Stamp key={o.status} label={t(stamp)} tone={over ? 'danger' : o.status === 'pending_review' || o.status === 'awaiting_approval' ? 'primary' : 'success'} animate />
           </View>
-          <Stamp key={o.status} label={t(stamp)} tone={over ? 'danger' : o.status === 'pending_review' || o.status === 'awaiting_approval' ? 'primary' : 'success'} animate />
-        </View>
+        )}
         {steps ? (
           <View style={styles.steps}>
             {steps.map((s) => (
@@ -369,7 +393,7 @@ function Running({ order: o }: { order: CustomerOrderDetails }) {
       </View>
       <ChatLink order={o} />
       {problem.sheet}
-    </ScrollView>
+    </>
   );
 }
 

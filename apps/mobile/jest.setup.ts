@@ -81,6 +81,17 @@ jest.mock('@react-native-community/datetimepicker', () => {
   };
 });
 
+// react-native-maps has no native module under Jest: plain views (the live tracking map, §8.8). A test
+// that drives the map (addresses) mocks it again itself.
+jest.mock('react-native-maps', () => {
+  const { createElement, forwardRef } = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  type MockProps = { children?: import('react').ReactNode; accessibilityLabel?: string };
+  const MapView = forwardRef(({ children }: MockProps, _ref) => createElement(View, null, children));
+  const Marker = ({ children, accessibilityLabel }: MockProps) => createElement(View, { accessibilityLabel }, children);
+  return { __esModule: true, default: MapView, Marker, Polyline: () => null, PROVIDER_GOOGLE: 'google' };
+});
+
 // expo-task-manager has no native module under Jest: the live tracking task is only defined.
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn(), isTaskDefined: jest.fn(() => true) }));
 
