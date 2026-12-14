@@ -45,6 +45,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'نوبات العمل والقواعد', href: '/drivers/rules' },
       // D6: each courier's balance and "تصفير" (replaces تم الصرف) [Open: name and layout ours].
       { label: 'التصفير', href: '/drivers/settlement' },
+      // Live tracking (owner, 2026-12-14, §11): every delivery man on the map [Open: name and layout ours].
+      { label: 'الخريطة', href: '/drivers/map' },
     ],
   },
   {

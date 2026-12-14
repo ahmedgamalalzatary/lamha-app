@@ -38,6 +38,34 @@ export interface OrderTracking {
   spot: DriverSpot | null;
 }
 
+/** An order he carries, as the admins' map names it. */
+export interface CarriedOrder {
+  id: number;
+  code: string;
+}
+
+/**
+ * GET /v1/admin/drivers/map (contract §11 "Drivers' live map"): every delivery man, live while on a
+ * delivery, else at his last known spot (where his last delivery's tracking stopped), else neither.
+ */
+export interface AdminDriverPin {
+  id: number;
+  name: string;
+  phone: string;
+  live: (DriverSpot & { orders: CarriedOrder[] }) | null;
+  last: DriverSpot | null;
+}
+
+/** The admins' room hears each spot kept, to move his pin. */
+export interface AdminDriverSpotEvent extends DriverSpot {
+  driverId: number;
+  orders: CarriedOrder[];
+}
+
+export const ADMIN_MAP_EVENTS = {
+  spot: 'drivers.spot',
+} as const;
+
 /** POST /v1/driver/position. */
 export interface DriverPositionInput {
   lat: number;

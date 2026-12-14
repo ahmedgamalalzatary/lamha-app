@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminDriverMoney, CreatedAccount, DeliveryFeeRule, DriverAccount, DriverSettings, DriverSettlement, GeneratedPassword, SettleInput, SettlementBalance, WeekSchedule } from '@tawsela/shared';
+import type { AdminDriverMoney, AdminDriverPin, CreatedAccount, DeliveryFeeRule, DriverAccount, DriverSettings, DriverSettlement, GeneratedPassword, SettleInput, SettlementBalance, WeekSchedule } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'drivers'] as const;
@@ -14,6 +14,10 @@ export const useDrivers = (q = '') =>
     queryFn: () => api.request<DriverAccount[]>(q.trim() ? `/admin/drivers?q=${encodeURIComponent(q.trim())}` : '/admin/drivers'),
     refetchInterval: 30_000,
   });
+
+/** المندوبين › الخريطة (live tracking, §11): read again every half minute; the socket moves live pins in between. */
+export const DRIVERS_MAP_KEY = [...KEY, 'map'] as const;
+export const useDriversMap = () => useQuery({ queryKey: DRIVERS_MAP_KEY, queryFn: () => api.request<AdminDriverPin[]>('/admin/drivers/map'), refetchInterval: 30_000 });
 
 /** Every change refreshes the list afterwards. */
 function useDriverMutation<A, R>(fn: (args: A) => Promise<R>) {

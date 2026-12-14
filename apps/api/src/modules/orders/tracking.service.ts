@@ -1,5 +1,7 @@
 import { type BeforeApplicationShutdown, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import {
+  ADMIN_MAP_EVENTS,
+  type AdminDriverSpotEvent,
   type DriverPositionInput,
   type DriverPositionResult,
   type DriverSpot,
@@ -22,6 +24,8 @@ interface Entry {
   dirty: boolean;
   lastSave: number;
 }
+
+const codeOf = (id: number) => String(100000 + id);
 
 /** How often the saves due are looked for. */
 const SWEEP_MS = 30_000;
@@ -79,6 +83,9 @@ export class TrackingService implements OnModuleInit, OnModuleDestroy, BeforeApp
       const event: DriverSpotEvent = { orderId: o.id, lat: input.lat, lng: input.lng, at };
       this.live.toCustomer(o.customerId, ORDER_SOCKET_EVENTS.driverSpot, event);
     }
+    // The admins' live map moves his pin (§11).
+    const pin: AdminDriverSpotEvent = { driverId, lat: input.lat, lng: input.lng, at, orders: onTheWay.map((o) => ({ id: o.id, code: codeOf(o.id) })) };
+    this.live.toAdmins(ADMIN_MAP_EVENTS.spot, pin);
     return { tracking: true };
   }
 

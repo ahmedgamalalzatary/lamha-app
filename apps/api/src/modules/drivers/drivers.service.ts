@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
+  type AdminDriverPin,
   canStartShift,
   cashDue,
   type CreatedAccount,
@@ -427,6 +428,33 @@ export class DriversService {
   }
 
   // The admin's side.
+
+  /**
+   * The drivers' live map (§11): every delivery man not deleted; live while his spot is in memory and he
+   * carries an order out for delivery, else his saved last known spot, else neither.
+   */
+  async map(): Promise<AdminDriverPin[]> {
+    const rows = await this.db
+      .select({ user: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone }, driver: drivers })
+      .from(users)
+      .leftJoin(drivers, eq(drivers.userId, users.id))
+      .where(and(eq(users.role, 'driver'), isNull(users.deletedAt), isNull(users.disabledAt)))
+      .orderBy(asc(users.id));
+    const ids = rows.map((r) => r.user.id);
+    const carried = ids.length
+      ? await this.db
+          .select({ id: orders.id, driverId: orders.driverId })
+          .from(orders)
+          .where(and(inArray(orders.driverId, ids), eq(orders.status, 'out_for_delivery'), eq(orders.mode, 'delivery')))
+          .orderBy(asc(orders.id))
+      : [];
+    return rows.map(({ user, driver }) => {
+      const spot = this.tracking.spotOf(user.id);
+      const mine = carried.filter((o) => o.driverId === user.id).map((o) => ({ id: o.id, code: codeOf(o.id) }));
+      const last = driver?.lastLat != null && driver.lastLng != null && driver.lastSeenAt ? { lat: driver.lastLat, lng: driver.lastLng, at: driver.lastSeenAt.toISOString() } : null;
+      return { id: user.id, name: nameOf(user), phone: user.phone, live: spot && mine.length ? { ...spot, orders: mine } : null, last };
+    });
+  }
 
   async list(meId: number, q?: string): Promise<DriverAccount[]> {
     const where: (SQL | undefined)[] = [eq(users.role, 'driver'), isNull(users.deletedAt)];

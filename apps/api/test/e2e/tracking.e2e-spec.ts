@@ -1,7 +1,16 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
-import { type CustomerOrderDetails, type DriverSpotEvent, ORDER_SOCKET_EVENTS, TRACKING, type WeekSchedule } from '@tawsela/shared';
+import {
+  ADMIN_MAP_EVENTS,
+  type AdminDriverPin,
+  type AdminDriverSpotEvent,
+  type CustomerOrderDetails,
+  type DriverSpotEvent,
+  ORDER_SOCKET_EVENTS,
+  TRACKING,
+  type WeekSchedule,
+} from '@tawsela/shared';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -207,5 +216,41 @@ describe('live tracking: the delivery man on his customer’s map (e2e, contract
     await send(me.auth, ON_THE_WAY).expect(200);
     await app.get(TrackingService).beforeApplicationShutdown();
     expect(Number((await lastKnown(me.id)).last_lat)).toBe(ON_THE_WAY.lat);
+  });
+
+  describe('the admins’ live map (T5, contract §11)', () => {
+    const map = async (): Promise<AdminDriverPin[]> => (await http().get('/v1/admin/drivers/map').set(admin).expect(200)).body;
+
+    it('every delivery man: live while on a delivery with the orders he carries, else his last known spot, else none', async () => {
+      const me = await newDriver('01011111111');
+      const idle = await newDriver('01022222222');
+      await http().post('/v1/driver/shift/start').set(me.auth).expect(200);
+      const id = await orderOnTheWay(me.auth);
+      const room = await connect(admin);
+      const heard = new Promise<AdminDriverSpotEvent>((resolve) => room.once(ADMIN_MAP_EVENTS.spot, resolve));
+      await send(me.auth, ON_THE_WAY).expect(200);
+      expect(await heard).toEqual({ driverId: me.id, ...ON_THE_WAY, at: expect.any(String), orders: [{ id, code: String(100000 + id) }] });
+
+      const pins = await map();
+      expect(pins.find((p) => p.id === me.id)).toEqual({
+        id: me.id,
+        name: 'كريم سعيد',
+        phone: '01011111111',
+        live: { ...ON_THE_WAY, at: expect.any(String), orders: [{ id, code: String(100000 + id) }] },
+        last: null,
+      });
+      expect(pins.find((p) => p.id === idle.id)).toMatchObject({ live: null, last: null });
+
+      await http().post(`/v1/driver/orders/${id}/delivered`).set(me.auth).expect(200);
+      expect((await map()).find((p) => p.id === me.id)).toMatchObject({ live: null, last: { ...ON_THE_WAY, at: expect.any(String) } });
+    });
+
+    it('only admins', async () => {
+      const me = await newDriver('01011111111');
+      await http().get('/v1/admin/drivers/map').expect(401);
+      await http().get('/v1/admin/drivers/map').set(customer).expect(403);
+      await http().get('/v1/admin/drivers/map').set(me.auth).expect(403);
+      await http().get('/v1/admin/drivers/map').set(partner).expect(403);
+    });
   });
 });

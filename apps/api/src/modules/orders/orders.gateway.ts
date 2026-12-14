@@ -126,6 +126,11 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(customerRoom(customerId)).emit(CHAT_SOCKET_EVENTS.customer, {});
   }
 
+  /** Sends an event to every admin connected now (the drivers' live map, §11). */
+  toAdmins(event: string, payload: unknown): void {
+    this.server?.to(ADMINS_ROOM).emit(event, payload);
+  }
+
   /** A support chat changed: every admin's inbox refreshes it. */
   toAdminsChat(chatId: number): void {
     this.server?.to(ADMINS_ROOM).emit(CHAT_SOCKET_EVENTS.admin, { chatId });

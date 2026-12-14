@@ -4,6 +4,7 @@ import {
   DRIVER_LOCATION_HEADER,
   parseDriverSpot,
   type AdminDriverMoney,
+  type AdminDriverPin,
   type CreatedAccount,
   type DriverEarnings,
   type DriverHistory,
@@ -162,6 +163,12 @@ export class AdminDriversController {
   @Get()
   list(@CurrentUser() me: AuthUser, @Query() query: DriversQuery): Promise<DriverAccount[]> {
     return this.drivers.list(me.id, query.q);
+  }
+
+  @Get('map')
+  @ApiOperation({ summary: 'المندوبين › الخريطة (§11): every delivery man, live while on a delivery, else his last known spot (where his last delivery’s tracking stopped)' })
+  map(): Promise<AdminDriverPin[]> {
+    return this.drivers.map();
   }
 
   @Post()

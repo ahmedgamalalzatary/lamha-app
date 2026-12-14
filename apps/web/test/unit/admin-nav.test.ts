@@ -59,7 +59,13 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
 
 describe('المندوبين › التصفير (D6)', () => {
   it('sits after نوبات العمل والقواعد', () => {
-    expect(ADMIN_NAV.find((g) => g.label === 'المندوبين')?.items.map((i) => i.href)).toEqual(['/drivers', '/drivers/rules', '/drivers/settlement']);
+    expect(ADMIN_NAV.find((g) => g.label === 'المندوبين')?.items.map((i) => i.href)).toEqual(['/drivers', '/drivers/rules', '/drivers/settlement', '/drivers/map']);
+  });
+});
+
+describe('المندوبين › الخريطة (live tracking, §11)', () => {
+  it('comes last in المندوبين', () => {
+    expect(ADMIN_NAV.find((g) => g.label === 'المندوبين')?.items.at(-1)).toEqual({ label: 'الخريطة', href: '/drivers/map' });
   });
 });
 

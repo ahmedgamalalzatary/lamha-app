@@ -21,8 +21,14 @@ interface Overlay {
   setMap(map: GoogleMap | null): void;
 }
 
+export interface LatLngBounds {
+  extend(point: LatLngLiteral): void;
+}
+
 export interface GoogleMap {
   addListener(name: 'click', handler: (e: MapsEvent) => void): Listener;
+  /** Frames the points (the drivers' live map, §11). */
+  fitBounds(bounds: LatLngBounds, padding?: number): void;
 }
 
 export interface GoogleMaps {
@@ -30,6 +36,7 @@ export interface GoogleMaps {
   Polygon: new (options: Record<string, unknown>) => Overlay;
   Circle: new (options: Record<string, unknown>) => Overlay;
   Marker: new (options: Record<string, unknown>) => Overlay;
+  LatLngBounds: new () => LatLngBounds;
 }
 
 export type { Overlay as MapsOverlay, MapsEvent };
