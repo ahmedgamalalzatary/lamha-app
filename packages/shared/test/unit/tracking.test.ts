@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awayKm, etaMinutes, isTracked, keepSpot, saveDue, sendDue, spotStale, staleMinutes, TRACKING } from '../../src/tracking.js';
+import { awayKm, etaMinutes, isTracked, keepSpot, newerSpot, saveDue, sendDue, spotStale, staleMinutes, TRACKING } from '../../src/tracking.js';
 
 const HOME = { lat: 29.3264, lng: 30.8428 };
 // About 2 km south of HOME.
@@ -17,9 +17,9 @@ describe('live tracking: who is tracked (contract §8.8)', () => {
 
 describe('live tracking: the free estimate (straight line, 20 km/h)', () => {
   it('is the straight line from him to the home, to one decimal', () => {
-    expect(awayKm({ ...TWO_KM, at: '2026-12-14T10:00:00.000Z' }, HOME)).toBe(2);
+    expect(awayKm(TWO_KM, HOME)).toBe(2);
     expect(awayKm(null, HOME)).toBeNull();
-    expect(awayKm({ ...TWO_KM, at: '2026-12-14T10:00:00.000Z' }, null)).toBeNull();
+    expect(awayKm(TWO_KM, null)).toBeNull();
   });
 
   it('is the minutes at 20 km/h, rounded up, at least 1', () => {
@@ -82,5 +82,19 @@ describe('live tracking: the server keeps and saves (contract §10)', () => {
     expect(saveDue({ at: t0, dirty: true, lastSave: t0 }, t0 + 120_000)).toBe(true);
     // Already saved: nothing new to write.
     expect(saveDue({ at: t0, dirty: false, lastSave: t0 - 600_000 }, t0 + 600_000)).toBe(false);
+  });
+});
+
+describe('live tracking: two copies of his spot (a late read against a live one)', () => {
+  const old = { lat: 1, lng: 1, at: '2026-12-14T10:00:00.000Z' };
+  const fresh = { lat: 2, lng: 2, at: '2026-12-14T10:00:10.000Z' };
+  it('keeps the newer one, whichever came last', () => {
+    expect(newerSpot(fresh, old)).toBe(fresh);
+    expect(newerSpot(old, fresh)).toBe(fresh);
+  });
+  it('keeps the one there is', () => {
+    expect(newerSpot(null, fresh)).toBe(fresh);
+    expect(newerSpot(fresh, null)).toBe(fresh);
+    expect(newerSpot(null, null)).toBeNull();
   });
 });

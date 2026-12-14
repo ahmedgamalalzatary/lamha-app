@@ -1,5 +1,5 @@
-import type { CustomerCancelInput, CustomerOrderDetails, MyOrder, ReorderResult } from '@tawsela/shared';
-import { useQuery } from '@tanstack/react-query';
+import { type CustomerCancelInput, type CustomerOrderDetails, type MyOrder, newerSpot, type ReorderResult } from '@tawsela/shared';
+import { replaceEqualDeep, useQuery } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
 
@@ -24,5 +24,14 @@ export function useMyOrder(id: number) {
     queryKey: [...ordersKey, userId, id],
     queryFn: () => ordersApi.details(id),
     enabled: userId !== undefined && Number.isInteger(id),
+    structuralSharing: keepNewerSpot,
   });
+}
+
+/** Live tracking (§8.8): a read that left before a live spot arrived never moves him back on the map. */
+function keepNewerSpot(old: unknown, next: unknown): unknown {
+  const was = old as CustomerOrderDetails | undefined;
+  const now = next as CustomerOrderDetails | undefined;
+  const merged = was?.tracking && now?.tracking ? { ...now, tracking: { ...now.tracking, spot: newerSpot(was.tracking.spot, now.tracking.spot) } } : next;
+  return replaceEqualDeep(old, merged);
 }

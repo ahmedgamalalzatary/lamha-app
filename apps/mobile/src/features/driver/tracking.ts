@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { useEffect } from 'react';
 import { api } from '@/core/api/client';
+import { session } from '@/core/auth/session';
 import { translate } from '@/core/i18n';
 import { currentLocale } from '@/core/i18n/locale';
 import { colors } from '@/core/theme';
@@ -25,6 +26,14 @@ export async function onTrackedLocations(locations: readonly Location.LocationOb
   const spot = { lat: fix.coords.latitude, lng: fix.coords.longitude };
   const now = Date.now();
   if (!sendDue(last, now, spot)) return;
+  // Woken in the background with the app closed, nothing has signed in yet: the stored session is used.
+  if (!session.accessToken()) {
+    await session.restore().catch(() => undefined);
+    if (!session.accessToken()) {
+      await stopTracking().catch(() => undefined);
+      return;
+    }
+  }
   try {
     const answer = await api<DriverPositionResult>('/driver/position', { method: 'POST', body: spot });
     last = { ...spot, at: now };
@@ -34,8 +43,8 @@ export async function onTrackedLocations(locations: readonly Location.LocationOb
   }
 }
 
-// Defined when the app's code loads (the root layout imports this file), so a phone that wakes the app
-// in the background finds the task.
+// Defined when the app's code loads (the app's entry, index.ts, imports this file first), so a phone
+// that wakes the app in the background, with no screen drawn, finds the task.
 TaskManager.defineTask<{ locations?: Location.LocationObject[] }>(TRACK_TASK, async ({ data, error }) => {
   if (error) return;
   await onTrackedLocations(data?.locations ?? []);
@@ -45,7 +54,11 @@ TaskManager.defineTask<{ locations?: Location.LocationObject[] }>(TRACK_TASK, as
  * Starts sending his spot, also with the screen locked: Android's fixed notification, iPhone's blue
  * pill. Only the while-in-use permission: it must start while the app is open. False without it.
  */
-export async function startTracking(locale: Locale): Promise<boolean> {
+export function startTracking(locale: Locale): Promise<boolean> {
+  return inTurn(() => start(locale));
+}
+
+async function start(locale: Locale): Promise<boolean> {
   if (!(await Location.getForegroundPermissionsAsync()).granted) return false;
   if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) return true;
   last = undefined;
@@ -67,8 +80,18 @@ export async function startTracking(locale: Locale): Promise<boolean> {
 }
 
 /** Stops it, when it runs. */
-export async function stopTracking(): Promise<void> {
-  if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) await Location.stopLocationUpdatesAsync(TRACK_TASK);
+export function stopTracking(): Promise<void> {
+  return inTurn(async () => {
+    if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) await Location.stopLocationUpdatesAsync(TRACK_TASK);
+  });
+}
+
+/** Starts and stops run one after another, so a stop asked while a start waits for the permission comes after it and wins. */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(step: () => Promise<T>): Promise<T> {
+  const run = turn.then(step);
+  turn = run.catch(() => undefined);
+  return run;
 }
 
 /** Tracked while one of his orders is out for delivery. */

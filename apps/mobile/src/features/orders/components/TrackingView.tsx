@@ -13,6 +13,7 @@ import { type TranslationKey, useT } from '@/core/i18n';
 import { colors, radius, shadows, spacing } from '@/core/theme';
 import { mapAvailable, mapProvider } from '@/features/addresses/map-available';
 import { orderTime } from '@/features/partner/components/parts';
+import { useTick } from '../hooks/useTick';
 
 /** The five steps of the bar under the title (the owner's reference video): the fourth is "في الطريق". */
 const BAR: TranslationKey[] = ['tracking.step.sent', 'tracking.step.preparing', 'tracking.step.picked', 'tracking.step.onTheWay', 'tracking.step.delivered'];
@@ -20,16 +21,6 @@ const ON_THE_WAY = 3;
 const EDGES = { top: 120, right: 60, bottom: 60, left: 60 };
 
 const toCoord = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
-
-/** Re-renders every 15 s, so "آخر تحديث من … دقيقة" and the arrival time stay true. */
-function useTick(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 /**
  * Live tracking (contract §8.8, owner 2026-12-14; look from the owner's reference video, in lamha's

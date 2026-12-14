@@ -16,13 +16,19 @@ import { drivers } from '../drivers/drivers.schema.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { orders } from './orders.schema.js';
 
-/** His latest spot in memory: `at` when it was kept, `dirty` until saved, `lastSave` the last save (or his first spot). Times in ms. */
+/**
+ * His latest spot in memory: `at` when it was kept, `dirty` until saved, `lastSave` the last save (or his
+ * first spot). Times in ms. `saving` while a write is on its way; `over` once nothing of his is on the
+ * way: hidden from every map and kept only until it is saved.
+ */
 interface Entry {
   lat: number;
   lng: number;
   at: number;
   dirty: boolean;
   lastSave: number;
+  saving?: Promise<void>;
+  over?: boolean;
 }
 
 const codeOf = (id: number) => String(100000 + id);
@@ -77,7 +83,9 @@ export class TrackingService implements OnModuleInit, OnModuleDestroy, BeforeApp
     const now = Date.now();
     const was = this.spots.get(driverId);
     if (!keepSpot(was?.at, now)) return { tracking: true };
-    this.spots.set(driverId, { lat: input.lat, lng: input.lng, at: now, dirty: true, lastSave: was?.lastSave ?? now });
+    // The same entry is updated, so a write on its way stays known.
+    if (was) Object.assign(was, { lat: input.lat, lng: input.lng, at: now, dirty: true, over: false });
+    else this.spots.set(driverId, { lat: input.lat, lng: input.lng, at: now, dirty: true, lastSave: now });
     const at = new Date(now).toISOString();
     for (const o of onTheWay) {
       const event: DriverSpotEvent = { orderId: o.id, lat: input.lat, lng: input.lng, at };
@@ -92,45 +100,68 @@ export class TrackingService implements OnModuleInit, OnModuleDestroy, BeforeApp
   /** His latest spot in memory, or null. */
   spotOf(driverId: number): DriverSpot | null {
     const e = this.spots.get(driverId);
-    return e ? { lat: e.lat, lng: e.lng, at: new Date(e.at).toISOString() } : null;
+    return e && !e.over ? { lat: e.lat, lng: e.lng, at: new Date(e.at).toISOString() } : null;
   }
 
-  /** Writes his last known spot if it changed since the last save. */
+  /**
+   * Writes his last known spot if it changed since the last save. A write already on its way is waited
+   * for first; a failed write leaves it unsaved, for the next try.
+   */
   async save(driverId: number, now = Date.now()): Promise<void> {
     const e = this.spots.get(driverId);
-    if (!e?.dirty) return;
+    if (!e) return;
+    if (e.saving) await e.saving.catch(() => undefined);
+    if (!e.dirty) return;
     e.dirty = false;
     e.lastSave = now;
-    try {
-      await this.db
-        .insert(drivers)
-        .values({ userId: driverId, lastLat: e.lat, lastLng: e.lng, lastSeenAt: new Date(e.at) })
-        .onDuplicateKeyUpdate({ set: { lastLat: e.lat, lastLng: e.lng, lastSeenAt: new Date(e.at) } });
-    } catch (err) {
+    const saving = this.write(driverId, e).catch((err: unknown) => {
       e.dirty = true;
       throw err;
+    });
+    e.saving = saving;
+    try {
+      await saving;
+    } finally {
+      if (e.saving === saving) e.saving = undefined;
     }
+  }
+
+  private async write(driverId: number, spot: { lat: number; lng: number; at: number }): Promise<void> {
+    const { lat, lng } = spot;
+    const at = new Date(spot.at);
+    await this.db
+      .insert(drivers)
+      .values({ userId: driverId, lastLat: lat, lastLng: lng, lastSeenAt: at })
+      .onDuplicateKeyUpdate({ set: { lastLat: lat, lastLng: lng, lastSeenAt: at } });
   }
 
   /**
    * A delivery of his ended (delivered or cancelled): his last spot is saved and, once nothing of his
-   * is on the way, forgotten, so his next trip's map never starts from an old spot.
+   * is on the way, hidden at once, so his next trip's map never starts from an old spot. It leaves
+   * memory once saved; a failed save is tried again by the sweep.
    */
   async ended(driverId: number): Promise<void> {
-    await this.save(driverId);
+    let failed: { err: unknown } | undefined;
+    await this.save(driverId).catch((err: unknown) => (failed = { err }));
     const [still] = await this.db
       .select({ id: orders.id })
       .from(orders)
       .where(and(eq(orders.driverId, driverId), eq(orders.status, 'out_for_delivery'), eq(orders.mode, 'delivery')))
       .limit(1);
-    if (!still) this.spots.delete(driverId);
+    const e = this.spots.get(driverId);
+    if (!still && e) {
+      if (!e.dirty && !e.saving) this.spots.delete(driverId);
+      else e.over = true;
+    }
+    if (failed) throw failed.err;
   }
 
-  /** Saves what is due (`now` in ms) and forgets spots saved long ago. Runs every 30 seconds. */
+  /** Saves what is due (`now` in ms) and forgets spots saved long ago, or whose trip is over. Runs every 30 seconds. */
   async sweep(now: number): Promise<void> {
     for (const [id, e] of this.spots) {
-      if (saveDue(e, now)) await this.save(id, now);
-      else if (!e.dirty && now - e.at >= FORGET_MS) this.spots.delete(id);
+      if (e.saving) continue;
+      if (saveDue(e, now)) await this.save(id, now).catch((err: unknown) => this.logger.warn(`Driver ${id} last spot not saved: ${String(err)}`));
+      else if (!e.dirty && (e.over || now - e.at >= FORGET_MS)) this.spots.delete(id);
     }
   }
 

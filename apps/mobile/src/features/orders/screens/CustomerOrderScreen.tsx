@@ -40,41 +40,45 @@ export function CustomerOrderScreen() {
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useMyOrder(Number(id));
-
+  // "في مشكلة؟" lives here, above the switch to the live map and back: a form open when the order goes
+  // out for delivery (or arrives) stays open with what was typed.
+  const problem = useProblem(order.data);
   // On its way with a delivery man: the map takes the whole screen, with its own back button.
-  if (order.data?.tracking) {
-    return (
-      <SafeAreaView edges={['bottom']} style={styles.screen}>
-        <TrackingView order={order.data}>
-          <RunningParts order={order.data} tracked />
-        </TrackingView>
-      </SafeAreaView>
-    );
-  }
+  const tracked = order.data?.tracking ? order.data : undefined;
+  const delivered = !tracked && order.data?.status === 'delivered';
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, order.data?.status === 'delivered' && styles.white]}>
-      <TopBar title={t('orders.detailsTitle')} tone={order.data?.status === 'delivered' ? 'clear' : 'paper'} />
-      {order.isPending ? (
-        <View style={styles.content}>
-          <Skeleton style={styles.skeleton} />
-        </View>
-      ) : order.isError ? (
-        <View style={styles.content}>
-          <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
-          <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
-        </View>
-      ) : order.data.status === 'delivered' ? (
-        <Delivered order={order.data} />
+    <SafeAreaView edges={tracked ? ['bottom'] : ['top', 'bottom']} style={[styles.screen, delivered && styles.white]}>
+      {tracked ? (
+        <TrackingView order={tracked}>
+          <RunningParts order={tracked} help={problem.button} tracked />
+        </TrackingView>
       ) : (
-        <Running order={order.data} />
+        <>
+          <TopBar title={t('orders.detailsTitle')} tone={delivered ? 'clear' : 'paper'} />
+          {order.isPending ? (
+            <View style={styles.content}>
+              <Skeleton style={styles.skeleton} />
+            </View>
+          ) : order.isError ? (
+            <View style={styles.content}>
+              <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
+              <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
+            </View>
+          ) : order.data.status === 'delivered' ? (
+            <Delivered order={order.data} help={problem.button} />
+          ) : (
+            <Running order={order.data} help={problem.button} />
+          )}
+        </>
       )}
+      {problem.sheet}
     </SafeAreaView>
   );
 }
 
 /** "في مشكلة؟": the button that opens the sheet, and the sheet with a new key on each opening (an empty form). */
-function useProblem(order: CustomerOrderDetails) {
+function useProblem(order: CustomerOrderDetails | undefined) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [round, setRound] = useState(0);
@@ -89,7 +93,7 @@ function useProblem(order: CustomerOrderDetails) {
       style={styles.grow}
     />
   );
-  const sheet = <ProblemSheet key={round} order={order} visible={open} onClose={() => setOpen(false)} />;
+  const sheet = order ? <ProblemSheet key={round} order={order} visible={open} onClose={() => setOpen(false)} /> : null;
   return { button, sheet };
 }
 
@@ -155,12 +159,11 @@ function Row({ label, value, strong, muted }: { label: string; value: string; st
 }
 
 /** The delivered order's plain page (c19-order). */
-function Delivered({ order: o }: { order: CustomerOrderDetails }) {
+function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: ReactNode }) {
   const t = useT();
   const locale = useLocale();
   const when = useWhen();
   const money = (n: number) => formatMoney(n, locale);
-  const problem = useProblem(o);
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
@@ -235,7 +238,7 @@ function Delivered({ order: o }: { order: CustomerOrderDetails }) {
       <View style={styles.actions}>
         <View style={styles.pair}>
           {canReorder(o.status) && !o.request && !o.send ? <Reorder order={o} /> : null}
-          {problem.button}
+          {help}
         </View>
         <ChatLink order={o} />
         {o.rating ? (
@@ -251,26 +254,24 @@ function Delivered({ order: o }: { order: CustomerOrderDetails }) {
           <Button label={t('rating.rate')} onPress={() => router.push({ pathname: '/rate/[id]', params: { id: String(o.id) } })} />
         )}
       </View>
-      {problem.sheet}
     </ScrollView>
   );
 }
 
 /** An order on its way, or one that ended without delivery: where it is, then its bill. */
-function Running({ order }: { order: CustomerOrderDetails }) {
+function Running({ order, help }: { order: CustomerOrderDetails; help: ReactNode }) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <RunningParts order={order} />
+      <RunningParts order={order} help={help} />
     </ScrollView>
   );
 }
 
 /** What Running shows; under the live map's sheet (`tracked`) without the title and stamp the sheet already shows. */
-function RunningParts({ order: o, tracked }: { order: CustomerOrderDetails; tracked?: boolean }) {
+function RunningParts({ order: o, help, tracked }: { order: CustomerOrderDetails; help: ReactNode; tracked?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const when = useWhen();
-  const problem = useProblem(o);
   const over = o.status === 'cancelled' || o.status === 'rejected';
   const steps = customerSteps(o.status, o.mode);
   const words = over ? null : liveWords(o);
@@ -389,10 +390,9 @@ function RunningParts({ order: o, tracked }: { order: CustomerOrderDetails; trac
       {canCustomerCancel(o.status) ? <CancelOrder order={o} /> : null}
       <View style={styles.pair}>
         {canReorder(o.status) && !o.request && !o.send ? <Reorder order={o} /> : null}
-        {problem.button}
+        {help}
       </View>
       <ChatLink order={o} />
-      {problem.sheet}
     </>
   );
 }

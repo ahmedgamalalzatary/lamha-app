@@ -18,6 +18,15 @@ jest.mock('expo-location', () => ({
 }));
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn(), isTaskDefined: jest.fn(() => true) }));
 jest.mock('@/core/api/client', () => ({ api: jest.fn() }));
+const mockSession = { token: 'access' as string | null, stored: 'access' as string | null };
+jest.mock('@/core/auth/session', () => ({
+  session: {
+    accessToken: () => mockSession.token,
+    restore: jest.fn(async () => {
+      mockSession.token = mockSession.stored;
+    }),
+  },
+}));
 
 const apiMock = api as jest.MockedFunction<typeof api>;
 const fix = (latitude: number, longitude: number, timestamp: number) => ({ coords: { latitude, longitude }, timestamp }) as Location.LocationObject;
@@ -25,6 +34,8 @@ const fix = (latitude: number, longitude: number, timestamp: number) => ({ coord
 beforeEach(() => {
   mockState.granted = true;
   mockState.started = false;
+  mockSession.token = 'access';
+  mockSession.stored = 'access';
   jest.clearAllMocks();
   apiMock.mockResolvedValue({ tracking: true });
 });
@@ -91,6 +102,38 @@ describe('live tracking on the driver’s phone (contract §10)', () => {
     jest.setSystemTime(2_010_000);
     await onTrackedLocations([fix(29.3, 30.84, 2)]);
     expect(apiMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('a stop asked while the start is still checking the permission wins: nothing is left running', async () => {
+    let allow: (v: { granted: boolean }) => void = () => undefined;
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (allow = resolve)));
+    const starting = startTracking('ar');
+    const stopping = stopTracking();
+    // The start is now waiting on the permission.
+    await new Promise((resolve) => setImmediate(resolve));
+    allow({ granted: true });
+    await starting;
+    await stopping;
+    expect(mockState.started).toBe(false);
+  });
+
+  it('woken in the background with no session in memory, it signs in again from the stored one before sending', async () => {
+    jest.useFakeTimers({ now: 3_000_000 });
+    mockSession.token = null;
+    await onTrackedLocations([fix(29.3, 30.84, 1)]);
+    const { session } = jest.requireMock('@/core/auth/session') as { session: { restore: jest.Mock } };
+    expect(session.restore).toHaveBeenCalled();
+    expect(apiMock).toHaveBeenCalledWith('/driver/position', { method: 'POST', body: { lat: 29.3, lng: 30.84 } });
+  });
+
+  it('with no stored session either (signed out), it sends nothing and stops', async () => {
+    jest.useFakeTimers({ now: 4_000_000 });
+    await startTracking('ar');
+    mockSession.token = null;
+    mockSession.stored = null;
+    await onTrackedLocations([fix(29.3, 30.84, 1)]);
+    expect(apiMock).not.toHaveBeenCalled();
+    expect(mockState.started).toBe(false);
   });
 
   it('tracks while one of his orders is out for delivery', () => {

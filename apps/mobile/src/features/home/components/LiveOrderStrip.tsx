@@ -13,6 +13,7 @@ import { type TranslationKey, useT } from '@/core/i18n';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
 import { useMyOrders } from '@/features/checkout/api/checkout';
 import { useMyOrder } from '@/features/orders/api/orders';
+import { useTick } from '@/features/orders/hooks/useTick';
 
 /** The statuses of an order still on its way, in order: the bar fills one step at a time. */
 export const LIVE_STEPS = ['pending_review', 'preparing', 'ready', 'out_for_delivery'] as const satisfies readonly OrderStatus[];
@@ -105,6 +106,8 @@ function OnTheWayLine({ id, fallback }: { id: number; fallback: string }) {
   const details = useMyOrder(id);
   const tracking = details.data?.tracking;
   const name = details.data?.driver?.name;
-  const km = tracking?.spot && !spotStale(tracking.spot.at, new Date()) ? awayKm(tracking.spot, tracking.home) : null;
+  // Looked at again every 15 s: with no new spot the time goes once his spot is stale.
+  const now = useTick();
+  const km = tracking?.spot && !spotStale(tracking.spot.at, new Date(now)) ? awayKm(tracking.spot, tracking.home) : null;
   return <>{km !== null && name ? t('tracking.homeLine', { name, count: etaMinutes(km) }) : fallback}</>;
 }

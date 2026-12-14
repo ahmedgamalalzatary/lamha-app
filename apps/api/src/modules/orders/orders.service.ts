@@ -752,7 +752,8 @@ export class OrdersService {
       tracking:
         isTracked(order.status, order.mode) && order.driverId !== null
           ? {
-              store: row.storeLat === null || row.storeLng === null ? null : { lat: row.storeLat, lng: row.storeLng },
+              // A send order's pickup is the place the customer wrote, not the courier store's spot (as for the driver).
+              store: order.sendWhat !== null || row.storeLat === null || row.storeLng === null ? null : { lat: row.storeLat, lng: row.storeLng },
               home: order.lat === null || order.lng === null ? null : { lat: order.lat, lng: order.lng },
               spot: this.tracking.spotOf(order.driverId),
             }

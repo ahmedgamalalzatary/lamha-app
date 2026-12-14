@@ -218,6 +218,52 @@ describe('live tracking: the delivery man on his customer’s map (e2e, contract
     expect(Number((await lastKnown(me.id)).last_lat)).toBe(ON_THE_WAY.lat);
   });
 
+  it('an "ابعت أي حاجة" order has no store on its map: the pickup is the place the customer wrote', async () => {
+    const me = await newDriver('01011111111');
+    await http().post('/v1/driver/shift/start').set(me.auth).expect(200);
+    const id = await orderOnTheWay(me.auth);
+    await sql("UPDATE orders SET send_what = 'parcel' WHERE id = ?", [id]);
+    expect((await details(id)).tracking).toEqual({ store: null, home: HOME, spot: null });
+  });
+
+  type Writes = { write: (...args: unknown[]) => Promise<void> };
+
+  it('a save that fails when the delivery ends still hides his spot from the next trip, and is tried again', async () => {
+    const tracking = app.get(TrackingService);
+    const me = await newDriver('01011111111');
+    await http().post('/v1/driver/shift/start').set(me.auth).expect(200);
+    const id = await orderOnTheWay(me.auth);
+    await send(me.auth, ON_THE_WAY).expect(200);
+    const write = vi.spyOn(tracking as unknown as Writes, 'write').mockRejectedValueOnce(new Error('database away'));
+
+    await http().post(`/v1/driver/orders/${id}/delivered`).set(me.auth).expect(200);
+    expect(tracking.spotOf(me.id)).toBeNull();
+    expect((await lastKnown(me.id)).last_seen_at).toBeNull();
+
+    write.mockRestore();
+    await tracking.sweep(Date.now() + TRACKING.quietMs + 1_000);
+    expect(Number((await lastKnown(me.id)).last_lat)).toBe(ON_THE_WAY.lat);
+  });
+
+  it('a delivery that ends while his spot is being written waits for it, and a failed write is saved again', async () => {
+    const tracking = app.get(TrackingService);
+    const me = await newDriver('01011111111');
+    await http().post('/v1/driver/shift/start').set(me.auth).expect(200);
+    const id = await orderOnTheWay(me.auth);
+    await send(me.auth, ON_THE_WAY).expect(200);
+    let fail: (err: Error) => void = () => undefined;
+    vi.spyOn(tracking as unknown as Writes, 'write').mockImplementationOnce(() => new Promise<void>((_, reject) => (fail = reject)));
+
+    const saving = tracking.save(me.id).catch(() => undefined);
+    await sql("UPDATE orders SET status = 'delivered' WHERE id = ?", [id]);
+    const ending = tracking.ended(me.id);
+    fail(new Error('database away'));
+    await saving;
+    await ending;
+    expect(Number((await lastKnown(me.id)).last_lat)).toBe(ON_THE_WAY.lat);
+    expect(tracking.spotOf(me.id)).toBeNull();
+  });
+
   describe('the admins’ live map (T5, contract §11)', () => {
     const map = async (): Promise<AdminDriverPin[]> => (await http().get('/v1/admin/drivers/map').set(admin).expect(200)).body;
 

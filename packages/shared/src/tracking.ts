@@ -115,5 +115,15 @@ export const keepSpot = (lastKept: number | undefined, now: number): boolean => 
  * Whether his last known spot is due to be saved: something not saved yet (`dirty`), and either no
  * spot for 2 minutes or 5 minutes since the last save (or since his first spot, `lastSave`). Times in ms.
  */
+/**
+ * Of two copies of his spot, the newer by `at`: a read that left before a live spot arrived and lands
+ * after it never moves him back.
+ */
+export function newerSpot<T extends { at: string }>(a: T | null | undefined, b: T | null | undefined): T | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return Date.parse(b.at) >= Date.parse(a.at) ? b : a;
+}
+
 export const saveDue = (entry: { at: number; dirty: boolean; lastSave: number }, now: number): boolean =>
   entry.dirty && (now - entry.at >= TRACKING.quietMs || now - entry.lastSave >= TRACKING.saveEveryMs);

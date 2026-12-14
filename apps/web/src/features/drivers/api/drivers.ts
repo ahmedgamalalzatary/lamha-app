@@ -1,7 +1,20 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminDriverMoney, AdminDriverPin, CreatedAccount, DeliveryFeeRule, DriverAccount, DriverSettings, DriverSettlement, GeneratedPassword, SettleInput, SettlementBalance, WeekSchedule } from '@tawsela/shared';
+import { replaceEqualDeep, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type AdminDriverMoney,
+  type AdminDriverPin,
+  type CreatedAccount,
+  type DeliveryFeeRule,
+  type DriverAccount,
+  type DriverSettings,
+  type DriverSettlement,
+  type GeneratedPassword,
+  newerSpot,
+  type SettleInput,
+  type SettlementBalance,
+  type WeekSchedule,
+} from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'drivers'] as const;
@@ -15,9 +28,32 @@ export const useDrivers = (q = '') =>
     refetchInterval: 30_000,
   });
 
-/** المندوبين › الخريطة (live tracking, §11): read again every half minute; the socket moves live pins in between. */
-export const DRIVERS_MAP_KEY = [...KEY, 'map'] as const;
-export const useDriversMap = () => useQuery({ queryKey: DRIVERS_MAP_KEY, queryFn: () => api.request<AdminDriverPin[]>('/admin/drivers/map'), refetchInterval: 30_000 });
+/**
+ * المندوبين › الخريطة (live tracking, §11): read again every half minute; the socket moves live pins in
+ * between. Four parts, so no search of the list (three parts, e.g. "map") ever shares its key.
+ */
+export const DRIVERS_MAP_KEY = [...KEY, 'map', 'pins'] as const;
+export const useDriversMap = () =>
+  useQuery({
+    queryKey: DRIVERS_MAP_KEY,
+    queryFn: () => api.request<AdminDriverPin[]>('/admin/drivers/map'),
+    refetchInterval: 30_000,
+    structuralSharing: keepNewerPins,
+  });
+
+/**
+ * A read that left before a live spot arrived never moves his pin back: of two live spots the newer
+ * stays. A read saying he is no longer live (his delivery ended) always wins.
+ */
+function keepNewerPins(old: unknown, next: unknown): unknown {
+  const was = old as AdminDriverPin[] | undefined;
+  const now = next as AdminDriverPin[] | undefined;
+  const merged = now?.map((p) => {
+    const before = was?.find((o) => o.id === p.id)?.live;
+    return p.live && before ? { ...p, live: newerSpot(before, p.live) } : p;
+  });
+  return replaceEqualDeep(old, merged);
+}
 
 /** Every change refreshes the list afterwards. */
 function useDriverMutation<A, R>(fn: (args: A) => Promise<R>) {
