@@ -63,18 +63,19 @@ const GOOGLE_SERVICES_FILE =
 /**
  * The permission texts iOS shows (store review R4, 2026-12-02; Apple 5.1.1): each names what the app
  * really does with it. Arabic is the base (the app's region); English phones get `en`, so App Review
- * reads them in English. Asked only while the app is open; nothing in the background.
+ * reads them in English. Asked only while the app is open (never "Always"); live tracking (§10) keeps
+ * the driver's spot going with the screen locked, started while the app is open.
  */
 const PERMISSION_TEXTS = {
   ar: {
     NSLocationWhenInUseUsageDescription:
-      'وصّل بيستخدم موقعك وإنت فاتح التطبيق بس: علشان تحدد عنوان التوصيل على الخريطة، ولو إنت مندوب علشان نوريك كل طلب المحل بتاعه بعيد عنك قد إيه ونرتب الأقرب الأول.',
+      'وصّل بيستخدم موقعك علشان تحدد عنوان التوصيل على الخريطة. ولو إنت مندوب: علشان نوريك كل طلب المحل بتاعه بعيد عنك قد إيه ونرتب الأقرب الأول، ولما تكون خارج للتوصيل علشان العميل يشوفك على الخريطة لحد ما تسلّمه الطلب، حتى لو الشاشة مقفولة.',
     NSPhotoLibraryUsageDescription: 'وصّل بيفتح صورك بس لما تختار صورة: صورة حسابك، روشتة أو منتج للصيدلية، صورة لمشكلة في طلب، أو صورة في محادثة الدعم.',
     NSCameraUsageDescription: 'وصّل بيفتح الكاميرا بس لما تختار تصوّر: صورة حسابك، روشتة أو منتج للصيدلية، أو صورة لمشكلة في طلب.',
   },
   en: {
     NSLocationWhenInUseUsageDescription:
-      "Wassal uses your location only while the app is open: to pin your delivery address on the map, and for drivers, to show how far each order's store is and list the nearest first.",
+      "Wassal uses your location to pin your delivery address on the map. For drivers: to show how far each order's store is and list the nearest first, and while an order is out for delivery, to show the customer where you are until you hand it over, also with the screen locked.",
     NSPhotoLibraryUsageDescription:
       'Wassal opens your photos only when you pick one: your profile photo, a prescription or product for the pharmacy, a photo of a problem with an order, or a photo in the support chat.',
     NSCameraUsageDescription: 'Wassal opens the camera only when you choose to take a photo: your profile photo, a prescription or product for the pharmacy, or a photo of a problem with an order.',
@@ -140,7 +141,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     predictiveBackGestureEnabled: false,
     // Store review R5: permissions libraries add that the app never uses (no audio, no overlay, no
-    // location in the background, no file writes). READ_EXTERNAL_STORAGE stays: Android 12 and older
+    // "Always" location: live tracking runs as a foreground service on the while-in-use permission, no file writes). READ_EXTERNAL_STORAGE stays: Android 12 and older
     // need it before picking a photo from the gallery.
     blockedPermissions: [
       'android.permission.RECORD_AUDIO',
@@ -172,7 +173,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // for the chosen language, so switching Arabic/English needs no restart (as in MQR, 2026-11-29).
     ['expo-localization', { supportsRTL: false, forcesRTL: false }],
     'expo-sharing',
-    // While in use only (store review R5): no "Always", no motion, no temporary full accuracy.
+    // While in use only (store review R5): no "Always", no motion, no temporary full accuracy. Live
+    // tracking (§10, owner 2026-12-14): iOS's location background mode and Android's location foreground
+    // service (FOREGROUND_SERVICE_LOCATION), both started while the app is open; store-readiness §7.
     [
       'expo-location',
       {
@@ -181,9 +184,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         locationAlwaysPermission: false,
         motionUsagePermission: false,
         locationFullAccuracyPermission: false,
-        isIosBackgroundLocationEnabled: false,
+        isIosBackgroundLocationEnabled: true,
         isAndroidBackgroundLocationEnabled: false,
-        isAndroidForegroundServiceEnabled: false,
+        isAndroidForegroundServiceEnabled: true,
       },
     ],
     // Photos only, never video, so no microphone (store review R4, R5).
@@ -215,6 +218,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/with-release-signing.js',
     './plugins/with-proguard-keeps.js',
     ['./plugins/with-display-name.js', IDENTITY.nameAr],
+    // Live tracking's background task (§10). Its plugin adds the iOS `fetch` background mode, which the
+    // app never uses; the plugin listed before it drops it (Info.plist mods run last-listed first).
+    './plugins/without-background-fetch.js',
+    'expo-task-manager',
   ],
   experiments: {
     typedRoutes: true,

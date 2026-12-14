@@ -590,6 +590,9 @@ export const ar = {
   'driver.products': 'المنتجات',
   'driver.arrived': 'وصلت المحل',
   'driver.out': 'خارج للتوصيل',
+  // Live tracking (§10): Android's fixed notification while his spot is shared.
+  'driver.trackingTitle': 'وصّل بيشارك موقعك',
+  'driver.trackingBody': 'مع العميل لحد ما توصل الطلب.',
   'driver.waitReady': 'مستني المحل يجهّز الطلب',
   'driver.delivered': 'سلّمت الطلب',
   'driver.myShifts': 'نوبات عملي',

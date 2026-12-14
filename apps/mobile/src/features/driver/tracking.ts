@@ -1,0 +1,92 @@
+import { type DriverPositionResult, type Locale, type OrderStatus, sendDue, TRACKING } from '@tawsela/shared';
+import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
+import { useEffect } from 'react';
+import { api } from '@/core/api/client';
+import { translate } from '@/core/i18n';
+import { currentLocale } from '@/core/i18n/locale';
+import { colors } from '@/core/theme';
+import { useDriverOrders } from './api/driver';
+
+/** The background task that carries his spot while he has an order on the way (live tracking, §10). */
+export const TRACK_TASK = 'wassal-delivery-tracking';
+
+/** What was sent last, so a fix is sent every 10 s, or sooner after 50 m (shared `sendDue`). */
+let last: { lat: number; lng: number; at: number } | undefined;
+
+/**
+ * A batch of fixes from the phone: the newest is sent when due. The API answers tracking: false once
+ * nothing of his is on the way any more, and the task stops itself. A failed send is dropped; the
+ * next fix tries again.
+ */
+export async function onTrackedLocations(locations: readonly Location.LocationObject[]): Promise<void> {
+  const fix = locations.at(-1);
+  if (!fix) return;
+  const spot = { lat: fix.coords.latitude, lng: fix.coords.longitude };
+  const now = Date.now();
+  if (!sendDue(last, now, spot)) return;
+  try {
+    const answer = await api<DriverPositionResult>('/driver/position', { method: 'POST', body: spot });
+    last = { ...spot, at: now };
+    if (!answer.tracking) await stopTracking();
+  } catch {
+    // Offline or the server away: the next fix tries again.
+  }
+}
+
+// Defined when the app's code loads (the root layout imports this file), so a phone that wakes the app
+// in the background finds the task.
+TaskManager.defineTask<{ locations?: Location.LocationObject[] }>(TRACK_TASK, async ({ data, error }) => {
+  if (error) return;
+  await onTrackedLocations(data?.locations ?? []);
+});
+
+/**
+ * Starts sending his spot, also with the screen locked: Android's fixed notification, iPhone's blue
+ * pill. Only the while-in-use permission: it must start while the app is open. False without it.
+ */
+export async function startTracking(locale: Locale): Promise<boolean> {
+  if (!(await Location.getForegroundPermissionsAsync()).granted) return false;
+  if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) return true;
+  last = undefined;
+  await Location.startLocationUpdatesAsync(TRACK_TASK, {
+    accuracy: Location.Accuracy.High,
+    timeInterval: TRACKING.sendEveryMs,
+    distanceInterval: 0,
+    activityType: Location.ActivityType.OtherNavigation,
+    pausesUpdatesAutomatically: false,
+    showsBackgroundLocationIndicator: true,
+    foregroundService: {
+      notificationTitle: translate('driver.trackingTitle', locale),
+      notificationBody: translate('driver.trackingBody', locale),
+      notificationColor: colors.primary,
+      killServiceOnDestroy: false,
+    },
+  });
+  return true;
+}
+
+/** Stops it, when it runs. */
+export async function stopTracking(): Promise<void> {
+  if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) await Location.stopLocationUpdatesAsync(TRACK_TASK);
+}
+
+/** Tracked while one of his orders is out for delivery. */
+export const onTheWay = (orders: readonly { status: OrderStatus }[]): boolean => orders.some((o) => o.status === 'out_for_delivery');
+
+/**
+ * Mounted in the driver area: starts tracking when an order of his is out for delivery ("خارج
+ * للتوصيل", or opening the app with one on the way) and stops when none is left or he signs out.
+ */
+export function useDeliveryTracking(): void {
+  const orders = useDriverOrders();
+  const known = orders.data !== undefined;
+  const tracked = onTheWay(orders.data ?? []);
+  useEffect(() => {
+    if (!known) return;
+    const change = tracked ? startTracking(currentLocale()) : stopTracking();
+    void change.catch(() => undefined);
+  }, [known, tracked]);
+  // Leaving the driver area (signing out) stops it.
+  useEffect(() => () => void stopTracking().catch(() => undefined), []);
+}

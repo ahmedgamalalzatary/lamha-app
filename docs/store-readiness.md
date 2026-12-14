@@ -66,13 +66,14 @@ iOS `Info.plist`:
 | `NSLocationWhenInUseUsageDescription` | Arabic only, the map picker only | Names both uses (the delivery point on the map; for drivers, how far each order's store is, nearest first), Arabic and English |
 | `NSLocationAlwaysAndWhenInUseUsageDescription`, `NSLocationAlwaysUsageDescription` | Default text, unused | Removed |
 | `NSLocationTemporaryUsageDescriptionDictionary` | Default text, unused | Removed |
+| `UIBackgroundModes` | None | `location` only, for live tracking (T3, 2026-12-14). expo-task-manager's `fetch` is dropped by `plugins/without-background-fetch.js`. `NSLocationWhenInUseUsageDescription` now also names showing the driver to the customer during a delivery, with the screen locked |
 | `NSPhotoLibraryUsageDescription` | Default | Profile photo, pharmacy, complaints, support chat; Arabic and English |
 | `NSCameraUsageDescription` | Default | Profile photo, pharmacy, complaints; Arabic and English |
 | `NSMicrophoneUsageDescription` | Default, unused (images only) | Removed |
 | `NSMotionUsageDescription` | Default, unused | Removed |
 | `NSFaceIDUsageDescription` | Default, unused | Removed |
 
-Android permissions now: `INTERNET`, `VIBRATE`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, `READ_EXTERNAL_STORAGE`; `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE`, `SYSTEM_ALERT_WINDOW` and `ACCESS_BACKGROUND_LOCATION` are removed (`tools:node="remove"`). Re-check the release AAB's merged manifest on the first upload (notifications, wake lock, boot and the like come from libraries).
+Android permissions now: `INTERNET`, `VIBRATE`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, `READ_EXTERNAL_STORAGE`; `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE`, `SYSTEM_ALERT_WINDOW` and `ACCESS_BACKGROUND_LOCATION` are removed (`tools:node="remove"`). Re-check the release AAB's merged manifest on the first upload (notifications, wake lock, boot and the like come from libraries). Since live tracking (T3, 2026-12-14): `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` are added (expo-location's foreground service, `foregroundServiceType="location"`); `ACCESS_BACKGROUND_LOCATION` stays removed. Play's foreground-service declaration: §7.
 
 ## 4. Store console answers (from the code)
 

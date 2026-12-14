@@ -26,6 +26,8 @@ import { queryClient } from '@/core/query';
 import { colors } from '@/core/theme';
 import { useAppUpdate } from '@/core/version/app-update';
 import { ForceUpdateScreen, UpdatePrompt, useVersionCheck } from '@/core/version/VersionGate';
+// Defines live tracking's background task as the app loads (§10), so a phone that wakes the app in the background finds it.
+import '@/features/driver/tracking';
 
 // Keep the orange splash until the font is ready and the stored session has been read.
 void SplashScreen.preventAutoHideAsync();

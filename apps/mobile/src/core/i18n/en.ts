@@ -592,6 +592,8 @@ export const en: Record<TranslationKey, string> = {
   'driver.products': 'Products',
   'driver.arrived': 'At the store',
   'driver.out': 'Out for delivery',
+  'driver.trackingTitle': 'Wassal is sharing your location',
+  'driver.trackingBody': 'With the customer until you deliver the order.',
   'driver.waitReady': 'Waiting for the store to prepare the order',
   'driver.delivered': 'Handed over',
   'driver.myShifts': 'My shifts',

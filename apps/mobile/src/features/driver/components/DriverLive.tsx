@@ -7,14 +7,16 @@ import { useT } from '@/core/i18n';
 import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useDriverOffers, useDriverShift } from '../api/driver';
 import { useDriverLive } from '../hooks/live';
+import { useDeliveryTracking } from '../tracking';
 import { OfferButtons, OfferFacts, useAnswerOffer, useNow } from './parts';
 
 /** A ring for an offer: vibration only for now; the sound comes with notifications (Phase 16). */
 const RING = [0, 500, 250, 500];
 
-/** Mounted once in the driver area: the live connection and the offer popup over every tab. */
+/** Mounted once in the driver area: the live connection, live tracking while an order is on the way (§10), and the offer popup over every tab. */
 export function DriverLive() {
   useDriverLive();
+  useDeliveryTracking();
   return <OfferPopup />;
 }
 

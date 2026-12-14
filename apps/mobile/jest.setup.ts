@@ -81,6 +81,9 @@ jest.mock('@react-native-community/datetimepicker', () => {
   };
 });
 
+// expo-task-manager has no native module under Jest: the live tracking task is only defined.
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn(), isTaskDefined: jest.fn(() => true) }));
+
 // expo-notifications has no native module under Jest: permission granted and a fixed test token.
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),

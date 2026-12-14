@@ -69,6 +69,17 @@ export const spotStale = (at: string, now: Date): boolean => ageMs(at, now) > TR
 /** "آخر تحديث من <n> دقيقة": whole minutes, at least 1. */
 export const staleMinutes = (at: string, now: Date): number => Math.max(1, Math.floor(ageMs(at, now) / 60_000));
 
+/**
+ * Whether the driver app sends this fix (`now` in ms; `last` is what it sent last, `at` in ms): the
+ * first at once, then every 10 seconds, or sooner after 50 m, but never within the API's 5 seconds.
+ */
+export function sendDue(last: (LatLng & { at: number }) | undefined, now: number, spot: LatLng): boolean {
+  if (!last) return true;
+  const since = now - last.at;
+  if (since >= TRACKING.sendEveryMs) return true;
+  return since >= TRACKING.keepEveryMs && distanceKm(last, spot) * 1000 >= TRACKING.sendEveryM;
+}
+
 /** The API keeps a new spot when none was kept in the last 5 seconds (`lastKept` in ms, or none). */
 export const keepSpot = (lastKept: number | undefined, now: number): boolean => lastKept === undefined || now - lastKept >= TRACKING.keepEveryMs;
 

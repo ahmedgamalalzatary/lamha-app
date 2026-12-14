@@ -26,8 +26,20 @@ const mockRequest = jest.fn(async () => {
   mockLocation.granted = true;
   return { granted: true, canAskAgain: true };
 });
+/** Live tracking's background updates (§10): started and stopped. */
+const mockTracking = { started: false, start: jest.fn(), stop: jest.fn() };
 jest.mock('expo-location', () => ({
-  Accuracy: { Balanced: 3 },
+  Accuracy: { Balanced: 3, High: 4 },
+  ActivityType: { OtherNavigation: 4 },
+  hasStartedLocationUpdatesAsync: async () => mockTracking.started,
+  startLocationUpdatesAsync: async (...args: unknown[]) => {
+    mockTracking.started = true;
+    mockTracking.start(...args);
+  },
+  stopLocationUpdatesAsync: async (...args: unknown[]) => {
+    mockTracking.started = false;
+    mockTracking.stop(...args);
+  },
   getForegroundPermissionsAsync: async () => ({ granted: mockLocation.granted, canAskAgain: true }),
   requestForegroundPermissionsAsync: () => mockRequest(),
   hasServicesEnabledAsync: async () => mockLocation.services,
@@ -122,6 +134,9 @@ beforeEach(async () => {
   mockLocation.services = true;
   mockLocation.at = null;
   mockRequest.mockClear();
+  mockTracking.started = false;
+  mockTracking.start.mockClear();
+  mockTracking.stop.mockClear();
   mockFixReads.mockClear();
   client = testQueryClient();
   await AsyncStorage.clear();
@@ -337,10 +352,14 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     await call(`/partner/orders/${id}/ready`, partnerToken);
     await waitFor(() => expect(screen.getByRole('button', { name: 'خارج للتوصيل' })).toBeEnabled(), { timeout: 5000 });
 
+    expect(mockTracking.start).not.toHaveBeenCalled();
     await press('خارج للتوصيل');
+    // Live tracking (§10): his spot goes to the customer from now on, with the screen locked too.
+    await waitFor(() => expect(mockTracking.start).toHaveBeenCalledWith('wassal-delivery-tracking', expect.objectContaining({ showsBackgroundLocationIndicator: true })));
     await fireEvent.press(await screen.findByRole('button', { name: 'سلّمت الطلب' }));
     await waitFor(async () => expect((await sql<{ status: string }[]>('SELECT status FROM orders WHERE id = ?', [id]))[0]!.status).toBe('delivered'));
     expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
+    await waitFor(() => expect(mockTracking.stop).toHaveBeenCalledWith('wassal-delivery-tracking'));
   });
 
   it('الطلبات الحالية with none: "مفيش طلبات دلوقتي" and حدّث', async () => {

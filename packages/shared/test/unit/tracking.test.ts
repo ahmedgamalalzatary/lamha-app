@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awayKm, etaMinutes, isTracked, keepSpot, saveDue, spotStale, staleMinutes, TRACKING } from '../../src/tracking.js';
+import { awayKm, etaMinutes, isTracked, keepSpot, saveDue, sendDue, spotStale, staleMinutes, TRACKING } from '../../src/tracking.js';
 
 const HOME = { lat: 29.3264, lng: 30.8428 };
 // About 2 km south of HOME.
@@ -43,6 +43,25 @@ describe('live tracking: a stale spot', () => {
   it('says how many whole minutes old it is, at least 1', () => {
     expect(staleMinutes(at, later(61_000))).toBe(1);
     expect(staleMinutes(at, later(3 * 60_000 + 59_000))).toBe(3);
+  });
+});
+
+describe('live tracking: when the driver app sends (contract §10)', () => {
+  const here = { lat: 29.3, lng: 30.84 };
+  // About 55 m and 33 m north.
+  const far = { lat: 29.3005, lng: 30.84 };
+  const near = { lat: 29.3003, lng: 30.84 };
+
+  it('sends the first spot at once, then every 10 seconds even standing still', () => {
+    expect(sendDue(undefined, 1_000, here)).toBe(true);
+    expect(sendDue({ ...here, at: 0 }, 9_999, here)).toBe(false);
+    expect(sendDue({ ...here, at: 0 }, 10_000, here)).toBe(true);
+  });
+
+  it('sends sooner after 50 m, but never within 5 seconds (the API would drop it)', () => {
+    expect(sendDue({ ...here, at: 0 }, 5_000, far)).toBe(true);
+    expect(sendDue({ ...here, at: 0 }, 4_999, far)).toBe(false);
+    expect(sendDue({ ...here, at: 0 }, 6_000, near)).toBe(false);
   });
 });
 
