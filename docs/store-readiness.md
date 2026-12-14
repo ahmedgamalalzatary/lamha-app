@@ -48,7 +48,7 @@ The business is وصّل / Wassal. Support email: `applamha3@gmail.com` (the sto
 
 Low risk, and why:
 - **Payments:** cash on delivery only; the wallet holds only invite credit, admin additions and refunds, with no top-up (contract §8.15). These are physical goods and services, so in-app purchase does not apply (3.1.3(e)). Play's financial features is a separate question: see §4.2.
-- **Location in the background:** none. Customers use it on the map picker and drivers on الشغل, both only while the app is open. No Play background-location declaration, no foreground-service video.
+- **Location in the background:** none. Customers use it on the map picker and drivers on الشغل, both only while the app is open. No Play background-location declaration, no foreground-service video. **Changes with live tracking (2026-12-14): see §7.**
 - **Google and Apple sign-in:** built but hidden. If Google is ever shown, Apple's must be too (4.8). The `applesignin` entitlement while hidden is harmless.
 - **Guest browsing:** guests browse and sign in at checkout, which is what 5.1.1 wants.
 - **Account deletion in the app:** customers have حذف الحساب (password, then the account goes at once). Driver and partner accounts are made by the company, not signed up for in the app; say so in the review notes.
@@ -147,6 +147,26 @@ Google Play re-signs the app with its own key (Play App Signing) before people d
 3. Test: install the app from Google Play (internal testing is enough) and open the map picker (حسابي › عناويني › add an address). The map must draw, not stay grey.
 
 The owner will run the test once Google accepts the app. iPhone and the dashboard are not affected: their keys check the bundle ID and the site, not a signature.
+
+## 7. Live tracking: what the stores must be told (owner, 2026-12-14)
+
+Live tracking (contract §8.8, §10, phases T1–T5) changes the location answers above. **The build that carries T3 must not be sent for review before these are done**, or it is rejected for a mismatch between the app and its declarations.
+
+What the app does now: from "خارج للتوصيل" until the order is handed over, the driver's phone sends where he is every 10 s (or 50 m), also with the screen locked, and his customer sees him on a map. It runs on the **while-in-use** permission (started while the app is open): still no "Always" and no `ACCESS_BACKGROUND_LOCATION`. Android shows a fixed notification while it runs; iPhone shows the blue location pill. The server keeps the live spot in memory and saves only the driver's **last known spot** (one value, overwritten) for the company's admins.
+
+**Google Play**
+
+1. **App content › Foreground service permissions** (new for this build): declare the `location` type. Task: "Shares the delivery driver's location with the customer while an order is out for delivery. It starts when the driver taps 'Out for delivery' and stops when the order is delivered." User impact if deferred: "The customer's live map would stop while the driver's screen is off." **A video link is required** (YouTube, unlisted is fine): the driver taps خارج للتوصيل, the notification appears, the screen is locked, and the customer's map moves.
+2. **Data safety:** Location › **Precise location** › collected, **not** ephemeral any more (the last known spot is stored), required for drivers, optional for customers; purpose **App functionality**. Leave "shared" off: the spot goes only to that order's customer, as part of the service the driver is using (Play's "transfers the user expects" exemption). Fix the current listing too: it now reads "No data collected" while also listing shared data, which contradicts itself.
+3. **Content rating (IARC):** "Shares the user's physical location with other users" changes from No to **Yes** (the driver's spot is shown to his customer). Re-submit the questionnaire.
+
+**App Store Connect**
+
+1. **App Privacy:** Location › **Precise Location**: collected, **linked to the user** (the driver's account), purpose App Functionality, not tracking.
+2. **The build:** `UIBackgroundModes` gains `location`; `NSLocationWhenInUseUsageDescription` names the new use in Arabic and English (T3). Guideline 2.5.4: background location is allowed only for its purpose, which is why it runs only during a delivery and stops on its own.
+3. **Review notes** (replaces the location line in §4.4): "Location: customers pick a delivery point on the map while the app is open. Drivers: the app shows how far each offered order's store is, and while an order is out for delivery it shares the driver's location with that order's customer, also when the screen is locked (the blue location indicator shows), until the order is delivered. It uses the While Using permission only. To see it: sign in as the driver, accept the review order, tap At the store, then Out for delivery; sign in as the customer on a second phone to watch the map."
+
+Then: the new build by the owner's build rule (APK to test first, the AAB after the owner confirms, the IPA once it can be signed), with these answers filled in before **Send for review**.
 
 ## Sources
 
