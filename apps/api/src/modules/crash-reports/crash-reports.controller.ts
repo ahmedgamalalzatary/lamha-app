@@ -7,6 +7,7 @@ import { SignInOptional } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CrashReportsService } from './crash-reports.service.js';
 import { CrashReportDto, CrashReportQuery } from './dto/crash-reports.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** How many reports one address may send a minute: a crash loop sends a few, never hundreds. */
 export const CRASH_REPORTS_PER_MINUTE = 20;
@@ -33,6 +34,7 @@ export class CrashReportsController {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/crash-reports')
+@Permission('crash_reports.read')
 export class AdminCrashReportsController {
   constructor(private readonly reports: CrashReportsService) {}
 

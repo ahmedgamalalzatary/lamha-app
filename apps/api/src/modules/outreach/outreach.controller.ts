@@ -6,12 +6,14 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { OutreachDto } from './outreach.dto.js';
 import { OutreachService } from './outreach.service.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** The unified send window (D13): from the customer reports, and the coupon reminders. */
 @ApiTags('admin')
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/outreach')
+@Permission('outreach.send')
 export class AdminOutreachController {
   constructor(
     private readonly outreach: OutreachService,

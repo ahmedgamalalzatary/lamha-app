@@ -11,6 +11,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'admin.create': 'إضافة مسؤول',
   'admin.password': 'إعادة تعيين كلمة مرور مسؤول',
   'admin.disable': 'إيقاف مسؤول',
+  'admin.permissions': 'تعديل صلاحيات مسؤول',
   'admin.enable': 'تفعيل مسؤول',
   'partner.create': 'إضافة حساب متجر',
   'partner.password': 'إعادة تعيين كلمة مرور متجر',

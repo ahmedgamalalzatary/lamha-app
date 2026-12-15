@@ -6,6 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { AppVersionService } from '../app-version/app-version.service.js';
 import { users } from '../users/users.schema.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** إصدارات التطبيق (contract §14): the accounts seen in the last 30 days, per platform, build and role. */
 @Injectable()
@@ -32,6 +33,7 @@ export class AppVersionsReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports/app-versions')
+@Permission('reports.app_versions')
 export class AdminAppVersionsReportController {
   constructor(private readonly reports: AppVersionsReportService) {}
 

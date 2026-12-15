@@ -14,7 +14,7 @@ import {
   notice,
   type OrderStatus,
 } from '@tawsela/shared';
-import { and, asc, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, max, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { nameOf } from '../audit/audit.service.js';
@@ -23,6 +23,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { OrdersGateway } from '../orders/orders.gateway.js';
 import { orders } from '../orders/orders.schema.js';
 import { signedFiles } from '../uploads/private-files.js';
+import { UsersRepository } from '../users/users.repository.js';
 import { users } from '../users/users.schema.js';
 import { faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessageRow, supportMessages } from './chat.schema.js';
 
@@ -52,6 +53,7 @@ export class ChatService {
     @InjectDb() private readonly db: Db,
     private readonly live: OrdersGateway,
     private readonly notifications: NotificationsService,
+    private readonly accounts: UsersRepository,
   ) {}
 
   // The customer's side.
@@ -267,13 +269,11 @@ export class ChatService {
 
   private async tellAdmins(customerId: number, text: string, photos: number): Promise<void> {
     const [customer] = await this.db.select({ firstName: users.firstName, lastName: users.lastName, store: stores.name }).from(users).leftJoin(stores, storeOf()).where(eq(users.id, customerId));
-    const admins = await this.db
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.role, 'admin'), isNull(users.disabledAt), isNull(users.deletedAt)));
+    // Only the admins who may read the support chats (A1).
+    const admins = await this.accounts.adminIdsAllowed(['chats.customers.read']);
     const [chat] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, customerId));
     this.notifications.tell(
-      admins.map((a) => a.id),
+      admins,
       // A store goes by its name, which the team knows better than its partner's.
       (locale) => notice('support_message', locale, { name: customer ? (customer.store ?? nameOf(customer)) : '', text: preview(text, photos) }),
       { path: chat ? `/admin-chat/${chat.id}` : null, keep: false },

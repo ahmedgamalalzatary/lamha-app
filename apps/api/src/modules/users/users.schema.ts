@@ -1,5 +1,5 @@
 import { APP_PLATFORMS, GENDERS, ROLES } from '@tawsela/shared';
-import { boolean, datetime, decimal, int, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
+import { boolean, datetime, decimal, int, mysqlEnum, mysqlTable, primaryKey, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { stores } from '../catalog/catalog.schema.js';
 
 /**
@@ -46,6 +46,8 @@ export const users = mysqlTable('users', {
    * token). Tokens carry the version they were issued under and stop working once it moves on.
    */
   sessionVersion: int('session_version', { unsigned: true }).notNull().default(0),
+  /** Admins only (A1): the owner account, which always has every permission and nobody can change from the dashboard. */
+  isOwner: boolean('is_owner').notNull().default(false),
   /**
    * The app build and platform of the account's last signed-in call, and when (UTC), for the app
    * versions report (contract §14). Written at most once every 6 hours for the same build.
@@ -58,4 +60,19 @@ export const users = mysqlTable('users', {
 });
 
 export type UserRow = typeof users.$inferSelect;
+
+/**
+ * What each admin account may do (A1, item 19): one row per permission key (PERMISSION_KEYS in
+ * @tawsela/shared). The owner needs none. A key the catalog no longer has is ignored.
+ */
+export const adminPermissions = mysqlTable(
+  'admin_permissions',
+  {
+    userId: int('user_id', { unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    key: varchar('key', { length: 64 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
 export type NewUser = typeof users.$inferInsert;

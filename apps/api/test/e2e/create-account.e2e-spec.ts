@@ -35,6 +35,18 @@ describe('create-account (server command)', () => {
     await http().get('/v1/admin/admins').set('Authorization', `Bearer ${res.body.accessToken}`).expect(200);
   });
 
+  it('the first admin is the owner (A1); one made later is not, and starts with no permissions', async () => {
+    const first = await createAccount(url(), parseAccountArgs(['--role', 'admin', '--phone', '01554459196', '--first', 'مدير']));
+    const second = await createAccount(url(), parseAccountArgs(['--role', 'admin', '--phone', '01554459197', '--first', 'موظف']));
+    expect(await sql('SELECT id, is_owner AS owner FROM users ORDER BY id')).toEqual([
+      { id: first.id, owner: 1 },
+      { id: second.id, owner: 0 },
+    ]);
+    expect(await sql('SELECT * FROM admin_permissions')).toEqual([]);
+    const res = await http().post('/v1/auth/login').send({ phone: '01554459197', password: second.password }).expect(201);
+    await http().get('/v1/admin/admins').set('Authorization', `Bearer ${res.body.accessToken}`).expect(403);
+  });
+
   it('makes a customer with an email and an invite code, for store review sign-ins', async () => {
     const input = parseAccountArgs(['--role', 'customer', '--phone', '01000000007', '--first', 'Review', '--email', ' Review@Example.com ']);
     const { password } = await createAccount(url(), input);

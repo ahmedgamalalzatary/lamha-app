@@ -6,6 +6,8 @@ export const AUDIT_ACTIONS = [
   'admin.password',
   'admin.disable',
   'admin.enable',
+  /** A1: a staff account's permissions changed (details: the keys before and after). */
+  'admin.permissions',
   'partner.create',
   'partner.password',
   'partner.disable',

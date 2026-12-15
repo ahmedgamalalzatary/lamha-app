@@ -4,12 +4,14 @@ import { Menu } from 'lucide-react';
 import Image from 'next/image';
 import { type ReactNode, useEffect, useState } from 'react';
 import { AreaGate } from '@/features/auth/components/AreaGate';
-import { ADMIN_NAV, PARTNER_NAV } from '@/features/nav/admin-nav';
+import { PermissionGate, usePermissions } from '@/features/auth/permissions';
+import { ADMIN_NAV, navFor, PARTNER_NAV } from '@/features/nav/admin-nav';
 import { Sidebar } from '@/features/nav/components/Sidebar';
 
 /**
  * One area of the dashboard: its sidebar on the right and the page, for its own role only. On a
- * phone or a small tablet the sidebar is a drawer, opened from the ≡ in the top bar.
+ * phone or a small tablet the sidebar is a drawer, opened from the ≡ in the top bar. In the admin
+ * area the sidebar and the page follow the account's permissions (A1).
  */
 export function AreaShell({ area, children }: { area: 'admin' | 'partner'; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -37,9 +39,15 @@ export function AreaShell({ area, children }: { area: 'admin' | 'partner'; child
           </button>
         </header>
         {menuOpen ? <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" aria-hidden onClick={() => setMenuOpen(false)} /> : null}
-        <Sidebar nav={area === 'admin' ? ADMIN_NAV : PARTNER_NAV} open={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        {area === 'admin' ? <AdminSidebar open={menuOpen} onClose={() => setMenuOpen(false)} /> : <Sidebar nav={PARTNER_NAV} open={menuOpen} onClose={() => setMenuOpen(false)} />}
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{area === 'admin' ? <PermissionGate>{children}</PermissionGate> : children}</main>
       </div>
     </AreaGate>
   );
+}
+
+/** The admin sidebar with only the pages the account may open (A1); empty until /me arrives. */
+function AdminSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const holder = usePermissions();
+  return <Sidebar nav={holder ? navFor(ADMIN_NAV, holder) : []} open={open} onClose={onClose} />;
 }

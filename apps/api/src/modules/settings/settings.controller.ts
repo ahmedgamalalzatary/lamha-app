@@ -6,6 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DeliverySettingsDto } from './dto/settings.dto.js';
 import { SettingsService } from './settings.service.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -19,11 +20,13 @@ export class AdminSettingsController {
 
   @Get('delivery')
   @ApiOperation({ summary: 'The delivery fee rule and the global payment option' })
+  @Permission('delivery.read')
   delivery(): Promise<DeliverySettings> {
     return this.settings.delivery();
   }
 
   @Patch('delivery')
+  @Permission('delivery.update')
   async update(@CurrentUser() me: AuthUser, @Body() body: DeliverySettingsDto): Promise<DeliverySettings> {
     const saved = await this.settings.updateDelivery(body);
     await this.audit.record(me.id, 'settings.delivery', { type: 'settings', id: 1, name: 'رسوم التوصيل والدفع' }, { ...body });

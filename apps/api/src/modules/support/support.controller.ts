@@ -18,6 +18,7 @@ import {
   TicketsQuery,
 } from './dto/support.dto.js';
 import { SupportService } from './support.service.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** قيّم طلبك, تقديم شكوى, تقديم مقترح and تواصل معنا (contract §8.8, §8.14). Customers only. */
 @ApiTags('support')
@@ -114,12 +115,14 @@ export class AdminSupportController {
   ) {}
 
   @Get('tickets')
+  @Permission('tickets.read')
   tickets(@Query() query: TicketsQuery): Promise<AdminTicket[]> {
     return this.support.adminTickets(query);
   }
 
   @Patch('tickets/:id')
   @ApiOperation({ summary: 'Mark a complaint or suggestion done (or open again)' })
+  @Permission('tickets.done')
   async setStatus(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: TicketStatusDto): Promise<AdminTicket> {
     const ticket = await this.support.setTicketStatus(me.id, id, body.status);
     await this.audit.record(me.id, 'ticket.done', { type: 'ticket', id, name: ticket.customer.name }, { status: body.status });
@@ -128,12 +131,14 @@ export class AdminSupportController {
 
   @Get('ratings')
   @ApiOperation({ summary: 'التقييمات, newest first, each with its reports and whether it is hidden; reported=true for the reported ones only (S4)' })
+  @Permission('ratings.read')
   ratings(@Query() query: AdminRatingsQuery): Promise<AdminRating[]> {
     return this.support.adminRatings({ reported: query.reported });
   }
 
   @Patch('ratings/:id')
   @ApiOperation({ summary: 'Hide a review from the store page, or show it again (S4); logged' })
+  @Permission('ratings.manage')
   async setHidden(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: RatingVisibilityDto): Promise<AdminRating> {
     const rating = await this.support.setHidden(id, body.hidden);
     await this.audit.record(me.id, body.hidden ? 'rating.hide' : 'rating.show', { type: 'rating', id, name: `${rating.store.name} #${rating.order.code}` }, { stars: rating.stars, text: rating.text });
@@ -142,6 +147,7 @@ export class AdminSupportController {
 
   @Put('ratings/:id/reply')
   @ApiOperation({ summary: '"رد وصّل": the admin reply under a review, shown to everyone; a new one replaces the old; logged' })
+  @Permission('ratings.manage')
   async reply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ReviewReplyDto): Promise<AdminRating> {
     const rating = await this.support.setReply(id, body.reply);
     await this.audit.record(me.id, 'rating.reply', { type: 'rating', id, name: `${rating.store.name} #${rating.order.code}` }, { reply: rating.reply });
@@ -150,6 +156,7 @@ export class AdminSupportController {
 
   @Delete('ratings/:id/reply')
   @ApiOperation({ summary: "Removes the admin's reply under a review; logged" })
+  @Permission('ratings.manage')
   async removeReply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<AdminRating> {
     const rating = await this.support.setReply(id, null);
     await this.audit.record(me.id, 'rating.reply', { type: 'rating', id, name: `${rating.store.name} #${rating.order.code}` }, { reply: null });
@@ -157,11 +164,13 @@ export class AdminSupportController {
   }
 
   @Get('settings/support-phones')
+  @Permission('support_phones.read')
   phones(): Promise<SupportPhone[]> {
     return this.support.phones();
   }
 
   @Put('settings/support-phones')
+  @Permission('support_phones.update')
   async setPhones(@CurrentUser() me: AuthUser, @Body() body: SupportPhonesDto): Promise<SupportPhone[]> {
     const saved = await this.support.setPhones(body.phones);
     await this.audit.record(me.id, 'settings.support', { type: 'settings', id: 1, name: 'أرقام التواصل' }, { phones: saved });

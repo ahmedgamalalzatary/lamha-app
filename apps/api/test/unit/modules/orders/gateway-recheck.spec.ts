@@ -7,10 +7,11 @@ import { OrdersGateway } from '../../../../src/modules/orders/orders.gateway.js'
 const customer = (id: number, extra: Record<string, unknown> = {}) => ({ id, role: 'customer', storeId: null, disabledAt: null, sessionVersion: 1, ...extra });
 const socket = (userId: number) => ({ data: { userId, version: 1, rooms: [`customer:${userId}`] }, disconnect: vi.fn() });
 
-function setup(sockets: ReturnType<typeof socket>[], rows: ReturnType<typeof customer>[]) {
+function setup(sockets: { data: unknown; disconnect: ReturnType<typeof vi.fn> }[], rows: Record<string, unknown>[], keys = new Map<number, string[]>()) {
   const users = {
     findLiveById: vi.fn(),
-    findLiveByIds: vi.fn(async (ids: number[]) => rows.filter((r) => ids.includes(r.id))),
+    findLiveByIds: vi.fn(async (ids: number[]) => rows.filter((r) => ids.includes(r.id as number))),
+    permissionsOfMany: vi.fn(async (ids: number[]) => new Map(ids.map((id) => [id, keys.get(id) ?? []]))),
   };
   const gateway = new OrdersGateway({} as never, users as never);
   Object.assign(gateway, { server: { fetchSockets: vi.fn(async () => sockets) } });
@@ -45,5 +46,15 @@ describe('live connections recheck (load test F9)', () => {
     finish();
     await first;
     expect(users.findLiveByIds).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a staff admin whose permissions changed (A1), keeps the owner and an unchanged one', async () => {
+    const admin = (id: number, extra: Record<string, unknown> = {}) => customer(id, { role: 'admin', isOwner: false, ...extra });
+    const adminSocket = (userId: number, keys: string[]) => ({ data: { userId, version: 1, rooms: ['admins', ...keys.map((k) => `can:${k}`)] }, disconnect: vi.fn() });
+    const sockets = [adminSocket(1, ['orders.read']), adminSocket(2, ['orders.read'])];
+    const { gateway, users } = setup(sockets, [admin(1), admin(2)], new Map([[1, ['orders.read']], [2, ['orders.read', 'audit.read']]]));
+    await gateway.recheck();
+    expect(users.permissionsOfMany).toHaveBeenCalledTimes(1);
+    expect(sockets.map((s) => s.disconnect.mock.calls.length)).toEqual([0, 1]);
   });
 });

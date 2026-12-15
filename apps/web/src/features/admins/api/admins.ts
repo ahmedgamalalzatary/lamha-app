@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreatedAccount, GeneratedPassword, StaffAccount } from '@tawsela/shared';
+import type { CreatedAccount, GeneratedPassword, PermissionKey, StaffAccount } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'admins'];
@@ -26,3 +26,19 @@ export const useSetAdminDisabled = () =>
   useAdminMutation(({ id, disabled }: { id: number; disabled: boolean }) =>
     api.request<StaffAccount>(`/admin/admins/${id}`, { method: 'PATCH', body: { disabled } }),
   );
+
+/** A1: a staff account's permission keys. */
+export const useAdminPermissions = (id: number) =>
+  useQuery({ queryKey: [...KEY, id, 'permissions'], queryFn: () => api.request<{ keys: PermissionKey[] }>(`/admin/admins/${id}/permissions`) });
+
+/** A1: saves them; the list, the account's keys and the signed-in admin's own /me refresh. */
+export function useSetAdminPermissions(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (keys: PermissionKey[]) => api.request<{ keys: PermissionKey[] }>(`/admin/admins/${id}/permissions`, { method: 'PUT', body: { keys } }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: KEY });
+      await client.invalidateQueries({ queryKey: ['me'] });
+    },
+  });
+}

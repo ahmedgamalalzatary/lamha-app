@@ -36,8 +36,9 @@ const password = process.env.SEED_PASSWORD;
 if (!url || !password) throw new Error('DATABASE_URL and SEED_PASSWORD must be set in the root .env');
 
 /** Partners and drivers are normally created by an admin (Phases 4 and 12); these are for trying the apps. */
-const ACCOUNTS: { role: Role; phone: string; firstName: string; lastName?: string }[] = [
-  { role: 'admin', phone: '01000000001', firstName: 'مدير وصّل' },
+const ACCOUNTS: { role: Role; phone: string; firstName: string; lastName?: string; isOwner?: boolean }[] = [
+  // The owner (A1): every permission. The other admins start with none, to try الصلاحيات.
+  { role: 'admin', phone: '01000000001', firstName: 'مدير وصّل', isOwner: true },
   { role: 'partner', phone: '01000000002', firstName: 'مورد تجريبي' },
   { role: 'driver', phone: '01000000003', firstName: 'مندوب تجريبي' },
   // Phase 3: more admins, so حسابات الإدارة has rows to reset and disable.

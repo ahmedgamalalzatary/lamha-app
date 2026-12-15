@@ -7,6 +7,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ChatService } from './chat.service.js';
 import { ChatMessageDto, ChatPageQuery, ChatReplyDto, ChatsQuery, ChatStatusDto, FaqDto, FaqOrderDto, FaqPatchDto } from './dto/chat.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** كلّم الدعم (L12 #15): the account's own thread. Customers, and stores ("احصل على مساعدة"). */
 @ApiTags('support')
@@ -59,29 +60,34 @@ export class AdminChatController {
 
   @Get()
   @ApiOperation({ summary: 'Open (default) or closed threads, the latest message first, 50 a page (offset)' })
+  @Permission('chats.customers.read')
   inbox(@Query() query: ChatsQuery): Promise<AdminChat[]> {
     return this.chat.inbox(query.status ?? 'open', query.offset ?? 0);
   }
 
   @Get(':id')
+  @Permission('chats.customers.read')
   thread(@Param('id', ParseIntPipe) id: number, @Query() query: ChatPageQuery): Promise<AdminChatThread> {
     return this.chat.thread(id, query.before);
   }
 
   @Post(':id/messages')
   @ApiOperation({ summary: 'Answer in words; the customer is pushed. Opens a closed thread again' })
+  @Permission('chats.customers.reply')
   reply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ChatReplyDto): Promise<ChatMessage> {
     return this.chat.reply(me.id, id, body.text);
   }
 
   @Post(':id/read')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @Permission('chats.customers.read')
   read(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.chat.adminRead(id);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Close (solved) or open again' })
+  @Permission('chats.status')
   setStatus(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ChatStatusDto): Promise<AdminChat> {
     return this.chat.setStatus(me.id, id, body.status);
   }
@@ -99,11 +105,13 @@ export class AdminFaqsController {
   ) {}
 
   @Get()
+  @Permission('faqs.read')
   list(): Promise<AdminFaq[]> {
     return this.chat.adminFaqs();
   }
 
   @Post()
+  @Permission('faqs.manage')
   async create(@CurrentUser() me: AuthUser, @Body() body: FaqDto): Promise<AdminFaq> {
     const faq = await this.chat.createFaq(body);
     await this.log(me.id, faq.id, { question: faq.question, answer: faq.answer, active: faq.active });
@@ -111,6 +119,7 @@ export class AdminFaqsController {
   }
 
   @Put('order')
+  @Permission('faqs.manage')
   async order(@CurrentUser() me: AuthUser, @Body() body: FaqOrderDto): Promise<AdminFaq[]> {
     const list = await this.chat.orderFaqs(body.ids);
     await this.log(me.id, 0, { order: list.map((f) => f.question) });
@@ -118,6 +127,7 @@ export class AdminFaqsController {
   }
 
   @Patch(':id')
+  @Permission('faqs.manage')
   async update(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: FaqPatchDto): Promise<AdminFaq> {
     const faq = await this.chat.updateFaq(id, body);
     await this.log(me.id, id, { ...body });
@@ -126,6 +136,7 @@ export class AdminFaqsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @Permission('faqs.manage')
   async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     const faq = await this.chat.deleteFaq(id);
     await this.log(me.id, id, { question: faq.question, deleted: true });

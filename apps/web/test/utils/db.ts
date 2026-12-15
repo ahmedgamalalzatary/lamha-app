@@ -1,5 +1,5 @@
 import { hash } from '@node-rs/argon2';
-import type { AuthResponse, Role } from '@tawsela/shared';
+import { type AuthResponse, PERMISSION_KEYS, type Role } from '@tawsela/shared';
 import { config } from 'dotenv';
 import { createConnection, type ResultSetHeader } from 'mysql2/promise';
 import { API_URL, webTestDbUrl } from './env';
@@ -52,7 +52,15 @@ export async function insertUser(role: Role, phone: string, firstName = 'أحم�
     'INSERT INTO users (role, phone, first_name, last_name, password_hash) VALUES (?, ?, ?, ?, ?)',
     [role, phone, firstName, lastName, await hash(PASSWORD)],
   );
+  // An admin gets every permission key (A1), as every admin did on the day permissions shipped.
+  if (role === 'admin') await setPermissions(res.insertId, PERMISSION_KEYS);
   return res.insertId;
+}
+
+/** Replaces an admin account's permission keys (A1). */
+export async function setPermissions(userId: number, keys: readonly string[]): Promise<void> {
+  await sql('DELETE FROM admin_permissions WHERE user_id = ?', [userId]);
+  if (keys.length) await sql(`INSERT INTO admin_permissions (user_id, \`key\`) VALUES ${keys.map(() => '(?, ?)').join(', ')}`, keys.flatMap((k) => [userId, k]));
 }
 
 /**

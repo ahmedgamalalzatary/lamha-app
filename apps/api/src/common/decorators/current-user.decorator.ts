@@ -5,6 +5,8 @@ import type { Role } from '@tawsela/shared';
 export interface AuthUser {
   id: number;
   role: Role;
+  /** Admins only (A1): the owner account, which always has every permission. */
+  owner?: boolean;
 }
 
 export const CurrentUser = createParamDecorator(

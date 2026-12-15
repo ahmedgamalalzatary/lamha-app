@@ -9,6 +9,7 @@ import { DataTable } from '@/components/DataTable';
 import { EmptyState, LoadState, Pill } from '@/components/ui';
 import { useStores } from '../../catalog/api/catalog';
 import { PAYOUT_SHORT } from '../../settings/payout';
+import { useCan } from '@/features/auth/permissions';
 
 type Tab = 'all' | Vertical;
 
@@ -18,6 +19,7 @@ type Tab = 'all' | Vertical;
  */
 export function StoresPage() {
   const stores = useStores();
+  const can = useCan();
   const [tab, setTab] = useState<Tab>('all');
   const rows = stores.data?.filter((s) => tab === 'all' || s.vertical === tab) ?? [];
 
@@ -25,10 +27,12 @@ export function StoresPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">الموردين</h1>
-        <Link href="/stores/new" className="inline-flex h-11 items-center gap-2 rounded-full bg-tw px-6 text-sm font-semibold text-white hover:bg-tw-700">
-          <Plus className="size-4" aria-hidden />
-          إضافة متجر
-        </Link>
+        {can('stores.create') ? (
+          <Link href="/stores/new" className="inline-flex h-11 items-center gap-2 rounded-full bg-tw px-6 text-sm font-semibold text-white hover:bg-tw-700">
+            <Plus className="size-4" aria-hidden />
+            إضافة متجر
+          </Link>
+        ) : null}
       </div>
 
       <div role="tablist" className="flex flex-wrap gap-2">

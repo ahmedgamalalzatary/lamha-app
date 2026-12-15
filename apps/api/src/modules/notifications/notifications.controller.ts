@@ -6,6 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CampaignDto, NotificationsQuery, PushTokenDto } from './dto/notifications.dto.js';
 import { NotificationsService } from './notifications.service.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** الإشعارات and the phone's push token, for every signed-in account (contract §8.14, §9, §10). */
 @ApiTags('notifications')
@@ -53,12 +54,14 @@ export class AdminCampaignsController {
   ) {}
 
   @Get()
+  @Permission('campaigns.read')
   list(): Promise<Campaign[]> {
     return this.notifications.campaigns();
   }
 
   @Post()
   @ApiOperation({ summary: 'Send a push and a الإشعارات entry to every customer, or those with an address in one zone' })
+  @Permission('campaigns.send')
   async send(@CurrentUser() me: AuthUser, @Body() body: CampaignDto): Promise<Campaign> {
     const sent = await this.notifications.sendCampaign(me.id, body);
     await this.audit.record(me.id, 'campaign.send', { type: 'campaign', id: sent.id, name: sent.title }, { zone: sent.zone?.name ?? null, recipients: sent.recipients });

@@ -12,6 +12,7 @@ import { rewardRecords } from '../regulations/regulations.schema.js';
 import { inPeriod, type ReportRange, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 import { ReportArea, ReportStore } from './report-scope.guard.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 const TOP_ITEMS = 10;
@@ -167,6 +168,7 @@ export class RevenueReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports')
+@Permission('reports.revenue')
 export class AdminRevenueReportController {
   constructor(private readonly reports: RevenueReportService) {}
 
@@ -182,6 +184,7 @@ export class AdminRevenueReportController {
 @ApiBearerAuth()
 @ReportArea()
 @Controller('reports')
+@Permission('reports.revenue')
 export class StoreReportController {
   constructor(private readonly reports: RevenueReportService) {}
 

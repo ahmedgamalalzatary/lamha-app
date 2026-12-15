@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_NAV, activeHref, filterNav, isActive, navHrefs, PARTNER_NAV, pageTitle } from '@/features/nav/admin-nav';
+import { ADMIN_NAV_KEYS } from '@tawsela/shared';
+import { ADMIN_NAV, activeHref, canOpen, filterNav, firstAllowed, isActive, navFor, navHrefs, PARTNER_NAV, pageTitle } from '@/features/nav/admin-nav';
 
 const labels = (groups: ReturnType<typeof filterNav>) =>
   groups.map((g) => [g.label, ...g.items.map((i) => i.label)]);
@@ -168,5 +169,40 @@ describe('activeHref', () => {
     const all = navHrefs(ADMIN_NAV);
     expect(all).toContain('/');
     expect(all).toContain('/products/inactive');
+  });
+});
+
+describe('staff permissions in the sidebar (A1)', () => {
+  const staff = (keys: string[]) => ({ owner: false, keys });
+
+  it('names a key for every admin page', () => {
+    expect(navHrefs(ADMIN_NAV).filter((href) => !ADMIN_NAV_KEYS[href])).toEqual([]);
+  });
+
+  it('shows the owner everything', () => {
+    expect(navFor(ADMIN_NAV, { owner: true, keys: [] })).toEqual(ADMIN_NAV);
+  });
+
+  it('shows only the pages the account may open, and drops empty sections', () => {
+    expect(labels(navFor(ADMIN_NAV, staff(['orders.read', 'wallets.read'])))).toEqual([
+      ['الطلبات', 'الطلبات'],
+      ['العملاء', 'المحافظ'],
+    ]);
+  });
+
+  it('keeps الرئيسية (a page itself) only with its key', () => {
+    expect(navFor(ADMIN_NAV, staff(['dashboard.read'])).map((g) => g.label)).toEqual(['الرئيسية']);
+  });
+
+  it('a page inside a sidebar page follows it', () => {
+    expect(canOpen('/stores/5', staff(['stores.read']))).toBe(true);
+    expect(canOpen('/stores/5', staff(['orders.read']))).toBe(false);
+    expect(canOpen('/customers/complaints', staff(['ratings.read']))).toBe(true);
+    expect(canOpen('/', staff(['orders.read']))).toBe(false);
+  });
+
+  it('the first page the account may open, for a staff account landing on الرئيسية without it', () => {
+    expect(firstAllowed(ADMIN_NAV, staff(['reports.speed', 'orders.read']))).toBe('/orders');
+    expect(firstAllowed(ADMIN_NAV, staff([]))).toBeNull();
   });
 });

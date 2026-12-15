@@ -17,6 +17,7 @@ import { Button, Dialog, ErrorLine, SelectField, TextField } from '@/components/
 import { errorMessage } from '@/core/api/error-message';
 import { useCoupons } from '@/features/offers/api/offers';
 import { usePreviewOutreach, useSendOutreach } from '../api/outreach';
+import { useCan } from '@/features/auth/permissions';
 
 /** The left-out customers listed in the window; the counts above cover the rest. */
 const SKIPPED_SHOWN = 50;
@@ -201,11 +202,12 @@ export function SendWindow({ userIds, reminder, onClose }: { userIds?: number[];
 /** "إرسال إشعار" over a customer table: the picked rows, or all of them when none is picked. */
 export function SendButton({ all, picked }: { all: number[]; picked: (string | number)[] }) {
   const [open, setOpen] = useState(false);
+  const can = useCan();
   // Rows picked under another period and gone from the table are not sent to.
   const shown = new Set(all);
   const chosen = picked.map(Number).filter((id) => shown.has(id));
   const ids = chosen.length ? chosen : all;
-  if (!all.length) return null;
+  if (!all.length || !can('outreach.send')) return null;
   return (
     <>
       <Button tone="soft" onClick={() => setOpen(true)}>

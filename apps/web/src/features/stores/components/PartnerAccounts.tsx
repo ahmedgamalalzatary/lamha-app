@@ -8,6 +8,7 @@ import { PasswordShown } from '@/components/PasswordShown';
 import { DataTable } from '@/components/DataTable';
 import { Button, ConfirmDialog, Dialog, ErrorLine, IconButton, LoadState, Pill, TextField } from '@/components/ui';
 import { useCreatePartner, useDeletePartner, useResetPartnerPassword, useSetPartnerDisabled, useStorePartners } from '../../catalog/api/catalog';
+import { useCan } from '@/features/auth/permissions';
 
 const fullName = (a: PartnerAccount) => `${a.firstName} ${a.lastName}`.trim();
 
@@ -45,14 +46,17 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
     setPending(null);
   };
 
+  const can = useCan();
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-lg font-bold">حسابات المورد</h2>
-        <Button tone="soft" onClick={() => setAdding(true)}>
-          <Plus className="size-4" aria-hidden />
-          إضافة حساب
-        </Button>
+        {can('partners.manage') ? (
+          <Button tone="soft" onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden />
+            إضافة حساب
+          </Button>
+        ) : null}
       </div>
       {actionError ? <ErrorLine>{actionError}</ErrorLine> : null}
       {partners.isPending || partners.isError ? (
@@ -69,7 +73,8 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
             {
               key: 'actions',
               label: 'العمليات',
-              render: (a) => (
+              render: (a) =>
+                can('partners.manage') ? (
                 <div className="-my-1 flex items-center gap-1">
                   <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: a })}>
                     <KeyRound className="size-4" aria-hidden />
@@ -87,7 +92,7 @@ export function PartnerAccounts({ storeId }: { storeId: number }) {
                     <Trash2 className="size-4 text-tw-danger" aria-hidden />
                   </IconButton>
                 </div>
-              ),
+                ) : null,
             },
           ]}
         />

@@ -17,6 +17,7 @@ import {
   useSetDriverSchedule,
   useStartDriverShift,
 } from '../api/drivers';
+import { useCan } from '@/features/auth/permissions';
 import { DriverFeeDialog, DriverMoneyDialog } from '../components/DriverMoneyDialogs';
 import { isWeekReady, WeekEditor } from '../components/WeekEditor';
 
@@ -53,6 +54,7 @@ export function DriversPage() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [password, setPassword] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string>();
+  const can = useCan();
 
   const confirm = async () => {
     if (!pending) return;
@@ -73,10 +75,12 @@ export function DriversPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">المندوبين</h1>
-        <Button onClick={() => setAdding(true)}>
-          <Plus className="size-4" aria-hidden />
-          إضافة
-        </Button>
+        {can('drivers.create') ? (
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden />
+            إضافة
+          </Button>
+        ) : null}
       </div>
       <input
         value={query}
@@ -108,24 +112,30 @@ export function DriversPage() {
               label: 'العمليات',
               render: (d) => (
                 <div className="-my-1 flex items-center gap-1">
-                  <IconButton label={`نوبات ${fullName(d)}`} onClick={() => setScheduling(d)}>
-                    <CalendarClock className="size-4" aria-hidden />
-                  </IconButton>
+                  {can('drivers.update') ? (
+                    <IconButton label={`نوبات ${fullName(d)}`} onClick={() => setScheduling(d)}>
+                      <CalendarClock className="size-4" aria-hidden />
+                    </IconButton>
+                  ) : null}
                   <IconButton label={`حساب ${fullName(d)}`} onClick={() => setMoney(d)}>
                     <Wallet className="size-4" aria-hidden />
                   </IconButton>
-                  <IconButton label={`رسوم ${fullName(d)}`} onClick={() => setFees(d)}>
-                    <ReceiptText className="size-4" aria-hidden />
-                  </IconButton>
-                  {!d.onShift && !d.disabled ? (
+                  {can('drivers.update') ? (
+                    <IconButton label={`رسوم ${fullName(d)}`} onClick={() => setFees(d)}>
+                      <ReceiptText className="size-4" aria-hidden />
+                    </IconButton>
+                  ) : null}
+                  {can('drivers.update') && !d.onShift && !d.disabled ? (
                     <IconButton label={`بدء الشفت لـ ${fullName(d)}`} onClick={() => setPending({ kind: 'start', account: d })}>
                       <Play className="size-4" aria-hidden />
                     </IconButton>
                   ) : null}
-                  <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: d })}>
-                    <KeyRound className="size-4" aria-hidden />
-                  </IconButton>
-                  {d.disabled ? (
+                  {can('drivers.update') ? (
+                    <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: d })}>
+                      <KeyRound className="size-4" aria-hidden />
+                    </IconButton>
+                  ) : null}
+                  {!can('drivers.disable') ? null : d.disabled ? (
                     <IconButton label="تفعيل الحساب" onClick={() => setPending({ kind: 'enable', account: d })}>
                       <CircleCheck className="size-4" aria-hidden />
                     </IconButton>
@@ -134,9 +144,11 @@ export function DriversPage() {
                       <Ban className="size-4" aria-hidden />
                     </IconButton>
                   )}
-                  <IconButton label={`حذف حساب ${fullName(d)}`} onClick={() => setPending({ kind: 'delete', account: d })}>
-                    <Trash2 className="size-4 text-tw-danger" aria-hidden />
-                  </IconButton>
+                  {can('drivers.delete') ? (
+                    <IconButton label={`حذف حساب ${fullName(d)}`} onClick={() => setPending({ kind: 'delete', account: d })}>
+                      <Trash2 className="size-4 text-tw-danger" aria-hidden />
+                    </IconButton>
+                  ) : null}
                 </div>
               ),
             },

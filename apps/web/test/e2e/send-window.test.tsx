@@ -67,7 +67,7 @@ describe('the send window (D13; real API)', () => {
     const user = userEvent.setup();
 
     const table = await screen.findByRole('table', { name: 'العملاء غير النشطين' });
-    expect(screen.getByRole('button', { name: 'إرسال إشعار للكل (2)' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'إرسال إشعار للكل (2)' })).toBeInTheDocument();
     await user.click(within(table).getByRole('checkbox', { name: 'اختيار منى' }));
     await user.click(within(table).getByRole('checkbox', { name: 'اختيار سارة' }));
     await user.click(screen.getByRole('button', { name: 'إرسال إشعار للمختارين (2)' }));

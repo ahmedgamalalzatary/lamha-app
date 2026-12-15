@@ -1,7 +1,7 @@
 import { Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { type OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { CHAT_SOCKET_EVENTS, ORDER_SOCKET_EVENTS } from '@tawsela/shared';
+import { CHAT_SOCKET_EVENTS, normalizePermissions, ORDER_SOCKET_EVENTS, PERMISSION_KEYS, type PermissionKey } from '@tawsela/shared';
 import type { Server, Socket } from 'socket.io';
 import type { AccessPayload } from '../auth/auth.service.js';
 import type { UserRow } from '../users/users.schema.js';
@@ -14,6 +14,8 @@ const driverRoom = (userId: number) => `driver:${userId}`;
 const customerRoom = (userId: number) => `customer:${userId}`;
 /** Every admin: the support inbox (L12 #15). */
 const ADMINS_ROOM = 'admins';
+/** The admins with this permission (A1): an admin event goes only to those allowed to see it. */
+const permissionRoom = (key: PermissionKey) => `can:${key}`;
 /** How often every open connection's account is checked again. */
 const RECHECK_MS = 60_000;
 
@@ -31,7 +33,8 @@ interface Admitted {
  * joins the admins' room (the support inbox). Anyone else is disconnected.
  * "ready" tells the client it is listening. The client sends a fresh token when it reconnects.
  * Every minute each open connection's account is checked again: disabled, signed out everywhere,
- * deleted or moved to another store, it is dropped (the client then asks again with its token).
+ * deleted, moved to another store or (an admin) given other permissions, it is dropped (the client
+ * then asks again with its token and joins the rooms it has now).
  */
 @WebSocketGateway()
 export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModuleDestroy {
@@ -87,11 +90,13 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     const sockets = this.server ? await this.server.fetchSockets() : [];
     const ids = [...new Set(sockets.flatMap((s) => ((s.data as Admitted | undefined) ? [(s.data as Admitted).userId] : [])))];
     const byUser = new Map<number, UserRow>(ids.length ? (await this.users.findLiveByIds(ids)).map((r) => [r.id, r]) : []);
+    const staff = [...byUser.values()].filter((r) => r.role === 'admin' && !r.isOwner).map((r) => r.id);
+    const keys = await this.users.permissionsOfMany(staff);
     for (const socket of sockets) {
       const was = socket.data as Admitted | undefined;
       if (!was) continue;
       const row = byUser.get(was.userId);
-      const now = row && !row.disabledAt && row.sessionVersion === was.version ? roomsFor(row) : [];
+      const now = row && !row.disabledAt && row.sessionVersion === was.version ? roomsFor(row, keys.get(row.id) ?? []) : [];
       if (now.join() !== was.rooms.join()) socket.disconnect(true);
     }
   }
@@ -126,14 +131,14 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(customerRoom(customerId)).emit(CHAT_SOCKET_EVENTS.customer, {});
   }
 
-  /** Sends an event to every admin connected now (the drivers' live map, §11). */
-  toAdmins(event: string, payload: unknown): void {
-    this.server?.to(ADMINS_ROOM).emit(event, payload);
+  /** Sends an event to every admin connected now who has this permission (the drivers' live map, §11). */
+  toAdmins(key: PermissionKey, event: string, payload: unknown): void {
+    this.server?.to(permissionRoom(key)).emit(event, payload);
   }
 
-  /** A support chat changed: every admin's inbox refreshes it. */
+  /** A support chat changed: the inbox of every admin who may read it refreshes it. */
   toAdminsChat(chatId: number): void {
-    this.server?.to(ADMINS_ROOM).emit(CHAT_SOCKET_EVENTS.admin, { chatId });
+    this.toAdmins('chats.customers.read', CHAT_SOCKET_EVENTS.admin, { chatId });
   }
 
   /** Checked like every HTTP call (AccessTokenGuard): a live, enabled account on its current session. */
@@ -144,17 +149,17 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     if (payload?.typ !== 'access') return null;
     const row = await this.users.findLiveById(payload.sub);
     if (!row || row.disabledAt || row.sessionVersion !== payload.ver) return null;
-    const rooms = roomsFor(row);
+    const rooms = roomsFor(row, row.role === 'admin' && !row.isOwner ? await this.users.permissionsOf(row.id) : []);
     return rooms.length ? { userId: row.id, version: row.sessionVersion, rooms } : null;
   }
 }
 
-/** The rooms an account hears. */
-function roomsFor(row: UserRow): string[] {
+/** The rooms an account hears; `keys`: an admin's stored permissions (the owner has every one). */
+function roomsFor(row: UserRow, keys: string[]): string[] {
   // A partner hears its store's orders, once it has one, and always its own support chat.
   if (row.role === 'partner') return row.storeId ? [storeRoom(row.storeId), customerRoom(row.id)] : [customerRoom(row.id)];
   if (row.role === 'driver') return [DRIVERS_ROOM, driverRoom(row.id)];
   if (row.role === 'customer') return [customerRoom(row.id)];
-  if (row.role === 'admin') return [ADMINS_ROOM];
+  if (row.role === 'admin') return [ADMINS_ROOM, ...normalizePermissions(row.isOwner ? PERMISSION_KEYS : keys).map(permissionRoom)];
   return [];
 }

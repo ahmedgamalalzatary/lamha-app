@@ -60,7 +60,7 @@ describe('نشاط العملاء (D14; real API)', () => {
     expect(within(monaRow).getByText('ابعتله كوبون')).toBeInTheDocument();
     const omarRow = within(table).getByRole('button', { name: 'تفاصيل عمر' }).closest('tr')!;
     expect(within(omarRow).getByText('ابعتله عرض علشان يطلب تاني')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'إرسال إشعار للكل (2)' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'إرسال إشعار للكل (2)' })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('عرض'), 'browsed');
     expect(within(table).queryByRole('button', { name: 'تفاصيل عمر' })).toBeNull();

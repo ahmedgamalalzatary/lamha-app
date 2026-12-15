@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AppPlatform, Role, SocialProvider } from '@tawsela/shared';
+import { type AppPlatform, allows, type PermissionKey, type Role, type SocialProvider } from '@tawsela/shared';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { addresses } from '../addresses/addresses.schema.js';
@@ -8,7 +8,7 @@ import { carts } from '../cart/cart.schema.js';
 import { favoriteStores } from '../favorites/favorites.schema.js';
 import { notifications, pushTokens } from '../notifications/notifications.schema.js';
 import { ratings } from '../support/support.schema.js';
-import { type NewUser, type UserRow, users } from './users.schema.js';
+import { adminPermissions, type NewUser, type UserRow, users } from './users.schema.js';
 
 /** Database access for accounts. "Live" means not deleted (a disabled account is still live). */
 @Injectable()
@@ -173,5 +173,38 @@ export class UsersRepository {
         .where(eq(users.id, id));
       return true;
     });
+  }
+
+  /** The permission keys stored for an admin account (A1); the owner's are not looked at. */
+  async permissionsOf(id: number): Promise<string[]> {
+    const rows = await this.db.select({ key: adminPermissions.key }).from(adminPermissions).where(eq(adminPermissions.userId, id));
+    return rows.map((r) => r.key);
+  }
+
+  /** The permission keys of these accounts, in one query (the live connections recheck). */
+  async permissionsOfMany(ids: number[]): Promise<Map<number, string[]>> {
+    const out = new Map<number, string[]>(ids.map((id) => [id, []]));
+    if (!ids.length) return out;
+    const rows = await this.db.select().from(adminPermissions).where(inArray(adminPermissions.userId, ids));
+    for (const row of rows) out.get(row.userId)?.push(row.key);
+    return out;
+  }
+
+  /** Replaces an admin account's keys with these (already normalized). */
+  async setPermissions(id: number, keys: PermissionKey[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(adminPermissions).where(eq(adminPermissions.userId, id));
+      if (keys.length) await tx.insert(adminPermissions).values(keys.map((key) => ({ userId: id, key })));
+    });
+  }
+
+  /** The live, enabled admins who may do this (any one of the keys; the owner always): who hears an admin event. */
+  async adminIdsAllowed(anyOf: readonly PermissionKey[]): Promise<number[]> {
+    const admins = await this.db
+      .select({ id: users.id, owner: users.isOwner })
+      .from(users)
+      .where(and(eq(users.role, 'admin'), isNull(users.disabledAt), isNull(users.deletedAt)));
+    const keys = await this.permissionsOfMany(admins.filter((a) => !a.owner).map((a) => a.id));
+    return admins.filter((a) => allows({ owner: a.owner, keys: keys.get(a.id) ?? [] }, anyOf)).map((a) => a.id);
   }
 }

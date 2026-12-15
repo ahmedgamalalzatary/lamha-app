@@ -8,6 +8,7 @@ import { stores } from '../catalog/catalog.schema.js';
 import { orderEvents, orders } from '../orders/orders.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** When the order first reached `status`, or null. */
 const reached = (status: 'preparing' | 'ready' | 'delivered') =>
@@ -63,6 +64,7 @@ export class PeakReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports')
+@Permission('reports.peak_hours')
 export class AdminPeakReportController {
   constructor(private readonly reports: PeakReportService) {}
 

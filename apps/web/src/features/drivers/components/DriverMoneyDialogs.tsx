@@ -7,6 +7,7 @@ import { errorMessage } from '@/core/api/error-message';
 import { DataTable } from '@/components/DataTable';
 import { Button, ConfirmDialog, Dialog, DialogActions, ErrorLine, LoadState, Pill, Switch, TextField } from '@/components/ui';
 import { useDriverMoney, useSetDriverFee, useSettle } from '../api/drivers';
+import { useCan } from '@/features/auth/permissions';
 
 export const fullName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`.trim();
 const DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -32,6 +33,7 @@ type Driver = Pick<DriverAccount, 'id' | 'firstName' | 'lastName' | 'phone'>;
 export function DriverMoneyDialog({ driver, onClose }: { driver: Driver; onClose: () => void }) {
   const money = useDriverMoney(driver.id);
   const settle = useSettle(driver.id);
+  const can = useCan();
   const name = fullName(driver);
   // The balance the question asks about, kept as it was when it opened: a refresh meanwhile must not
   // change what the admin confirms; the API refuses if it changed (SETTLEMENT_CHANGED).
@@ -67,9 +69,11 @@ export function DriverMoneyDialog({ driver, onClose }: { driver: Driver; onClose
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tw-input p-3">
               <p className="font-bold">{payerText(money.data.balance, name)}</p>
-              <Button disabled={!hasOpen(money.data.balance)} onClick={() => setConfirming(money.data.balance)}>
-                تصفير
-              </Button>
+              {can('drivers.settle') ? (
+                <Button disabled={!hasOpen(money.data.balance)} onClick={() => setConfirming(money.data.balance)}>
+                  تصفير
+                </Button>
+              ) : null}
             </div>
             {settle.isError ? <ErrorLine>{errorMessage(settle.error)}</ErrorLine> : null}
             {money.data.settlements.length ? (

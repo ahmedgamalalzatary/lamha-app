@@ -29,6 +29,7 @@ import { orderLines, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 const codeOf = (id: number) => String(100000 + id);
@@ -258,6 +259,7 @@ export class CustomerReportsService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports/customers')
+@Permission('reports.customers')
 export class AdminCustomerReportsController {
   constructor(private readonly reports: CustomerReportsService) {}
 

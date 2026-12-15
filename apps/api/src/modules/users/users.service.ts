@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { Me } from '@tawsela/shared';
+import { type Me, normalizePermissions, PERMISSION_KEYS } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { verifyPassword } from '../auth/password.js';
 import { UploadsService } from '../uploads/uploads.service.js';
@@ -35,10 +35,13 @@ export class UsersService {
     private readonly uploads: UploadsService,
   ) {}
 
+  /** An admin's also says whether it is the owner and what it may do (A1), so the dashboard hides the rest. */
   async getMe(id: number): Promise<Me> {
     const row = await this.users.findLiveById(id);
     if (!row) throw new UnauthorizedException();
-    return toMe(row);
+    if (row.role !== 'admin') return toMe(row);
+    const permissions = normalizePermissions(row.isOwner ? PERMISSION_KEYS : await this.users.permissionsOf(id));
+    return { ...toMe(row), isOwner: row.isOwner, permissions };
   }
 
   /** The profile screen (contract §8.14): gender and language. Name and region stay locked; phone and email change with a code. */

@@ -93,7 +93,7 @@ export class TrackingService implements OnModuleInit, OnModuleDestroy, BeforeApp
     }
     // The admins' live map moves his pin (§11).
     const pin: AdminDriverSpotEvent = { driverId, lat: input.lat, lng: input.lng, at, orders: onTheWay.map((o) => ({ id: o.id, code: codeOf(o.id) })) };
-    this.live.toAdmins(ADMIN_MAP_EVENTS.spot, pin);
+    this.live.toAdmins('drivers.map', ADMIN_MAP_EVENTS.spot, pin);
     return { tracking: true };
   }
 

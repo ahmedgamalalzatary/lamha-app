@@ -6,6 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { InviteSettingsDto } from './dto/invites.dto.js';
 import { InvitesService } from './invites.service.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** ادعُ أصدقاءك (contract §8.17). Customers only. */
 @ApiTags('invites')
@@ -34,11 +35,13 @@ export class AdminInvitesController {
   ) {}
 
   @Get()
+  @Permission('invites.read')
   settings(): Promise<InviteSettings> {
     return this.invites.settings();
   }
 
   @Patch()
+  @Permission('invites.settings')
   async update(@CurrentUser() me: AuthUser, @Body() body: InviteSettingsDto): Promise<InviteSettings> {
     // Only the fields sent: the DTO's missing ones are undefined and must not blank the saved ones.
     const change = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)) as Partial<InviteSettings>;

@@ -50,7 +50,7 @@ export class AccessTokenGuard implements CanActivate {
     if (!row || row.disabledAt) return undefined;
     if (payload.ver !== row.sessionVersion) return undefined;
     await this.noteApp(req, row);
-    return { id: row.id, role: row.role };
+    return row.role === 'admin' ? { id: row.id, role: row.role, owner: row.isOwner } : { id: row.id, role: row.role };
   }
 
   /**

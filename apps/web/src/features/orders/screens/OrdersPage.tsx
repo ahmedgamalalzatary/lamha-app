@@ -21,6 +21,7 @@ import { type Column, DataTable } from '@/components/DataTable';
 import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, TextField } from '@/components/ui';
 import { useAssignDriver, useDrivers } from '@/features/drivers/api/drivers';
 import { ShiftPill } from '@/features/drivers/screens/DriversPage';
+import { useCan } from '@/features/auth/permissions';
 import { useAdminOrders, useCancelOrder } from '../api/orders';
 
 /**
@@ -41,6 +42,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId }: { init
   const customerName = orders.data?.[0]?.customer.name;
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
+  const can = useCan();
 
   return (
     <div className="flex flex-col gap-6">
@@ -75,7 +77,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId }: { init
       ) : (
         <DataTable
           label="الطلبات"
-          columns={orderColumns(orders.data, setAssigning, setCancelling)}
+          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null)}
           rows={orders.data}
           rowKey={(o) => o.id}
           rowClassName={(o) => (flagsOf(o).length ? FLAGGED_ROW : '')}
@@ -107,7 +109,8 @@ const captainOf = (o: AdminOrder) => (o.mode === 'pickup' ? 'استلام من �
  * One fact per column. The note, the wallet and points parts and the cancel columns show only when
  * a row on the tab has them.
  */
-function orderColumns(rows: AdminOrder[], onAssign: (o: AdminOrder) => void, onCancel: (o: AdminOrder) => void): Column<AdminOrder>[] {
+/** onAssign / onCancel: null hides the action (A1: the admin lacks its permission). */
+function orderColumns(rows: AdminOrder[], onAssign: ((o: AdminOrder) => void) | null, onCancel: ((o: AdminOrder) => void) | null): Column<AdminOrder>[] {
   const any = (has: (o: AdminOrder) => unknown) => rows.some(has);
   const optional: (Column<AdminOrder> | false)[] = [
     any((o) => o.note.trim()) && { key: 'note', label: 'ملاحظات العميل', wrap: true, value: (o) => o.note.trim() || null, render: (o) => (o.note.trim() ? <span className="text-tw-danger">{o.note.trim()}</span> : '—') },
@@ -147,12 +150,12 @@ function orderColumns(rows: AdminOrder[], onAssign: (o: AdminOrder) => void, onC
       label: 'العمليات',
       render: (o) => (
         <div className="-my-1 flex items-center gap-1">
-          {canAssign(o) ? (
+          {onAssign && canAssign(o) ? (
             <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={() => onAssign(o)}>
               <Bike className="size-4" aria-hidden />
             </IconButton>
           ) : null}
-          {canAdminCancel(o.status) ? (
+          {onCancel && canAdminCancel(o.status) ? (
             <IconButton label={`إلغاء الطلب #${o.code}`} onClick={() => onCancel(o)}>
               <Ban className="size-4" aria-hidden />
             </IconButton>

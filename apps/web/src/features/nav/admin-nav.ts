@@ -1,3 +1,4 @@
+import { ADMIN_NAV_KEYS, allows, type PermissionHolder } from '@tawsela/shared';
 import { Bike, ChartLine, ClipboardList, House, LayoutTemplate, type LucideIcon, Megaphone, Package, Scale, Settings, Store, UserRound, Users, Wallet } from 'lucide-react';
 
 export interface NavItem {
@@ -213,4 +214,27 @@ export const navHrefs = (nav: NavGroup[]): string[] => nav.flatMap((g) => [...(g
 /** The one page to mark: the most specific match, so /products/inactive does not also mark /products. */
 export function activeHref(pathname: string, hrefs: string[]): string | undefined {
   return hrefs.filter((href) => isActive(pathname, href)).sort((a, b) => b.length - a.length)[0];
+}
+
+/** A1: whether the account may open this page; a page inside a sidebar page (e.g. /stores/5) follows it. */
+export function canOpen(pathname: string, holder: PermissionHolder): boolean {
+  if (holder.owner) return true;
+  const href = activeHref(pathname, navHrefs(ADMIN_NAV));
+  const keys = href ? ADMIN_NAV_KEYS[href] : undefined;
+  return keys ? allows(holder, keys) : false;
+}
+
+/** A1: the sidebar with only the pages the account may open; a section left empty goes. */
+export function navFor(nav: NavGroup[], holder: PermissionHolder): NavGroup[] {
+  if (holder.owner) return nav;
+  return nav.flatMap((group) => {
+    if (group.href) return canOpen(group.href, holder) ? [group] : [];
+    const items = group.items.filter((item) => canOpen(item.href, holder));
+    return items.length ? [{ ...group, items }] : [];
+  });
+}
+
+/** A1: the first page the account may open, in the sidebar's order (null: none). */
+export function firstAllowed(nav: NavGroup[], holder: PermissionHolder): string | null {
+  return navHrefs(navFor(nav, holder))[0] ?? null;
 }

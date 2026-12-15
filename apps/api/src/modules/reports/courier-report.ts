@@ -10,6 +10,7 @@ import { orderEvents, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /**
  * D16 إحصائيات المندوبين: the orders a courier delivered in the period (by the time of تم التوصيل),
@@ -59,6 +60,7 @@ export class CourierReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports/couriers')
+@Permission('reports.couriers')
 export class AdminCourierReportController {
   constructor(private readonly reports: CourierReportService) {}
 

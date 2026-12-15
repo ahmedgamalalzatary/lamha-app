@@ -25,6 +25,7 @@ import { users } from '../users/users.schema.js';
 import { walletTransactions } from '../wallet/wallet.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
+import { LookupFor, Permission } from '../../common/decorators/permission.decorator.js';
 
 const ROWS_MAX = 2000;
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
@@ -198,24 +199,28 @@ export class AdminMoneyReportController {
 
   @Get('points/redeemable')
   @ApiOperation({ summary: 'D17: customers who can spend their points now, each balance in cash' })
+  @Permission('points.read')
   redeemable(): Promise<RedeemableReport> {
     return this.reports.redeemable();
   }
 
   @Get('customers/:id/points')
   @ApiOperation({ summary: "D17: one customer's points history, newest first; 404 for no live customer" })
+  @LookupFor('customerPoints')
   pointsHistory(@Param('id', ParseIntPipe) id: number): Promise<PointsHistory> {
     return this.reports.pointsHistory(id);
   }
 
   @Get('wallets')
   @ApiOperation({ summary: "D17 المحافظ: every balance, who holds money, and the admin's additions in the period" })
+  @Permission('wallets.read')
   wallets(@Query() query: ReportPeriodQuery): Promise<WalletsReport> {
     return this.reports.wallets(query);
   }
 
   @Get('wallets/movements')
   @ApiOperation({ summary: 'D17 حركة المحافظ: every movement in the period, with kind and reason filters' })
+  @Permission('wallets.movements')
   movements(@Query() query: MovementsQuery): Promise<WalletMovements> {
     return this.reports.movements(query);
   }

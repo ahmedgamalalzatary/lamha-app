@@ -33,6 +33,7 @@ import { DriverMoneyService } from './driver-money.service.js';
 import { AssignDriverDto, DriverFeeDto, DriverPositionDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, SettleDto } from './dto/drivers.dto.js';
 import { TrackingService } from '../orders/tracking.service.js';
 import { DriversService } from './drivers.service.js';
+import { LookupFor, Permission } from '../../common/decorators/permission.decorator.js';
 
 /** The delivery man's app (contract §10): his shift, the offers, and his orders. */
 @ApiTags('driver')
@@ -161,17 +162,20 @@ export class AdminDriversController {
   ) {}
 
   @Get()
+  @LookupFor('drivers')
   list(@CurrentUser() me: AuthUser, @Query() query: DriversQuery): Promise<DriverAccount[]> {
     return this.drivers.list(me.id, query.q);
   }
 
   @Get('map')
   @ApiOperation({ summary: 'المندوبين › الخريطة (§11): every delivery man, live while on a delivery, else his last known spot (where his last delivery’s tracking stopped)' })
+  @Permission('drivers.map')
   map(): Promise<AdminDriverPin[]> {
     return this.drivers.map();
   }
 
   @Post()
+  @Permission('drivers.create')
   async create(@CurrentUser() me: AuthUser, @Body() body: CreateAdminDto): Promise<CreatedAccount> {
     const created = await this.drivers.create(me.id, body);
     await this.audit.recordAccount(me.id, 'driver.create', created.account.id, { phone: created.account.phone });
@@ -179,6 +183,7 @@ export class AdminDriversController {
   }
 
   @Post(':id/password')
+  @Permission('drivers.update')
   async resetPassword(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<GeneratedPassword> {
     const generated = await this.drivers.resetPassword(id);
     await this.audit.recordAccount(me.id, 'driver.password', id);
@@ -186,6 +191,7 @@ export class AdminDriversController {
   }
 
   @Patch(':id')
+  @Permission('drivers.disable')
   async setDisabled(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: SetDisabledDto): Promise<DriverAccount> {
     const account = await this.drivers.setDisabled(me.id, id, body.disabled);
     await this.audit.recordAccount(me.id, body.disabled ? 'driver.disable' : 'driver.enable', id);
@@ -195,6 +201,7 @@ export class AdminDriversController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a delivery man (S8 b): signed out, shift ended, his details erased; his past orders stay without his name' })
+  @Permission('drivers.delete')
   async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     // Not while he is on an order not yet delivered (409; 404 for anyone who is not a delivery man).
     await this.drivers.assertNoCurrentOrders(me.id, id);
@@ -209,6 +216,7 @@ export class AdminDriversController {
 
   @Put(':id/schedule')
   @ApiOperation({ summary: 'His own week, or null to follow the global one' })
+  @Permission('drivers.update')
   async schedule(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: DriverScheduleDto): Promise<DriverAccount> {
     const account = await this.drivers.setSchedule(me.id, id, body.schedule);
     await this.audit.recordAccount(me.id, 'driver.schedule', id, { schedule: body.schedule });
@@ -217,6 +225,7 @@ export class AdminDriversController {
 
   @Put(':id/fee')
   @ApiOperation({ summary: 'His own fee rule for his earnings (§8.7); null earns the fee the customer pays' })
+  @Permission('drivers.update')
   async fee(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: DriverFeeDto): Promise<DriverAccount> {
     const account = await this.drivers.setFee(me.id, id, body.fee);
     await this.audit.recordAccount(me.id, 'driver.fee', id, { fee: body.fee });
@@ -225,18 +234,21 @@ export class AdminDriversController {
 
   @Get(':id/money')
   @ApiOperation({ summary: 'His فواتيري: rewards and penalties, speed points, the open balance (D6) and past settlements' })
+  @Permission('drivers.read', 'drivers.settlements.read')
   adminMoney(@Param('id', ParseIntPipe) id: number): Promise<AdminDriverMoney> {
     return this.money.adminMoney(id);
   }
 
   @Get('settlements')
   @ApiOperation({ summary: 'D6 التصفير: the open balance of every courier: what the app owes him, what he holds, and who pays whom' })
+  @Permission('drivers.settlements.read')
   balances(): Promise<{ driver: { id: number; name: string; phone: string }; balance: SettlementBalance }[]> {
     return this.money.balances();
   }
 
   @Post(':id/settlements')
   @ApiOperation({ summary: 'D6 تصفير: settles the balance the admin saw and pays his speed points (409 SETTLEMENT_CHANGED, NOTHING_TO_SETTLE)' })
+  @Permission('drivers.settle')
   async settle(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: SettleDto): Promise<DriverSettlement> {
     const done = await this.money.settle(me.id, id, { difference: body.difference, payer: body.payer ?? null });
     await this.audit.recordAccount(me.id, 'driver.settle', id, { orders: done.orders, owedToHim: done.owedToHim, heHolds: done.heHolds, difference: done.difference, payer: done.payer });
@@ -246,6 +258,7 @@ export class AdminDriversController {
   @Post(':id/shift')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Start his shift after his own window closed (409 SHIFT_NOT_OPEN when there is none to start)' })
+  @Permission('drivers.update')
   async startShift(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<DriverAccount> {
     const account = await this.drivers.startFor(me.id, id);
     await this.audit.recordAccount(me.id, 'driver.shift', id);
@@ -258,6 +271,7 @@ export class AdminDriversController {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/orders')
+@Permission('orders.assign')
 export class AdminOrderDriverController {
   constructor(
     private readonly drivers: DriversService,
@@ -285,11 +299,13 @@ export class AdminDriverSettingsController {
   ) {}
 
   @Get()
+  @LookupFor('driverRules')
   get(): Promise<DriverSettings> {
     return this.drivers.settingsOf();
   }
 
   @Patch()
+  @Permission('drivers.rules.update')
   async update(@CurrentUser() me: AuthUser, @Body() body: DriverSettingsDto): Promise<DriverSettings> {
     const saved = await this.drivers.updateSettings(body);
     await this.audit.record(me.id, 'settings.drivers', { type: 'settings', id: 2, name: 'نوبات العمل وقواعد المندوبين' }, { ...body });

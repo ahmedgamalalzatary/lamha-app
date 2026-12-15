@@ -11,6 +11,8 @@ const OPTIONS = ['role', 'phone', 'first', 'last', 'email', 'store'] as const;
  * An account made on the server itself (`create-account-cli.ts`): the first admin of an empty
  * database, and the accounts store reviewers sign in with, of every kind. A partner runs a store
  * that already exists (made in the dashboard); a driver gets his driver record, as the dashboard's.
+ * The first live admin is the owner (A1), with every permission; a later one starts with none, as
+ * one made in the dashboard does, until an admin with الصلاحيات gives them.
  */
 export interface AccountInput {
   role: (typeof ROLES)[number];
@@ -73,6 +75,13 @@ export async function createAccount(url: string, input: AccountInput): Promise<{
         [input.role, input.phone, input.email, input.firstName, input.lastName, await hashPassword(password), inviteCode, input.storeId],
       );
       if (input.role === 'driver') await conn.query('INSERT INTO drivers (user_id) VALUES (?)', [res.insertId]);
+      if (input.role === 'admin') {
+        const [admins] = await conn.query<RowDataPacket[]>(
+          "SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL AND id <> ? FOR UPDATE",
+          [res.insertId],
+        );
+        if (!admins.length) await conn.query('UPDATE users SET is_owner = true WHERE id = ?', [res.insertId]);
+      }
       await conn.commit();
       return { id: res.insertId, password };
     } catch (err) {

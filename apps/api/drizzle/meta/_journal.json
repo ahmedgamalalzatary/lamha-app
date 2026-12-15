@@ -393,6 +393,13 @@
       "when": 1797257788461,
       "tag": "0055_driver_last_spot",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "5",
+      "when": 1797372120816,
+      "tag": "0056_staff_permissions",
+      "breakpoints": true
     }
   ]
 }

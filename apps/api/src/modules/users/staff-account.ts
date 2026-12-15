@@ -12,5 +12,6 @@ export function toStaffAccount(row: UserRow, meId: number): StaffAccount {
     disabled: !!row.disabledAt,
     createdAt: row.createdAt.toISOString(),
     you: row.id === meId,
+    owner: row.isOwner,
   };
 }

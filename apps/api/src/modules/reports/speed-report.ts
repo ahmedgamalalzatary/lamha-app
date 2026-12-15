@@ -11,6 +11,7 @@ import { orderEvents, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 const couriers = alias(users, 'couriers');
 
@@ -72,6 +73,7 @@ export class SpeedReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports')
+@Permission('reports.speed')
 export class AdminSpeedReportController {
   constructor(private readonly reports: SpeedReportService) {}
 

@@ -7,6 +7,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AddressesService } from './addresses.service.js';
 import { AddressDto, LatLngDto, UpdateZoneDto, ZoneDto } from './dto/addresses.dto.js';
+import { LookupFor, Permission } from '../../common/decorators/permission.decorator.js';
 
 /** Router for `/v1/me/addresses`: "العناوين المحفوظة" (§8.9). Customers only. */
 @ApiTags('me')
@@ -80,11 +81,13 @@ export class AdminZonesController {
   ) {}
 
   @Get()
+  @LookupFor('zones')
   list(): Promise<Zone[]> {
     return this.addresses.listZones();
   }
 
   @Post()
+  @Permission('zones.manage')
   async create(@CurrentUser() me: AuthUser, @Body() body: ZoneDto): Promise<Zone> {
     const zone = await this.addresses.createZone(body);
     await this.audit.record(me.id, 'zone.create', { type: 'zone', id: zone.id, name: zone.name }, zoneDetails(body));
@@ -92,6 +95,7 @@ export class AdminZonesController {
   }
 
   @Patch(':id')
+  @Permission('zones.manage')
   async update(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: UpdateZoneDto): Promise<Zone> {
     const zone = await this.addresses.updateZone(id, body);
     await this.audit.record(me.id, 'zone.update', { type: 'zone', id, name: zone.name }, zoneDetails(body));

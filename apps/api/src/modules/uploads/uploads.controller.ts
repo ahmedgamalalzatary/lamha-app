@@ -5,12 +5,14 @@ import { CATALOG, type UploadedImage } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UploadsService } from './uploads.service.js';
+import { AnyStaff } from '../../common/decorators/permission.decorator.js';
 
 /** Router for `/v1/admin/uploads`: one image for the catalog forms. Admins only (partners join in Phase 12). */
 @ApiTags('admin')
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/uploads')
+@AnyStaff()
 export class UploadsController {
   constructor(private readonly uploads: UploadsService) {}
 

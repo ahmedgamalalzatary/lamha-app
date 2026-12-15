@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { ReportPeriodQuery } from '../reports/report-query.dto.js';
 import { ExpenseCategoryDto, ExpenseDto, ExpensesQuery } from './expenses.dto.js';
 import { ExpensesService } from './expenses.service.js';
+import { LookupFor, Permission } from '../../common/decorators/permission.decorator.js';
 
 /** المصاريف › الأقسام (D7). */
 @ApiTags('admin')
@@ -20,12 +21,14 @@ export class AdminExpenseCategoriesController {
   ) {}
 
   @Get()
+  @LookupFor('expenseCategories')
   list(): Promise<ExpenseCategory[]> {
     return this.expenses.categories();
   }
 
   @Post()
   @ApiOperation({ summary: 'A new category (409 EXPENSE_CATEGORY_TAKEN)' })
+  @Permission('expenses.categories')
   async add(@CurrentUser() me: AuthUser, @Body() body: ExpenseCategoryDto): Promise<ExpenseCategory> {
     const made = await this.expenses.addCategory(body.name);
     await this.audit.record(me.id, 'expense_category.create', { type: 'expense_category', id: made.id, name: made.name });
@@ -33,6 +36,7 @@ export class AdminExpenseCategoriesController {
   }
 
   @Put(':id')
+  @Permission('expenses.categories')
   async rename(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ExpenseCategoryDto): Promise<ExpenseCategory> {
     const saved = await this.expenses.renameCategory(id, body.name);
     await this.audit.record(me.id, 'expense_category.update', { type: 'expense_category', id, name: saved.name });
@@ -42,6 +46,7 @@ export class AdminExpenseCategoriesController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Deletes a category without expenses (409 EXPENSE_CATEGORY_USED)' })
+  @Permission('expenses.categories')
   async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     const gone = await this.expenses.removeCategory(id);
     await this.audit.record(me.id, 'expense_category.delete', { type: 'expense_category', id, name: gone.name });
@@ -61,11 +66,13 @@ export class AdminExpensesController {
 
   @Get()
   @ApiOperation({ summary: 'The expenses spent in the period (?from=&to=, 400 REPORT_PERIOD), maybe of one category' })
+  @Permission('expenses.read')
   list(@Query() query: ExpensesQuery): Promise<ExpensesPage> {
     return this.expenses.list(query);
   }
 
   @Post()
+  @Permission('expenses.create')
   async add(@CurrentUser() me: AuthUser, @Body() body: ExpenseDto): Promise<Expense> {
     const made = await this.expenses.add(me.id, body);
     await this.audit.record(me.id, 'expense.create', this.target(made), this.details(made));
@@ -73,6 +80,7 @@ export class AdminExpensesController {
   }
 
   @Put(':id')
+  @Permission('expenses.update')
   async update(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ExpenseDto): Promise<Expense> {
     const saved = await this.expenses.update(id, body);
     await this.audit.record(me.id, 'expense.update', this.target(saved), this.details(saved));
@@ -81,6 +89,7 @@ export class AdminExpensesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @Permission('expenses.delete')
   async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     const gone = await this.expenses.remove(id);
     await this.audit.record(me.id, 'expense.delete', this.target(gone), this.details(gone));
@@ -100,6 +109,7 @@ export class AdminExpensesController {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports')
+@Permission('reports.expenses')
 export class AdminExpensesReportController {
   constructor(private readonly expenses: ExpensesService) {}
 

@@ -1,5 +1,5 @@
 import { hash } from '@node-rs/argon2';
-import type { Role } from '@tawsela/shared';
+import { PERMISSION_KEYS, type Role } from '@tawsela/shared';
 import { createConnection, type ResultSetHeader } from 'mysql2/promise';
 
 const connect = () => createConnection({ uri: process.env.DATABASE_URL! });
@@ -40,11 +40,21 @@ export async function sql<T = unknown>(statement: string, params: unknown[] = []
   }
 }
 
-/** Adds an account directly, as the admin's account creation (Phase 4) or the seed would. */
+/**
+ * Adds an account directly, as the admin's account creation (Phase 4) or the seed would. An admin
+ * gets every permission key (A1), as every admin did on the day permissions shipped.
+ */
 export async function insertUser(role: Role, phone: string, password: string, email: string | null = null): Promise<number> {
   const res = await sql<ResultSetHeader>(
     'INSERT INTO users (role, phone, email, first_name, last_name, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
     [role, phone, email, 'Test', role, await hash(password)],
   );
+  if (role === 'admin') await setPermissions(res.insertId, PERMISSION_KEYS);
   return res.insertId;
+}
+
+/** Replaces an admin account's permission keys (A1). */
+export async function setPermissions(userId: number, keys: readonly string[]): Promise<void> {
+  await sql('DELETE FROM admin_permissions WHERE user_id = ?', [userId]);
+  if (keys.length) await sql(`INSERT INTO admin_permissions (user_id, \`key\`) VALUES ${keys.map(() => '(?, ?)').join(', ')}`, keys.flatMap((k) => [userId, k]));
 }

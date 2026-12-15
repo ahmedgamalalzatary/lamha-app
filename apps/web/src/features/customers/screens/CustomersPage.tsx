@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { DataTable } from '@/components/DataTable';
 import { Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, TextField } from '@/components/ui';
+import { useCan } from '@/features/auth/permissions';
 import { useAdjustPoints, useAdjustWallet, useCustomers } from '../api/customers';
 
 const DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -29,6 +30,7 @@ export function CustomersPage() {
   const customers = useCustomers(query);
   const [adjusting, setAdjusting] = useState<CustomerAccount | null>(null);
   const [pointing, setPointing] = useState<CustomerAccount | null>(null);
+  const can = useCan();
 
   return (
     <div className="flex flex-col gap-6">
@@ -74,12 +76,16 @@ export function CustomersPage() {
               label: 'العمليات',
               render: (c) => (
                 <div className="-my-1 flex items-center gap-1">
-                  <IconButton label={`تعديل رصيد ${c.name}`} onClick={() => setAdjusting(c)}>
-                    <Wallet className="size-4" aria-hidden />
-                  </IconButton>
-                  <IconButton label={`تعديل نقاط ${c.name}`} onClick={() => setPointing(c)}>
-                    <Star className="size-4" aria-hidden />
-                  </IconButton>
+                  {can('wallets.adjust') ? (
+                    <IconButton label={`تعديل رصيد ${c.name}`} onClick={() => setAdjusting(c)}>
+                      <Wallet className="size-4" aria-hidden />
+                    </IconButton>
+                  ) : null}
+                  {can('points.adjust') ? (
+                    <IconButton label={`تعديل نقاط ${c.name}`} onClick={() => setPointing(c)}>
+                      <Star className="size-4" aria-hidden />
+                    </IconButton>
+                  ) : null}
                 </div>
               ),
             },

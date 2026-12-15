@@ -2,6 +2,7 @@
 import { AUTH } from './constants.js';
 import type { Role } from './enums.js';
 import type { Locale } from './format.js';
+import type { PermissionKey } from './permissions.js';
 
 /** 8 characters at least, any letters, numbers or symbols, no spaces (§8.1). */
 export const isValidPassword = (password: string) =>
@@ -52,6 +53,10 @@ export interface Me {
    * التفاعلية, the send window, coupon reminders). Off until they turn it on.
    */
   offersEnabled: boolean;
+  /** Admins only (A1): the owner account, which always has every permission. */
+  isOwner?: boolean;
+  /** Admins only (A1): what this account may see and do in the dashboard (every key for the owner). */
+  permissions?: PermissionKey[];
 }
 
 export interface AuthResponse {
@@ -92,6 +97,8 @@ export interface StaffAccount {
   createdAt: string;
   /** The signed-in admin's own account. */
   you: boolean;
+  /** Admins only (A1): the owner account, which nobody can change from the dashboard. */
+  owner: boolean;
 }
 
 /** A created account, or a reset, with the generated password. It is shown once and never stored in clear. */
@@ -108,6 +115,10 @@ export type ApiErrorCode =
   /** This app build is below the admin's minimum (L13): the app shows its update screen. */
   | 'UPGRADE_REQUIRED'
   | 'OWN_ACCOUNT'
+  /** The owner account (A1) cannot be changed from the dashboard. */
+  | 'OWNER_ACCOUNT'
+  /** This staff account lacks the permission for this page or action (A1). */
+  | 'NO_PERMISSION'
   /** Disabling this admin would leave no enabled admin. */
   | 'LAST_ADMIN'
   | 'ACCOUNT_NOT_FOUND'

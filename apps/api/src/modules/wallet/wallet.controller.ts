@@ -6,6 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CustomersQuery, WalletAdjustDto } from './dto/wallet.dto.js';
 import { WalletService } from './wallet.service.js';
+import { LookupFor, Permission } from '../../common/decorators/permission.decorator.js';
 
 /** حركة المحفظة (contract §8.15). Customers only. */
 @ApiTags('wallet')
@@ -34,12 +35,14 @@ export class AdminCustomersController {
   ) {}
 
   @Get()
+  @LookupFor('customers')
   customers(@Query() query: CustomersQuery): Promise<CustomerAccount[]> {
     return this.wallet.customers(query.q);
   }
 
   @Post(':id/wallet')
   @ApiOperation({ summary: 'Add or deduct with a reason (422 WALLET_BALANCE: a deduction over the balance)' })
+  @Permission('wallets.adjust')
   async adjust(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: WalletAdjustDto): Promise<{ balance: number }> {
     const { balance, name } = await this.wallet.adjust(me.id, id, body);
     await this.audit.record(me.id, 'customer.wallet', { type: 'account', id, name }, { kind: body.kind, amount: body.amount, note: body.note, balance });

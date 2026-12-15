@@ -26,6 +26,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AdminCancelDto, AdminOrdersQuery, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
 import { OrdersService } from './orders.service.js';
 import { SendService } from './send.service.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** "إتمام الدفع" and طلباتي (contract §8.7, §8.8). Customers only. */
 @ApiTags('orders')
@@ -160,12 +161,14 @@ export class AdminSendPricesController {
   ) {}
 
   @Get()
+  @Permission('send_prices.read')
   table(): Promise<AdminSendPrices> {
     return this.send.adminTable();
   }
 
   @Put()
   @ApiOperation({ summary: "Sets one pair's price (null takes it off); gives back the whole table. 404 for an unknown zone" })
+  @Permission('send_prices.update')
   async set(@CurrentUser() me: AuthUser, @Body() body: SendPriceDto): Promise<AdminSendPrices> {
     const name = await this.send.setPrice(body);
     const { zoneA, zoneB } = pairOf(body.zoneA, body.zoneB);
@@ -186,6 +189,7 @@ export class AdminOrdersController {
   ) {}
 
   @Get()
+  @Permission('orders.read')
   list(@Query() query: AdminOrdersQuery): Promise<AdminOrder[]> {
     return this.orders.adminList(query.status, query.customerId);
   }
@@ -193,6 +197,7 @@ export class AdminOrdersController {
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'D1 إلغاء الطلب: who is responsible, a reason and a note; 409 ORDER_STATUS once it is over, 422 CANCEL_REASON' })
+  @Permission('orders.cancel')
   async cancel(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: AdminCancelDto): Promise<AdminOrder> {
     const order = await this.orders.adminCancel(me.id, id, body as AdminCancelInput);
     const c = order.cancel!;

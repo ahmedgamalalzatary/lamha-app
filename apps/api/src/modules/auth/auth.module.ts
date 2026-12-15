@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AUTH } from '@tawsela/shared';
+import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import type { Env } from '../../core/config/env.js';
 import { InvitesModule } from '../invites/invites.module.js';
@@ -37,9 +38,10 @@ import { SocialVerifier } from './social-verifier.js';
     AuthService,
     SocialVerifier,
     OtpRepository,
-    // Order matters: who you are first, then what your role may do.
+    // Order matters: who you are first, then what your role may do, then (admins) what your permissions allow.
     { provide: APP_GUARD, useClass: AccessTokenGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
 })
 export class AuthModule {}

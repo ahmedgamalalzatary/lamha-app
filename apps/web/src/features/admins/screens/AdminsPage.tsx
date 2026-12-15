@@ -1,12 +1,14 @@
 'use client';
 
 import { isEgyptianMobile, normalizePhone, type StaffAccount } from '@tawsela/shared';
-import { Ban, CircleCheck, KeyRound, Plus } from 'lucide-react';
+import { Ban, CircleCheck, KeyRound, Plus, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { PasswordShown } from '@/components/PasswordShown';
 import { DataTable } from '@/components/DataTable';
 import { Button, ConfirmDialog, Dialog, ErrorLine, IconButton, Pill, TextField } from '@/components/ui';
+import { useCan } from '@/features/auth/permissions';
 import { useAdmins, useCreateAdmin, useResetAdminPassword, useSetAdminDisabled } from '../api/admins';
 
 const fullName = (a: StaffAccount) => `${a.firstName} ${a.lastName}`.trim();
@@ -16,8 +18,11 @@ type Pending = { kind: 'reset' | 'disable' | 'enable'; account: StaffAccount };
 /**
  * الإعدادات › حسابات الإدارة (contract §1.1 A23). The table follows Tawsilty's admin orders table:
  * an orange header row and the actions in العمليات. A new or reset password is shown once (§2).
+ * A1: the owner account is marked and has no actions; الصلاحيات opens an account's permissions;
+ * each action shows only to an admin with its key.
  */
 export function AdminsPage() {
+  const can = useCan();
   const admins = useAdmins();
   const reset = useResetAdminPassword();
   const setDisabled = useSetAdminDisabled();
@@ -42,10 +47,12 @@ export function AdminsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">حسابات الإدارة</h1>
-        <Button onClick={() => setAdding(true)}>
-          <Plus className="size-4" aria-hidden />
-          إضافة
-        </Button>
+        {can('staff.manage') ? (
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden />
+            إضافة
+          </Button>
+        ) : null}
       </div>
       {actionError ? <ErrorLine>{actionError}</ErrorLine> : null}
 
@@ -66,25 +73,49 @@ export function AdminsPage() {
           columns={[
             { key: 'name', label: 'الاسم', value: fullName, render: (a) => <span className="font-semibold">{a.you ? `${fullName(a)} (أنت)` : fullName(a)}</span> },
             { key: 'phone', label: 'رقم الهاتف', value: (a) => a.phone, render: (a) => <span dir="ltr">{a.phone}</span> },
-            { key: 'status', label: 'الحالة', value: (a) => (a.disabled ? 'موقوف' : 'نشط'), render: (a) => <Pill tone={a.disabled ? 'danger' : 'ok'}>{a.disabled ? 'موقوف' : 'نشط'}</Pill> },
+            {
+              key: 'status',
+              label: 'الحالة',
+              value: (a) => (a.disabled ? 'موقوف' : 'نشط'),
+              render: (a) => (
+                <div className="flex items-center gap-1">
+                  <Pill tone={a.disabled ? 'danger' : 'ok'}>{a.disabled ? 'موقوف' : 'نشط'}</Pill>
+                  {a.owner ? <Pill tone="muted">المالك</Pill> : null}
+                </div>
+              ),
+            },
             {
               key: 'actions',
               label: 'العمليات',
               render: (a) =>
-                a.you ? null : (
+                a.owner ? null : (
                   <div className="-my-1 flex items-center gap-1">
-                    <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: a })}>
-                      <KeyRound className="size-4" aria-hidden />
-                    </IconButton>
-                    {a.disabled ? (
-                      <IconButton label="تفعيل الحساب" onClick={() => setPending({ kind: 'enable', account: a })}>
-                        <CircleCheck className="size-4" aria-hidden />
-                      </IconButton>
-                    ) : (
-                      <IconButton label="إيقاف الحساب" onClick={() => setPending({ kind: 'disable', account: a })}>
-                        <Ban className="size-4" aria-hidden />
-                      </IconButton>
-                    )}
+                    {can('staff.permissions') ? (
+                      <Link
+                        href={`/settings/admins/${a.id}`}
+                        aria-label="الصلاحيات"
+                        title="الصلاحيات"
+                        className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-50 hover:text-tw"
+                      >
+                        <ShieldCheck className="size-4" aria-hidden />
+                      </Link>
+                    ) : null}
+                    {!a.you && can('staff.manage') ? (
+                      <>
+                        <IconButton label="إعادة تعيين كلمة المرور" onClick={() => setPending({ kind: 'reset', account: a })}>
+                          <KeyRound className="size-4" aria-hidden />
+                        </IconButton>
+                        {a.disabled ? (
+                          <IconButton label="تفعيل الحساب" onClick={() => setPending({ kind: 'enable', account: a })}>
+                            <CircleCheck className="size-4" aria-hidden />
+                          </IconButton>
+                        ) : (
+                          <IconButton label="إيقاف الحساب" onClick={() => setPending({ kind: 'disable', account: a })}>
+                            <Ban className="size-4" aria-hidden />
+                          </IconButton>
+                        )}
+                      </>
+                    ) : null}
                   </div>
                 ),
             },

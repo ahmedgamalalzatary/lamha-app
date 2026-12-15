@@ -11,6 +11,7 @@ import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 import { deliveredIn } from './revenue-report.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 const customers = alias(users, 'customers');
 const couriers = alias(users, 'couriers');
@@ -77,6 +78,7 @@ export class CancelReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports')
+@Permission('reports.cancellations')
 export class AdminCancelReportController {
   constructor(private readonly reports: CancelReportService) {}
 

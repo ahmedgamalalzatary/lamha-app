@@ -13,6 +13,7 @@ import { ratings, tickets } from '../support/support.schema.js';
 import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 const ROWS_MAX = 2000;
@@ -138,6 +139,7 @@ export class LoyaltyReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports/loyal-customers')
+@Permission('reports.loyalty')
 export class AdminLoyaltyReportController {
   constructor(private readonly reports: LoyaltyReportService) {}
 

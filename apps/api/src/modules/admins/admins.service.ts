@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { CreatedAccount, GeneratedPassword, StaffAccount } from '@tawsela/shared';
+import { type CreatedAccount, type GeneratedPassword, normalizePermissions, PERMISSION_KEYS, type PermissionKey, type StaffAccount } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { hashPassword } from '../auth/password.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
@@ -9,10 +9,13 @@ import type { UserRow } from '../users/users.schema.js';
 import { toStaffAccount } from '../users/staff-account.js';
 import type { CreateAdminDto } from './dto/admins.dto.js';
 
+const ownerAccount = () => new ApiException(HttpStatus.FORBIDDEN, 'OWNER_ACCOUNT', 'Nobody changes the owner account from the dashboard');
+
 /**
  * الإعدادات › حسابات الإدارة (contract §1.1 A23). Like partner and driver accounts (§2), an admin
  * account is made by another admin with a generated password shown once. An admin cannot reset or
- * disable their own account here, so the team is never left without a working admin.
+ * disable their own account here, so the team is never left without a working admin. The owner
+ * account (A1) is changed by nobody from here: no reset, no disable, no permissions.
  */
 @Injectable()
 export class AdminsService {
@@ -62,8 +65,37 @@ export class AdminsService {
     return toStaffAccount((await this.users.findLiveById(id))!, meId);
   }
 
+  /** A1: the keys of an admin account (every key for the owner), with any the catalog dropped left out. */
+  async permissions(id: number): Promise<{ keys: PermissionKey[] }> {
+    const row = await this.admin(id);
+    return { keys: row.isOwner ? normalizePermissions(PERMISSION_KEYS) : normalizePermissions(await this.users.permissionsOf(id)) };
+  }
+
+  /**
+   * A1: replaces a staff account's keys, with what they need. Not the owner's; and nobody takes away
+   * their own staff.permissions (only another holder can), so the page is never left with no one.
+   * Takes effect on the account's next call; nobody is signed out. Returns before and after, for the audit.
+   */
+  async setPermissions(meId: number, id: number, keys: string[]): Promise<{ before: PermissionKey[]; keys: PermissionKey[] }> {
+    const row = await this.admin(id);
+    if (row.isOwner) throw ownerAccount();
+    const next = normalizePermissions(keys);
+    if (id === meId && !next.includes('staff.permissions')) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, 'OWN_ACCOUNT', 'Another admin must take away your own permissions page');
+    }
+    const before = normalizePermissions(await this.users.permissionsOf(id));
+    await this.users.setPermissions(id, next);
+    return { before, keys: next };
+  }
+
   private async other(meId: number, id: number): Promise<UserRow> {
     if (id === meId) throw new ApiException(HttpStatus.BAD_REQUEST, 'OWN_ACCOUNT', 'Another admin must change your own account');
+    const row = await this.admin(id);
+    if (row.isOwner) throw ownerAccount();
+    return row;
+  }
+
+  private async admin(id: number): Promise<UserRow> {
     const row = await this.users.findLiveById(id);
     if (row?.role !== 'admin') throw new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', 'No admin has this id');
     return row;

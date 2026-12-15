@@ -8,6 +8,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { UsersService } from '../users/users.service.js';
 import { AdminPartnersService } from './admin-partners.service.js';
 import { CreatePartnerDto, PartnersQuery } from './dto/partners.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** Router for `/v1/admin/partners`: partner accounts (contract §2, §11.2). Admins only. */
 @ApiTags('admin')
@@ -22,11 +23,13 @@ export class AdminPartnersController {
   ) {}
 
   @Get()
+  @Permission('stores.read')
   list(@CurrentUser() me: AuthUser, @Query() query: PartnersQuery): Promise<PartnerAccount[]> {
     return this.partners.list(me.id, query);
   }
 
   @Post()
+  @Permission('partners.manage')
   async create(@CurrentUser() me: AuthUser, @Body() body: CreatePartnerDto): Promise<CreatedAccount> {
     const created = await this.partners.create(me.id, body);
     await this.audit.recordAccount(me.id, 'partner.create', created.account.id, { phone: created.account.phone, storeId: body.storeId });
@@ -34,6 +37,7 @@ export class AdminPartnersController {
   }
 
   @Post(':id/password')
+  @Permission('partners.manage')
   async resetPassword(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<GeneratedPassword> {
     const generated = await this.partners.resetPassword(id);
     await this.audit.recordAccount(me.id, 'partner.password', id);
@@ -41,6 +45,7 @@ export class AdminPartnersController {
   }
 
   @Patch(':id')
+  @Permission('partners.manage')
   async setDisabled(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: SetDisabledDto): Promise<PartnerAccount> {
     const account = await this.partners.setDisabled(me.id, id, body.disabled);
     await this.audit.recordAccount(me.id, body.disabled ? 'partner.disable' : 'partner.enable', id);
@@ -50,6 +55,7 @@ export class AdminPartnersController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a partner account (S8 b): signed out and its details erased; the store stays' })
+  @Permission('partners.manage')
   async remove(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     // Disabling first ends its sessions (404 for anyone who is not a partner).
     await this.partners.setDisabled(me.id, id, true);

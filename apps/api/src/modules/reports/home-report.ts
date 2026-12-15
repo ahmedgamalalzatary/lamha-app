@@ -8,6 +8,7 @@ import { orderEvents, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
+import { Permission } from '../../common/decorators/permission.decorator.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -71,6 +72,7 @@ export class HomeReportService {
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/reports')
+@Permission('dashboard.read')
 export class AdminHomeReportController {
   constructor(private readonly reports: HomeReportService) {}
 
