@@ -39,9 +39,14 @@ export class OrderAlertsWatcher {
       .where(and(eq(orders.status, 'pending_review'), isNull(orders.storeLateAlertedAt), lte(orders.createdAt, minutesAgo(minutes))))
       .limit(BATCH);
     for (const { id, store } of due) {
-      // Marked first, so two servers (or a slow minute) never ring twice for it.
+      // Marked first, so two servers (or a slow minute) never ring twice for it; unmarked again when
+      // raising it failed, so the next minute tries again.
       const [marked] = await this.db.update(orders).set({ storeLateAlertedAt: new Date() }).where(and(eq(orders.id, id), isNull(orders.storeLateAlertedAt)));
-      if (marked.affectedRows) await this.alerts.storeLate(id, store, minutes).catch((err: unknown) => this.log.warn(`Order ${id}: late store alert failed: ${String(err)}`));
+      if (!marked.affectedRows) continue;
+      await this.alerts.storeLate(id, store, minutes).catch(async (err: unknown) => {
+        this.log.warn(`Order ${id}: late store alert failed, tried again next minute: ${String(err)}`);
+        await this.db.update(orders).set({ storeLateAlertedAt: null }).where(eq(orders.id, id));
+      });
     }
   }
 
@@ -67,7 +72,11 @@ export class OrderAlertsWatcher {
       .limit(BATCH);
     for (const { id, store } of due) {
       const [marked] = await this.db.update(orders).set({ noDriverAlertedAt: new Date() }).where(and(eq(orders.id, id), isNull(orders.noDriverAlertedAt)));
-      if (marked.affectedRows) await this.alerts.noDriver(id, store, minutes).catch((err: unknown) => this.log.warn(`Order ${id}: no driver alert failed: ${String(err)}`));
+      if (!marked.affectedRows) continue;
+      await this.alerts.noDriver(id, store, minutes).catch(async (err: unknown) => {
+        this.log.warn(`Order ${id}: no driver alert failed, tried again next minute: ${String(err)}`);
+        await this.db.update(orders).set({ noDriverAlertedAt: null }).where(eq(orders.id, id));
+      });
     }
   }
 }

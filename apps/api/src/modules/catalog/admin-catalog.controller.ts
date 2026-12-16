@@ -46,11 +46,13 @@ export class AdminCatalogController {
 
   /**
    * A1: a store's app percent and payment option are نسب التطبيق (stores.commissions), also from the
-   * store form; the form sends them back unchanged, which needs nothing.
+   * store form; the form sends them back unchanged, which needs nothing. True when the account holds
+   * the key (or is the owner).
    */
-  private async commissionsCheck(me: AuthUser, sent: { appPercent?: number | null; payoutOption?: string | null }, now: { appPercent: number | null; payoutOption: string | null }) {
+  private async commissionsCheck(me: AuthUser, sent: { appPercent?: number | null; payoutOption?: string | null }, now: { appPercent: number | null; payoutOption: string | null }): Promise<boolean> {
+    if (me.owner || allows({ owner: false, keys: await this.users.permissionsOf(me.id) }, ['stores.commissions'])) return true;
     const changes = (sent.appPercent !== undefined && sent.appPercent !== now.appPercent) || (sent.payoutOption !== undefined && sent.payoutOption !== now.payoutOption);
-    if (!changes || me.owner || allows({ owner: false, keys: await this.users.permissionsOf(me.id) }, ['stores.commissions'])) return;
+    if (!changes) return false;
     throw new ApiException(HttpStatus.FORBIDDEN, 'NO_PERMISSION', "Changing a store's app percent or payment option needs stores.commissions");
   }
 
@@ -82,7 +84,11 @@ export class AdminCatalogController {
   @Patch('stores/:id')
   @Permission('stores.update')
   async updateStore(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: UpdateStoreDto): Promise<AdminStore> {
-    await this.commissionsCheck(me, body, await this.admin.getStore(me.id, id));
+    // Without the key the unchanged values are not written back: a change made meanwhile stays.
+    if (!(await this.commissionsCheck(me, body, await this.admin.getStore(me.id, id)))) {
+      delete body.appPercent;
+      delete body.payoutOption;
+    }
     const store = await this.admin.updateStore(me.id, id, body);
     await this.audit.record(me.id, 'store.update', { type: 'store', id, name: store.name }, { ...body });
     return store;

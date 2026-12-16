@@ -141,4 +141,27 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
       window.history.pushState({}, '', '/');
     }
   });
+
+  it("follows the bell's link to another order while the page stays open (A2 review fix)", async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const first = await insertOrder({ storeId: store, customerId: customer, status: 'preparing', total: 410 });
+    const second = await insertOrder({ storeId: store, customerId: customer, status: 'delivered', total: 275 });
+    window.history.pushState({}, '', `/orders?id=${first}`);
+    try {
+      const { rerender } = renderWith(<OrdersRoute />);
+      expect(await screen.findByText('410.00 ج.م')).toBeInTheDocument();
+      window.history.pushState({}, '', `/orders?id=${second}`);
+      rerender(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <OrdersRoute />
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByText(`طلب واحد #${100000 + second}`)).toBeInTheDocument();
+      expect(await screen.findByText('275.00 ج.م')).toBeInTheDocument();
+      expect(screen.queryByText('410.00 ج.م')).toBeNull();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
 });

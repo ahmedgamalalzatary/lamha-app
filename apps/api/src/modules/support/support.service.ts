@@ -235,7 +235,10 @@ export class SupportService {
   async setTicketStatus(adminId: number, id: number, status: 'open' | 'done'): Promise<AdminTicket> {
     const ticket = await this.ticket(id);
     if (status === 'done') {
-      if (ticket.status === 'open') await this.db.update(tickets).set({ status: 'taken', takenAt: new Date(), takenById: adminId }).where(eq(tickets.id, id));
+      // Only while still new: someone who took it meanwhile keeps it.
+      if (ticket.status === 'open') {
+        await this.db.update(tickets).set({ status: 'taken', takenAt: new Date(), takenById: adminId }).where(and(eq(tickets.id, id), eq(tickets.status, 'open')));
+      }
       if (ticket.status !== 'done') return this.closeTicket(adminId, id);
       return this.adminTicket(id);
     }

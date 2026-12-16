@@ -30,5 +30,6 @@ ALTER TABLE `admin_alert_reads` ADD CONSTRAINT `admin_alert_reads_alert_id_admin
 CREATE INDEX `admin_alerts_created_idx` ON `admin_alerts` (`created_at`);--> statement-breakpoint
 CREATE INDEX `admin_alerts_kind_idx` ON `admin_alerts` (`kind`,`id`);--> statement-breakpoint
 INSERT INTO `alert_settings` (`id`) VALUES (1);--> statement-breakpoint
-UPDATE `orders` SET `store_late_alerted_at` = now(), `no_driver_alerted_at` = now() WHERE `status` NOT IN ('delivered','cancelled','rejected');--> statement-breakpoint
+UPDATE `orders` SET `store_late_alerted_at` = now() WHERE `status` = 'pending_review' AND `created_at` <= now() - INTERVAL 5 MINUTE;--> statement-breakpoint
+UPDATE `orders` SET `no_driver_alerted_at` = now() WHERE `status` IN ('preparing','ready') AND `driver_id` IS NULL AND EXISTS (SELECT 1 FROM `order_events` `e` WHERE `e`.`order_id` = `orders`.`id` AND `e`.`status` IN ('preparing','ready') AND `e`.`at` <= now() - INTERVAL 10 MINUTE);--> statement-breakpoint
 INSERT IGNORE INTO `admin_permissions` (`user_id`, `key`) SELECT `id`, 'notifications.read' FROM `users` WHERE `role` = 'admin' AND `deleted_at` IS NULL;

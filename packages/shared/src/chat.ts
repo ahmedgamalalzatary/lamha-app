@@ -45,7 +45,7 @@ export interface ChatMessageInput {
   text: string;
   /** Paths from POST /v1/me/uploads (customers and drivers). */
   photos?: string[];
-  /** One of the customer's orders ("كلّم الدعم" on its page). */
+  /** One of the customer's orders ("كلّم الدعم" on its page), or for a driver one given to him (B1). */
   orderId?: number;
 }
 

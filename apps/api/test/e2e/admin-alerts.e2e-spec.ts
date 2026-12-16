@@ -5,6 +5,7 @@ import { ADMIN_ALERT_EVENT, type AdminAlertPush } from '@tawsela/shared';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { AdminAlertsService } from '../../src/modules/alerts/alerts.service.js';
 import { OrderAlertsWatcher } from '../../src/modules/alerts/order-alerts.watcher.js';
 import { RetentionService } from '../../src/modules/maintenance/retention.service.js';
 import { createTestApp } from '../utils/app.js';
@@ -197,6 +198,21 @@ describe('the admin bell (e2e, A2 / items 6 and 6.1)', () => {
       await watch();
       expect(await problems()).toEqual([expect.objectContaining({ title: `المورد لم يقبل الطلب #${100000 + id}`, link: `/orders?id=${id}` })]);
       expect((await problems())[0]!.body).toContain('شاورما الساقية');
+    });
+
+    it('an alert that failed to be raised is tried again the next minute (review fix)', async () => {
+      const id = await order();
+      await sql('UPDATE orders SET created_at = now() - INTERVAL 6 MINUTE WHERE id = ?', [id]);
+      const alerts = app.get(AdminAlertsService);
+      const once = vi.spyOn(alerts, 'storeLate').mockRejectedValueOnce(new Error('db hiccup'));
+      try {
+        await watch();
+        expect(await problems()).toEqual([]);
+        await watch();
+        expect(await problems()).toEqual([expect.objectContaining({ title: `المورد لم يقبل الطلب #${100000 + id}` })]);
+      } finally {
+        once.mockRestore();
+      }
     });
 
     it('follows the minutes set in the settings', async () => {
