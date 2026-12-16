@@ -29,6 +29,7 @@ import { isMoney, isPercent, PAYOUT_LABELS } from '../../settings/payout';
 import { useZones } from '../../zones/api/zones';
 import { useCan } from '@/features/auth/permissions';
 import { PartnerAccounts } from '../components/PartnerAccounts';
+import { StoreCopyButton } from '../components/StoreCopyButton';
 import { StoreFileButtons } from '../components/StoreFileButtons';
 
 const MapView = dynamic(() => import('@/components/MapView').then((m) => m.MapView), { ssr: false });
@@ -173,9 +174,10 @@ function StoreForm({ store }: { store?: AdminStore }) {
           <ArrowRight className="size-5" aria-hidden />
         </Link>
         <h1 className="text-2xl font-bold">{store ? store.name : 'إضافة متجر'}</h1>
-        {store && can('stores.export') ? (
-          <div className="ms-auto">
-            <StoreFileButtons storeId={store.id} storeName={store.name} canImport={can('stores.import')} />
+        {store && (can('stores.export') || can('stores.copy')) ? (
+          <div className="ms-auto flex flex-wrap items-start justify-end gap-2">
+            {can('stores.copy') ? <StoreCopyButton storeId={store.id} storeName={store.name} /> : null}
+            {can('stores.export') ? <StoreFileButtons storeId={store.id} storeName={store.name} canImport={can('stores.import')} /> : null}
           </div>
         ) : null}
       </div>

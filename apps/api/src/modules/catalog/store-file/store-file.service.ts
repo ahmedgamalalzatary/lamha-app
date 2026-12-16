@@ -37,7 +37,7 @@ const choicesShape = (p: Pick<StoreSnapshotProduct, 'optionGroups' | 'ingredient
   JSON.stringify([p.optionGroups.map((g) => [g.title, g.required, g.maxChoices, g.options.map((o) => [o.name, o.priceDelta])]), p.ingredients]);
 
 /** What the file names that the database must know: the zone and the cuisines, by name. */
-interface Names {
+export interface Names {
   zoneId: number | null;
   cuisineIds: number[];
 }
@@ -240,7 +240,11 @@ export class StoreFileService {
     return saved;
   }
 
-  private async save(tx: Tx, storeId: number, current: StoreSnapshot, next: StoreSnapshot, names: Names): Promise<void> {
+  /**
+   * Writes `next` over the store, which is `current` now, inside the caller's save (the upload, and
+   * item 17's copy into a new store). The zone and cuisines come by id; `next`'s images are paths.
+   */
+  async save(tx: Tx, storeId: number, current: StoreSnapshot, next: StoreSnapshot, names: Names): Promise<void> {
     const st = next.store;
     await tx.update(stores).set({ ...storeColumns(st), zoneId: names.zoneId }).where(eq(stores.id, storeId));
     // As the store form: no cart keeps pickup at a store without it.

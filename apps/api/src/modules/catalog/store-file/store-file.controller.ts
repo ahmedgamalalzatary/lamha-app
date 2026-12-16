@@ -1,7 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import type { StoreFileDiff, StoreFilePreview, StoreSnapshot } from '@tawsela/shared';
-import { IsHexadecimal, IsObject, Length } from 'class-validator';
+import { CATALOG, type StoreCopied, type StoreFileDiff, type StoreFilePreview, type StoreSnapshot } from '@tawsela/shared';
+import { Transform, Type } from 'class-transformer';
+import { IsHexadecimal, IsNotEmpty, IsObject, IsString, Length, MaxLength, ValidateNested } from 'class-validator';
+import { StorePartnerDto } from '../dto/catalog.dto.js';
+import { StoreCopyService } from './store-copy.service.js';
 import { type AuthUser, CurrentUser } from '../../../common/decorators/current-user.decorator.js';
 import { Permission } from '../../../common/decorators/permission.decorator.js';
 import { Roles } from '../../../common/decorators/roles.decorator.js';
@@ -21,13 +24,31 @@ export class StoreFileImportDto extends StoreFilePreviewDto {
   hash: string;
 }
 
-/** تحميل ورفع بيانات المتجر (item 16). */
+/** POST …/copy (item 17): the new store's name and its first partner account (the password is generated). */
+export class StoreCopyDto {
+  @ApiProperty({ maxLength: CATALOG.nameMaxLength, example: 'شاورما الساقية - المعادي' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(CATALOG.nameMaxLength)
+  name: string;
+
+  @ApiProperty({ type: StorePartnerDto })
+  @ValidateNested()
+  @Type(() => StorePartnerDto)
+  partner: StorePartnerDto;
+}
+
+/** تحميل ورفع بيانات المتجر (item 16), نسخ الشريك (item 17). */
 @ApiTags('admin')
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/stores')
 export class AdminStoreFileController {
-  constructor(private readonly files: StoreFileService) {}
+  constructor(
+    private readonly files: StoreFileService,
+    private readonly copies: StoreCopyService,
+  ) {}
 
   @Get(':id/snapshot')
   @Permission('stores.export')
@@ -50,5 +71,12 @@ export class AdminStoreFileController {
   @ApiOperation({ summary: 'Replaces the store with the previewed file in one save (409 STORE_FILE_CHANGED, 422 STORE_FILE_INVALID)' })
   apply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: StoreFileImportDto): Promise<{ diff: StoreFileDiff }> {
     return this.files.apply(me.id, id, body.snapshot, body.hash);
+  }
+
+  @Post(':id/copy')
+  @Permission('stores.copy')
+  @ApiOperation({ summary: 'A new hidden store with everything of this one (not its history) and a new partner account; codes copied switched off' })
+  copy(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: StoreCopyDto): Promise<StoreCopied> {
+    return this.copies.copy(me.id, id, body);
   }
 }

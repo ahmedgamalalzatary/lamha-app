@@ -16,11 +16,12 @@ import { AdminCommissionController, CommissionService } from './commission.contr
 import { AdminStoreFileController } from './store-file/store-file.controller.js';
 import { StoreFileService } from './store-file/store-file.service.js';
 import { ImageFetcher } from './store-file/image-fetcher.js';
+import { StoreCopyService } from './store-file/store-copy.service.js';
 
 @Module({
   imports: [UsersModule, AddressesModule, SettingsModule, InvitesModule, OffersModule, UploadsModule],
   controllers: [CatalogController, AdminCatalogController, AdminCommissionController, AdminStoreFileController],
-  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer, StoreFileService, ImageFetcher],
+  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer, StoreFileService, ImageFetcher, StoreCopyService],
   exports: [CatalogRepository, CatalogService, AdminCatalogService],
 })
 export class CatalogModule {}

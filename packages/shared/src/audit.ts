@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS = [
   'store.create',
   'store.update',
   'store.import',
+  'store.copy',
   'zone.create',
   'zone.update',
   'settings.delivery',

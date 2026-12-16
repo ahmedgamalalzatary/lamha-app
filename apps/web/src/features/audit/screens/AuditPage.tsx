@@ -20,6 +20,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'store.create': 'إضافة متجر',
   'store.update': 'تعديل متجر',
   'store.import': 'رفع ملف بيانات متجر',
+  'store.copy': 'نسخ شريك',
   'zone.create': 'إضافة منطقة',
   'zone.update': 'تعديل منطقة',
   'settings.delivery': 'تعديل رسوم التوصيل والدفع',
