@@ -22,6 +22,7 @@ import { PartnersModule } from './modules/partners/partners.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
+import { OrderChatModule } from './modules/order-chat/order-chat.module.js';
 import { CrashReportsModule } from './modules/crash-reports/crash-reports.module.js';
 import { AppVersionModule } from './modules/app-version/app-version.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
@@ -72,6 +73,7 @@ import { AlertsModule } from './modules/alerts/alerts.module.js';
     SettingsModule,
     SupportModule,
     ChatModule,
+    OrderChatModule,
     AppVersionModule,
     WalletModule,
     PointsModule,

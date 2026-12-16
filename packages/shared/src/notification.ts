@@ -39,6 +39,8 @@ export const NOTICE_KINDS = [
   'driver_settled',
   // B4: the courier left with an order the store had not marked تم التجهيز.
   'order_out_store',
+  // B3: a message from the other side of an order's chat (the customer or its driver).
+  'order_chat',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -86,6 +88,7 @@ const TEXTS: Texts = {
   store_reward: { ar: { title: 'مكافأة جديدة', body: 'اتضاف لحساب المتجر {amount}: {reason}' }, en: { title: 'New reward', body: "{amount} added to the store's account: {reason}" } },
   driver_settled: { ar: { title: 'تم التصفير', body: 'اتصفّى حسابك: {what}' }, en: { title: 'Account settled', body: 'Your account was settled: {what}' } },
   order_out_store: { ar: { title: 'المندوب خرج بالطلب', body: 'المندوب خرج بالطلب #{code} للتوصيل' }, en: { title: 'The courier left', body: 'The courier left with order #{code}' } },
+  order_chat: { ar: { title: 'رسالة من {from}', body: 'طلب #{code}: {text}' }, en: { title: 'Message from {from}', body: 'Order #{code}: {text}' } },
   store_penalty: {
     ar: { title: 'مخالفة جديدة', body: 'اتخصم من حساب المتجر {amount}: {reason}' },
     en: { title: 'New penalty', body: "{amount} deducted from the store's account: {reason}" },

@@ -9,7 +9,7 @@ import { OrdersPage } from '@/features/orders/screens/OrdersPage';
 import { OrdersRoute } from '@/features/orders/screens/OrdersRoute';
 import { DeliverySettingsPage } from '@/features/settings/screens/DeliverySettingsPage';
 import { insertStore } from '../utils/catalog';
-import { insertUser, resetDb, signInAs, sql } from '../utils/db';
+import { insertUser, resetDb, setPermissions, signInAs, sql } from '../utils/db';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -140,6 +140,38 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     } finally {
       window.history.pushState({}, '', '/');
     }
+  });
+
+  it("reads the driver–customer chat of an order, with orders.chat.read only (B3)", async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const driver = await insertUser('driver', '01000000003', 'كريم', 'حسن');
+    const id = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
+    await sql('UPDATE orders SET driver_id = ? WHERE id = ?', [driver, id]);
+    await sql(
+      "INSERT INTO order_messages (order_id, sender, sender_id, text, quick, created_at) VALUES (?, 'customer', ?, 'الدور التالت', NULL, UTC_TIMESTAMP()), (?, 'driver', ?, '', 'downstairs', UTC_TIMESTAMP())",
+      [id, customer, id, driver],
+    );
+    const first = renderWith(<OrdersPage initialTab="preparing" />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: `محادثة المندوب والعميل للطلب #${100000 + id}` }));
+    const dialog = await screen.findByRole('dialog', { name: `محادثة المندوب والعميل #${100000 + id}` });
+    expect(await within(dialog).findByText('الدور التالت')).toBeInTheDocument();
+    expect(within(dialog).getByText('أنا تحت البيت')).toBeInTheDocument();
+    expect(within(dialog).getByText('منى علي · العميل')).toBeInTheDocument();
+    expect(within(dialog).getByText('كريم حسن · المندوب')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+
+    // Without the key the button is not there.
+    const staff = await insertUser('admin', '01000000005', 'سارة');
+    await setPermissions(staff, ['orders.read']);
+    forgetSession();
+    await signInAs('01000000005');
+    first.unmount();
+    renderWith(<OrdersPage initialTab="preparing" />);
+    expect(await screen.findByText(`#${100000 + id}`)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `محادثة المندوب والعميل للطلب #${100000 + id}` })).toBeNull();
   });
 
   it("follows the bell's link to another order while the page stays open (A2 review fix)", async () => {

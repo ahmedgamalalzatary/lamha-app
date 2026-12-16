@@ -12,7 +12,7 @@ import {
   type OrderStatus,
   orderStatusLabel,
 } from '@tawsela/shared';
-import { Ban, Bike, ClipboardList } from 'lucide-react';
+import { Ban, Bike, ClipboardList, MessagesSquare } from 'lucide-react';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -23,6 +23,7 @@ import { useAssignDriver, useDrivers } from '@/features/drivers/api/drivers';
 import { ShiftPill } from '@/features/drivers/screens/DriversPage';
 import { useCan } from '@/features/auth/permissions';
 import { useAdminOrders, useCancelOrder } from '../api/orders';
+import { OrderChatDialog } from './OrderChatDialog';
 
 /**
  * The tabs in Tawsilty's order: its capture shows the first three; the rest follow the order flow.
@@ -44,6 +45,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
   const customerName = orders.data?.[0]?.customer.name;
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
+  const [chatting, setChatting] = useState<AdminOrder | null>(null);
   const can = useCan();
 
   return (
@@ -90,7 +92,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       ) : (
         <DataTable
           label="الطلبات"
-          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null)}
+          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null, can('orders.chat.read') ? setChatting : null)}
           rows={orders.data}
           rowKey={(o) => o.id}
           rowClassName={(o) => (flagsOf(o).length ? FLAGGED_ROW : '')}
@@ -98,6 +100,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       )}
       {assigning ? <AssignDriver order={assigning} onClose={() => setAssigning(null)} /> : null}
       {cancelling ? <CancelOrder order={cancelling} onClose={() => setCancelling(null)} /> : null}
+      {chatting ? <OrderChatDialog order={chatting} onClose={() => setChatting(null)} /> : null}
     </div>
   );
 }
@@ -122,8 +125,13 @@ const captainOf = (o: AdminOrder) => (o.mode === 'pickup' ? 'استلام من �
  * One fact per column. The note, the wallet and points parts and the cancel columns show only when
  * a row on the tab has them.
  */
-/** onAssign / onCancel: null hides the action (A1: the admin lacks its permission). */
-function orderColumns(rows: AdminOrder[], onAssign: ((o: AdminOrder) => void) | null, onCancel: ((o: AdminOrder) => void) | null): Column<AdminOrder>[] {
+/** onAssign / onCancel / onChat: null hides the action (A1: the admin lacks its permission). */
+function orderColumns(
+  rows: AdminOrder[],
+  onAssign: ((o: AdminOrder) => void) | null,
+  onCancel: ((o: AdminOrder) => void) | null,
+  onChat: ((o: AdminOrder) => void) | null,
+): Column<AdminOrder>[] {
   const any = (has: (o: AdminOrder) => unknown) => rows.some(has);
   const optional: (Column<AdminOrder> | false)[] = [
     any((o) => o.note.trim()) && { key: 'note', label: 'ملاحظات العميل', wrap: true, value: (o) => o.note.trim() || null, render: (o) => (o.note.trim() ? <span className="text-tw-danger">{o.note.trim()}</span> : '—') },
@@ -166,6 +174,11 @@ function orderColumns(rows: AdminOrder[], onAssign: ((o: AdminOrder) => void) | 
           {onAssign && canAssign(o) ? (
             <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={() => onAssign(o)}>
               <Bike className="size-4" aria-hidden />
+            </IconButton>
+          ) : null}
+          {onChat && needsCaptain(o) ? (
+            <IconButton label={`محادثة المندوب والعميل للطلب #${o.code}`} onClick={() => onChat(o)}>
+              <MessagesSquare className="size-4" aria-hidden />
             </IconButton>
           ) : null}
           {onCancel && canAdminCancel(o.status) ? (

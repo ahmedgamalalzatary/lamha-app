@@ -34,6 +34,7 @@ import {
 import { and, asc, desc, eq, gt, inArray, isNull, like, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
+import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { addresses, zones } from '../addresses/addresses.schema.js';
 import { nameOf } from '../audit/audit.service.js';
@@ -357,6 +358,7 @@ export class DriversService {
     const lines = await this.db.select().from(orderLines).where(eq(orderLines.orderId, orderId)).orderBy(asc(orderLines.id));
     return {
       ...toDriverOrder(order, store, area),
+      chatUnread: await orderChatUnread(this.db, orderId, 'driver'),
       mode: order.mode,
       scheduledFor: iso(order.scheduledFor),
       note: order.note,

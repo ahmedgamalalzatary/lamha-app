@@ -200,6 +200,8 @@ An authorized admin can cancel any unfinished order. Save the stage, responsible
 
 **Live tracking.** Show a platform driver's location only to the relevant customer during delivery and authorized admins. Estimate arrival from straight-line distance at 20 km/h, rounding up to at least one minute. Hide the estimate after 60 seconds without a fresh position. Show order details after delivery. See §10 for collection and storage.
 
+**Driver chat.** The customer and the order's current platform driver can message each other from acceptance until the order ends. A message carries up to 1,000 characters, up to three photos or a [ready message](../packages/shared/src/order-chat.ts). The thread then stays read-only. A reassigned driver loses access and the new one sees the history. The other side receives one push per unread burst. Order details show each side's unread count. The app screens ship with the next store build.
+
 **After delivery.** Prompt once for a store rating. Use problem reasons for 1–3 stars and positive suggestions for 4–5. Customers can report written reviews. Admins can reply, moderate or hide text. Hidden reviews still count toward the average. Reordering a finished product order restores available lines to the cart and flags omissions.
 
 A low rating requires at least one problem tag. Written feedback is optional up to 500 characters. Filter inappropriate text in reviews and replies. Reporting the same review again updates that customer's reason. An order problem may reference only lines of that order.
@@ -277,7 +279,7 @@ Partners manage hours, current availability, product prices and stock. Busy mode
 | Unclaimed offer | Show again after 60 seconds |
 | Consecutive skips | Warn at two, suspend for 15 minutes at three |
 
-**Dispatch.** Offer eligible platform orders to all available on-shift drivers together. First acceptance wins. Drivers can carry multiple orders. An explicit skip removes that offer for the driver. Ignoring an offer costs no skip. Acceptance or completion of a suspension resets the streak. Shift end stops new offers unless extended. Drivers record arrival, start delivery and confirm handover. Starting delivery needs arrival but not the store's `ready`. The speed and peak reports then end preparation at departure.
+**Dispatch.** Offer eligible platform orders to all available on-shift drivers together. First acceptance wins. Drivers can carry multiple orders. An explicit skip removes that offer for the driver. Ignoring an offer costs no skip. Acceptance or completion of a suspension resets the streak. Shift end stops new offers unless extended. Drivers record arrival, start delivery and confirm handover. They can message the customer about their current order (§8.8). Starting delivery needs arrival but not the store's `ready`. The speed and peak reports then end preparation at departure.
 
 Dispatch begins at store acceptance, customer approval for a pharmacy quote, or placement for Send Anything. Authorized admins can assign an eligible order manually. The driver offer separates cash to pay the store from cash to collect. On the active order, show item photos, quantities, directions and customer contact actions. Remove access to the customer's phone when the delivery ends.
 
@@ -316,6 +318,8 @@ The [dashboard navigation](../apps/web/src/features/nav/admin-nav.ts) follows pe
 **Store setup.** Creating a store also creates its first partner account. Require a zone. Configure its location, layout, opening hours, cover, delivery settings and minimum. Restrict cuisines to restaurants. Keep categories in menu order and prevent deletion of a category with products or children. Preserve unchanged choice IDs so existing carts remain valid.
 
 **Audit.** Record the actor, time, action and target for sensitive changes. Preserve names as they were at the time. Include before and after values for permission and partner price changes. Never store generated passwords in the audit trail.
+
+**Order chat.** `orders.chat.read`, which requires `orders.read`, shows the driver–customer thread of an app-delivered order read-only. Viewing it marks nothing read.
 
 **Ticket ownership.** `open → taken → done`. Taking a ticket requires `tickets.take`. Repeating one's own claim is safe. Another claim returns `409 TICKET_TAKEN`. Any admin with `tickets.done` can close a taken ticket. Closing an unclaimed ticket returns `409 TICKET_NOT_TAKEN`. The legacy status update claims first when closing. Reopening restores the original handler.
 
@@ -380,6 +384,7 @@ The following routes are relative to `/v1`. Consult each controller for request 
 | [Authentication](../apps/api/src/modules/auth/auth.controller.ts) | `POST /auth/phone` checks the number. `GET /auth/providers` controls provider visibility |
 | Checkout | `POST /me/checkout/quote` previews the bill. `POST /me/orders` places it. `POST /me/send` places a parcel request |
 | [Support](../apps/api/src/modules/chat/chat.controller.ts) | `/me/support/chat` and `/admin/support/chats` serve threads. `support:message` updates the participant and `support:chat` updates authorized inboxes |
+| [Order chat](../apps/api/src/modules/order-chat/order-chat.controller.ts) | `/me/orders/:id/chat` and `/driver/orders/:id/chat` read and post, with `/read` to mark the other side's messages read. Writing outside the open window returns `409 ORDER_CHAT_CLOSED`. `GET /admin/orders/:id/chat` is read-only. Live event `order:chat` reaches both participants |
 | [Tickets](../apps/api/src/modules/support/support.controller.ts) | `POST /admin/tickets/:id/take` and `POST /admin/tickets/:id/done` record actions. Keep `PATCH /admin/tickets/:id` for older clients |
 | [Ticket metrics](../apps/api/src/modules/reports/ticket-report.ts) | `GET /admin/reports/tickets?from=&to=` returns overview, bands, compliance and rows. `PUT /admin/reports/tickets/bands` audits changes |
 | [Alerts](../apps/api/src/modules/alerts/alerts.controller.ts) | `GET /admin/alerts` pages newest first. `POST /admin/alerts/:id/read` and `POST /admin/alerts/read-all` affect only the caller. Live event `admin:alert` |

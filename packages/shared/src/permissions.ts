@@ -25,6 +25,7 @@ export const PERMISSION_GROUPS = [
       { key: 'orders.read', label: 'عرض الطلبات' },
       { key: 'orders.cancel', label: 'إلغاء طلب' },
       { key: 'orders.assign', label: 'تعيين مندوب لطلب' },
+      { key: 'orders.chat.read', label: 'عرض محادثة المندوب والعميل' },
     ],
   },
   {
@@ -181,6 +182,7 @@ export const isPermissionKey = (key: string): key is PermissionKey => KEY_SET.ha
 export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   'orders.cancel': ['orders.read'],
   'orders.assign': ['orders.read'],
+  'orders.chat.read': ['orders.read'],
   'wallets.adjust': ['customers.read'],
   'points.adjust': ['customers.read'],
   'tickets.done': ['tickets.read'],

@@ -66,6 +66,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
+import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { AddressRow } from '../addresses/addresses.schema.js';
 import { AddressesService } from '../addresses/addresses.service.js';
@@ -754,6 +755,7 @@ export class OrdersService {
     const { order, store, driver } = row;
     return {
       ...toCustomerOrder(order, store, lines.reduce((n, l) => n + l.quantity, 0)),
+      chatUnread: await orderChatUnread(this.db, id, 'customer'),
       addressText: order.addressText,
       driver: order.driverId !== null && driver ? { name: nameOf(driver) } : null,
       lines: lines.map(toOrderLine),

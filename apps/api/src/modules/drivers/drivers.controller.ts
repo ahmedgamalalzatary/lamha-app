@@ -22,6 +22,8 @@ import {
   type DriverSettings,
   type DriverShiftState,
   type GeneratedPassword,
+  type OrderChat,
+  type OrderChatMessage,
   type SkipResult,
 } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -34,6 +36,9 @@ import { AssignDriverDto, DriverFeeDto, DriverPositionDto, DriverScheduleDto, Dr
 import { TrackingService } from '../orders/tracking.service.js';
 import { DriversService } from './drivers.service.js';
 import { LookupFor, Permission } from '../../common/decorators/permission.decorator.js';
+import { ChatPageQuery } from '../chat/dto/chat.dto.js';
+import { OrderChatDto } from '../order-chat/order-chat.dto.js';
+import { OrderChatService } from '../order-chat/order-chat.service.js';
 
 /** The delivery man's app (contract §10): his shift, the offers, and his orders. */
 @ApiTags('driver')
@@ -45,6 +50,7 @@ export class DriverController {
     private readonly drivers: DriversService,
     private readonly money: DriverMoneyService,
     private readonly tracking: TrackingService,
+    private readonly orderChat: OrderChatService,
   ) {}
 
   @Get('shift')
@@ -115,9 +121,28 @@ export class DriverController {
     return this.drivers.details(me.id, id);
   }
 
+  // B3: his side of the order's chat with its customer; declared before orders/:id/:action, which would take "chat".
+  @Get('orders/:id/chat')
+  @ApiOperation({ summary: 'B3: the thread with the order\'s customer, newest first, 50 a page; only while the order is his' })
+  chat(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Query() query: ChatPageQuery): Promise<OrderChat> {
+    return this.orderChat.thread('driver', me.id, id, query.before);
+  }
+
+  @Post('orders/:id/chat')
+  @ApiOperation({ summary: 'B3: words, up to 3 photos or a ready message; 409 ORDER_CHAT_CLOSED once the order ends' })
+  sendChat(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: OrderChatDto): Promise<OrderChatMessage> {
+    return this.orderChat.send('driver', me.id, id, body);
+  }
+
+  @Post('orders/:id/chat/read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  readChat(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.orderChat.read('driver', me.id, id);
+  }
+
   @Post('orders/:id/:action')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'arrived (at the store), out (خارج للتوصيل, once ready), delivered; 409 ORDER_STATUS otherwise' })
+  @ApiOperation({ summary: 'arrived (at the store), out (خارج للتوصيل, ready or not: B4), delivered; 409 ORDER_STATUS otherwise' })
   step(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Param('action') action: string): Promise<DriverOrderDetails> {
     if (!(DRIVER_ACTIONS as readonly string[]).includes(action)) throw new NotFoundException();
     return this.drivers.step(me.id, id, action as DriverAction);

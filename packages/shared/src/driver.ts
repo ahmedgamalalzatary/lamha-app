@@ -256,6 +256,8 @@ export interface DriverOrder {
 
 /** "تفاصيل الطلب #485804" (driver/driver-order-details-pay-store-collect-cash-out-for-delivery.jpg). */
 export interface DriverOrderDetails extends DriverOrder {
+  /** B3: the customer's chat messages he has not opened. */
+  chatUnread: number;
   mode: CartMode;
   scheduledFor: string | null;
   note: string;

@@ -152,6 +152,8 @@ export type ApiErrorCode =
   | 'CHECKOUT_ALREADY_PLACED'
   /** The order already moved on (another partner, or a second tap): the store sees its status now. */
   | 'ORDER_STATUS'
+  /** B3: the order's chat opens when a driver takes it and is read-only once it ends. */
+  | 'ORDER_CHAT_CLOSED'
   /** A delivery man still on an order not yet delivered is not deleted: nobody else could finish it. */
   | 'DRIVER_HAS_ORDERS'
   /** The admin's deduction is more than the wallet holds (never below 0, §8.15). */

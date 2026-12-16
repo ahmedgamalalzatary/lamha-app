@@ -40,6 +40,8 @@ export const canReorder = (status: OrderStatus) => status === 'delivered' || sta
 
 /** GET /v1/me/orders/:id: "تفاصيل الطلب" (customer/orders/order-details-delivered-driver-fees-payment.jpg). */
 export interface CustomerOrderDetails extends CustomerOrder {
+  /** B3: the driver's chat messages the customer has not opened. */
+  chatUnread: number;
   /** عنوان التوصيل; null for a pickup. */
   addressText: string | null;
   /** معلومات المندوب, once one takes it. */
