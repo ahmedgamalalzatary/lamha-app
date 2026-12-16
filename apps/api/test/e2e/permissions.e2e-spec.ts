@@ -9,6 +9,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { PERMISSION_KEY } from '../../src/common/decorators/permission.decorator.js';
 import { createTestApp } from '../utils/app.js';
+import { insertStore } from '../utils/catalog.js';
 import { insertUser, resetDb, setPermissions, sql } from '../utils/db.js';
 
 const PASSWORD = 'secret123';
@@ -140,6 +141,21 @@ describe('staff permissions (e2e, A1 / item 19)', () => {
       await http().get('/v1/me').set(staff).expect(200);
     });
 
+    it('a store\'s app percent and payment option need نسب التطبيق (stores.commissions), also in the store form', async () => {
+      await setPermissions(staffId, ['stores.read', 'stores.update']);
+      const id = await insertStore({ name: 'كشري التحرير' });
+      await sql("UPDATE stores SET app_percent = 10, payout_option = 'app_share' WHERE id = ?", [id]);
+      const patch = (body: object, as = staff) => http().patch(`/v1/admin/stores/${id}`).set(as).send(body);
+      expect((await patch({ appPercent: 5 }).expect(403)).body.code).toBe('NO_PERMISSION');
+      expect((await patch({ appPercent: null }).expect(403)).body.code).toBe('NO_PERMISSION');
+      expect((await patch({ payoutOption: null }).expect(403)).body.code).toBe('NO_PERMISSION');
+      // The form sends every field back: unchanged ones pass, as does any other change.
+      await patch({ name: 'كشري التحرير 2', appPercent: 10, payoutOption: 'app_share' }).expect(200);
+      await patch({ appPercent: 5 }, owner).expect(200);
+      await setPermissions(staffId, ['stores.read', 'stores.update', 'stores.commissions']);
+      await patch({ appPercent: 7 }).expect(200);
+    });
+
     it('image upload is open to any staff account', async () => {
       await http().post('/v1/admin/uploads').set(staff).expect(400);
     });
@@ -186,6 +202,19 @@ describe('staff permissions (e2e, A1 / item 19)', () => {
       expect(list.find((a: { id: number }) => a.id === staffId)).toMatchObject({ owner: false });
       expect((await http().post(`/v1/admin/admins/${ownerId}/password`).set(staff).expect(403)).body.code).toBe('OWNER_ACCOUNT');
       expect((await http().patch(`/v1/admin/admins/${ownerId}`).set(staff).send({ disabled: true }).expect(403)).body.code).toBe('OWNER_ACCOUNT');
+    });
+
+    it('staff.manage cannot reset or disable an account holding a key it lacks (no taking over a bigger account)', async () => {
+      await setPermissions(staffId, ['staff.manage', 'staff.read']);
+      const biggerId = await insertUser('admin', '01000000006', PASSWORD);
+      await setPermissions(biggerId, ['staff.permissions']);
+      const smallerId = await insertUser('admin', '01000000007', PASSWORD);
+      await setPermissions(smallerId, ['staff.read']);
+      expect((await http().post(`/v1/admin/admins/${biggerId}/password`).set(staff).expect(403)).body.code).toBe('NO_PERMISSION');
+      expect((await http().patch(`/v1/admin/admins/${biggerId}`).set(staff).send({ disabled: true }).expect(403)).body.code).toBe('NO_PERMISSION');
+      // An account whose keys it holds itself, yes; and the owner may do it to anyone but itself.
+      await http().post(`/v1/admin/admins/${smallerId}/password`).set(staff).expect(201);
+      await http().post(`/v1/admin/admins/${biggerId}/password`).set(owner).expect(201);
     });
 
     it('a new admin account starts with no keys', async () => {

@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { type CreatedAccount, type GeneratedPassword, normalizePermissions, PERMISSION_KEYS, type PermissionKey, type StaffAccount } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { hashPassword } from '../auth/password.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
 import { generatePassword } from '../users/generated-password.js';
@@ -44,8 +45,8 @@ export class AdminsService {
   }
 
   /** A new generated password; the old one and every session of the account stop working. */
-  async resetPassword(meId: number, id: number): Promise<GeneratedPassword> {
-    await this.other(meId, id);
+  async resetPassword(me: AuthUser, id: number): Promise<GeneratedPassword> {
+    await this.other(me, id);
     const password = generatePassword();
     await this.users.endSessions(id, { passwordHash: await hashPassword(password) });
     await this.sessions.revokeAllForUser(id);
@@ -56,13 +57,13 @@ export class AdminsService {
    * A disabled account is signed out at once (the access-token guard re-reads the account). The
    * last enabled admin cannot be disabled, even by two admins disabling each other at once.
    */
-  async setDisabled(meId: number, id: number, disabled: boolean): Promise<StaffAccount> {
-    await this.other(meId, id);
+  async setDisabled(me: AuthUser, id: number, disabled: boolean): Promise<StaffAccount> {
+    await this.other(me, id);
     if (!(await this.users.setAdminDisabled(id, disabled))) {
       throw new ApiException(HttpStatus.BAD_REQUEST, 'LAST_ADMIN', 'At least one admin must stay enabled');
     }
     if (disabled) await this.sessions.revokeAllForUser(id);
-    return toStaffAccount((await this.users.findLiveById(id))!, meId);
+    return toStaffAccount((await this.users.findLiveById(id))!, me.id);
   }
 
   /** A1: the keys of an admin account (every key for the owner), with any the catalog dropped left out. */
@@ -88,10 +89,20 @@ export class AdminsService {
     return { before, keys: next };
   }
 
-  private async other(meId: number, id: number): Promise<UserRow> {
-    if (id === meId) throw new ApiException(HttpStatus.BAD_REQUEST, 'OWN_ACCOUNT', 'Another admin must change your own account');
+  /**
+   * Another admin's account, which this one may reset or disable: not its own, not the owner's, and
+   * (A1) not one holding a key it lacks, or a new password would hand it that key.
+   */
+  private async other(me: AuthUser, id: number): Promise<UserRow> {
+    if (id === me.id) throw new ApiException(HttpStatus.BAD_REQUEST, 'OWN_ACCOUNT', 'Another admin must change your own account');
     const row = await this.admin(id);
     if (row.isOwner) throw ownerAccount();
+    if (!me.owner) {
+      const mine = new Set(await this.users.permissionsOf(me.id));
+      if ((await this.users.permissionsOf(id)).some((key) => !mine.has(key))) {
+        throw new ApiException(HttpStatus.FORBIDDEN, 'NO_PERMISSION', 'This account has permissions you do not have');
+      }
+    }
     return row;
   }
 

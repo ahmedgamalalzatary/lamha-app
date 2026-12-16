@@ -36,7 +36,7 @@ export class AdminsController {
   @Post(':id/password')
   @Permission('staff.manage')
   async resetPassword(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<GeneratedPassword> {
-    const generated = await this.admins.resetPassword(me.id, id);
+    const generated = await this.admins.resetPassword(me, id);
     await this.audit.recordAccount(me.id, 'admin.password', id);
     return generated;
   }
@@ -44,7 +44,7 @@ export class AdminsController {
   @Patch(':id')
   @Permission('staff.manage')
   async setDisabled(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: SetDisabledDto): Promise<StaffAccount> {
-    const account = await this.admins.setDisabled(me.id, id, body.disabled);
+    const account = await this.admins.setDisabled(me, id, body.disabled);
     await this.audit.recordAccount(me.id, body.disabled ? 'admin.disable' : 'admin.enable', id);
     return account;
   }

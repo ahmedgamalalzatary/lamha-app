@@ -207,11 +207,13 @@ export function SelectField<T extends string>({
   value,
   options,
   onChange,
+  disabled,
 }: {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -219,7 +221,13 @@ export function SelectField<T extends string>({
       <label htmlFor={id} className="text-sm font-medium text-tw-ink">
         {label}
       </label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} className="h-12 rounded-xl bg-tw-input px-4 text-sm outline-none focus:ring-2 focus:ring-tw/40">
+      <select
+        id={id}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="h-12 rounded-xl bg-tw-input px-4 text-sm outline-none focus:ring-2 focus:ring-tw/40 disabled:opacity-60"
+      >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

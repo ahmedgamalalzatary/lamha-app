@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { forgetSession } from '@/core/api/client';
 import { StoreFormPage } from '@/features/stores/screens/StoreFormPage';
 import { StoresPage } from '@/features/stores/screens/StoresPage';
 import { anyZone, insertStore, linkPartner } from '../utils/catalog';
-import { insertUser, resetDb, signInAs, sql } from '../utils/db';
+import { insertUser, resetDb, setPermissions, signInAs, sql } from '../utils/db';
 import { API_URL } from '../utils/env';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -142,12 +142,26 @@ describe('إضافة متجر: a store and its partner account (contract §2, §
 });
 
 describe('تعديل متجر (real API)', () => {
+  it('locks the store percent and payment option without نسب التطبيق (A1)', async () => {
+    const id = await insertStore({ name: 'شاورما الساقية' });
+    const staff = await insertUser('admin', '01000000005', 'منى');
+    await setPermissions(staff, ['stores.read', 'stores.update']);
+    forgetSession();
+    await signInAs('01000000005');
+    renderWith(<StoreFormPage storeId={id} />);
+    expect(await screen.findByText('الطلبات كاش. تغييرها يحتاج صلاحية «نسب التطبيق».')).toBeInTheDocument();
+    expect(screen.getByLabelText('ما يدفعه المندوب للمتجر')).toBeDisabled();
+    expect(screen.getByLabelText('نسبة التطبيق من المنتجات (%)')).toBeDisabled();
+  });
+
   it('edits the store settings', async () => {
     const id = await insertStore({ name: 'شاورما الساقية' });
     renderWith(<StoreFormPage storeId={id} />);
     const user = userEvent.setup();
     const payout = await screen.findByLabelText('ما يدفعه المندوب للمتجر');
     expect(payout).toHaveValue('');
+    // A1: unlocked once the account is known to have نسب التطبيق.
+    await waitFor(() => expect(payout).toBeEnabled());
     expect(screen.getByText('بدون موقع لا يستطيع العملاء طلب التوصيل من هذا المتجر.')).toBeInTheDocument();
     await user.selectOptions(payout, 'fee_only');
     await user.click(screen.getByRole('switch', { name: 'مغلق الآن' }));

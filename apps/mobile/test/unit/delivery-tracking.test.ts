@@ -1,7 +1,9 @@
+import { act, renderHook } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { AppState, type AppStateStatus } from 'react-native';
 import { api } from '@/core/api/client';
-import { onTrackedLocations, onTheWay, startTracking, stopTracking, TRACK_TASK } from '@/features/driver/tracking';
+import { onTrackedLocations, onTheWay, startTracking, stopTracking, TRACK_TASK, useDeliveryTracking } from '@/features/driver/tracking';
 
 const mockState = { granted: true, started: false };
 jest.mock('expo-location', () => ({
@@ -18,6 +20,8 @@ jest.mock('expo-location', () => ({
 }));
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn(), isTaskDefined: jest.fn(() => true) }));
 jest.mock('@/core/api/client', () => ({ api: jest.fn() }));
+const mockOrders = { data: undefined as { status: string }[] | undefined };
+jest.mock('@/features/driver/api/driver', () => ({ useDriverOrders: () => mockOrders }));
 const mockSession = { token: 'access' as string | null, stored: 'access' as string | null };
 jest.mock('@/core/auth/session', () => ({
   session: {
@@ -134,6 +138,40 @@ describe('live tracking on the driver’s phone (contract §10)', () => {
     await onTrackedLocations([fix(29.3, 30.84, 1)]);
     expect(apiMock).not.toHaveBeenCalled();
     expect(mockState.started).toBe(false);
+  });
+
+  it('a late "nothing on the way" from the last delivery does not stop the next one', async () => {
+    jest.useFakeTimers({ now: 5_000_000 });
+    await startTracking('ar');
+    let answer: (v: { tracking: boolean }) => void = () => undefined;
+    apiMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    // Delivery A's last fix is on its way when he takes delivery B out.
+    const sending = onTrackedLocations([fix(29.3, 30.84, 1)]);
+    await startTracking('ar');
+    answer({ tracking: false });
+    await sending;
+    expect(mockState.started).toBe(true);
+    expect(Location.stopLocationUpdatesAsync).not.toHaveBeenCalled();
+  });
+
+  it('starts once the permission is given, when the app comes back with an order on the way', async () => {
+    let onChange: (state: AppStateStatus) => void = () => undefined;
+    const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      onChange = handler as (state: AppStateStatus) => void;
+      return { remove: jest.fn() };
+    });
+    mockState.granted = false;
+    mockOrders.data = [{ status: 'out_for_delivery' }];
+    const hook = await renderHook(() => useDeliveryTracking());
+    await act(async () => undefined);
+    expect(mockState.started).toBe(false);
+    mockState.granted = true;
+    await act(async () => onChange('active'));
+    await act(async () => undefined);
+    expect(mockState.started).toBe(true);
+    hook.unmount();
+    mockOrders.data = undefined;
+    listen.mockRestore();
   });
 
   it('tracks while one of his orders is out for delivery', () => {

@@ -1,9 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { allows } from '@tawsela/shared';
 import type { AdminHomeBlock, AdminHomeSection, HomeTexts, AdminProduct, AdminStore, Category, CreatedStore, Cuisine, HomeTile, Product, ProductImagesRow } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
+import { ApiException } from '../../common/api-exception.js';
 import { AuditService } from '../audit/audit.service.js';
+import { UsersRepository } from '../users/users.repository.js';
 import { AdminCatalogService } from './admin-catalog.service.js';
 import { HomeLayoutService } from './home-layout.service.js';
 import {
@@ -38,7 +41,18 @@ export class AdminCatalogController {
     private readonly admin: AdminCatalogService,
     private readonly audit: AuditService,
     private readonly layout: HomeLayoutService,
+    private readonly users: UsersRepository,
   ) {}
+
+  /**
+   * A1: a store's app percent and payment option are نسب التطبيق (stores.commissions), also from the
+   * store form; the form sends them back unchanged, which needs nothing.
+   */
+  private async commissionsCheck(me: AuthUser, sent: { appPercent?: number | null; payoutOption?: string | null }, now: { appPercent: number | null; payoutOption: string | null }) {
+    const changes = (sent.appPercent !== undefined && sent.appPercent !== now.appPercent) || (sent.payoutOption !== undefined && sent.payoutOption !== now.payoutOption);
+    if (!changes || me.owner || allows({ owner: false, keys: await this.users.permissionsOf(me.id) }, ['stores.commissions'])) return;
+    throw new ApiException(HttpStatus.FORBIDDEN, 'NO_PERMISSION', "Changing a store's app percent or payment option needs stores.commissions");
+  }
 
   @Get('stores')
   @LookupFor('stores')
@@ -50,6 +64,7 @@ export class AdminCatalogController {
   @Post('stores')
   @Permission('stores.create')
   async createStore(@CurrentUser() me: AuthUser, @Body() body: CreateStoreDto): Promise<CreatedStore> {
+    await this.commissionsCheck(me, body, { appPercent: null, payoutOption: null });
     const created = await this.admin.createStore(me.id, body);
     const { partner, ...fields } = body;
     await this.audit.record(me.id, 'store.create', { type: 'store', id: created.store.id, name: created.store.name }, { ...fields, name: created.store.name });
@@ -67,6 +82,7 @@ export class AdminCatalogController {
   @Patch('stores/:id')
   @Permission('stores.update')
   async updateStore(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: UpdateStoreDto): Promise<AdminStore> {
+    await this.commissionsCheck(me, body, await this.admin.getStore(me.id, id));
     const store = await this.admin.updateStore(me.id, id, body);
     await this.audit.record(me.id, 'store.update', { type: 'store', id, name: store.name }, { ...body });
     return store;

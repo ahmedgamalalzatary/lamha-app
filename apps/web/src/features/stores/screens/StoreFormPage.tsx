@@ -27,6 +27,7 @@ import { Button, ErrorLine, LoadState, SelectField, Switch, TextField } from '@/
 import { useCreateStore, useCuisines, useStore, useUpdateStore } from '../../catalog/api/catalog';
 import { isMoney, isPercent, PAYOUT_LABELS } from '../../settings/payout';
 import { useZones } from '../../zones/api/zones';
+import { useCan } from '@/features/auth/permissions';
 import { PartnerAccounts } from '../components/PartnerAccounts';
 
 const MapView = dynamic(() => import('@/components/MapView').then((m) => m.MapView), { ssr: false });
@@ -116,6 +117,8 @@ function StoreForm({ store }: { store?: AdminStore }) {
   const upload = useUploading();
   // Counts edits, so a save confirms only if nothing was typed while it was on its way.
   const edits = useRef(0);
+  // A1: a store's percent and payment option are نسب التطبيق.
+  const commissions = useCan()('stores.commissions');
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     edits.current++;
     setSaved(false);
@@ -231,9 +234,17 @@ function StoreForm({ store }: { store?: AdminStore }) {
         <Switch label="الاستلام من المحل" checked={draft.pickupAllowed} onChange={(v) => set('pickupAllowed', v)} />
       </Section>
 
-      <Section title="الدفع للمتجر" note="الطلبات كاش. اتركها «حسب الإعدادات العامة» ليتبع المتجر إعدادات رسوم التوصيل والدفع.">
+      <Section
+        title="الدفع للمتجر"
+        note={
+          commissions
+            ? 'الطلبات كاش. اتركها «حسب الإعدادات العامة» ليتبع المتجر إعدادات رسوم التوصيل والدفع.'
+            : 'الطلبات كاش. تغييرها يحتاج صلاحية «نسب التطبيق».'
+        }
+      >
         <SelectField
           label="ما يدفعه المندوب للمتجر"
+          disabled={!commissions}
           value={draft.payoutOption ?? GLOBAL}
           options={[{ value: GLOBAL, label: 'حسب الإعدادات العامة' }, ...PAYOUT_OPTIONS.map((v) => ({ value: v, label: PAYOUT_LABELS[v] }))]}
           onChange={(v) => set('payoutOption', v === GLOBAL ? null : (v as PayoutOption))}
@@ -245,6 +256,7 @@ function StoreForm({ store }: { store?: AdminStore }) {
           max={100}
           step="0.01"
           placeholder="حسب الإعدادات العامة"
+          disabled={!commissions}
           value={draft.appPercent}
           onChange={(e) => set('appPercent', e.target.value)}
         />
