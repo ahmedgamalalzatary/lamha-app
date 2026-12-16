@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  CANCEL_NOTE_LIMIT,
   CANCEL_PARTIES,
   type CancelParty,
   COUPON,
@@ -249,4 +250,17 @@ export class SendPriceDto {
   @Min(0)
   @Max(SEND_PRICE_MAX)
   price: number | null;
+}
+
+/** POST /v1/admin/orders/:id/status (C2): any status, with a note kept with the event. */
+export class OrderStatusDto {
+  @ApiProperty({ enum: ORDER_STATUSES })
+  @IsIn(ORDER_STATUSES)
+  status: OrderStatus;
+
+  @ApiPropertyOptional({ maxLength: CANCEL_NOTE_LIMIT })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CANCEL_NOTE_LIMIT)
+  note?: string;
 }

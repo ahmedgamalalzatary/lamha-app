@@ -214,6 +214,10 @@ export interface AdminOrder extends CustomerOrder {
   driver: { id: number; name: string } | null;
   /** A store delivering with its own people never needs a captain. */
   deliveredBy: DeliveredBy;
+  /** C2 وقت الوصول (orderEta): null for a pickup or an order that is over. */
+  eta: string | null;
+  /** Past the store's promise (or its later slot). */
+  late: boolean;
   paymentMethod: 'cash';
   payoutOption: PayoutOption;
   appShare: number;

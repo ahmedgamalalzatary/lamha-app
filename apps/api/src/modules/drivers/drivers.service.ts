@@ -1,6 +1,8 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   type AdminDriverPin,
+  type AssignableDriver,
+  distanceKm,
   canStartShift,
   cashDue,
   type CreatedAccount,
@@ -31,7 +33,7 @@ import {
   startWindow,
   type WeekSchedule,
 } from '@tawsela/shared';
-import { and, asc, desc, eq, gt, inArray, isNull, like, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, like, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -69,7 +71,7 @@ const codeOf = (id: number) => String(100000 + id);
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 const minutesAfter = (d: Date, minutes: number) => new Date(d.getTime() + minutes * 60_000);
 
-const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRIVER_BLOCKED' | 'EXTEND_LIMIT' | 'ORDER_STATUS' | 'DRIVER_HAS_ORDERS', message: string) =>
+const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRIVER_BLOCKED' | 'EXTEND_LIMIT' | 'ORDER_STATUS' | 'DRIVER_HAS_ORDERS' | 'DRIVER_OFF_SHIFT', message: string) =>
   new ApiException(HttpStatus.CONFLICT, code, message);
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order of yours has this id');
 const driverNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', 'No delivery man has this id');
@@ -556,11 +558,14 @@ export class DriversService {
 
   /**
    * The admin gives an order to a delivery man (the 🛵 in الطلبات): an accepted delivery the app's
-   * captains bring, before it leaves the store. It may replace the one who had it.
+   * captains bring, before it is delivered (C2: on its way too, a hand-over). Only a captain on shift
+   * (409 DRIVER_OFF_SHIFT). It may replace the one who had it; he is pushed with a ring, the one who
+   * had it is told, and his map for it ends. His earning is set again for him (the table's or his rule).
    */
   async assign(orderId: number, driverId: number): Promise<void> {
     const driver = await this.users.findLiveById(driverId);
     if (!driver || driver.role !== 'driver' || driver.disabledAt) throw driverNotFound();
+    if (!(await this.notices.workingDrivers()).includes(driverId)) throw conflict('DRIVER_OFF_SHIFT', 'The captain is not on shift');
     const before = await this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ order: orders, deliveredBy: stores.deliveredBy })
@@ -570,7 +575,7 @@ export class DriversService {
         .for('update');
       if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order has this id');
       const { order, deliveredBy } = row;
-      if (!OFFER_STATUSES.includes(order.status) || order.mode !== 'delivery' || deliveredBy !== 'platform') {
+      if (!CURRENT_STATUSES.includes(order.status) || order.mode !== 'delivery' || deliveredBy !== 'platform') {
         throw conflict('ORDER_STATUS', `The order is ${order.status}; it cannot be given to a delivery man now`);
       }
       if (order.driverId === driverId) return order;
@@ -586,8 +591,45 @@ export class DriversService {
     });
     this.live.toDrivers(DRIVER_SOCKET_EVENTS.offerGone, { id: orderId });
     this.live.toDriver(driverId, DRIVER_SOCKET_EVENTS.order, { id: orderId });
-    if (before.driverId !== null && before.driverId !== driverId) this.live.toDriver(before.driverId, DRIVER_SOCKET_EVENTS.order, { id: orderId });
     this.live.orderChanged(before, { id: orderId });
+    if (before.driverId === driverId) return;
+    const code = codeOf(orderId);
+    this.notices.tell([driverId], (locale) => notice('order_assigned', locale, { code }), { path: `/driver-order/${orderId}`, keep: true, ring: true });
+    if (before.driverId !== null) {
+      const was = before.driverId;
+      this.live.toDriver(was, DRIVER_SOCKET_EVENTS.order, { id: orderId });
+      this.notices.tell([was], (locale) => notice('order_moved', locale, { code }), { path: '/driver', keep: true });
+      if (before.status === 'out_for_delivery') await this.lastSpot(this.tracking.ended(was));
+    }
+  }
+
+  /** C2 تعيين مندوب: the captains on shift, nearest to the store first (by their last spot), and what they carry. */
+  async assignable(orderId: number): Promise<AssignableDriver[]> {
+    const [order] = await this.db
+      .select({ lat: stores.lat, lng: stores.lng })
+      .from(orders)
+      .innerJoin(stores, eq(stores.id, orders.storeId))
+      .where(eq(orders.id, orderId));
+    if (!order) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order has this id');
+    const ids = await this.notices.workingDrivers();
+    if (!ids.length) return [];
+    const rows = await this.db
+      .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone, lastLat: drivers.lastLat, lastLng: drivers.lastLng })
+      .from(users)
+      .innerJoin(drivers, eq(drivers.userId, users.id))
+      .where(and(inArray(users.id, ids), isNull(users.deletedAt), isNull(users.disabledAt)));
+    const loads = await this.db
+      .select({ id: orders.driverId, n: count() })
+      .from(orders)
+      .where(and(inArray(orders.driverId, ids), inArray(orders.status, CURRENT_STATUSES)))
+      .groupBy(orders.driverId);
+    const loadOf = new Map(loads.map((l) => [l.id, l.n]));
+    const store = order.lat !== null && order.lng !== null ? { lat: order.lat, lng: order.lng } : null;
+    const list = rows.map((r) => {
+      const spot = this.tracking.spotOf(r.id) ?? (r.lastLat !== null && r.lastLng !== null ? { lat: r.lastLat, lng: r.lastLng } : null);
+      return { id: r.id, name: nameOf(r), phone: r.phone, km: spot && store ? Math.round(distanceKm(spot, store) * 100) / 100 : null, load: loadOf.get(r.id) ?? 0 };
+    });
+    return list.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || a.load - b.load);
   }
 
   settingsOf(): Promise<DriverSettings> {

@@ -41,6 +41,9 @@ export const NOTICE_KINDS = [
   'order_out_store',
   // B3: a message from the other side of an order's chat (the customer or its driver).
   'order_chat',
+  // C2: the admin gave an order to a captain (with a ring), and told the one who had it.
+  'order_assigned',
+  'order_moved',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -89,6 +92,8 @@ const TEXTS: Texts = {
   driver_settled: { ar: { title: 'تم التصفير', body: 'اتصفّى حسابك: {what}' }, en: { title: 'Account settled', body: 'Your account was settled: {what}' } },
   order_out_store: { ar: { title: 'المندوب خرج بالطلب', body: 'المندوب خرج بالطلب #{code} للتوصيل' }, en: { title: 'The courier left', body: 'The courier left with order #{code}' } },
   order_chat: { ar: { title: 'رسالة من {from}', body: 'طلب #{code}: {text}' }, en: { title: 'Message from {from}', body: 'Order #{code}: {text}' } },
+  order_assigned: { ar: { title: 'طلب جديد ليك', body: 'الإدارة عيّنتلك الطلب #{code}' }, en: { title: 'A new order for you', body: 'The team gave you order #{code}' } },
+  order_moved: { ar: { title: 'الطلب اتنقل لمندوب تاني', body: 'الطلب #{code} مبقاش معاك' }, en: { title: 'The order moved to another courier', body: 'Order #{code} is no longer yours' } },
   store_penalty: {
     ar: { title: 'مخالفة جديدة', body: 'اتخصم من حساب المتجر {amount}: {reason}' },
     en: { title: 'New penalty', body: "{amount} deducted from the store's account: {reason}" },

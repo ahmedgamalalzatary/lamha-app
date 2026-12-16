@@ -139,10 +139,14 @@ describe('نوبات العمل والقواعد (contract §15.1 #5; real API)'
 });
 
 describe('الطلبات: 🛵 gives an order to a delivery man (contract §11; real API)', () => {
-  it('lists the delivery men, working ones first, and assigns one; "بدون كابتن" goes', async () => {
+  it('lists only the captains on shift, with how far and how busy, and assigns one; "بدون كابتن" goes (C2)', async () => {
     const store = await insertStore({ name: 'شاورما الساقية' });
+    await sql('UPDATE stores SET lat = 29.3, lng = 30.82 WHERE id = ?', [store]);
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
-    await insertUser('driver', '01011111111', 'كريم', 'سعيد');
+    const working = await insertUser('driver', '01011111111', 'كريم', 'سعيد');
+    const resting = await insertUser('driver', '01022222222', 'هاني', 'علي');
+    await sql('INSERT INTO drivers (user_id, last_lat, last_lng) VALUES (?, 29.31, 30.82), (?, NULL, NULL)', [working, resting]);
+    await sql('INSERT INTO shifts (driver_id, starts_at, ends_at, started_at) VALUES (?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 4 HOUR, UTC_TIMESTAMP())', [working]);
     const res = await sql<ResultSetHeader>(
       `INSERT INTO orders (customer_id, store_id, request_id, status, mode, phone, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
        VALUES (?, ?, UUID(), 'preparing', 'delivery', '01554459196', '', 170, 30, 200, 'app_share', 10, 17, 153, 153)`,
@@ -158,7 +162,10 @@ describe('الطلبات: 🛵 gives an order to a delivery man (contract §11; 
     await user.click(within(row).getByRole('button', { name: `تعيين كابتن للطلب #${code}` }));
     const dialog = screen.getByRole('dialog', { name: `تعيين كابتن للطلب #${code}` });
     expect(within(dialog).getByRole('button', { name: 'حفظ' })).toBeDisabled();
-    await user.click(await within(dialog).findByRole('radio', { name: /كريم سعيد/ }));
+    const radio = await within(dialog).findByRole('radio', { name: /كريم سعيد/ });
+    expect(within(dialog).getByText('1.11 كم من المتجر · 0 طلب معاه')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: /هاني علي/ })).toBeNull();
+    await user.click(radio);
     await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

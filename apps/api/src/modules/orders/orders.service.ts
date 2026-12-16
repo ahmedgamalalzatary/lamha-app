@@ -20,6 +20,9 @@ import {
   type CustomerOrderDetails,
   type MyOrder,
   customerStatusNotice,
+  orderEta,
+  type OrderStatusInput,
+  statusJump,
   notice,
   type OrderLine,
   type ReorderResult,
@@ -64,7 +67,7 @@ import {
   sendSizeExtra,
 } from '@tawsela/shared';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, type SQL } from 'drizzle-orm';
+import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, ne, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -521,6 +524,76 @@ export class OrdersService {
   }
 
   /**
+   * C2 تغيير الحالة: any status, in one save with every effect of the jump (statusJump): delivering
+   * gives the points and the inviter's reward, stopping gives back the wallet money, points and code,
+   * and going back undoes them, or is refused (409 POINTS_SPENT, INVITE_REWARD_SPENT, DRIVER_SETTLED,
+   * WALLET_SPENT, COUPON_USED_UP) with nothing changed [Owner, 2026-12-15]. A stop through here is the
+   * operations' with the admin's note; the cancel dialog keeps the full party and reason.
+   */
+  async adminStatus(adminId: number, id: number, input: OrderStatusInput): Promise<{ order: AdminOrder; from: OrderStatus }> {
+    const to = input.status;
+    const note = input.note?.trim() || null;
+    const row = await this.db.transaction(async (tx) => {
+      const [found] = await tx.select().from(orders).where(eq(orders.id, id)).for('update');
+      if (!found) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order has this id');
+      const steps = statusJump(found.status, to);
+      if (!steps) throw new ApiException(HttpStatus.CONFLICT, 'ORDER_STATUS', `The order is already ${to}`);
+      for (const step of steps) {
+        if (step === 'undeliver') {
+          if (found.driverSettlementId !== null) throw new ApiException(HttpStatus.CONFLICT, 'DRIVER_SETTLED', "The captain's account was settled with this order in it");
+          await this.points.takeBack(tx, found.customerId, id, found.pointsEarned, 'earned');
+          const [others] = await tx
+            .select({ n: countRows() })
+            .from(orders)
+            .where(and(eq(orders.customerId, found.customerId), eq(orders.status, 'delivered'), ne(orders.id, id)));
+          await this.invites.undoDelivered(tx, found.customerId, (others?.n ?? 0) > 0);
+        } else if (step === 'restart') {
+          const [store] = await tx.select({ vertical: stores.vertical }).from(stores).where(eq(stores.id, found.storeId));
+          await this.wallet.payAgain(tx, found.customerId, id, store!.vertical, found.walletPaid);
+          await this.points.takeBack(tx, found.customerId, id, found.pointsSpent, 'spent');
+          if (found.couponId !== null) await this.offers.useAgain(tx, found.couponId, found.customerId, id);
+        } else if (step === 'stop') {
+          await this.stop(tx, found, { status: to as 'cancelled' | 'rejected', party: 'operations', reason: null, note, byUserId: adminId });
+        } else {
+          await this.delivered(tx, found);
+        }
+      }
+      if (!steps.includes('stop')) {
+        const live = !['cancelled', 'rejected'].includes(to);
+        await tx
+          .update(orders)
+          .set({ status: to, ...(live ? { cancelParty: null, cancelReason: null, cancelNote: null, cancelStage: null, cancelledAt: null } : {}) })
+          .where(eq(orders.id, id));
+        await tx.insert(orderEvents).values({ orderId: id, status: to, byUserId: adminId });
+      }
+      return found;
+    });
+    this.afterAdminStatus(row, to, note, adminId);
+    const [shown] = await this.adminRows(eq(orders.id, id));
+    return { order: shown!, from: row.status };
+  }
+
+  /** Everyone who follows the order hears the new status; a stop tells them as a cancel does. */
+  private afterAdminStatus(row: OrderRow, to: OrderStatus, note: string | null, adminId: number): void {
+    const id = row.id;
+    if (to === 'cancelled' || to === 'rejected') {
+      this.afterStop(row, 'other', note ?? undefined, { customer: true }, adminId);
+      return;
+    }
+    this.live.orderChanged(row, { id, status: to });
+    // Only the statuses the customer is pushed for anyway.
+    if (customerStatusNotice(to, row.mode, codeOf(id), 'ar')) this.notices.tell([row.customerId], (locale) => customerStatusNotice(to, row.mode, codeOf(id), locale)!, { path: `/order/${id}`, keep: true });
+    if (row.driverId !== null) {
+      this.live.toDriver(row.driverId, DRIVER_SOCKET_EVENTS.order, { id });
+      // Off the road: his map for this order ends.
+      if (row.status === 'out_for_delivery') {
+        const driverId = row.driverId;
+        void this.tracking.ended(driverId).catch((err: unknown) => this.log.warn(`Driver ${driverId} last spot not saved: ${String(err)}`));
+      }
+    }
+  }
+
+  /**
    * After a cancel by the customer or the admin is saved: the lists, live, and the store's phones; the
    * customer when someone else cancelled; its delivery man, who must not carry on with it.
    */
@@ -820,6 +893,7 @@ export class OrdersService {
         deliveredBy: stores.deliveredBy,
         customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone },
         driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName },
+        promised: stores.deliveryMinutes,
       })
       .from(orders)
       .innerJoin(stores, eq(stores.id, orders.storeId))
@@ -829,7 +903,25 @@ export class OrdersService {
       .orderBy(desc(orders.id))
       .limit(200);
     const counts = await this.counts(this.db, rows.map((r) => r.order.id));
-    return rows.map(({ order, store, deliveredBy, customer, driver }) => ({
+    const now = new Date();
+    // C2 وقت الوصول: on its way, from the captain's live spot when there is one.
+    const etaOf = (order: OrderRow, promised: number) => {
+      const spot = order.status === 'out_for_delivery' && order.driverId !== null ? this.tracking.spotOf(order.driverId) : null;
+      const home = order.lat !== null && order.lng !== null ? { lat: order.lat, lng: order.lng } : null;
+      return orderEta(
+        {
+          status: order.status,
+          mode: order.mode,
+          placedAt: order.createdAt,
+          scheduledFor: order.scheduledFor,
+          promisedMinutes: promised,
+          km: order.distanceKm,
+          spotKm: spot && home ? distanceKm(spot, home) : null,
+        },
+        now,
+      );
+    };
+    return rows.map(({ order, store, deliveredBy, customer, driver, promised }) => ({
       ...toCustomerOrder(order, store, counts.get(order.id) ?? 0),
       customer: { id: customer.id, name: `${customer.firstName} ${customer.lastName}`.trim(), phone: order.phone ?? customer.phone },
       note: order.note,
@@ -841,6 +933,7 @@ export class OrdersService {
       appShare: order.appShare,
       storeFromDriver: order.storeFromDriver,
       cancel: cancelOf(order),
+      ...etaOf(order, promised),
     }));
   }
 

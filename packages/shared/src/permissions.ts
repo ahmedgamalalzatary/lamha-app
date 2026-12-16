@@ -26,6 +26,8 @@ export const PERMISSION_GROUPS = [
       { key: 'orders.cancel', label: 'إلغاء طلب' },
       { key: 'orders.assign', label: 'تعيين مندوب لطلب' },
       { key: 'orders.chat.read', label: 'عرض محادثة المندوب والعميل' },
+      { key: 'orders.update', label: 'تعديل طلب' },
+      { key: 'orders.status', label: 'تغيير حالة طلب' },
     ],
   },
   {
@@ -186,6 +188,8 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, readonly Per
   'orders.cancel': ['orders.read'],
   'orders.assign': ['orders.read'],
   'orders.chat.read': ['orders.read'],
+  'orders.update': ['orders.read'],
+  'orders.status': ['orders.read'],
   'wallets.adjust': ['customers.read'],
   'points.adjust': ['customers.read'],
   'tickets.done': ['tickets.read'],

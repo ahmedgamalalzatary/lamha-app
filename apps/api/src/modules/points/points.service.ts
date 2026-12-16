@@ -80,6 +80,19 @@ export class PointsService {
     await this.move(tx, userId, { kind: 'add', reason: 'refund', points, orderId });
   }
 
+  /**
+   * C2: the admin moves an order back, so points it moved are moved back: what a delivered order
+   * earned, or what a stopped order spent. 409 POINTS_SPENT when the balance no longer holds them.
+   */
+  async takeBack(tx: Tx, userId: number, orderId: number, points: number, why: 'earned' | 'spent'): Promise<void> {
+    if (points <= 0) return;
+    await this.lock(tx, userId);
+    if ((await this.balanceOf(tx, userId)) < points) {
+      throw new ApiException(HttpStatus.CONFLICT, 'POINTS_SPENT', 'The customer no longer has these points');
+    }
+    await this.move(tx, userId, why === 'spent' ? { kind: 'deduct', reason: 'order', points, orderId } : { kind: 'deduct', reason: 'admin', points, orderId, note: 'رجوع حالة الطلب' });
+  }
+
   /** What a delivered order earns (fixed when it was placed). */
   async earn(tx: Tx, userId: number, orderId: number, points: number): Promise<void> {
     if (points <= 0) return;

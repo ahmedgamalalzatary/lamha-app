@@ -179,6 +179,9 @@ describe('the customer\'s orders: status, details and "اطلب تاني" (e2e, 
     // معلومات المندوب, once a captain has it.
     const driver = await insertUser('driver', '01011111111', PASSWORD);
     await sql("UPDATE users SET first_name = 'محمود', last_name = 'صبري' WHERE id = ?", [driver]);
+    // C2: the admin gives orders only to a captain on shift.
+    await sql('INSERT INTO drivers (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = user_id', [driver]);
+    await sql('INSERT INTO shifts (driver_id, starts_at, ends_at, started_at) VALUES (?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 4 HOUR, UTC_TIMESTAMP())', [driver]);
     await http().post(`/v1/partner/orders/${id}/accept`).set(partner).expect(200);
     await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: driver }).expect(204);
     expect((await details(id).expect(200)).body).toMatchObject({ status: 'preparing', driver: { name: 'محمود صبري' } });
@@ -200,6 +203,8 @@ describe('the customer\'s orders: status, details and "اطلب تاني" (e2e, 
     expect(await accepted).toEqual({ id, status: 'preparing' });
 
     const driver = await insertUser('driver', '01011111111', PASSWORD);
+    await sql('INSERT INTO drivers (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = user_id', [driver]);
+    await sql('INSERT INTO shifts (driver_id, starts_at, ends_at, started_at) VALUES (?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 4 HOUR, UTC_TIMESTAMP())', [driver]);
     const assigned = new Promise((resolve) => mine.once(ORDER_SOCKET_EVENTS.status, resolve));
     await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: driver }).expect(204);
     expect(await assigned).toEqual({ id });

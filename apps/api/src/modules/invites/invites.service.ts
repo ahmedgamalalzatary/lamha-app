@@ -108,6 +108,18 @@ export class InvitesService {
     });
   }
 
+  /**
+   * C2: the admin moved an order back from delivered. If it was the friend's only delivered order,
+   * the invite waits again and a reward it gave is taken back (refused once spent).
+   */
+  async undoDelivered(tx: Tx, customerId: number, otherDelivered: boolean): Promise<void> {
+    if (otherDelivered) return;
+    const [invite] = await tx.select().from(invites).where(eq(invites.friendId, customerId)).for('update');
+    if (!invite || invite.status === 'waiting') return;
+    if (invite.status === 'rewarded') await this.wallet.revokeReward(tx, invite.inviterId, invite.id);
+    await tx.update(invites).set({ status: 'waiting', reward: 0, rewardedAt: null }).where(eq(invites.id, invite.id));
+  }
+
   /** ادعُ أصدقاءك: the code, the rules, what was earned and is left, and the friends who joined. */
   async mine(userId: number): Promise<InviteOverview> {
     await this.db.transaction((tx) => this.wallet.expire(tx, userId));

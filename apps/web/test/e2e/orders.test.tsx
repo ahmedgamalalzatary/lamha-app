@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ResultSetHeader } from 'mysql2/promise';
 import type { ReactNode } from 'react';
@@ -140,6 +140,44 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     } finally {
       window.history.pushState({}, '', '/');
     }
+  });
+
+  it('sets any status with a note; a refused step shows why in Arabic (C2)', async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const id = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
+    const code = 100000 + id;
+    renderWith(<OrdersPage initialTab="preparing" />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: `تغيير حالة الطلب #${code}` }));
+    let dialog = screen.getByRole('dialog', { name: `تغيير حالة الطلب #${code}` });
+    await user.selectOptions(within(dialog).getByLabelText('الحالة الجديدة'), 'delivered');
+    expect(within(dialog).getByText('العميل هياخد نقاط الطلب، وصاحب الدعوة مكافأته لو ده أول طلب.')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('ملاحظة'), 'اتسلم والتطبيق وقع');
+    await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await sql('SELECT status FROM orders WHERE id = ?', [id])).toEqual([{ status: 'delivered' }]);
+
+    // Back from delivered while the customer already spent the points it earned.
+    await sql('UPDATE orders SET points_earned = 30 WHERE id = ?', [id]);
+    await user.click(screen.getByRole('tab', { name: 'تم التوصيل' }));
+    await user.click(await screen.findByRole('button', { name: `تغيير حالة الطلب #${code}` }));
+    dialog = screen.getByRole('dialog', { name: `تغيير حالة الطلب #${code}` });
+    await user.selectOptions(within(dialog).getByLabelText('الحالة الجديدة'), 'preparing');
+    await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+    expect(await within(dialog).findByText('العميل صرف النقاط اللي هتترجع، مينفعش نرجّع الحالة')).toBeInTheDocument();
+  });
+
+  it('shows when an order should arrive and flags a late one (C2)', async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const late = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
+    await sql('UPDATE orders SET created_at = UTC_TIMESTAMP() - INTERVAL 2 HOUR WHERE id = ?', [late]);
+    renderWith(<OrdersPage initialTab="preparing" />);
+    const row = (await screen.findByText(`#${100000 + late}`)).closest('tr')!;
+    expect(within(row).getByText('متأخر')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'وقت الوصول' })).toBeInTheDocument();
   });
 
   it("reads the driver–customer chat of an order, with orders.chat.read only (B3)", async () => {

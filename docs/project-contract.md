@@ -197,7 +197,7 @@ For a settlement base of EGP 205 and a 10% commission, the driver hands over EGP
 | `out_for_delivery` | Driver or self-delivering store confirms delivery |
 | `delivered`, `rejected`, `cancelled` | Final. Keep details and history |
 
-An authorized admin can cancel any unfinished order. Save the stage, responsible party, reason and applicable note. Cancellation or rejection restores wallet funds, points and coupon use. A complaint alone never refunds money.
+An authorized admin can cancel any unfinished order. Save the stage, responsible party, reason and applicable note. With `orders.status` an admin can set [any status](../packages/shared/src/order-control.ts) in either direction. The jump runs the same effects as the normal flow: delivery grants points and the invite reward, while a stop refunds the wallet, points and coupon. Going back reverses them in one transaction. If a reversal is impossible, the change is refused with nothing changed: `409 POINTS_SPENT`, `INVITE_REWARD_SPENT`, `DRIVER_SETTLED`, `WALLET_SPENT` or `COUPON_USED_UP`. A stop through this route records operations as responsible. Cancellation or rejection restores wallet funds, points and coupon use. A complaint alone never refunds money.
 
 **Live tracking.** Show a platform driver's location only to the relevant customer during delivery and authorized admins. Estimate arrival from straight-line distance at 20 km/h, rounding up to at least one minute. Hide the estimate after 60 seconds without a fresh position. Show order details after delivery. See §10 for collection and storage.
 
@@ -282,7 +282,7 @@ Partners manage hours, current availability, product prices and stock. Busy mode
 
 **Dispatch.** Offer eligible platform orders to all available on-shift drivers together. First acceptance wins. Drivers can carry multiple orders. An explicit skip removes that offer for the driver. Ignoring an offer costs no skip. Acceptance or completion of a suspension resets the streak. Shift end stops new offers unless extended. Drivers record arrival, start delivery and confirm handover. They can message the customer about their current order (§8.8). Starting delivery needs arrival but not the store's `ready`. The speed and peak reports then end preparation at departure.
 
-Dispatch begins at store acceptance, customer approval for a pharmacy quote, or placement for Send Anything. Authorized admins can assign an eligible order manually. The driver offer separates cash to pay the store from cash to collect. On the active order, show item photos, quantities, directions and customer contact actions. Remove access to the customer's phone when the delivery ends.
+Dispatch begins at store acceptance, customer approval for a pharmacy quote, or placement for Send Anything. Authorized admins can assign an eligible order manually, including a hand-over while it is out for delivery. The new driver must be on shift (`409 DRIVER_OFF_SHIFT`). The new driver gets a ringing push, and the previous driver is told and their tracking ends. Earnings are recalculated for the new driver. The driver offer separates cash to pay the store from cash to collect. On the active order, show item photos, quantities, directions and customer contact actions. Remove access to the customer's phone when the delivery ends.
 
 **Location has two purposes.**
 
@@ -319,6 +319,8 @@ The [dashboard navigation](../apps/web/src/features/nav/admin-nav.ts) follows pe
 **Store setup.** Creating a store also creates its first partner account. Require a zone. Configure its location, layout, opening hours, cover, delivery settings and minimum. Restrict cuisines to restaurants. Keep categories in menu order and prevent deletion of a category with products or children. Preserve unchanged choice IDs so existing carts remain valid.
 
 **Audit.** Record the actor, time, action and target for sensitive changes. Preserve names as they were at the time. Include before and after values for permission and partner price changes. Never store generated passwords in the audit trail.
+
+**Arrival.** The order list shows the expected arrival and flags late orders. Before departure the estimate is the store's promise or later. On the way it uses the driver's live position when known.
 
 **Distance table.** `pricing.tiers.read` shows it, `pricing.tiers.manage` saves the whole table and `pricing.tiers.stores` switches stores, one by one in the store form or all at once.
 
@@ -387,6 +389,7 @@ The following routes are relative to `/v1`. Consult each controller for request 
 | [Authentication](../apps/api/src/modules/auth/auth.controller.ts) | `POST /auth/phone` checks the number. `GET /auth/providers` controls provider visibility |
 | Checkout | `POST /me/checkout/quote` previews the bill. `POST /me/orders` places it. `POST /me/send` places a parcel request |
 | [Support](../apps/api/src/modules/chat/chat.controller.ts) | `/me/support/chat` and `/admin/support/chats` serve threads. `support:message` updates the participant and `support:chat` updates authorized inboxes |
+| [Order control](../apps/api/src/modules/orders/orders.controller.ts) | `POST /admin/orders/:id/status` sets any status. `GET /admin/orders/:id/drivers` lists on-shift drivers by distance and load. `POST /admin/orders/:id/driver` assigns one |
 | [Distance table](../apps/api/src/modules/settings/settings.controller.ts) | `GET` and `PUT /admin/settings/delivery-tiers` read and replace the table. A bad row returns `400 DELIVERY_TIERS` naming it. `POST /admin/settings/delivery-tiers/stores` switches every store. Quotes and orders add `serviceFee` |
 | [Order chat](../apps/api/src/modules/order-chat/order-chat.controller.ts) | `/me/orders/:id/chat` and `/driver/orders/:id/chat` read and post, with `/read` to mark the other side's messages read. Writing outside the open window returns `409 ORDER_CHAT_CLOSED`. `GET /admin/orders/:id/chat` is read-only. Live event `order:chat` reaches both participants |
 | [Tickets](../apps/api/src/modules/support/support.controller.ts) | `POST /admin/tickets/:id/take` and `POST /admin/tickets/:id/done` record actions. Keep `PATCH /admin/tickets/:id` for older clients |

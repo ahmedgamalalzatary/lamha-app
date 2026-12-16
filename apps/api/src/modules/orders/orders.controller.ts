@@ -23,7 +23,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { StoreRow } from '../catalog/catalog.schema.js';
 import { CurrentStore, PartnerArea } from '../partners/guards/partner-store.guard.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminCancelDto, AdminOrdersQuery, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
+import { AdminCancelDto, AdminOrdersQuery, OrderStatusDto, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
 import { OrdersService } from './orders.service.js';
 import { SendService } from './send.service.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';
@@ -202,6 +202,19 @@ export class AdminOrdersController {
     const order = await this.orders.adminCancel(me.id, id, body as AdminCancelInput);
     const c = order.cancel!;
     await this.audit.record(me.id, 'order.cancel', { type: 'order', id, name: order.code }, { party: c.party, reason: c.reason, note: c.note, stage: c.stage });
+    return order;
+  }
+
+  @Post(':id/status')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'C2 تغيير الحالة: any status with all its effects, going back undoes them; 409 ORDER_STATUS (same status), POINTS_SPENT, INVITE_REWARD_SPENT, DRIVER_SETTLED, WALLET_SPENT, COUPON_USED_UP',
+  })
+  @Permission('orders.status')
+  async status(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: OrderStatusDto): Promise<AdminOrder> {
+    const { order, from } = await this.orders.adminStatus(me.id, id, body);
+    await this.audit.record(me.id, 'order.status', { type: 'order', id, name: order.code }, { from, to: order.status, note: body.note?.trim() || null });
     return order;
   }
 }

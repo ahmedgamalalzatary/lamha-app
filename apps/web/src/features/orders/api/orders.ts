@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminCancelInput, AdminOrder, AdminOrderChat, OrderStatus } from '@tawsela/shared';
+import type { AdminCancelInput, AdminOrder, AdminOrderChat, AssignableDriver, OrderStatus, OrderStatusInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 /** الطلبات: one status tab, or every order; D14: one customer's only; A2: one order (the bell's link). */
@@ -26,6 +26,19 @@ export const useOrderChat = (orderId: number) =>
     queryFn: () => api.request<AdminOrderChat>(`/admin/orders/${orderId}/chat`),
     refetchInterval: 15_000,
   });
+
+/** C2 تعيين مندوب: the captains on shift, nearest to the store first. */
+export const useAssignableDrivers = (orderId: number) =>
+  useQuery({ queryKey: ['admin', 'orders', orderId, 'drivers'], queryFn: () => api.request<AssignableDriver[]>(`/admin/orders/${orderId}/drivers`) });
+
+/** C2 تغيير الحالة: any status with its effects; a refusal says why (ORDER_CONTROL_REFUSALS). */
+export function useOrderStatus() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, ...body }: OrderStatusInput & { orderId: number }) => api.request<AdminOrder>(`/admin/orders/${orderId}/status`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin', 'orders'] }),
+  });
+}
 
 /** D1 إلغاء الطلب: who is responsible, a reason and a note. */
 export function useCancelOrder() {

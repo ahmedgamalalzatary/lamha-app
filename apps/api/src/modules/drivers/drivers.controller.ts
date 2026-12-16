@@ -5,6 +5,7 @@ import {
   parseDriverSpot,
   type AdminDriverMoney,
   type AdminDriverPin,
+  type AssignableDriver,
   type CreatedAccount,
   type DriverEarnings,
   type DriverHistory,
@@ -303,9 +304,15 @@ export class AdminOrderDriverController {
     private readonly audit: AuditService,
   ) {}
 
+  @Get(':id/drivers')
+  @ApiOperation({ summary: 'C2: the captains on shift, nearest to the store first, with what they carry' })
+  assignable(@Param('id', ParseIntPipe) id: number): Promise<AssignableDriver[]> {
+    return this.drivers.assignable(id);
+  }
+
   @Post(':id/driver')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'An accepted delivery before it leaves the store; 409 ORDER_STATUS otherwise' })
+  @ApiOperation({ summary: 'An accepted delivery not yet delivered, to a captain on shift; 409 ORDER_STATUS, DRIVER_OFF_SHIFT' })
   async assign(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: AssignDriverDto): Promise<void> {
     await this.drivers.assign(id, body.driverId);
     await this.audit.record(me.id, 'order.assign', { type: 'order', id, name: `#${100000 + id}` }, { driverId: body.driverId });

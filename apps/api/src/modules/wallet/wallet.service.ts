@@ -117,6 +117,36 @@ export class WalletService {
     await this.move(tx, userId, { kind: 'add', reason: 'refund', amount, orderId });
   }
 
+  /**
+   * C2: a stopped order the admin moves back pays its wallet money again, by the same plan as at
+   * checkout. 409 WALLET_SPENT when the wallet no longer covers it.
+   */
+  async payAgain(tx: Tx, userId: number, orderId: number, vertical: Vertical, amount: number): Promise<void> {
+    if (amount <= 0) return;
+    await this.lock(tx, userId);
+    const plan = await this.plan(tx, userId, vertical, amount);
+    if (cents(plan.paid) < cents(amount)) throw new ApiException(HttpStatus.CONFLICT, 'WALLET_SPENT', "The customer's wallet no longer covers what it paid");
+    await this.pay(tx, userId, orderId, plan);
+  }
+
+  /**
+   * C2: an invite reward taken back (the order that earned it is no longer delivered): only while none
+   * of it was spent; 409 INVITE_REWARD_SPENT otherwise.
+   */
+  async revokeReward(tx: Tx, userId: number, inviteId: number): Promise<void> {
+    await this.lock(tx, userId);
+    const [credit] = await tx
+      .select()
+      .from(inviteCredits)
+      .where(and(eq(inviteCredits.userId, userId), eq(inviteCredits.inviteId, inviteId), eq(inviteCredits.kind, 'reward')));
+    if (!credit) return;
+    if (credit.left < credit.amount || (await this.balanceOf(tx, userId)) < credit.amount) {
+      throw new ApiException(HttpStatus.CONFLICT, 'INVITE_REWARD_SPENT', 'The inviter already spent the reward of this order');
+    }
+    await tx.update(inviteCredits).set({ left: 0 }).where(eq(inviteCredits.id, credit.id));
+    await this.move(tx, userId, { kind: 'deduct', reason: 'admin', amount: credit.amount, note: 'رجوع حالة طلب الصديق' });
+  }
+
   /** Invite money into the wallet (§8.17): the inviter's reward or the friend's welcome money. */
   async grant(tx: Tx, userId: number, grant: Grant): Promise<void> {
     if (grant.amount <= 0) return;

@@ -11,18 +11,20 @@ import {
   cashDue,
   type OrderStatus,
   orderStatusLabel,
+  ORDER_STATUSES,
+  type StatusStep,
+  statusJump,
 } from '@tawsela/shared';
-import { Ban, Bike, ClipboardList, MessagesSquare } from 'lucide-react';
+import { Ban, Bike, ClipboardList, MessagesSquare, Shuffle } from 'lucide-react';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import Link from 'next/link';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
 import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, TextField } from '@/components/ui';
-import { useAssignDriver, useDrivers } from '@/features/drivers/api/drivers';
-import { ShiftPill } from '@/features/drivers/screens/DriversPage';
+import { useAssignDriver } from '@/features/drivers/api/drivers';
 import { useCan } from '@/features/auth/permissions';
-import { useAdminOrders, useCancelOrder } from '../api/orders';
+import { useAdminOrders, useAssignableDrivers, useCancelOrder, useOrderStatus } from '../api/orders';
 import { OrderChatDialog } from './OrderChatDialog';
 
 /**
@@ -46,6 +48,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
   const [chatting, setChatting] = useState<AdminOrder | null>(null);
+  const [moving, setMoving] = useState<AdminOrder | null>(null);
   const can = useCan();
 
   return (
@@ -92,7 +95,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       ) : (
         <DataTable
           label="الطلبات"
-          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null, can('orders.chat.read') ? setChatting : null)}
+          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null, can('orders.chat.read') ? setChatting : null, can('orders.status') ? setMoving : null)}
           rows={orders.data}
           rowKey={(o) => o.id}
           rowClassName={(o) => (flagsOf(o).length ? FLAGGED_ROW : '')}
@@ -101,19 +104,23 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       {assigning ? <AssignDriver order={assigning} onClose={() => setAssigning(null)} /> : null}
       {cancelling ? <CancelOrder order={cancelling} onClose={() => setCancelling(null)} /> : null}
       {chatting ? <OrderChatDialog order={chatting} onClose={() => setChatting(null)} /> : null}
+      {moving ? <OrderStatusDialog order={moving} onClose={() => setMoving(null)} /> : null}
     </div>
   );
 }
 
 /** Needs one of the app's captains: a delivery the store does not bring itself. */
 const needsCaptain = (o: AdminOrder) => o.mode === 'delivery' && o.deliveredBy === 'platform';
-/** The admin may give it to one until it leaves the store. */
-const canAssign = (o: AdminOrder) => needsCaptain(o) && (o.status === 'preparing' || o.status === 'ready');
+/** The admin may give it to one until it is delivered (C2: on its way too, a hand-over). */
+const canAssign = (o: AdminOrder) => needsCaptain(o) && (o.status === 'preparing' || o.status === 'ready' || o.status === 'out_for_delivery');
 
 /** The red bar beside a flagged row. */
 const FLAGGED_ROW = '[&>td:first-child]:border-s-4 [&>td:first-child]:border-s-tw-danger';
 
-const flagsOf = (o: AdminOrder) => [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : [])];
+const flagsOf = (o: AdminOrder) => [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : []), ...(o.late ? ['متأخر'] : [])];
+
+/** وقت الوصول (C2) in Cairo, "—" for a pickup or an order that is over. */
+const etaText = (o: AdminOrder) => (o.eta ? new Date(o.eta).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : null);
 
 /** Why it stopped (D1): what "غير ذلك" was, or the reason. */
 const stoppedWhy = (o: AdminOrder) => (o.cancel ? (o.cancel.reason === 'other' && o.cancel.note ? o.cancel.note : cancelReasonLabel(o.cancel.reason)) : null);
@@ -125,12 +132,13 @@ const captainOf = (o: AdminOrder) => (o.mode === 'pickup' ? 'استلام من �
  * One fact per column. The note, the wallet and points parts and the cancel columns show only when
  * a row on the tab has them.
  */
-/** onAssign / onCancel / onChat: null hides the action (A1: the admin lacks its permission). */
+/** onAssign / onCancel / onChat / onStatus: null hides the action (A1: the admin lacks its permission). */
 function orderColumns(
   rows: AdminOrder[],
   onAssign: ((o: AdminOrder) => void) | null,
   onCancel: ((o: AdminOrder) => void) | null,
   onChat: ((o: AdminOrder) => void) | null,
+  onStatus: ((o: AdminOrder) => void) | null,
 ): Column<AdminOrder>[] {
   const any = (has: (o: AdminOrder) => unknown) => rows.some(has);
   const optional: (Column<AdminOrder> | false)[] = [
@@ -167,6 +175,16 @@ function orderColumns(
     { key: 'pay', label: 'طريقة الدفع', value: (o) => (cashDue(o) === 0 ? 'مدفوع بالكامل' : 'الدفع عند الاستلام') },
     { key: 'captain', label: 'الكابتن', value: captainOf },
     {
+      key: 'eta',
+      label: 'وقت الوصول',
+      value: etaText,
+      render: (o) => (
+        <span dir="ltr" className={o.late ? 'font-semibold text-tw-danger' : ''}>
+          {etaText(o) ?? '—'}
+        </span>
+      ),
+    },
+    {
       key: 'actions',
       label: 'العمليات',
       render: (o) => (
@@ -174,6 +192,11 @@ function orderColumns(
           {onAssign && canAssign(o) ? (
             <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={() => onAssign(o)}>
               <Bike className="size-4" aria-hidden />
+            </IconButton>
+          ) : null}
+          {onStatus ? (
+            <IconButton label={`تغيير حالة الطلب #${o.code}`} onClick={() => onStatus(o)}>
+              <Shuffle className="size-4" aria-hidden />
             </IconButton>
           ) : null}
           {onChat && needsCaptain(o) ? (
@@ -231,22 +254,21 @@ function CancelOrder({ order, onClose }: { order: AdminOrder; onClose: () => voi
 
 /** The 🛵: pick a delivery man, those working now first. It may replace the one who has it. */
 function AssignDriver({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
-  const [query, setQuery] = useState('');
-  const drivers = useDrivers(query);
+  const drivers = useAssignableDrivers(order.id);
   const assign = useAssignDriver();
   const [picked, setPicked] = useState<number | null>(order.driver?.id ?? null);
-  const list = [...(drivers.data ?? [])].filter((d) => !d.disabled).sort((a, b) => Number(b.onShift) - Number(a.onShift));
+  const list = drivers.data ?? [];
   return (
     <Dialog title={`تعيين كابتن للطلب #${order.code}`} onClose={onClose}>
-      <TextField label="ابحث بالاسم أو رقم الهاتف" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <p className="text-xs text-tw-ink-2">المندوبين اللي في نوبة شغل دلوقتي، الأقرب للمتجر الأول. هيوصله إشعار بجرس.</p>
       <div role="radiogroup" aria-label="المندوبين" className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {drivers.isError ? <ErrorLine>{errorMessage(drivers.error)}</ErrorLine> : null}
-        {drivers.data && list.length === 0 ? <p className="text-sm text-tw-ink-2">لا يوجد مندوبين</p> : null}
+        {drivers.data && list.length === 0 ? <p className="text-sm text-tw-ink-2">مفيش مندوبين في نوبة شغل دلوقتي</p> : null}
         {list.map((d) => (
           <label key={d.id} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${picked === d.id ? 'bg-tw-50' : ''}`}>
             <input type="radio" name="driver" checked={picked === d.id} onChange={() => setPicked(d.id)} className="accent-tw" />
-            <span className="flex-1 font-semibold">{`${d.firstName} ${d.lastName}`.trim()}</span>
-            <ShiftPill driver={d} />
+            <span className="flex-1 font-semibold">{d.name}</span>
+            <span className="text-xs text-tw-ink-2">{`${d.km === null ? 'مكانه مش معروف' : `${d.km} كم من المتجر`} · ${d.load} طلب معاه`}</span>
           </label>
         ))}
       </div>
@@ -256,6 +278,49 @@ function AssignDriver({ order, onClose }: { order: AdminOrder; onClose: () => vo
         busy={assign.isPending}
         onClose={onClose}
         onSave={() => picked !== null && assign.mutate({ orderId: order.id, driverId: picked }, { onSuccess: onClose })}
+      />
+    </Dialog>
+  );
+}
+
+/** What each step of a status change does, so the admin sees it before saving (C2). */
+const STEP_WARNINGS: Record<StatusStep, string> = {
+  undeliver: 'هيترجع من العميل النقاط اللي أخدها من الطلب، ومن صاحب الدعوة مكافأته لو ده أول طلب.',
+  restart: 'هيتخصم تاني من العميل رصيد المحفظة والنقاط والكوبون اللي كان استخدمها.',
+  stop: 'هيرجع للعميل رصيد المحفظة والنقاط والكوبون، ويتبلّغ المتجر والمندوب.',
+  deliver: 'العميل هياخد نقاط الطلب، وصاحب الدعوة مكافأته لو ده أول طلب.',
+};
+
+/**
+ * C2 تغيير الحالة: any status, with a note. What it does to the money shows first; a step that cannot
+ * be undone is refused with its reason, and nothing changes.
+ */
+function OrderStatusDialog({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
+  const move = useOrderStatus();
+  const [status, setStatus] = useState<OrderStatus | ''>('');
+  const [note, setNote] = useState('');
+  const steps = status ? (statusJump(order.status, status) ?? []) : [];
+  return (
+    <Dialog title={`تغيير حالة الطلب #${order.code}`} onClose={onClose}>
+      <p className="text-sm">{`الحالة دلوقتي: ${orderStatusLabel(order.status)}`}</p>
+      <SelectField
+        label="الحالة الجديدة"
+        value={status}
+        options={[{ value: '' as const, label: 'اختار' }, ...ORDER_STATUSES.filter((s) => s !== order.status).map((s) => ({ value: s, label: orderStatusLabel(s) }))]}
+        onChange={(v) => setStatus(v)}
+      />
+      {steps.map((s) => (
+        <p key={s} className="text-sm text-tw-danger">
+          {STEP_WARNINGS[s]}
+        </p>
+      ))}
+      <TextField label="ملاحظة" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+      {move.isError ? <ErrorLine>{errorMessage(move.error)}</ErrorLine> : null}
+      <DialogActions
+        ready={status !== ''}
+        busy={move.isPending}
+        onClose={onClose}
+        onSave={() => status !== '' && move.mutate({ orderId: order.id, status, note: note.trim() || undefined }, { onSuccess: onClose })}
       />
     </Dialog>
   );

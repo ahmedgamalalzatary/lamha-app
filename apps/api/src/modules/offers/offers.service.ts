@@ -344,6 +344,18 @@ export class OffersService {
     await tx.insert(couponUses).values({ couponId, userId, orderId });
   }
 
+  /** C2: a stopped order moved back takes its code again; 409 COUPON_USED_UP when the code's uses ran out meanwhile. */
+  async useAgain(tx: Tx, couponId: number, userId: number, orderId: number): Promise<void> {
+    const [coupon] = await tx.select().from(coupons).where(eq(coupons.id, couponId)).for('update');
+    if (!coupon) return;
+    const [all] = await tx.select({ n: count() }).from(couponUses).where(eq(couponUses.couponId, couponId));
+    const [mine] = await tx.select({ n: count() }).from(couponUses).where(and(eq(couponUses.couponId, couponId), eq(couponUses.userId, userId)));
+    if ((coupon.totalLimit !== null && (all?.n ?? 0) >= coupon.totalLimit) || (mine?.n ?? 0) >= coupon.perCustomer) {
+      throw new ApiException(HttpStatus.CONFLICT, 'COUPON_USED_UP', "The order's code has no uses left");
+    }
+    await this.use(tx, couponId, userId, orderId);
+  }
+
   /** A rejected or cancelled order gives its code's use back. */
   async release(tx: Tx, orderId: number): Promise<void> {
     await tx.delete(couponUses).where(eq(couponUses.orderId, orderId));

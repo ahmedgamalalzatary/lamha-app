@@ -175,7 +175,9 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
   });
 
   it('a delivery man with an order not yet delivered is not deleted; a disabled one is not assigned (review fix)', async () => {
+    await setWeek(everyDay(10));
     const busy = await newDriver('01011111111');
+    await startShift(busy.auth).expect(200);
     const order = await acceptedOrder();
     await http().post(`/v1/admin/orders/${order}/driver`).set(admin).send({ driverId: busy.id }).expect(204);
     await http()
@@ -471,6 +473,10 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     const id = await acceptedOrder();
     expect((await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body[0]).toMatchObject({ hasDriver: false, driver: null });
     await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: await insertUser('customer', '01099999999', PASSWORD) }).expect(404);
+    // C2: only a captain on shift.
+    expect((await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: off.id }).expect(409)).body.code).toBe('DRIVER_OFF_SHIFT');
+    await setWeek(everyDay(10));
+    await startShift(off.auth).expect(200);
     await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: off.id }).expect(204);
     expect((await http().get(`/v1/driver/orders/${id}`).set(off.auth).expect(200)).body.id).toBe(id);
     expect((await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body[0].driver).toEqual({ id: off.id, name: 'كريم سعيد' });

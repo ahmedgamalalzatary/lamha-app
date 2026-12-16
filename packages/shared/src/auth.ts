@@ -156,6 +156,13 @@ export type ApiErrorCode =
   | 'ORDER_CHAT_CLOSED'
   /** C1: the distance table has a bad row (a gap, an overlap, a discount over the fee); the message names it. */
   | 'DELIVERY_TIERS'
+  /** C2: an admin status change that cannot be undone, and a captain not on shift (ORDER_CONTROL_REFUSALS). */
+  | 'POINTS_SPENT'
+  | 'INVITE_REWARD_SPENT'
+  | 'DRIVER_SETTLED'
+  | 'WALLET_SPENT'
+  | 'COUPON_USED_UP'
+  | 'DRIVER_OFF_SHIFT'
   /** A delivery man still on an order not yet delivered is not deleted: nobody else could finish it. */
   | 'DRIVER_HAS_ORDERS'
   /** The admin's deduction is more than the wallet holds (never below 0, §8.15). */

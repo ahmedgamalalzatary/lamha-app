@@ -142,6 +142,7 @@ describe('the delivery distance table and the service fee (e2e, C1)', () => {
     await http().patch(`/v1/admin/stores/${store}`).set(admin).send({ usesTiers: true }).expect(200);
     const driver = await insertUser('driver', '01000000003', PASSWORD);
     await sql('INSERT INTO drivers (user_id, base_fee, base_km, per_km) VALUES (?, 50, 1, 5) ON DUPLICATE KEY UPDATE base_fee = 50, base_km = 1, per_km = 5', [driver]);
+    await sql('INSERT INTO shifts (driver_id, starts_at, ends_at, started_at) VALUES (?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 4 HOUR, UTC_TIMESTAMP())', [driver]);
     const partner = await insertUser('partner', '01000000002', PASSWORD);
     await sql('UPDATE users SET store_id = ? WHERE id = ?', [store, partner]);
     const order = await place(await cart());
