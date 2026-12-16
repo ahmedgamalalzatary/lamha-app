@@ -6,7 +6,7 @@ import { ORDER_STATUSES } from '../../src/enums.js';
 import { nextStatus, PARTNER_ACTIONS } from '../../src/order.js';
 import { SPEED_MIN_ORDERS, type SpeedOrder, speedReport } from '../../src/speed-report.js';
 
-describe('every flow passes through تم التجهيز (D10)', () => {
+describe('every store flow passes through تم التجهيز (D10)', () => {
   it('a store moves an accepted order only to تم التجهيز, whatever the mode and who delivers', () => {
     for (const mode of CART_MODES) {
       for (const by of DELIVERED_BY) {
@@ -16,15 +16,16 @@ describe('every flow passes through تم التجهيز (D10)', () => {
     }
   });
 
-  it('nothing reaches خارج للتوصيل or تم التوصيل from قيد التجهيز', () => {
+  it('no store action reaches خارج للتوصيل or تم التوصيل from قيد التجهيز; only the app\'s driver may leave from it (B4)', () => {
     for (const status of ORDER_STATUSES.filter((s) => s !== 'ready' && s !== 'out_for_delivery')) {
       for (const mode of CART_MODES) {
         for (const by of DELIVERED_BY) {
           for (const a of PARTNER_ACTIONS) expect(['out_for_delivery', 'delivered']).not.toContain(nextStatus(status, a, mode, by));
         }
       }
-      expect(driverStep({ status, atStore: true }, 'out')).toBeNull();
+      if (status !== 'preparing') expect(driverStep({ status, atStore: true }, 'out')).toBeNull();
     }
+    expect(driverStep({ status: 'preparing', atStore: true }, 'out')).toEqual({ status: 'out_for_delivery' });
     expect(driverStep({ status: 'ready', atStore: true }, 'out')).toEqual({ status: 'out_for_delivery' });
   });
 });

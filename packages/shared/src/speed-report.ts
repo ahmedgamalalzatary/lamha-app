@@ -1,8 +1,9 @@
 // تقرير سرعة القبول والتجهيز (D10, docs/phases.md "Dashboard updates"): for the orders placed in the
 // period, each store's minutes to accept (placed → its answer: قيد التجهيز, or the price of a pharmacy
 // request) and to prepare (قيد التجهيز → تم التجهيز), and each courier's minutes from the offer
-// (the order reaching قيد التجهيز, or تم التجهيز for "ابعت أي حاجة") to taking it. Every flow passes
-// through تم التجهيز (nextStatus, driverStep). [Derived] An order the admin gave a courier (🛵 in
+// (the order reaching قيد التجهيز, or تم التجهيز for "ابعت أي حاجة") to taking it. Every store flow
+// passes through تم التجهيز (nextStatus); the app's courier may leave before it (driverStep, B4), and
+// then preparing ends when he leaves. [Derived] An order the admin gave a courier (🛵 in
 // الطلبات) is not his taking; ranking needs SPEED_MIN_ORDERS orders.
 import type { ReportPeriod } from './report.js';
 

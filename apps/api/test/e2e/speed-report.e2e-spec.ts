@@ -11,7 +11,7 @@ const PASSWORD = 'secret123';
 const UTC = "CONVERT_TZ(?, '+00:00', @@session.time_zone)";
 const plus = (base: string, minutes: number) => new Date(new Date(`${base.replace(' ', 'T')}Z`).getTime() + minutes * 60_000).toISOString().slice(0, 19).replace('T', ' ');
 
-type Step = 'awaiting_approval' | 'preparing' | 'ready';
+type Step = 'awaiting_approval' | 'preparing' | 'ready' | 'out_for_delivery';
 
 describe('تقرير سرعة القبول والتجهيز (e2e, D10)', () => {
   let app: INestApplication<App>;
@@ -77,6 +77,13 @@ describe('تقرير سرعة القبول والتجهيز (e2e, D10)', () => {
       { id: shawarma, name: 'شاورما الساقية', orders: 2, accept: 5, prepare: 20, total: 25 },
     ]);
     expect(res.body.couriers).toEqual([{ id: courier, name: 'Test driver', orders: 2, take: 2 }]);
+  });
+
+  it('without تم التجهيز the store prepares until the courier leaves with it (B4)', async () => {
+    await order(shawarma, '2026-11-12 10:00:00', { preparing: 2, out_for_delivery: 14 });
+    await order(shawarma, '2026-11-12 11:00:00', { preparing: 2, ready: 10, out_for_delivery: 30 });
+    const res = await http().get('/v1/admin/reports/speed?from=2026-11-12&to=2026-11-12').set(admin).expect(200);
+    expect(res.body.stores).toEqual([{ id: shawarma, name: 'شاورما الساقية', orders: 2, accept: 2, prepare: 10, total: 12 }]);
   });
 
   it('is for the admin only, and checks the period', async () => {

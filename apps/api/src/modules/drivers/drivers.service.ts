@@ -418,6 +418,13 @@ export class DriversService {
     if (moved) {
       const code = codeOf(orderId);
       this.notices.tell([row.customerId], (locale) => customerStatusNotice(status, row.mode, code, locale), { path: `/order/${orderId}`, keep: true });
+      // He left before the store marked it تم التجهيز (B4): the store is told; once ready it handed it over itself.
+      if (status === 'out_for_delivery' && row.status === 'preparing') {
+        void this.notices
+          .storePartners(row.storeId)
+          .then((partners) => this.notices.tell(partners, (locale) => notice('order_out_store', locale, { code }), { path: `/partner-order/${orderId}`, keep: true }))
+          .catch((err: unknown) => this.log.warn(`Order ${orderId} leaving not told to the store: ${String(err)}`));
+      }
     }
     return this.details(driverId, orderId);
   }

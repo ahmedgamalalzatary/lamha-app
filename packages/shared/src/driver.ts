@@ -172,12 +172,12 @@ export type DriverAction = (typeof DRIVER_ACTIONS)[number];
 
 /**
  * What a step changes, or null when it may not happen now. He can reach the store while it
- * prepares; he leaves only once the store marked it ready (تم التجهيز).
+ * prepares, and leave from there whether or not the store marked it ready (تم التجهيز).
  */
 export function driverStep(order: { status: OrderStatus; atStore: boolean }, action: DriverAction): { status?: OrderStatus; atStore?: true } | null {
   const { status, atStore } = order;
   if (action === 'arrived') return !atStore && (status === 'preparing' || status === 'ready') ? { atStore: true } : null;
-  if (action === 'out') return atStore && status === 'ready' ? { status: 'out_for_delivery' } : null;
+  if (action === 'out') return atStore && (status === 'preparing' || status === 'ready') ? { status: 'out_for_delivery' } : null;
   return status === 'out_for_delivery' ? { status: 'delivered' } : null;
 }
 

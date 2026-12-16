@@ -328,7 +328,7 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     expect(me!.blocked_until).toEqual(expect.any(Date));
   });
 
-  it('his order: at the store, waits for تم التجهيز, out for delivery, delivered', async () => {
+  it('his order: at the store, out for delivery, delivered', async () => {
     const id = await insertOrder('preparing', driver);
     await renderApp(ROUTES, { initialUrl: '/driver/current' });
     await fireEvent.press(await screen.findByRole('button', { name: `تفاصيل الطلب #${code(id)}` }));
@@ -347,10 +347,12 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
 
     await waitFor(() => expect(useDriverConnected.getState()).toBe(true));
     await press('وصلت المحل');
+    // The store has not marked it تم التجهيز yet: he may still leave with it (B4).
     expect(await screen.findByText('مستني المحل يجهّز الطلب')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'خارج للتوصيل' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'خارج للتوصيل' })).toBeEnabled();
     await call(`/partner/orders/${id}/ready`, partnerToken);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'خارج للتوصيل' })).toBeEnabled(), { timeout: 5000 });
+    await waitFor(() => expect(screen.queryByText('مستني المحل يجهّز الطلب')).toBeNull(), { timeout: 5000 });
+    expect(screen.getByRole('button', { name: 'خارج للتوصيل' })).toBeEnabled();
 
     expect(mockTracking.start).not.toHaveBeenCalled();
     await press('خارج للتوصيل');

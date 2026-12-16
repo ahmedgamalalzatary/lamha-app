@@ -10,9 +10,12 @@ import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';
 
-/** When the order first reached `status`, or null. */
-const reached = (status: 'preparing' | 'ready' | 'delivered') =>
-  sql<Date | null>`(select min(${orderEvents.at}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.status} = ${status})`.mapWith(orderEvents.at);
+/** When the order first reached one of `statuses`, or null. */
+const reached = (...statuses: ('preparing' | 'ready' | 'out_for_delivery' | 'delivered')[]) =>
+  sql<Date | null>`(select min(${orderEvents.at}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.status} in (${sql.join(
+    statuses.map((s) => sql`${s}`),
+    sql`, `,
+  )}))`.mapWith(orderEvents.at);
 
 const between = (a: Date | null, b: Date | null) => (a && b ? Math.max(0, (b.getTime() - a.getTime()) / 60_000) : null);
 
@@ -37,7 +40,8 @@ export class PeakReportService {
         storeName: stores.name,
         promised: stores.deliveryMinutes,
         preparingAt: reached('preparing'),
-        readyAt: reached('ready'),
+        // Its courier may leave before تم التجهيز (B4): then preparing ends there.
+        readyAt: reached('ready', 'out_for_delivery'),
         deliveredAt: reached('delivered'),
       })
       .from(orders)

@@ -246,7 +246,7 @@ function Line({ label, amount, color = colors.ink2 }: { label: string; amount: s
   );
 }
 
-/** The next step: وصلت المحل → خارج للتوصيل (once the store marked it ready) → سلّمت الطلب. */
+/** The next step: وصلت المحل → خارج للتوصيل (ready or not: B4) → سلّمت الطلب. */
 function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction) => void }) {
   const t = useT();
   if (o.status === 'out_for_delivery') {
@@ -271,7 +271,7 @@ function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; bus
           {t('driver.waitReady')}
         </AppText>
       ) : null}
-      <Button label={t('driver.out')} size="lg" disabled={o.status !== 'ready'} loading={busy} onPress={() => onStep('out')} />
+      <Button label={t('driver.out')} size="lg" loading={busy} onPress={() => onStep('out')} />
     </View>
   );
 }

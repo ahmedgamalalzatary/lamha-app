@@ -191,7 +191,7 @@ For a settlement base of EGP 205 and a 10% commission, the driver hands over EGP
 | --- | --- |
 | `pending_review` | Store accepts into `preparing`, quotes a pharmacy request or rejects with a reason. Customer may cancel with a reason |
 | `awaiting_approval` | Customer approves into `preparing`, declines, or lets the quote expire. Pharmacy may reject |
-| `preparing` | Store marks the order `ready` |
+| `preparing` | Store marks the order `ready`. A platform driver who recorded arrival may also start delivery without it |
 | `ready` | Assigned driver or self-delivering store starts delivery. For pickup the store confirms collection directly as `delivered` |
 | `out_for_delivery` | Driver or self-delivering store confirms delivery |
 | `delivered`, `rejected`, `cancelled` | Final. Keep details and history |
@@ -262,7 +262,7 @@ The [default settings](../packages/shared/src/invite.ts) give the friend EGP 25 
 
 Partners receive live orders for their store, see the items, notes, schedule, payment breakdown and amount to collect from the driver, and perform the store steps in §8.8. Pickup and store delivery never dispatch a platform driver.
 
-The incoming-order alert includes customer notes, quantities, payment method and amount. Show the scheduled time and distinguish prepaid orders from cash still due. Once a driver is assigned, show the driver's name. Keep order history filterable by status and count delivered orders separately.
+The incoming-order alert includes customer notes, quantities, payment method and amount. Show the scheduled time and distinguish prepaid orders from cash still due. Once a driver is assigned, show the driver's name. When the driver leaves before the store marks the order `ready`, push "المندوب خرج بالطلب" to the store; a late `ready` is refused. Keep order history filterable by status and count delivered orders separately.
 
 Partners manage hours, current availability, product prices and stock. Busy mode adds 5–120 minutes to the displayed estimate until cleared. Log partner price changes. Partners can read reviews and view their own reports. Only admins reply to reviews or change store type, layout, zone, pickup policy, delivery provider, minimum and commission settings.
 
@@ -277,7 +277,7 @@ Partners manage hours, current availability, product prices and stock. Busy mode
 | Unclaimed offer | Show again after 60 seconds |
 | Consecutive skips | Warn at two, suspend for 15 minutes at three |
 
-**Dispatch.** Offer eligible platform orders to all available on-shift drivers together. First acceptance wins. Drivers can carry multiple orders. An explicit skip removes that offer for the driver. Ignoring an offer costs no skip. Acceptance or completion of a suspension resets the streak. Shift end stops new offers unless extended. Drivers record arrival, wait for readiness, start delivery and confirm handover.
+**Dispatch.** Offer eligible platform orders to all available on-shift drivers together. First acceptance wins. Drivers can carry multiple orders. An explicit skip removes that offer for the driver. Ignoring an offer costs no skip. Acceptance or completion of a suspension resets the streak. Shift end stops new offers unless extended. Drivers record arrival, start delivery and confirm handover. Starting delivery needs arrival but not the store's `ready`. The speed and peak reports then end preparation at departure.
 
 Dispatch begins at store acceptance, customer approval for a pharmacy quote, or placement for Send Anything. Authorized admins can assign an eligible order manually. The driver offer separates cash to pay the store from cash to collect. On the active order, show item photos, quantities, directions and customer contact actions. Remove access to the customer's phone when the delivery ends.
 

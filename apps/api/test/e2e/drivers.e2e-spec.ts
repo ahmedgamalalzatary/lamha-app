@@ -422,7 +422,6 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
 
     await http().post(`/v1/driver/orders/${id}/out`).set(me.auth).expect(409, /ORDER_STATUS/);
     expect((await http().post(`/v1/driver/orders/${id}/arrived`).set(me.auth).expect(200)).body.atStore).toBe(true);
-    await http().post(`/v1/driver/orders/${id}/out`).set(me.auth).expect(409);
     const told = new Promise((resolve) => socket.once(DRIVER_SOCKET_EVENTS.order, resolve));
     await http().post(`/v1/partner/orders/${id}/ready`).set(partner).expect(200);
     expect(await told).toEqual({ id });
@@ -435,6 +434,36 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
       { status: 'out_for_delivery', by_user_id: me.id },
       { status: 'delivered', by_user_id: me.id },
     ]);
+  });
+
+  it('he leaves while the store still prepares: the store hears and is told, and its تم التجهيز comes too late (B4)', async () => {
+    await setWeek(everyDay(10));
+    const me = await newDriver('01011111111');
+    await startShift(me.auth).expect(200);
+    const id = await acceptedOrder();
+    await http().post(`/v1/driver/offers/${id}/accept`).set(me.auth).expect(200);
+    await http().post(`/v1/driver/orders/${id}/arrived`).set(me.auth).expect(200);
+    const shop = await connect(partner);
+    const heard = new Promise((resolve) => shop.once(ORDER_SOCKET_EVENTS.status, resolve));
+
+    expect((await http().post(`/v1/driver/orders/${id}/out`).set(me.auth).expect(200)).body.status).toBe('out_for_delivery');
+    expect(await heard).toMatchObject({ id, status: 'out_for_delivery' });
+    const storeNotice = () =>
+      sql<{ kind: string; body: string; path: string }[]>("SELECT n.kind, n.body, n.path FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.phone = '01000000002' AND n.kind = 'order_out_store'");
+    await expect.poll(storeNotice).toEqual([{ kind: 'order_out_store', body: `المندوب خرج بالطلب #${100000 + id} للتوصيل`, path: `/partner-order/${id}` }]);
+    await http().post(`/v1/partner/orders/${id}/ready`).set(partner).expect(409, /ORDER_STATUS/);
+    const events = await sql<{ status: string; by_user_id: number }[]>('SELECT status, by_user_id FROM order_events WHERE order_id = ? ORDER BY id', [id]);
+    expect(events.map((e) => e.status)).not.toContain('ready');
+    expect(events.at(-1)).toEqual({ status: 'out_for_delivery', by_user_id: me.id });
+
+    // Once ready the store handed it over itself: no such push.
+    const next = await acceptedOrder();
+    await http().post(`/v1/driver/offers/${next}/accept`).set(me.auth).expect(200);
+    await http().post(`/v1/driver/orders/${next}/arrived`).set(me.auth).expect(200);
+    await http().post(`/v1/partner/orders/${next}/ready`).set(partner).expect(200);
+    await http().post(`/v1/driver/orders/${next}/out`).set(me.auth).expect(200);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await storeNotice()).toHaveLength(1);
   });
 
   it('the admin assigns an order; a store delivering itself sends it out and closes it', async () => {

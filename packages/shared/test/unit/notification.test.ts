@@ -24,6 +24,11 @@ describe('notification texts (contract §8.14, §9, §10)', () => {
     expect(notice('skip_block', 'ar', { time: '9:15 PM' }).body).toContain('9:15 PM');
   });
 
+  it('tells the store its courier left before تم التجهيز (B4)', () => {
+    expect(notice('order_out_store', 'ar', { code: '506898' })).toEqual({ kind: 'order_out_store', title: 'المندوب خرج بالطلب', body: 'المندوب خرج بالطلب #506898 للتوصيل' });
+    expect(notice('order_out_store', 'en', { code: '506898' }).body).toBe('The courier left with order #506898');
+  });
+
   it('recognises an Expo push token', () => {
     expect(isExpoPushToken('ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]')).toBe(true);
     expect(isExpoPushToken('ExpoPushToken[abc]')).toBe(true);

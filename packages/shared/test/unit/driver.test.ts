@@ -106,9 +106,11 @@ describe('driverStep (accept → at the store → خارج للتوصيل → de
     expect(driverStep({ status: 'ready', atStore: true }, 'arrived')).toBeNull();
   });
 
-  it('he goes out only from the store with the order ready', () => {
-    expect(driverStep({ status: 'preparing', atStore: true }, 'out')).toBeNull();
+  it('he goes out from the store, ready or still preparing (B4: no تم التجهيز needed)', () => {
+    expect(driverStep({ status: 'preparing', atStore: true }, 'out')).toEqual({ status: 'out_for_delivery' });
+    expect(driverStep({ status: 'preparing', atStore: false }, 'out')).toBeNull();
     expect(driverStep({ status: 'ready', atStore: false }, 'out')).toBeNull();
+    expect(driverStep({ status: 'pending_review', atStore: true }, 'out')).toBeNull();
     expect(driverStep({ status: 'ready', atStore: true }, 'out')).toEqual({ status: 'out_for_delivery' });
   });
 

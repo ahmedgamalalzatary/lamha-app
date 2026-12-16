@@ -16,7 +16,7 @@ import { Permission } from '../../common/decorators/permission.decorator.js';
 const couriers = alias(users, 'couriers');
 
 /** When the order first reached one of `statuses`, or null. */
-const reached = (...statuses: ('awaiting_approval' | 'preparing' | 'ready')[]) =>
+const reached = (...statuses: ('awaiting_approval' | 'preparing' | 'ready' | 'out_for_delivery')[]) =>
   sql<Date | null>`(select min(${orderEvents.at}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.status} in (${sql.join(
     statuses.map((s) => sql`${s}`),
     sql`, `,
@@ -48,6 +48,8 @@ export class SpeedReportService {
         answeredAt: reached('awaiting_approval', 'preparing'),
         preparingAt: reached('preparing'),
         readyAt: reached('ready'),
+        // Its courier may leave before تم التجهيز (B4): then preparing ends there.
+        preparedAt: reached('ready', 'out_for_delivery'),
       })
       .from(orders)
       .innerJoin(stores, eq(stores.id, orders.storeId))
@@ -61,7 +63,7 @@ export class SpeedReportService {
         store: { id: o.storeId, name: o.storeName },
         courier: own ? { id: o.courierId!, name: `${o.courierFirst ?? ''} ${o.courierLast ?? ''}`.trim() } : null,
         acceptMinutes: between(o.placedAt, o.answeredAt),
-        prepareMinutes: between(o.preparingAt, o.readyAt),
+        prepareMinutes: between(o.preparingAt, o.preparedAt),
         takeMinutes: own ? between(offeredAt, o.takenAt) : null,
       };
     });
