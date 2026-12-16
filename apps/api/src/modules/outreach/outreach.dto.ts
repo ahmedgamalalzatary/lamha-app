@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OUTREACH_BODY_LIMIT, OUTREACH_MAX, OUTREACH_TITLE_LIMIT } from '@tawsela/shared';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -44,4 +44,18 @@ export class OutreachDto {
   @IsOptional()
   @IsBoolean()
   confirmed?: boolean;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'D1: a tap opens this store' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(1)
+  storeId?: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'D1: a tap opens this product of the store (needs storeId)' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(1)
+  productId?: number | null;
 }

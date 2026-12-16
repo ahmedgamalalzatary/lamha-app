@@ -44,16 +44,19 @@ describe('الإشعارات التفاعلية (contract §11; real API)', () =
 
     await user.type(screen.getByLabelText('العنوان'), 'خصم 20%');
     await user.type(screen.getByLabelText('الرسالة'), 'على كل المطاعم النهارده');
-    await user.selectOptions(await screen.findByLabelText('إلى'), 'الفيوم');
+    await user.selectOptions(screen.getByLabelText('إلى'), 'منطقة');
+    await user.selectOptions(await screen.findByLabelText('المنطقة'), 'الفيوم');
+    // D1: the count comes first, from the server.
+    expect(await screen.findByText('سيصل إلى 1 عميل (اللي مفعّلين العروض والخصومات بس)')).toBeInTheDocument();
     await user.click(send);
     const dialog = screen.getByRole('dialog', { name: 'إرسال الإشعار' });
-    expect(within(dialog).getByText('سيصل الإشعار الآن إلى عملاء منطقة الفيوم.')).toBeInTheDocument();
+    expect(within(dialog).getByText('سيصل الإشعار الآن إلى 1 عميل.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'تأكيد' }));
 
     expect(await screen.findByText('تم الإرسال إلى 1 عميل')).toBeInTheDocument();
     const row = (await screen.findByText('على كل المطاعم النهارده')).closest('tr')!;
     expect(within(row).getByText('خصم 20%')).toBeInTheDocument();
-    expect(within(row).getByText('الفيوم')).toBeInTheDocument();
+    expect(within(row).getByText('منطقة الفيوم')).toBeInTheDocument();
     expect(within(row).getByText('1')).toBeInTheDocument();
     expect(screen.getByLabelText('العنوان')).toHaveValue('');
     expect(await sql('SELECT COUNT(*) AS n FROM notifications')).toEqual([{ n: 1 }]);
@@ -64,8 +67,9 @@ describe('الإشعارات التفاعلية (contract §11; real API)', () =
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('العنوان'), 'أهلاً');
     await user.type(screen.getByLabelText('الرسالة'), 'جرب توصيلة');
+    expect(await screen.findByText('سيصل إلى 2 عميل (اللي مفعّلين العروض والخصومات بس)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'إرسال' }));
-    expect(screen.getByText('سيصل الإشعار الآن إلى كل العملاء.')).toBeInTheDocument();
+    expect(screen.getByText('سيصل الإشعار الآن إلى 2 عميل.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تأكيد' }));
     expect(await screen.findByText('تم الإرسال إلى 2 عميل')).toBeInTheDocument();
     expect(within((await screen.findByText('جرب توصيلة')).closest('tr')!).getByText('كل العملاء')).toBeInTheDocument();

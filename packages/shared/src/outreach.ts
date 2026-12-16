@@ -79,6 +79,9 @@ export interface OutreachInput {
   couponId?: number | null;
   /** The second confirmation for over OUTREACH_LARGE customers. */
   confirmed?: boolean;
+  /** D1: a tap opens this store, or this product of it. */
+  storeId?: number | null;
+  productId?: number | null;
 }
 
 export interface OutreachSkipped {

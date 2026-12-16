@@ -163,6 +163,8 @@ export type ApiErrorCode =
   | 'WALLET_SPENT'
   | 'COUPON_USED_UP'
   | 'DRIVER_OFF_SHIFT'
+  /** D1: a campaign's product is not of its store. */
+  | 'CAMPAIGN_PRODUCT'
   /** C2: an order edit refused (ORDER_EDIT_REFUSALS). */
   | 'ORDER_EDIT_CLOSED'
   | 'ORDER_EDIT_DISCOUNT'

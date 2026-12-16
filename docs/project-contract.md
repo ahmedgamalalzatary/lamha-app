@@ -353,7 +353,15 @@ The [dashboard navigation](../apps/web/src/features/nav/admin-nav.ts) follows pe
 
 The bell requires `notifications.read` plus permission for the event's orders, tickets or chat audience. Link each alert to its record. Mark the initiating admin's own cancellation read without ringing. Include rejection, cancellation and expired pharmacy approval. Raise each late-store or missing-driver warning once per order. A chat burst produces one alert until read.
 
-**Marketing.** Only contact opted-in customers. The [report outreach window](../packages/shared/src/outreach.ts) excludes disabled, deleted, unreachable and already-contacted customers that Cairo day. Preview recipients and exclusions. Require extra confirmation above 500 recipients.
+**Marketing.** Only contact opted-in customers. The [report outreach window](../packages/shared/src/outreach.ts) excludes disabled, deleted, unreachable and already-contacted customers that Cairo day. Preview recipients and exclusions. Require extra confirmation above 500 recipients. An [interactive campaign](../packages/shared/src/campaign-audience.ts) (`campaigns.send`) goes to:
+- everyone;
+- a zone;
+- up to 500 picked customers;
+- customers with a delivered order from a store;
+- inactive customers: ordered before, but placed nothing in the last N days (up to 365);
+- the top customers, by delivered orders or by amount spent, between two Cairo days (up to 1,000).
+
+The page shows the recipient count before sending. A campaign or a report send can open a store, or a product of that store, when tapped (`422 CAMPAIGN_PRODUCT` for a product of another store). The campaign key can read the stores, a store's products and the customers, for picking.
 
 ### 11.1 Partner web area
 

@@ -1,12 +1,14 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { type AppNotification, type Campaign, type CampaignInput, type Locale, type Notice, type NotificationsPage, NEW_ORDER_SOUND, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
-import { and, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { audienceLabel, type CampaignAudience, campaignPath, type CampaignPreview, cairoDayRange, type AppNotification, type Campaign, type CampaignInput, type Locale, type Notice, type NotificationsPage, NEW_ORDER_SOUND, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
+import { and, count, desc, eq, exists, gt, gte, inArray, isNull, lt, notExists, or, sql, sum, type SQL } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { ExpoPush, type PushMessage } from '../../core/push/expo-push.js';
 import { addresses, zones } from '../addresses/addresses.schema.js';
 import { nameOf } from '../audit/audit.service.js';
 import { drivers, shifts } from '../drivers/drivers.schema.js';
+import { products, stores } from '../catalog/catalog.schema.js';
+import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 import { campaigns, notifications, pushTokens } from './notifications.schema.js';
 
@@ -112,46 +114,122 @@ export class NotificationsService {
   }
 
   /**
-   * الإشعارات التفاعلية: sent now to every live customer, or those with an address in the zone [Owner],
-   * who turned on "العروض والخصومات" (S8 c, Apple 4.5.4: marketing pushes need the customer's yes).
+   * الإشعارات التفاعلية: sent now to an audience (D1: everyone, a zone, picked customers, those who
+   * ordered from a store, the inactive, the top customers), only those who turned on "العروض
+   * والخصومات" (S8 c, Apple 4.5.4: marketing pushes need the customer's yes). A tap opens the store
+   * or its product when one is chosen.
    */
   async sendCampaign(adminId: number, input: CampaignInput): Promise<Campaign> {
-    let zone: { id: number; name: string } | null = null;
-    if (input.zoneId !== null) {
-      const [row] = await this.db.select({ id: zones.id, name: zones.name }).from(zones).where(eq(zones.id, input.zoneId));
-      if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No zone has this id');
-      zone = row;
-    }
-    const inZone = zone
-      ? exists(
-          this.db
-            .select({ one: sql`1` })
-            .from(addresses)
-            .where(and(eq(addresses.userId, users.id), eq(addresses.zoneId, zone.id))),
-        )
-      : undefined;
-    const rows = await this.db
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.role, 'customer'), isNull(users.deletedAt), isNull(users.disabledAt), eq(users.offersOptIn, true), inZone));
-    const ids = rows.map((r) => r.id);
+    const audience: CampaignAudience = input.audience ?? (input.zoneId != null ? { kind: 'zone', zoneId: input.zoneId } : { kind: 'all' });
+    const opens = await this.opens(input.storeId ?? null, input.productId ?? null);
+    const ids = await this.audienceIds(audience);
+    const path = opens?.path ?? null;
     // The campaign and every customer's الإشعارات entry are saved together before the answer, so
     // "تم الإرسال" never stands for a campaign half kept; only the pushes go after.
     const createdId = await this.db.transaction(async (tx) => {
       const [created] = await tx
         .insert(campaigns)
-        .values({ title: input.title, body: input.body, zoneId: zone?.id ?? null, recipients: ids.length, sentById: adminId })
+        .values({
+          title: input.title,
+          body: input.body,
+          zoneId: audience.kind === 'zone' ? audience.zoneId : null,
+          audience,
+          storeId: opens?.store.id ?? null,
+          productId: opens?.product?.id ?? null,
+          recipients: ids.length,
+          sentById: adminId,
+        })
         .$returningId();
       for (let i = 0; i < ids.length; i += INSERT_CHUNK) {
         await tx
           .insert(notifications)
-          .values(ids.slice(i, i + INSERT_CHUNK).map((userId) => ({ userId, kind: 'campaign' as const, title: input.title, body: input.body, path: null })));
+          .values(ids.slice(i, i + INSERT_CHUNK).map((userId) => ({ userId, kind: 'campaign' as const, title: input.title, body: input.body, path })));
       }
       return created!.id;
     });
-    this.tell(ids, () => ({ kind: 'campaign', title: input.title, body: input.body }), { path: null, keep: false });
+    this.tell(ids, () => ({ kind: 'campaign', title: input.title, body: input.body }), { path, keep: false });
     const [sent] = await this.campaignRows(eq(campaigns.id, createdId));
     return sent!;
+  }
+
+  /** D1: how many an audience reaches now. */
+  async previewCampaign(audience: CampaignAudience): Promise<CampaignPreview> {
+    return { recipients: (await this.audienceIds(audience)).length };
+  }
+
+  /**
+   * D1: the page a tap opens, checked: a product needs its store (400) and must be of it (422
+   * CAMPAIGN_PRODUCT); an unknown store is 404. Null when nothing is chosen.
+   */
+  async opens(storeId: number | null, productId: number | null): Promise<{ path: string; store: { id: number; name: string }; product: { id: number; name: string } | null } | null> {
+    if (storeId === null) {
+      if (productId !== null) throw new BadRequestException('A product opens inside its store: send storeId too');
+      return null;
+    }
+    const [store] = await this.db.select({ id: stores.id, name: stores.name }).from(stores).where(eq(stores.id, storeId));
+    if (!store) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
+    let product: { id: number; name: string } | null = null;
+    if (productId !== null) {
+      const [row] = await this.db.select({ id: products.id, name: products.name, storeId: products.storeId }).from(products).where(eq(products.id, productId));
+      if (!row || row.storeId !== storeId) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'CAMPAIGN_PRODUCT', 'The product is not of this store');
+      product = { id: row.id, name: row.name };
+    }
+    return { path: campaignPath(storeId, productId)!, store, product };
+  }
+
+  /** The customers an audience reaches: live, with "العروض والخصومات" on. */
+  private async audienceIds(a: CampaignAudience): Promise<number[]> {
+    const reachable = and(eq(users.role, 'customer'), isNull(users.deletedAt), isNull(users.disabledAt), eq(users.offersOptIn, true));
+    const delivered = (extra?: SQL) =>
+      exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(orders)
+          .where(and(eq(orders.customerId, users.id), eq(orders.status, 'delivered'), extra)),
+      );
+    if (a.kind === 'top') {
+      const { from, to } = cairoDayRange(a.from, a.to);
+      const metric = a.by === 'orders' ? count(orders.id) : sum(orders.total);
+      const rows = await this.db
+        .select({ id: users.id, metric })
+        .from(orders)
+        .innerJoin(users, eq(users.id, orders.customerId))
+        .where(and(reachable, eq(orders.status, 'delivered'), gte(orders.createdAt, from), lt(orders.createdAt, to)))
+        .groupBy(users.id)
+        .orderBy(desc(metric), users.id)
+        .limit(a.limit);
+      return rows.map((r) => r.id);
+    }
+    let only: SQL | undefined;
+    if (a.kind === 'zone') {
+      const [zone] = await this.db.select({ id: zones.id }).from(zones).where(eq(zones.id, a.zoneId));
+      if (!zone) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No zone has this id');
+      only = exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(addresses)
+          .where(and(eq(addresses.userId, users.id), eq(addresses.zoneId, zone.id))),
+      );
+    } else if (a.kind === 'picked') {
+      only = inArray(users.id, a.userIds);
+    } else if (a.kind === 'ordered_from_store') {
+      const [store] = await this.db.select({ id: stores.id }).from(stores).where(eq(stores.id, a.storeId));
+      if (!store) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
+      only = delivered(eq(orders.storeId, store.id));
+    } else if (a.kind === 'inactive') {
+      const since = new Date(Date.now() - a.days * 86_400_000);
+      only = and(
+        delivered(),
+        notExists(
+          this.db
+            .select({ one: sql`1` })
+            .from(orders)
+            .where(and(eq(orders.customerId, users.id), gte(orders.createdAt, since))),
+        ),
+      );
+    }
+    const rows = await this.db.select({ id: users.id }).from(users).where(and(reachable, only));
+    return rows.map((r) => r.id);
   }
 
   campaigns(): Promise<Campaign[]> {
@@ -167,15 +245,37 @@ export class NotificationsService {
       .where(where)
       .orderBy(desc(campaigns.id))
       .limit(100);
-    return rows.map(({ campaign: c, zone, admin }) => ({
-      id: c.id,
-      title: c.title,
-      body: c.body,
-      zone: c.zoneId !== null && zone ? { id: zone.id, name: zone.name } : null,
-      recipients: c.recipients,
-      sentBy: nameOf(admin),
-      createdAt: c.createdAt.toISOString(),
-    }));
+    // The names of the stores and products the list mentions, in one query each.
+    const storeIds = [
+      ...new Set(rows.flatMap(({ campaign: c }) => [...(c.storeId !== null ? [c.storeId] : []), ...(c.audience?.kind === 'ordered_from_store' ? [c.audience.storeId] : [])])),
+    ];
+    const productIds = [...new Set(rows.flatMap(({ campaign: c }) => (c.productId !== null ? [c.productId] : [])))];
+    const storeNames = new Map(
+      storeIds.length ? (await this.db.select({ id: stores.id, name: stores.name }).from(stores).where(inArray(stores.id, storeIds))).map((r) => [r.id, r.name]) : [],
+    );
+    const productNames = new Map(
+      productIds.length ? (await this.db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds))).map((r) => [r.id, r.name]) : [],
+    );
+    return rows.map(({ campaign: c, zone, admin }) => {
+      const audience: CampaignAudience = c.audience ?? (c.zoneId !== null ? { kind: 'zone', zoneId: c.zoneId } : { kind: 'all' });
+      return {
+        id: c.id,
+        title: c.title,
+        body: c.body,
+        zone: c.zoneId !== null && zone ? { id: zone.id, name: zone.name } : null,
+        audience: audienceLabel(audience, { zone: zone?.name, store: audience.kind === 'ordered_from_store' ? storeNames.get(audience.storeId) : undefined }),
+        opens:
+          c.storeId !== null
+            ? {
+                store: { id: c.storeId, name: storeNames.get(c.storeId) ?? '' },
+                product: c.productId !== null ? { id: c.productId, name: productNames.get(c.productId) ?? '' } : null,
+              }
+            : null,
+        recipients: c.recipients,
+        sentBy: nameOf(admin),
+        createdAt: c.createdAt.toISOString(),
+      };
+    });
   }
 
   private async deliver(userIds: number[], build: NoticeFor, send: Send): Promise<void> {

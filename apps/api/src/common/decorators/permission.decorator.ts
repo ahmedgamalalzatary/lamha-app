@@ -18,14 +18,14 @@ export const AnyStaff = () => SetMetadata(PERMISSION_KEY, [] as PermissionKey[])
  * key and no list opens a page the account cannot see.
  */
 export const LOOKUPS = {
-  /** The stores list: الموردين and every page that picks a store. */
-  stores: ['stores.read', 'products.read', 'home.read', 'coupons.read', 'discounts.manage', 'records.read', 'reports.loyalty'],
+  /** The stores list: الموردين and every page that picks a store (D1: الإشعارات التفاعلية too). */
+  stores: ['stores.read', 'products.read', 'home.read', 'coupons.read', 'discounts.manage', 'records.read', 'reports.loyalty', 'campaigns.send'],
   /** A store's products and categories: المنتجات, the banners' product picker, خصومات المنتجات, تعديل الطلب. */
-  storeProducts: ['products.read', 'home.read', 'discounts.manage', 'orders.update'],
+  storeProducts: ['products.read', 'home.read', 'discounts.manage', 'orders.update', 'campaigns.send'],
   /** The zones: المناطق, the store form, the campaigns, the home layout, المصاريف. */
   zones: ['zones.read', 'stores.read', 'campaigns.read', 'home.read', 'expenses.read'],
-  /** The customers list: العملاء and تقارير العملاء. */
-  customers: ['customers.read', 'reports.customers'],
+  /** The customers list: العملاء, تقارير العملاء and الإشعارات التفاعلية's picked customers (D1). */
+  customers: ['customers.read', 'reports.customers', 'campaigns.send'],
   /** The delivery men list: المندوبين, assigning an order, المكافآت والمخالفات. */
   drivers: ['drivers.read', 'orders.assign', 'records.read'],
   /** The food types: أنواع الأكل and the store form. */

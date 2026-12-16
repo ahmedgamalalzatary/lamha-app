@@ -1,6 +1,7 @@
 // الإشعارات and push (contract §8.14, §9, §10, §11 الإشعارات التفاعلية). Push goes through Expo's
 // HTTP API (§15.1 #7). Which events push [Owner, 2026-11-25]: the customer's order status, the
 // store's new order, a delivery man's new offer, his order ready, and the skip warning and block.
+import type { CampaignAudience } from './campaign-audience.js';
 import type { CartMode } from './cart.js';
 import type { OrderStatus } from './enums.js';
 import { formatMoney, type Locale } from './format.js';
@@ -186,7 +187,13 @@ export const CAMPAIGN_BODY_LIMIT = 300;
 export interface CampaignInput {
   title: string;
   body: string;
-  zoneId: number | null;
+  /** Before D1: a zone, or null for everyone. Used when `audience` is not sent. */
+  zoneId?: number | null;
+  /** D1: who it goes to (always only customers with "العروض والخصومات" on). */
+  audience?: CampaignAudience;
+  /** D1: a tap opens this store, or this product of it. */
+  storeId?: number | null;
+  productId?: number | null;
 }
 
 export interface Campaign {
@@ -194,6 +201,10 @@ export interface Campaign {
   title: string;
   body: string;
   zone: { id: number; name: string } | null;
+  /** D1: who it went to, in words ("طلبوا من بيتزا"). */
+  audience: string;
+  /** D1: what a tap opens; null for nothing. */
+  opens: { store: { id: number; name: string }; product: { id: number; name: string } | null } | null;
   recipients: number;
   sentBy: string;
   createdAt: string;

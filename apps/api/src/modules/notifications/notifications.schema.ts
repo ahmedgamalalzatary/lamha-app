@@ -1,5 +1,5 @@
-import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_TITLE_LIMIT, NOTICE_KINDS } from '@tawsela/shared';
-import { datetime, index, int, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
+import { CAMPAIGN_BODY_LIMIT, type CampaignAudience, CAMPAIGN_TITLE_LIMIT, NOTICE_KINDS } from '@tawsela/shared';
+import { datetime, index, int, json, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { zones } from '../addresses/addresses.schema.js';
 import { users } from '../users/users.schema.js';
 
@@ -45,6 +45,11 @@ export const campaigns = mysqlTable('campaigns', {
   title: varchar('title', { length: CAMPAIGN_TITLE_LIMIT }).notNull(),
   body: varchar('body', { length: CAMPAIGN_BODY_LIMIT }).notNull(),
   zoneId: id('zone_id').references(() => zones.id, { onDelete: 'set null' }),
+  /** D1: who it went to; null on campaigns from before (a zone or everyone). */
+  audience: json('audience').$type<CampaignAudience>(),
+  /** D1: what a tap opens, kept as ids (the store or product may be renamed or deleted later). */
+  storeId: id('store_id'),
+  productId: id('product_id'),
   recipients: int('recipients', { unsigned: true }).notNull(),
   sentById: id('sent_by_id')
     .notNull()

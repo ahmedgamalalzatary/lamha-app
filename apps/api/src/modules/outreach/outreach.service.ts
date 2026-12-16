@@ -82,6 +82,8 @@ export class OutreachService {
 
   /** Sends it; the plan for the log too. */
   async send(adminId: number, input: OutreachInput): Promise<{ sent: OutreachSent; plan: Plan }> {
+    // D1: a tap opens the store or its product, checked before anything is sent.
+    const path = (await this.notifications.opens(input.storeId ?? null, input.productId ?? null))?.path ?? null;
     const plan = await this.plan(input);
     if (plan.duplicate) throw this.duplicate(plan.kind);
     if (!plan.reached.length) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'OUTREACH_EMPTY', 'Nobody picked can get it');
@@ -107,7 +109,7 @@ export class OutreachService {
           .$returningId();
         for (const part of chunks(plan.reached)) {
           await tx.insert(outreachRecipients).values(part.map((r) => ({ sendId: send!.id, userId: r.id })));
-          await tx.insert(notifications).values(part.map((r) => ({ userId: r.id, kind: 'campaign' as const, title: r.notice.title, body: r.notice.body, path: null })));
+          await tx.insert(notifications).values(part.map((r) => ({ userId: r.id, kind: 'campaign' as const, title: r.notice.title, body: r.notice.body, path })));
         }
         let linked = 0;
         // A code for specific customers is linked to those who got it, so it works for them.
@@ -127,7 +129,7 @@ export class OutreachService {
       throw err;
     }
     const notices = new Map<number, Notice>(plan.reached.map((r) => [r.id, { kind: 'campaign', ...r.notice }]));
-    this.notifications.tell(ids, (_locale, userId) => notices.get(userId) ?? null, { path: null, keep: false });
+    this.notifications.tell(ids, (_locale, userId) => notices.get(userId) ?? null, { path, keep: false });
     return { sent: { id: made.id, sent: ids.length, skipped: plan.skipped.length, linked: made.linked }, plan };
   }
 
