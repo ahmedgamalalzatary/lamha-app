@@ -38,6 +38,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'order.assign': 'تعيين كابتن لطلب',
   'order.cancel': 'إلغاء طلب',
   'order.status': 'تغيير حالة طلب',
+  'order.edit': 'تعديل طلب',
   'product.commission': 'حق التطبيق على منتج',
   'category.commission': 'حق التطبيق على قسم',
   'regulation.create': 'إضافة لائحة',

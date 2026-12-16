@@ -163,6 +163,12 @@ export type ApiErrorCode =
   | 'WALLET_SPENT'
   | 'COUPON_USED_UP'
   | 'DRIVER_OFF_SHIFT'
+  /** C2: an order edit refused (ORDER_EDIT_REFUSALS). */
+  | 'ORDER_EDIT_CLOSED'
+  | 'ORDER_EDIT_DISCOUNT'
+  | 'ORDER_EDIT_LINES'
+  | 'ORDER_EDIT_PRODUCT'
+  | 'ORDER_EDIT_ADDRESS'
   /** A delivery man still on an order not yet delivered is not deleted: nobody else could finish it. */
   | 'DRIVER_HAS_ORDERS'
   /** The admin's deduction is more than the wallet holds (never below 0, §8.15). */

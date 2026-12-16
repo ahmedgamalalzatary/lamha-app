@@ -118,6 +118,32 @@ export class WalletService {
   }
 
   /**
+   * C2: part of an order's wallet money back (the admin lowered its total). Invite money goes back to
+   * its pieces first, the newest use first; returns how much of it was invite money.
+   */
+  async refundPart(tx: Tx, userId: number, orderId: number, amount: number): Promise<number> {
+    if (amount <= 0) return 0;
+    await this.lock(tx, userId);
+    const uses = await tx.select().from(inviteCreditUses).where(eq(inviteCreditUses.orderId, orderId)).orderBy(desc(inviteCreditUses.id));
+    let left = cents(amount);
+    let invite = 0;
+    for (const use of uses) {
+      if (left <= 0) break;
+      const back = cents(Math.min(use.amount, left));
+      await tx
+        .update(inviteCredits)
+        .set({ left: sql`${inviteCredits.left} + ${back}` })
+        .where(eq(inviteCredits.id, use.creditId));
+      if (back === use.amount) await tx.delete(inviteCreditUses).where(eq(inviteCreditUses.id, use.id));
+      else await tx.update(inviteCreditUses).set({ amount: cents(use.amount - back) }).where(eq(inviteCreditUses.id, use.id));
+      left = cents(left - back);
+      invite = cents(invite + back);
+    }
+    await this.move(tx, userId, { kind: 'add', reason: 'refund', amount, orderId, note: 'تعديل الطلب' });
+    return invite;
+  }
+
+  /**
    * C2: a stopped order the admin moves back pays its wallet money again, by the same plan as at
    * checkout. 409 WALLET_SPENT when the wallet no longer covers it.
    */

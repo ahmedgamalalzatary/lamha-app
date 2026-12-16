@@ -80,6 +80,8 @@ export const orders = mysqlTable(
     couponPaidBy: mysqlEnum('coupon_paid_by', PAID_BY),
     /** Of the items' discounts, what the app pays: the store is paid its full prices (§8.10). */
     appProductSaving: money('app_product_saving').notNull().default(0),
+    /** C2: the admin's discount on an edited order; the app pays it [Owner, 2026-12-16]. */
+    adminDiscount: money('admin_discount').notNull().default(0),
     /** C1: the distance table's رسوم الخدمة, in the total; 0 off the table. */
     serviceFee: money('service_fee').notNull().default(0),
     /** C1: the table's row the order was priced by, as it was; null off the table. */

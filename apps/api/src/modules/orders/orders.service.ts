@@ -23,6 +23,18 @@ import {
   orderEta,
   type OrderStatusInput,
   statusJump,
+  type EditLine,
+  formatMoney,
+  type OrderEditForm,
+  type OrderEditInput,
+  type OrderEditLineInput,
+  type OrderEditMoney,
+  type OrderEditResult,
+  orderEditProblem,
+  recalculateOrder,
+  unitPrice,
+  driverEarning,
+  type DeliveryFeeRule,
   notice,
   type OrderLine,
   type ReorderResult,
@@ -94,6 +106,8 @@ import { TrackingService } from './tracking.service.js';
 import { AdminAlertsService } from '../alerts/alerts.service.js';
 // Last: it reaches the orders schema through its own, which must not load before the catalog's.
 import { orderChatUnread } from '../order-chat/order-chat-unread.js';
+import { drivers } from '../drivers/drivers.schema.js';
+import { coupons } from '../offers/offers.schema.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
@@ -104,6 +118,12 @@ import { orderEvents, orderLines, type OrderLineRow, type OrderRow, orders } fro
 const cents = (n: number) => Math.round(n * 100) / 100;
 const hhmm = (time: string) => time.slice(0, 5);
 const badAddress = () => new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'CHECKOUT_ADDRESS', 'Delivery to this spot is not available from this store');
+
+/** C2: an edit's preview runs the whole edit, then rolls it back by throwing this. */
+const PREVIEW = Symbol('preview');
+const OVER_STATUSES: readonly OrderStatus[] = ['delivered', 'cancelled', 'rejected'];
+const editRefused = (status: HttpStatus, code: 'ORDER_EDIT_CLOSED' | 'ORDER_EDIT_DISCOUNT' | 'ORDER_EDIT_LINES' | 'ORDER_EDIT_PRODUCT' | 'ORDER_EDIT_ADDRESS', message: string) =>
+  new ApiException(status, code, message);
 
 /** "#506898": six digits, like Tawsilty's order numbers. */
 const codeOf = (id: number) => String(100000 + id);
@@ -1000,6 +1020,248 @@ export class OrdersService {
     };
   }
 
+  /** C2: GET /admin/orders/:id/edit, what the edit form starts from. */
+  async editForm(id: number): Promise<OrderEditForm> {
+    const [row] = await this.db.select().from(orders).where(eq(orders.id, id));
+    if (!row) throw orderNotFound();
+    const [store] = await this.db.select({ deliveredBy: stores.deliveredBy }).from(stores).where(eq(stores.id, row.storeId));
+    const lines = await this.db.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.id));
+    return {
+      id,
+      storeId: row.storeId,
+      mode: row.mode,
+      editable: !OVER_STATUSES.includes(row.status),
+      hasLines: row.requestKind === null && row.sendWhat === null,
+      lines: lines.map((l) => ({
+        lineId: l.id,
+        productId: l.productId,
+        name: l.name,
+        options: l.options,
+        removedIngredients: l.removedIngredients,
+        note: l.note,
+        unitPrice: l.unitPrice,
+        quantity: l.quantity,
+      })),
+      address: row.mode === 'delivery' && row.lat !== null && row.lng !== null ? { text: row.addressText ?? '', phone: row.phone ?? '', lat: row.lat, lng: row.lng } : null,
+      deliveryFee: row.deliveryFee,
+      adminDiscount: row.adminDiscount,
+      tip: row.tip,
+      tipAllowed: tipAllowed(row.mode, store?.deliveredBy ?? 'platform'),
+      note: row.note,
+      scheduledFor: row.scheduledFor?.toISOString() ?? null,
+      money: moneyOf(row),
+    };
+  }
+
+  /**
+   * C2 تعديل الطلب: PATCH saves the edit (`save`), the preview runs the very same edit and rolls it
+   * back. Every money figure is worked out again (recalculateOrder); what was paid ahead above the
+   * new total goes back. Then the customer, its captain and (for new items) the store are told.
+   */
+  async edit(id: number, input: OrderEditInput, save: boolean): Promise<OrderEditResult & { code: string }> {
+    const problem = orderEditProblem(input);
+    if (problem) throw new BadRequestException(`The edit is not valid: ${problem}`);
+    let done: Awaited<ReturnType<OrdersService['applyEdit']>> | undefined;
+    try {
+      await this.db.transaction(async (tx) => {
+        done = await this.applyEdit(tx, id, input);
+        if (!save) throw PREVIEW;
+      });
+    } catch (err) {
+      if (err !== PREVIEW) throw err;
+    }
+    const { row, result, itemsChanged } = done!;
+    if (save) this.afterEdit(row, result, itemsChanged);
+    return { ...result, code: codeOf(id) };
+  }
+
+  private async applyEdit(tx: Tx, id: number, input: OrderEditInput) {
+    const [row] = await tx.select().from(orders).where(eq(orders.id, id)).for('update');
+    if (!row) throw orderNotFound();
+    if (OVER_STATUSES.includes(row.status)) throw editRefused(HttpStatus.CONFLICT, 'ORDER_EDIT_CLOSED', `The order is ${row.status}; it is not edited`);
+    const hasLines = row.requestKind === null && row.sendWhat === null;
+    if (input.lines && !hasLines) throw editRefused(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_EDIT_LINES', 'This order has no lines to edit');
+    if (input.address && row.mode !== 'delivery') throw editRefused(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_EDIT_ADDRESS', 'A pickup has no address');
+    const [store] = await tx.select().from(stores).where(eq(stores.id, row.storeId));
+    if (!store) throw orderNotFound();
+    if ((input.tip ?? 0) > 0 && !tipAllowed(row.mode, store.deliveredBy)) {
+      throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'CHECKOUT_TIP', "A tip goes only with a delivery by the app's riders");
+    }
+    const rule = await this.settings.delivery(tx);
+
+    // The lines as they will be: the ones kept keep the price they were ordered at; added products
+    // are priced today. The app pays a product's saving only as the order did (D3).
+    const old = await tx.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.id));
+    type Next = { keep: OrderLineRow | null; insert: typeof orderLines.$inferInsert | null; line: EditLine };
+    let next: Next[] = [];
+    if (hasLines) {
+      const savings = await this.appSavings(tx, row, old);
+      const wanted: OrderEditLineInput[] = input.lines ?? old.map((l) => ({ lineId: l.id, quantity: l.quantity, note: l.note }));
+      const added = wanted.filter((l) => l.productId !== undefined);
+      const items = added.map((l) => ({ productId: l.productId!, optionIds: l.optionIds ?? [], removedIngredientIds: l.removedIngredientIds ?? [] }));
+      const priced = await this.carts.priceFor(tx, row.storeId, items);
+      if (!priced) throw editRefused(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_EDIT_PRODUCT', "A product is not this store's, or its choices are not offered");
+      const percents = await this.linePercents(tx, priced.map((p) => p.id), store.appPercent, rule.appPercent);
+      let n = 0;
+      next = wanted.map((l) => {
+        if (l.lineId !== undefined) {
+          const was = old.find((o) => o.id === l.lineId);
+          if (!was) throw editRefused(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_EDIT_PRODUCT', 'A line is not on this order');
+          return {
+            keep: { ...was, quantity: l.quantity, note: l.note?.trim() ?? was.note },
+            insert: null,
+            line: { unitPrice: was.unitPrice, quantity: l.quantity, appSaving: savings.get(was.id) ?? 0, percent: was.appPercent ?? row.appPercent },
+          };
+        }
+        const product = priced[n]!;
+        const choice = items[n++]!;
+        const price = unitPrice(product, choice.optionIds);
+        const percent = percents.get(product.id) ?? row.appPercent;
+        return {
+          keep: null,
+          insert: {
+            orderId: id,
+            productId: product.id,
+            name: product.name,
+            options: product.optionGroups.flatMap((g) => g.options.filter((o) => choice.optionIds.includes(o.id)).map((o) => o.name)),
+            removedIngredients: product.ingredients.filter((i) => choice.removedIngredientIds.includes(i.id)).map((i) => i.name),
+            optionIds: choice.optionIds,
+            removedIngredientIds: choice.removedIngredientIds,
+            image: product.image,
+            note: l.note?.trim() ?? '',
+            unitPrice: price,
+            quantity: l.quantity,
+            appPercent: percent,
+          },
+          line: { unitPrice: price, quantity: l.quantity, appSaving: product.discountPaidBy === 'app' ? productSaving(product) : 0, percent },
+        };
+      });
+    }
+
+    // The delivery: priced again for a new spot, or when the admin drops his own fee (null).
+    const spot = input.address ? { lat: input.address.lat, lng: input.address.lng } : row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : null;
+    const moved = input.address !== undefined && (input.address.lat !== row.lat || input.address.lng !== row.lng);
+    let fee = cents(row.deliveryFee + row.deliveryDiscount);
+    let serviceFee = row.serviceFee;
+    let tier = row.tierSnapshot;
+    let km = row.distanceKm;
+    if (row.mode === 'delivery' && spot && (moved || input.deliveryFee === null)) {
+      const from = locationOf(store);
+      if (!from) throw new ApiException(HttpStatus.CONFLICT, 'CHECKOUT_NO_STORE_LOCATION', 'The store has no location on the map');
+      km = Math.round(distanceKm(from, spot) * 1000) / 1000;
+      const price = deliveryPrice(km, store.usesTiers, rule, store.usesTiers ? await this.settings.tiers(tx) : []);
+      fee = price.fee;
+      serviceFee = price.serviceFee;
+      tier = price.tier;
+    }
+    const [coupon] = row.couponId !== null ? await tx.select().from(coupons).where(eq(coupons.id, row.couponId)) : [];
+    const { earnEvery } = await this.points.settings(tx);
+    const adminDiscount = input.adminDiscount ?? row.adminDiscount;
+    const r = recalculateOrder({
+      lines: hasLines ? next.map((x) => x.line) : null,
+      itemsTotal: row.itemsTotal,
+      mode: row.mode,
+      deliveredBy: store.deliveredBy,
+      fee,
+      feeOverride: typeof input.deliveryFee === 'number' ? input.deliveryFee : null,
+      serviceFee,
+      freeDelivery: { from: hasLines ? store.freeDeliveryFrom : null, paidBy: store.freeDeliveryPaidBy },
+      coupon: row.couponPaidBy
+        ? { terms: coupon ? { kind: coupon.kind, value: coupon.value, maxDiscount: coupon.maxDiscount } : null, discount: row.couponDiscount, paidBy: row.couponPaidBy }
+        : null,
+      adminDiscount,
+      payoutOption: row.payoutOption,
+      appPercent: row.appPercent,
+      paid: { wallet: row.walletPaid, pointsSpent: row.pointsSpent, pointsPaid: row.pointsPaid },
+      earnEvery,
+    });
+    if (r.overDiscount) throw editRefused(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_EDIT_DISCOUNT', 'The discount is more than the bill');
+
+    // The captain's pay follows the new delivery (his own rule or the table's row), as when he took it.
+    let driverFee = row.driverFee;
+    if (row.driverId !== null) {
+      const [him] = await tx.select().from(drivers).where(eq(drivers.userId, row.driverId));
+      const own: DeliveryFeeRule | null = him && him.baseFee !== null && him.baseKm !== null && him.perKm !== null ? { baseFee: him.baseFee, baseKm: him.baseKm, perKm: him.perKm } : null;
+      driverFee = driverEarning({ distanceKm: km, deliveryFee: r.deliveryFee, deliveryDiscount: r.deliveryDiscount, tierDriverAmount: tier?.driverAmount ?? null }, own);
+    }
+
+    const inviteBack = await this.wallet.refundPart(tx, row.customerId, id, r.back.wallet);
+    await this.points.refund(tx, row.customerId, id, r.back.points);
+    const values = {
+      itemsTotal: r.itemsTotal,
+      deliveryFee: r.deliveryFee,
+      deliveryDiscount: r.deliveryDiscount,
+      deliveryPaidBy: r.deliveryPaidBy,
+      serviceFee: r.serviceFee,
+      tierSnapshot: tier,
+      couponDiscount: r.couponDiscount,
+      appProductSaving: r.appProductSaving,
+      adminDiscount: r.adminDiscount,
+      total: r.total,
+      walletPaid: r.walletPaid,
+      invitePaid: cents(Math.max(0, row.invitePaid - inviteBack)),
+      pointsSpent: r.pointsSpent,
+      pointsPaid: r.pointsPaid,
+      pointsEarned: r.pointsEarned,
+      appShare: r.appShare,
+      storeGets: r.storeGets,
+      storeFromDriver: r.storeFromDriver,
+      driverFee,
+      distanceKm: km,
+      tip: input.tip ?? row.tip,
+      note: input.note?.trim() ?? row.note,
+      scheduledFor: input.scheduledFor === undefined ? row.scheduledFor : input.scheduledFor === null ? null : new Date(input.scheduledFor),
+      ...(input.address ? { addressText: input.address.text.trim(), phone: input.address.phone.trim(), lat: input.address.lat, lng: input.address.lng } : {}),
+    };
+    await tx.update(orders).set(values).where(eq(orders.id, id));
+
+    if (hasLines) {
+      const kept = new Set(next.flatMap((x) => (x.keep ? [x.keep.id] : [])));
+      const gone = old.filter((l) => !kept.has(l.id)).map((l) => l.id);
+      if (gone.length) await tx.delete(orderLines).where(inArray(orderLines.id, gone));
+      for (const [i, x] of next.entries()) {
+        const appShare = r.lineShares[i] ?? 0;
+        if (x.keep) await tx.update(orderLines).set({ quantity: x.keep.quantity, note: x.keep.note, appShare }).where(eq(orderLines.id, x.keep.id));
+        else await tx.insert(orderLines).values({ ...x.insert!, appShare });
+      }
+    }
+    const after = { ...row, ...values };
+    return { row: after, result: { before: moneyOf(row), after: moneyOf(after), back: r.back }, itemsChanged: input.lines !== undefined };
+  }
+
+  /** What the app paid per unit of each line's product saving: only on an order that had one, at today's saving. */
+  private async appSavings(tx: Tx, row: OrderRow, lines: OrderLineRow[]): Promise<Map<number, number>> {
+    const ids = lines.flatMap((l) => (l.productId !== null ? [l.productId] : []));
+    if (row.appProductSaving <= 0 || !ids.length) return new Map();
+    const found = await tx.select().from(products).where(inArray(products.id, ids));
+    const byId = new Map(found.map((p) => [p.id, p]));
+    return new Map(
+      lines.map((l) => {
+        const p = l.productId !== null ? byId.get(l.productId) : undefined;
+        return [l.id, p && p.discountPaidBy === 'app' ? productSaving(p) : 0];
+      }),
+    );
+  }
+
+  /** The edit is told: the customer and the captain hear the new total; the store's phones ring for new items. */
+  private afterEdit(row: OrderRow, result: OrderEditResult, itemsChanged: boolean): void {
+    const id = row.id;
+    const code = codeOf(id);
+    this.live.orderChanged(row, { id, status: row.status });
+    const total = (locale: 'ar' | 'en') => formatMoney(result.after.total, locale);
+    this.notices.tell([row.customerId], (locale) => notice('order_edited', locale, { code, total: total(locale) }), { path: `/order/${id}`, keep: true });
+    if (row.driverId !== null) {
+      this.live.toDriver(row.driverId, DRIVER_SOCKET_EVENTS.order, { id });
+      this.notices.tell([row.driverId], (locale) => notice('order_edited', locale, { code, total: total(locale) }), { path: `/driver-order/${id}`, keep: true });
+    }
+    if (itemsChanged) {
+      void this.notices
+        .storePartners(row.storeId)
+        .then((partners) => this.notices.tell(partners, (locale) => notice('order_edited_store', locale, { code }), { path: `/partner-order/${id}`, keep: true, ring: true }))
+        .catch((err: unknown) => this.log.warn(`Order ${id} edit not told to the store: ${String(err)}`));
+    }
+  }
+
   /** D3: each product's percent, the most specific level that has one. */
   private async linePercents(tx: Tx, ids: number[], store: number | null, global: number): Promise<Map<number, number>> {
     if (!ids.length) return new Map();
@@ -1119,6 +1381,7 @@ function toCustomerOrder(row: OrderRow, store: CustomerOrder['store'], count: nu
     serviceFee: row.serviceFee,
     couponDiscount: row.couponDiscount,
     couponCode: row.couponCode,
+    adminDiscount: row.adminDiscount,
     total: row.total,
     walletPaid: row.walletPaid,
     invitePaid: row.invitePaid,
@@ -1156,5 +1419,23 @@ export function sendOf(row: OrderRow): SendDetails | null {
     to: { zone: row.sendToZone ?? '', text: row.sendToText ?? '' },
     what: row.sendWhat,
     size: row.sendSize,
+  };
+}
+
+/** C2: an order's money, as the edit shows it before and after. */
+function moneyOf(row: OrderRow): OrderEditMoney {
+  return {
+    itemsTotal: row.itemsTotal,
+    deliveryFee: row.deliveryFee,
+    serviceFee: row.serviceFee,
+    couponDiscount: row.couponDiscount,
+    adminDiscount: row.adminDiscount,
+    total: row.total,
+    walletPaid: row.walletPaid,
+    pointsPaid: row.pointsPaid,
+    cashDue: cents(Math.max(0, row.total - row.walletPaid - row.pointsPaid)),
+    appShare: row.appShare,
+    storeGets: row.storeGets,
+    driverFee: row.driverFee,
   };
 }

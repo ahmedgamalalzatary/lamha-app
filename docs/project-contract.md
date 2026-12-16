@@ -199,6 +199,17 @@ For a settlement base of EGP 205 and a 10% commission, the driver hands over EGP
 
 An authorized admin can cancel any unfinished order. Save the stage, responsible party, reason and applicable note. With `orders.status` an admin can set [any status](../packages/shared/src/order-control.ts) in either direction. The jump runs the same effects as the normal flow: delivery grants points and the invite reward, while a stop refunds the wallet, points and coupon. Going back reverses them in one transaction. If a reversal is impossible, the change is refused with nothing changed: `409 POINTS_SPENT`, `INVITE_REWARD_SPENT`, `DRIVER_SETTLED`, `WALLET_SPENT` or `COUPON_USED_UP`. A stop through this route records operations as responsible. Cancellation or rejection restores wallet funds, points and coupon use. A complaint alone never refunds money.
 
+With `orders.update` an admin can [edit](../packages/shared/src/order-edit.ts) a live order:
+- What can change: lines (kept lines keep their price, added products are priced today), address and spot, delivery fee, a discount, tip, note and delivery time. The store stays the same.
+- Moving the spot prices the delivery again, using the distance table when the store uses it. An admin's own fee replaces the computed fee, and no free delivery applies on top of it.
+- The coupon is applied again by its own terms, even under its minimum.
+- The admin's discount is paid by the app, so the store's payout does not change.
+- Every money figure is recalculated, including the shares and the driver's pay.
+- If the new total is lower than what was already paid, the excess goes back: points as points first, then wallet money, with the newest invite money first.
+- A preview runs the same edit and saves nothing.
+- The customer and the driver are told the new total. The store's phones ring when the items change.
+- Refusals: `409 ORDER_EDIT_CLOSED` for an order that is over; `422 ORDER_EDIT_DISCOUNT`, `ORDER_EDIT_PRODUCT`, `ORDER_EDIT_LINES` or `ORDER_EDIT_ADDRESS`.
+
 **Live tracking.** Show a platform driver's location only to the relevant customer during delivery and authorized admins. Estimate arrival from straight-line distance at 20 km/h, rounding up to at least one minute. Hide the estimate after 60 seconds without a fresh position. Show order details after delivery. See §10 for collection and storage.
 
 **Driver chat.** The customer and the order's current platform driver can message each other from acceptance until the order ends. A message carries up to 1,000 characters, up to three photos or a [ready message](../packages/shared/src/order-chat.ts). The thread then stays read-only. A reassigned driver loses access and the new one sees the history. The other side receives one push per unread burst. Order details show each side's unread count. The app screens ship with the next store build.
@@ -389,7 +400,7 @@ The following routes are relative to `/v1`. Consult each controller for request 
 | [Authentication](../apps/api/src/modules/auth/auth.controller.ts) | `POST /auth/phone` checks the number. `GET /auth/providers` controls provider visibility |
 | Checkout | `POST /me/checkout/quote` previews the bill. `POST /me/orders` places it. `POST /me/send` places a parcel request |
 | [Support](../apps/api/src/modules/chat/chat.controller.ts) | `/me/support/chat` and `/admin/support/chats` serve threads. `support:message` updates the participant and `support:chat` updates authorized inboxes |
-| [Order control](../apps/api/src/modules/orders/orders.controller.ts) | `POST /admin/orders/:id/status` sets any status. `GET /admin/orders/:id/drivers` lists on-shift drivers by distance and load. `POST /admin/orders/:id/driver` assigns one |
+| [Order control](../apps/api/src/modules/orders/orders.controller.ts) | `POST /admin/orders/:id/status` sets any status. `GET /admin/orders/:id/drivers` lists on-shift drivers by distance and load. `POST /admin/orders/:id/driver` assigns one. `GET /admin/orders/:id/edit`, `POST /admin/orders/:id/preview` and `PATCH /admin/orders/:id` edit an order |
 | [Distance table](../apps/api/src/modules/settings/settings.controller.ts) | `GET` and `PUT /admin/settings/delivery-tiers` read and replace the table. A bad row returns `400 DELIVERY_TIERS` naming it. `POST /admin/settings/delivery-tiers/stores` switches every store. Quotes and orders add `serviceFee` |
 | [Order chat](../apps/api/src/modules/order-chat/order-chat.controller.ts) | `/me/orders/:id/chat` and `/driver/orders/:id/chat` read and post, with `/read` to mark the other side's messages read. Writing outside the open window returns `409 ORDER_CHAT_CLOSED`. `GET /admin/orders/:id/chat` is read-only. Live event `order:chat` reaches both participants |
 | [Tickets](../apps/api/src/modules/support/support.controller.ts) | `POST /admin/tickets/:id/take` and `POST /admin/tickets/:id/done` record actions. Keep `PATCH /admin/tickets/:id` for older clients |

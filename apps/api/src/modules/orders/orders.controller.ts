@@ -1,6 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  type OrderEditForm,
+  type OrderEditInput,
+  type OrderEditResult,
   type AdminSendPrices,
   pairOf,
   type SendOptions,
@@ -23,7 +26,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { StoreRow } from '../catalog/catalog.schema.js';
 import { CurrentStore, PartnerArea } from '../partners/guards/partner-store.guard.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminCancelDto, AdminOrdersQuery, OrderStatusDto, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
+import { AdminCancelDto, AdminOrdersQuery, OrderEditDto, OrderStatusDto, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
 import { OrdersService } from './orders.service.js';
 import { SendService } from './send.service.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';
@@ -216,5 +219,33 @@ export class AdminOrdersController {
     const { order, from } = await this.orders.adminStatus(me.id, id, body);
     await this.audit.record(me.id, 'order.status', { type: 'order', id, name: order.code }, { from, to: order.status, note: body.note?.trim() || null });
     return order;
+  }
+
+  @Get(':id/edit')
+  @ApiOperation({ summary: 'C2 تعديل الطلب: what the edit form starts from (its lines, address, fees and money)' })
+  @Permission('orders.update')
+  editForm(@Param('id', ParseIntPipe) id: number): Promise<OrderEditForm> {
+    return this.orders.editForm(id);
+  }
+
+  @Post(':id/preview')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'C2 تعديل الطلب: the edit worked out and rolled back, for the live total; the same refusals as PATCH' })
+  @Permission('orders.update')
+  async preview(@Param('id', ParseIntPipe) id: number, @Body() body: OrderEditDto): Promise<OrderEditResult> {
+    const { code: _code, ...result } = await this.orders.edit(id, body as OrderEditInput, false);
+    return result;
+  }
+
+  @Patch(':id')
+  @ApiOperation({
+    summary:
+      'C2 تعديل الطلب: lines, address, fee, discount (the app pays it), tip, note, time; every figure worked out again, what was paid above the new total goes back. 409 ORDER_EDIT_CLOSED, 422 ORDER_EDIT_DISCOUNT, ORDER_EDIT_PRODUCT, ORDER_EDIT_LINES, ORDER_EDIT_ADDRESS',
+  })
+  @Permission('orders.update')
+  async edit(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: OrderEditDto): Promise<OrderEditResult> {
+    const { code, ...result } = await this.orders.edit(id, body as OrderEditInput, true);
+    await this.audit.record(me.id, 'order.edit', { type: 'order', id, name: code }, { before: result.before, after: result.after, back: result.back, change: body });
+    return result;
   }
 }

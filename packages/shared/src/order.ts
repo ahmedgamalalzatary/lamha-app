@@ -178,6 +178,8 @@ export interface CustomerOrder {
   /** A code's discount (§8.7) and the code; 0 and null without one. */
   couponDiscount: number;
   couponCode: string | null;
+  /** C2: the admin's discount on an edited order (the app pays it); 0 without one. */
+  adminDiscount: number;
   total: number;
   /** Paid from the wallet (§8.15); the rest, cashDue, is paid in cash. */
   walletPaid: number;

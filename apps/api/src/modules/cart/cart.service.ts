@@ -263,6 +263,21 @@ export class CartService {
   }
 
   /**
+   * C2: products the admin adds to an order, priced as the store's cart would price them today; null
+   * when one is not this store's, or its choices are not offered.
+   */
+  async priceFor(tx: Tx, storeId: number, items: { productId: number; optionIds: number[]; removedIngredientIds: number[] }[]): Promise<Product[] | null> {
+    if (!items.length) return [];
+    const ids = [...new Set(items.map((l) => l.productId))];
+    const rows = await tx.select().from(products).where(and(inArray(products.id, ids), eq(products.storeId, storeId)));
+    if (rows.length !== ids.length) return null;
+    const choices = await this.catalog.choicesOf(ids, tx);
+    const byId = new Map(rows.map((r) => [r.id, toProduct(r, choices.get(r.id))]));
+    const out = items.map((l) => byId.get(l.productId)!);
+    return out.every((p, i) => validSelection(p, items[i]!.optionIds, items[i]!.removedIngredientIds)) ? out : null;
+  }
+
+  /**
    * A guest's cart (L8 #17), kept on the phone: priced as the account's cart would be, saving nothing.
    * Every line must be of one store (400) and a known product (404); a product switched off since, or
    * a choice it no longer offers, is marked unavailable, as in a saved cart.

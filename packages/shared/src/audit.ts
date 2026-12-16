@@ -20,6 +20,7 @@ export const AUDIT_ACTIONS = [
   'settings.delivery_tiers',
   'settings.delivery_tiers_stores',
   'order.status',
+  'order.edit',
   'settings.alerts',
   'driver.create',
   'driver.password',

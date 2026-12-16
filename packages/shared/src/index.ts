@@ -31,6 +31,7 @@ export * from './guest.js';
 export * from './chat.js';
 export * from './order-chat.js';
 export * from './order-control.js';
+export * from './order-edit.js';
 export * from './app-version.js';
 export * from './app-versions-report.js';
 export * from './crash-report.js';

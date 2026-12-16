@@ -2,8 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CANCEL_NOTE_LIMIT,
   CANCEL_PARTIES,
+  CART_NOTE_LIMIT,
   type CancelParty,
   COUPON,
+  ORDER_EDIT_LIMITS,
   ORDER_STATUSES,
   type OrderStatus,
   PHARMACY_REQUEST_KINDS,
@@ -21,7 +23,7 @@ import {
   TIP_MAX,
 } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { LatLngDto } from '../../addresses/dto/addresses.dto.js';
 import { toStoredPath } from '../../uploads/private-files.js';
 
@@ -263,4 +265,113 @@ export class OrderStatusDto {
   @IsString()
   @MaxLength(CANCEL_NOTE_LIMIT)
   note?: string;
+}
+
+/** C2: a line of the edit: one on the order (lineId) or a product added now (productId). */
+export class OrderEditLineDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  lineId?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  productId?: number;
+
+  @ApiProperty({ minimum: 1, maximum: ORDER_EDIT_LIMITS.quantityMax })
+  @IsInt()
+  @Min(1)
+  @Max(ORDER_EDIT_LIMITS.quantityMax)
+  quantity: number;
+
+  @ApiPropertyOptional({ type: [Number] })
+  @IsOptional()
+  @IsInt({ each: true })
+  optionIds?: number[];
+
+  @ApiPropertyOptional({ type: [Number] })
+  @IsOptional()
+  @IsInt({ each: true })
+  removedIngredientIds?: number[];
+
+  @ApiPropertyOptional({ maxLength: ORDER_EDIT_LIMITS.lineNoteMax })
+  @IsOptional()
+  @IsString()
+  @MaxLength(ORDER_EDIT_LIMITS.lineNoteMax)
+  note?: string;
+}
+
+export class OrderEditAddressDto {
+  @ApiProperty({ maxLength: ORDER_EDIT_LIMITS.addressMax })
+  @IsString()
+  @MaxLength(ORDER_EDIT_LIMITS.addressMax)
+  text: string;
+
+  @ApiProperty({ maxLength: ORDER_EDIT_LIMITS.phoneMax })
+  @IsString()
+  @MaxLength(ORDER_EDIT_LIMITS.phoneMax)
+  phone: string;
+
+  @ApiProperty()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  lat: number;
+
+  @ApiProperty()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  lng: number;
+}
+
+/** PATCH /v1/admin/orders/:id and POST .../preview (C2): only what changes. */
+export class OrderEditDto {
+  @ApiPropertyOptional({ type: [OrderEditLineDto], description: 'The whole new list of lines' })
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => OrderEditLineDto)
+  lines?: OrderEditLineDto[];
+
+  @ApiPropertyOptional({ type: OrderEditAddressDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OrderEditAddressDto)
+  address?: OrderEditAddressDto;
+
+  @ApiPropertyOptional({ nullable: true, description: "The admin's delivery fee; null goes back to the computed one" })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(SEND_PRICE_MAX)
+  deliveryFee?: number | null;
+
+  @ApiPropertyOptional({ description: 'Paid by the app' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  adminDiscount?: number;
+
+  @ApiPropertyOptional({ maximum: TIP_MAX })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(TIP_MAX)
+  tip?: number;
+
+  @ApiPropertyOptional({ maxLength: CART_NOTE_LIMIT })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CART_NOTE_LIMIT)
+  note?: string;
+
+  @ApiPropertyOptional({ nullable: true, description: 'ISO time of a later delivery; null for now' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsDateString()
+  scheduledFor?: string | null;
 }
