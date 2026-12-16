@@ -10,6 +10,23 @@ export const isValidPassword = (password: string) =>
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
+const GMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com']);
+
+/**
+ * The real inbox behind an address (item 18's abuse guard): one account per inbox. Lower-case for
+ * every provider; Gmail also ignores dots and anything after "+", and googlemail.com is gmail.com.
+ * Migration 0066 fills users.email_key with the same rule in SQL: keep the two in step.
+ */
+export function emailKey(email: string): string {
+  const e = normalizeEmail(email);
+  const at = e.lastIndexOf('@');
+  if (at < 0) return e;
+  const local = e.slice(0, at);
+  const domain = e.slice(at + 1);
+  if (!GMAIL_DOMAINS.has(domain)) return e;
+  return `${local.split('+')[0]!.replaceAll('.', '')}@gmail.com`;
+}
+
 export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
 /** "ahmed@gmail.com" → "a***d@gmail.com". */

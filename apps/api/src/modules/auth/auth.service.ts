@@ -141,7 +141,8 @@ export class AuthService {
   async sendEmailChangeCode(userId: number, email: string): Promise<OtpSent> {
     const user = await this.users.findLiveById(userId);
     if (!user) throw this.sessionExpired();
-    if (await this.users.emailInUse(email)) {
+    // Another spelling of the account's own inbox is fine (item 18); someone else's is not.
+    if (await this.users.emailInUse(email, user.id)) {
       throw new ApiException(HttpStatus.CONFLICT, 'EMAIL_TAKEN', 'This email already has an account');
     }
     await this.sendCode(user.phone, email, 'email');

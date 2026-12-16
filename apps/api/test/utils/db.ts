@@ -1,5 +1,5 @@
 import { hash } from '@node-rs/argon2';
-import { PERMISSION_KEYS, type Role } from '@tawsela/shared';
+import { emailKey, PERMISSION_KEYS, type Role } from '@tawsela/shared';
 import { createConnection, type ResultSetHeader } from 'mysql2/promise';
 
 const connect = () => createConnection({ uri: process.env.DATABASE_URL! });
@@ -46,8 +46,8 @@ export async function sql<T = unknown>(statement: string, params: unknown[] = []
  */
 export async function insertUser(role: Role, phone: string, password: string, email: string | null = null): Promise<number> {
   const res = await sql<ResultSetHeader>(
-    'INSERT INTO users (role, phone, email, first_name, last_name, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
-    [role, phone, email, 'Test', role, await hash(password)],
+    'INSERT INTO users (role, phone, email, email_key, first_name, last_name, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [role, phone, email, email && emailKey(email), 'Test', role, await hash(password)],
   );
   if (role === 'admin') await setPermissions(res.insertId, PERMISSION_KEYS);
   return res.insertId;

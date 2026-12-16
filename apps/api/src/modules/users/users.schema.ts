@@ -1,5 +1,5 @@
 import { APP_PLATFORMS, GENDERS, ROLES } from '@tawsela/shared';
-import { boolean, datetime, decimal, int, mysqlEnum, mysqlTable, primaryKey, timestamp, varchar } from 'drizzle-orm/mysql-core';
+import { boolean, datetime, decimal, index, int, mysqlEnum, mysqlTable, primaryKey, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { stores } from '../catalog/catalog.schema.js';
 
 /**
@@ -14,6 +14,8 @@ export const users = mysqlTable('users', {
   phone: varchar('phone', { length: 32 }).notNull().unique(),
   /** Required for customers (codes go by email, §8.1); staff may have none. */
   email: varchar('email', { length: 255 }).unique(),
+  /** The real inbox behind the email (emailKey: Gmail without dots and +tags): one account per inbox (item 18). Not unique: older accounts may share one. */
+  emailKey: varchar('email_key', { length: 255 }),
   /** The Google and Apple accounts that sign in to it (L8 #17): the providers' account ids. */
   googleSub: varchar('google_sub', { length: 255 }).unique(),
   appleSub: varchar('apple_sub', { length: 255 }).unique(),
@@ -57,7 +59,7 @@ export const users = mysqlTable('users', {
   appSeenAt: datetime('app_seen_at'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
-});
+}, (t) => [index('users_email_key_idx').on(t.emailKey)]);
 
 export type UserRow = typeof users.$inferSelect;
 
