@@ -46,6 +46,10 @@ function buildNumber(): number {
   return n;
 }
 
+/** The iOS Google sign-in client id (public), reversed: Google returns to the app on this scheme. */
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
+const GOOGLE_IOS_URL_SCHEME = GOOGLE_IOS_CLIENT_ID ? `com.googleusercontent.apps.${GOOGLE_IOS_CLIENT_ID.replace('.apps.googleusercontent.com', '')}` : '';
+
 /** Google Maps for Android (contract §8.9), from the root .env or a CI secret. Not a public value. */
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY ?? '';
 /** Google Maps for iPhone (owner, 2026-12-05), the CI secret GOOGLE_MAPS_IOS_API_KEY; without it iOS draws Apple's map. */
@@ -215,8 +219,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Push (contract §15.1 #7): the small icon tint on Android, and a store's new-order tone (Android
     // res/raw and the iOS bundle; a push names it as NEW_ORDER_SOUND).
     ['expo-notifications', { color: IDENTITY.brandColor, sounds: ['./assets/sounds/new_order.wav'] }],
-    // Google and Apple sign-in (L8 #17): hidden until the API has their keys.
+    // Google and Apple sign-in (L8 #17): hidden until the API has their keys. Google's own sign-in
+    // (the phone's accounts in the app) needs, on iOS, the iOS client id reversed as a URL scheme.
     'expo-web-browser',
+    GOOGLE_IOS_URL_SCHEME ? ['@react-native-google-signin/google-signin', { iosUrlScheme: GOOGLE_IOS_URL_SCHEME }] : '@react-native-google-signin/google-signin',
     'expo-apple-authentication',
     './plugins/with-release-signing.js',
     './plugins/with-proguard-keeps.js',

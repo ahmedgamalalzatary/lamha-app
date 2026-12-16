@@ -4,7 +4,7 @@ module.exports = {
   preset: 'jest-expo',
   testEnvironment: '<rootDir>/test/utils/environment.js',
   testTimeout: 20000,
-  setupFiles: ['<rootDir>/jest.env.js', 'react-native-gesture-handler/jestSetup'],
+  setupFiles: ['<rootDir>/jest.env.js', 'react-native-gesture-handler/jestSetup', '<rootDir>/node_modules/@react-native-google-signin/google-signin/jest/build/jest/setup.js'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   testPathIgnorePatterns: ['/node_modules/'],
   transformIgnorePatterns: [

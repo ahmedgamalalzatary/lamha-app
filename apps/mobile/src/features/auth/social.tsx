@@ -1,6 +1,7 @@
 import type { AuthProviders, SocialSignInInput, SocialSignInResult } from '@tawsela/shared';
 import { useQuery } from '@tanstack/react-query';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes } from '@react-native-google-signin/google-signin';
 import * as Google from 'expo-auth-session/providers/google';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -19,13 +20,24 @@ import { finishSignIn } from './finish';
 
 WebBrowser.maybeCompleteAuthSession();
 
-/** The Google OAuth client ids of the app's builds, from the root .env (none yet: the button stays hidden). */
+/** The Google OAuth client ids of the app's builds, from the root .env or the build's repo variables. */
 const GOOGLE_IDS = {
   androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
   iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
   webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
 };
-const googleIdHere = Platform.select({ android: GOOGLE_IDS.androidClientId, ios: GOOGLE_IDS.iosClientId, default: GOOGLE_IDS.webClientId });
+/**
+ * On the phones Google's own sign-in shows the phone's accounts inside the app, no browser. Its ID
+ * token is issued to the web client (Android finds the app's Android client by package and SHA-1;
+ * iOS also needs its own client). The web build keeps the browser sign-in.
+ */
+const nativeGoogle = Platform.OS === 'android' || Platform.OS === 'ios';
+const googleIdHere = Platform.select({
+  android: GOOGLE_IDS.webClientId,
+  ios: GOOGLE_IDS.iosClientId && GOOGLE_IDS.webClientId,
+  default: GOOGLE_IDS.webClientId,
+});
+if (nativeGoogle && googleIdHere) GoogleSignin.configure({ webClientId: GOOGLE_IDS.webClientId, iosClientId: GOOGLE_IDS.iosClientId });
 
 /** A Google or Apple account with no Tawsela account yet, on its way through the phone sign-up (L8 #17). */
 export const useSocialSignUp = create<{ pending: Extract<SocialSignInResult, { status: 'signUp' }> | null }>(() => ({ pending: null }));
@@ -71,12 +83,33 @@ export function SocialButtons() {
         </AppText>
         <View style={styles.rule} />
       </View>
-      {google ? <GoogleButton /> : null}
+      {google ? nativeGoogle ? <NativeGoogleButton /> : <GoogleButton /> : null}
       {apple ? <AppleButton /> : null}
     </View>
   );
 }
 
+/** The phone's Google accounts in Google's own sheet; the token goes to the API as from the browser. */
+function NativeGoogleButton() {
+  const t = useT();
+  const send = useSubmit(async () => {
+    try {
+      if (Platform.OS === 'android') await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const result = await GoogleSignin.signIn();
+      if (!isSuccessResponse(result)) return;
+      // Forget the account on the phone's side: the next tap offers every account again.
+      void GoogleSignin.signOut().catch(() => undefined);
+      if (!result.data.idToken) return;
+      await afterProvider(await socialApi.google({ token: result.data.idToken }));
+    } catch (e) {
+      if (isErrorWithCode(e) && (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS)) return;
+      toast.show(errorMessage(e), 'error');
+    }
+  });
+  return <Button label={t('auth.social.google')} variant="outline" loading={send.busy} onPress={() => void send.run()} />;
+}
+
+/** The web build: Google's page in the browser. */
 function GoogleButton() {
   const t = useT();
   const [request, response, prompt] = Google.useIdTokenAuthRequest(GOOGLE_IDS);
