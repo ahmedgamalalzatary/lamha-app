@@ -12,11 +12,13 @@ import { CatalogService } from './catalog.service.js';
 import { SearchLogBuffer } from './search-log.js';
 import { HomeLayoutService } from './home-layout.service.js';
 import { AdminCommissionController, CommissionService } from './commission.controller.js';
+import { AdminStoreFileController } from './store-file/store-file.controller.js';
+import { StoreFileService } from './store-file/store-file.service.js';
 
 @Module({
   imports: [UsersModule, AddressesModule, SettingsModule, InvitesModule, OffersModule],
-  controllers: [CatalogController, AdminCatalogController, AdminCommissionController],
-  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer],
+  controllers: [CatalogController, AdminCatalogController, AdminCommissionController, AdminStoreFileController],
+  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer, StoreFileService],
   exports: [CatalogRepository, CatalogService, AdminCatalogService],
 })
 export class CatalogModule {}

@@ -332,6 +332,8 @@ The [dashboard navigation](../apps/web/src/features/nav/admin-nav.ts) follows pe
 
 **Store setup.** Creating a store also creates its first partner account. Require a zone. Configure its location, layout, opening hours, cover, delivery settings and minimum. Restrict cuisines to restaurants. Keep categories in menu order and prevent deletion of a category with products or children. Preserve unchanged choice IDs so existing carts remain valid.
 
+**Store file (item 16).** With `stores.export` the store page downloads the whole store from `GET /admin/stores/:id/snapshot`, built into a file in the browser. The [file](../packages/shared/src/store-file.ts) is either an Excel workbook or one CSV. The workbook has right-to-left sheets with Arabic headers: store (field, value and allowed codes), cuisines, categories, products (one column per photo), choices (one row per option beside its group) and ingredients. The CSV is UTF-8 with a BOM; a sheet column names each row's sheet, followed by the same columns. Categories and products carry their id as their number, and parents, categories and products are referenced by that number. Yes/no fields read نعم/لا, codes stay codes, empty means none. CSV text that Excel could run as a formula gets a leading apostrophe.
+
 **Audit.** Record the actor, time, action and target for sensitive changes. Preserve names as they were at the time. Include before and after values for permission and partner price changes. Never store generated passwords in the audit trail.
 
 **Arrival.** The order list shows the expected arrival and flags late orders. Before departure the estimate is the store's promise or later. On the way it uses the driver's live position when known.

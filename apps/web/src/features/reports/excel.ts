@@ -39,9 +39,9 @@ export function excelFileName(title: string, period: ReportPeriod): string {
   return `${title} ${days}.xlsx`;
 }
 
-/** Hands the browser the file to save. */
-export function saveFile(data: ArrayBuffer, name: string) {
-  const url = URL.createObjectURL(new Blob([data], { type: XLSX_TYPE }));
+/** Hands the browser the file to save (an .xlsx unless another type is given). */
+export function saveFile(data: ArrayBuffer | string, name: string, type = XLSX_TYPE) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

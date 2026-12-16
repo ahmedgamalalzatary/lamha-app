@@ -56,3 +56,4 @@ export * from './courier-report.js';
 export * from './money-report.js';
 export * from './permissions.js';
 export * from './admin-alerts.js';
+export * from './store-file.js';
