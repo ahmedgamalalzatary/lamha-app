@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   type AdminDriverPin,
+  DRIVER_DOCUMENT_KINDS,
   type AssignableDriver,
   distanceKm,
   canStartShift,
@@ -56,7 +57,7 @@ import { UsersRepository } from '../users/users.repository.js';
 import { type UserRow, users } from '../users/users.schema.js';
 import { DriverSettingsService } from './driver-settings.service.js';
 import type { CreateAdminDto } from '../admins/dto/admins.dto.js';
-import { type DriverRow, drivers, orderSkips, type ShiftRow, shifts } from './drivers.schema.js';
+import { driverDocuments, type DriverRow, drivers, orderSkips, type ShiftRow, shifts } from './drivers.schema.js';
 // Last: it reaches the orders schema through its own, which must not load before the catalog's.
 import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 
@@ -477,8 +478,9 @@ export class DriversService {
       where.push(or(like(sql`concat(${users.firstName}, ' ', ${users.lastName})`, pattern), like(users.phone, pattern)));
     }
     const rows = await this.db.select({ user: users, driver: drivers }).from(users).leftJoin(drivers, eq(drivers.userId, users.id)).where(and(...where)).orderBy(asc(users.id));
-    const working = await this.workingIds(rows.map((r) => r.user.id));
-    return rows.map((r) => toDriverAccount(r.user, r.driver, working.has(r.user.id), meId));
+    const ids = rows.map((r) => r.user.id);
+    const [working, missing] = await Promise.all([this.workingIds(ids), this.documentsMissing(ids)]);
+    return rows.map((r) => toDriverAccount(r.user, r.driver, working.has(r.user.id), meId, missing.get(r.user.id) ?? DRIVER_DOCUMENT_KINDS.length));
   }
 
   async create(meId: number, body: CreateAdminDto): Promise<CreatedAccount> {
@@ -649,8 +651,19 @@ export class DriversService {
       .leftJoin(drivers, eq(drivers.userId, users.id))
       .where(and(eq(users.id, id), eq(users.role, 'driver'), isNull(users.deletedAt)));
     if (!row) throw driverNotFound();
-    const working = await this.workingIds([id]);
-    return toDriverAccount(row.user, row.driver, working.has(id), meId);
+    const [working, missing] = await Promise.all([this.workingIds([id]), this.documentsMissing([id])]);
+    return toDriverAccount(row.user, row.driver, working.has(id), meId, missing.get(id) ?? DRIVER_DOCUMENT_KINDS.length);
+  }
+
+  /** Item 14: how many of the four documents each delivery man still lacks. */
+  private async documentsMissing(ids: number[]): Promise<Map<number, number>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: driverDocuments.driverId, n: sql<number>`count(*)` })
+      .from(driverDocuments)
+      .where(inArray(driverDocuments.driverId, ids))
+      .groupBy(driverDocuments.driverId);
+    return new Map(rows.map((r) => [r.id, DRIVER_DOCUMENT_KINDS.length - Number(r.n)]));
   }
 
   /** Who of these is on a shift now. */
@@ -742,7 +755,7 @@ function toDriverOrder(order: OrderRow, store: { name: string }, area: string | 
   };
 }
 
-function toDriverAccount(user: UserRow, driver: DriverRow | null, onShift: boolean, meId: number): DriverAccount {
+function toDriverAccount(user: UserRow, driver: DriverRow | null, onShift: boolean, meId: number, documentsMissing: number): DriverAccount {
   const now = new Date();
   return {
     ...toStaffAccount(user, meId),
@@ -750,6 +763,7 @@ function toDriverAccount(user: UserRow, driver: DriverRow | null, onShift: boole
     blockedUntil: driver?.blockedUntil && driver.blockedUntil > now ? driver.blockedUntil.toISOString() : null,
     schedule: driver?.schedule ?? null,
     fee: driver ? feeRuleOf(driver) : null,
+    documentsMissing,
   };
 }
 

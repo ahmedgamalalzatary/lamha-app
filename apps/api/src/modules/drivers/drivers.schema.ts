@@ -1,5 +1,5 @@
-import { type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
-import { datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, timestamp } from 'drizzle-orm/mysql-core';
+import { DRIVER_DOCUMENT_KINDS, type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
+import { datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { degrees } from '../addresses/addresses.schema.js';
 import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
@@ -129,3 +129,21 @@ export const driverPayouts = mysqlTable(
 export type DriverSettingsRow = typeof driverSettings.$inferSelect;
 export type DriverRow = typeof drivers.$inferSelect;
 export type ShiftRow = typeof shifts.$inferSelect;
+
+/**
+ * مستندات المندوب (item 14): one private photo per kind (the ID card's two sides, the licence's two
+ * sides), under /uploads/requests, opened only through a signed link. Admins only; deleted with him.
+ */
+export const driverDocuments = mysqlTable(
+  'driver_documents',
+  {
+    driverId: id('driver_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: mysqlEnum('kind', DRIVER_DOCUMENT_KINDS).notNull(),
+    path: varchar('path', { length: 255 }).notNull(),
+    uploadedById: id('uploaded_by_id').references(() => users.id, { onDelete: 'set null' }),
+    uploadedAt: timestamp('uploaded_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.driverId, t.kind] })],
+);

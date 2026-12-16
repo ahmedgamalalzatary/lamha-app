@@ -1,7 +1,7 @@
 'use client';
 
 import { type DriverAccount, isEgyptianMobile, normalizePhone, WEEK_DAYS, type WeekSchedule } from '@tawsela/shared';
-import { Ban, Bike, CalendarClock, CircleCheck, KeyRound, Play, Plus, ReceiptText, Trash2, Wallet } from 'lucide-react';
+import { Ban, Bike, CalendarClock, CircleCheck, IdCard, KeyRound, Play, Plus, ReceiptText, Trash2, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { PasswordShown } from '@/components/PasswordShown';
@@ -18,6 +18,7 @@ import {
   useStartDriverShift,
 } from '../api/drivers';
 import { useCan } from '@/features/auth/permissions';
+import { DriverDocumentsDialog } from '../components/DriverDocumentsDialog';
 import { DriverFeeDialog, DriverMoneyDialog } from '../components/DriverMoneyDialogs';
 import { isWeekReady, WeekEditor } from '../components/WeekEditor';
 
@@ -51,6 +52,7 @@ export function DriversPage() {
   const [scheduling, setScheduling] = useState<DriverAccount | null>(null);
   const [money, setMoney] = useState<DriverAccount | null>(null);
   const [fees, setFees] = useState<DriverAccount | null>(null);
+  const [documents, setDocuments] = useState<DriverAccount | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [password, setPassword] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string>();
@@ -101,7 +103,17 @@ export function DriversPage() {
           rows={drivers.data}
           rowKey={(d) => d.id}
           columns={[
-            { key: 'name', label: 'الاسم', value: fullName, render: (d) => <span className="font-semibold">{fullName(d)}</span> },
+            {
+              key: 'name',
+              label: 'الاسم',
+              value: fullName,
+              render: (d) => (
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{fullName(d)}</span>
+                  {can('drivers.documents.read') && d.documentsMissing > 0 ? <Pill tone="muted">مستندات ناقصة</Pill> : null}
+                </span>
+              ),
+            },
             { key: 'phone', label: 'رقم الهاتف', value: (d) => d.phone, render: (d) => <span dir="ltr">{d.phone}</span> },
             { key: 'account', label: 'الحساب', value: (d) => (d.disabled ? 'موقوف' : 'نشط'), render: (d) => (d.disabled ? <Pill tone="danger">موقوف</Pill> : <Pill tone="ok">نشط</Pill>) },
             { key: 'shift', label: 'الشفت', value: (d) => (d.blockedUntil ? 2 : d.onShift ? 0 : 1), render: (d) => <ShiftPill driver={d} /> },
@@ -120,6 +132,11 @@ export function DriversPage() {
                   <IconButton label={`حساب ${fullName(d)}`} onClick={() => setMoney(d)}>
                     <Wallet className="size-4" aria-hidden />
                   </IconButton>
+                  {can('drivers.documents.read') ? (
+                    <IconButton label={`مستندات ${fullName(d)}`} onClick={() => setDocuments(d)}>
+                      <IdCard className="size-4" aria-hidden />
+                    </IconButton>
+                  ) : null}
                   {can('drivers.update') ? (
                     <IconButton label={`رسوم ${fullName(d)}`} onClick={() => setFees(d)}>
                       <ReceiptText className="size-4" aria-hidden />
@@ -168,6 +185,7 @@ export function DriversPage() {
       {scheduling ? <ScheduleDialog driver={scheduling} onClose={() => setScheduling(null)} /> : null}
       {money ? <DriverMoneyDialog driver={money} onClose={() => setMoney(null)} /> : null}
       {fees ? <DriverFeeDialog driver={fees} onClose={() => setFees(null)} /> : null}
+      {documents ? <DriverDocumentsDialog driver={documents} canManage={can('drivers.documents.manage')} onClose={() => setDocuments(null)} /> : null}
       {pending ? (
         <ConfirmDialog
           title={TITLES[pending.kind]}

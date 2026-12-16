@@ -10,6 +10,8 @@ import { searchLogs } from '../catalog/catalog.schema.js';
 import { supportChats, supportMessages } from '../chat/chat.schema.js';
 import { crashReports } from '../crash-reports/crash-reports.schema.js';
 import { adminAlerts } from '../alerts/alerts.schema.js';
+import { driverDocuments } from '../drivers/drivers.schema.js';
+import { orderMessages } from '../order-chat/order-chat.schema.js';
 import { orders } from '../orders/orders.schema.js';
 import { tickets } from '../support/support.schema.js';
 
@@ -145,7 +147,7 @@ export class RetentionService {
     for (const p of paths) if (!used.has(p)) await removePrivate(p);
   }
 
-  /** Every private photo an order, a complaint or a support message still has. */
+  /** Every private photo an order, a complaint, a support or order chat message, or a driver document still has. */
   private async usedPhotos(): Promise<Set<string>> {
     const used = new Set<string>();
     for (const r of await this.db.select({ image: orders.requestImage }).from(orders).where(isNotNull(orders.requestImage))) used.add(r.image!);
@@ -153,6 +155,11 @@ export class RetentionService {
     for (const r of await this.db.select({ photos: supportMessages.photos }).from(supportMessages).where(sql`json_length(${supportMessages.photos}) > 0`)) {
       r.photos.forEach((p) => used.add(p));
     }
+    // B3's driver–customer chat and item 14's documents keep their photos in the same private folder.
+    for (const r of await this.db.select({ photos: orderMessages.photos }).from(orderMessages).where(sql`json_length(${orderMessages.photos}) > 0`)) {
+      r.photos.forEach((p) => used.add(p));
+    }
+    for (const r of await this.db.select({ path: driverDocuments.path }).from(driverDocuments)) used.add(r.path);
     return used;
   }
 

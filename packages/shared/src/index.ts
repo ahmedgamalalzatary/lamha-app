@@ -58,3 +58,4 @@ export * from './permissions.js';
 export * from './admin-alerts.js';
 export * from './store-file.js';
 export * from './store-copy.js';
+export * from './driver-documents.js';

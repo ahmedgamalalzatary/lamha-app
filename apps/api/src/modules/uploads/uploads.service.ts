@@ -32,11 +32,12 @@ export class UploadsService {
   }
 
   /**
-   * Deletes a saved image that nothing points at any more (review F13). Only files this service
-   * saved: a path of another shape, or a file already gone, is left alone.
+   * Deletes a saved image that nothing points at any more (review F13), a private one too (item 14's
+   * driver documents). Only files this service saved: a path of another shape, or a file already gone,
+   * is left alone.
    */
   async remove(url: string | null | undefined): Promise<void> {
-    const match = url?.match(/^\/uploads\/(catalog|avatars)\/([\w-]+\.jpg)$/);
+    const match = url?.match(/^\/uploads\/(catalog|avatars|requests)\/([\w-]+\.jpg)$/);
     if (!match) return;
     await unlink(path.resolve(UPLOADS_DIR, match[1]!, match[2]!)).catch(() => undefined);
   }

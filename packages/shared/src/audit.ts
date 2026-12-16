@@ -31,6 +31,8 @@ export const AUDIT_ACTIONS = [
   'driver.schedule',
   'driver.shift',
   'driver.fee',
+  'driver.document.upload',
+  'driver.document.delete',
   'driver.fine',
   'driver.fine.delete',
   'driver.payout',

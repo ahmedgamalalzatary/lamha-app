@@ -40,6 +40,7 @@ import { LookupFor, Permission } from '../../common/decorators/permission.decora
 import { ChatPageQuery } from '../chat/dto/chat.dto.js';
 import { OrderChatDto } from '../order-chat/order-chat.dto.js';
 import { OrderChatService } from '../order-chat/order-chat.service.js';
+import { DriverDocumentsService } from './driver-documents.service.js';
 
 /** The delivery man's app (contract §10): his shift, the offers, and his orders. */
 @ApiTags('driver')
@@ -185,6 +186,7 @@ export class AdminDriversController {
     private readonly money: DriverMoneyService,
     private readonly audit: AuditService,
     private readonly users: UsersService,
+    private readonly documents: DriverDocumentsService,
   ) {}
 
   @Get()
@@ -238,6 +240,8 @@ export class AdminDriversController {
     // Logged while his name is still there.
     await this.audit.recordAccount(me.id, 'driver.delete', id);
     await this.users.deleteStaff(id, 'driver');
+    // Item 14: his ID and licence photos go with him.
+    await this.documents.removeAll(id);
   }
 
   @Put(':id/schedule')

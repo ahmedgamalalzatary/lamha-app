@@ -292,6 +292,8 @@ export interface DriverAccount extends StaffAccount {
   schedule: WeekSchedule | null;
   /** His own delivery fee rule for his earnings (§8.7); null earns the customer's fee. */
   fee: DeliveryFeeRule | null;
+  /** Item 14: how many of the four documents are not uploaded yet ("مستندات ناقصة"); not required to work. */
+  documentsMissing: number;
 }
 
 /** Socket events to delivery men (§12 S3). */

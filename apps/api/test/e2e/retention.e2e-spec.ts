@@ -139,4 +139,31 @@ describe('retention sweep (e2e)', () => {
     expect(await sql('SELECT send_from_text, send_to_text FROM orders WHERE id = ?', [send])).toEqual([{ send_from_text: null, send_to_text: null }]);
     expect(await sql('SELECT customer_unread, admin_unread FROM support_chats WHERE id = ?', [chat])).toEqual([{ customer_unread: 1, admin_unread: 0 }]);
   });
+
+  it('keeps private photos still in use by an order chat or a driver document; a true orphan goes after a day', async () => {
+    const customer = await insertUser('customer', '01554459196', 'secret123');
+    const driver = await insertUser('driver', '01011111111', 'secret123');
+    const store = await insertStore({ name: 'شاورما' });
+    const dir = path.resolve(UPLOADS_DIR, 'requests');
+    await mkdir(dir, { recursive: true });
+    const old = new Date(Date.now() - 3 * 24 * 60 * 60_000);
+    for (const name of ['chat-photo.jpg', 'driver-id.jpg', 'orphan.jpg']) {
+      await writeFile(path.join(dir, name), 'jpg');
+      await utimes(path.join(dir, name), old, old);
+    }
+    const order = (await sql<ResultSetHeader>(
+      `INSERT INTO orders (customer_id, store_id, request_id, status, mode, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
+       VALUES (?, ?, UUID(), 'delivered', 'delivery', '', 50, 30, 80, 'app_share', 10, 5, 45, 45)`,
+      [customer, store],
+    )).insertId;
+    await sql("INSERT INTO order_messages (order_id, sender, sender_id, photos, created_at) VALUES (?, 'customer', ?, '[\"/uploads/requests/chat-photo.jpg\"]', UTC_TIMESTAMP())", [order, customer]);
+    await sql("INSERT INTO driver_documents (driver_id, kind, path) VALUES (?, 'id_front', '/uploads/requests/driver-id.jpg')", [driver]);
+
+    await app.get(RetentionService).sweep();
+
+    const exists = (name: string) => stat(path.join(dir, name)).then(() => true, () => false);
+    expect(await exists('chat-photo.jpg')).toBe(true);
+    expect(await exists('driver-id.jpg')).toBe(true);
+    expect(await exists('orphan.jpg')).toBe(false);
+  });
 });

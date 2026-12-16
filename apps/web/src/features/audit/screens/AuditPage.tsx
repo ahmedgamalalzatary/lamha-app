@@ -21,6 +21,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'store.update': 'تعديل متجر',
   'store.import': 'رفع ملف بيانات متجر',
   'store.copy': 'نسخ شريك',
+  'driver.document.upload': 'رفع مستند مندوب',
+  'driver.document.delete': 'حذف مستند مندوب',
   'zone.create': 'إضافة منطقة',
   'zone.update': 'تعديل منطقة',
   'settings.delivery': 'تعديل رسوم التوصيل والدفع',

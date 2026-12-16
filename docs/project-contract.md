@@ -317,6 +317,8 @@ For example, a driver who collects EGP 235 excluding tips, hands the store EGP 1
 
 Keep the driver's daily receipt and seven-day earnings chart distinct from settlement. Count completed trips on their delivery day. Let drivers inspect each deduction's amount, reason, date and related order, and file a complaint from order history.
 
+**Driver documents (item 14).** Each driver can have four private photos: both sides of the national ID and of the driving licence. They are kept for the records and are not required to work. `drivers.documents.read` lists them (`GET /admin/drivers/:id/documents`) as short signed links, never a public path. `drivers.documents.manage` uploads or replaces one (`PUT …/documents/:kind`, the old file deleted) or deletes it (`DELETE …/documents/:kind`), audited. The driver list shows "مستندات ناقصة" while any is missing. They are deleted, files and all, with the driver account. The private-photo sweep keeps photos still used by documents and by order chat messages.
+
 ## 11. Admin dashboard
 
 The [dashboard navigation](../apps/web/src/features/nav/admin-nav.ts) follows permission keys. Hide inaccessible pages and actions. Apply the same scope to reports, live events, pushes and alerts.
