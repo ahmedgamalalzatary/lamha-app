@@ -48,6 +48,8 @@ export const inviteCredits = mysqlTable(
     amount: money('amount').notNull(),
     left: money('left').notNull(),
     perOrder: money('per_order'),
+    /** The least items total an order needs to use it (item 18); null for any. */
+    minOrder: money('min_order'),
     expiresAt: datetime('expires_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },

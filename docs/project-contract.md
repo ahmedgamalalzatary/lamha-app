@@ -273,6 +273,8 @@ A valid signup code credits the friend. Reward the inviter on the friend's first
 
 The [default settings](../packages/shared/src/invite.ts) give the friend EGP 25 at signup. A first delivery within 30 days earns the inviter EGP 300, limited to EGP 30 spent per order and EGP 1,000 earned per calendar month. Both credits default to a 30-day lifetime. Admins can change the amounts and windows or turn expiry off. Show current settings when presenting the offer.
 
+Invite rules (item 18). With `invites.settings` the admin picks when each side is paid: both at signup; the friend at signup and the inviter after the friend's first delivery (the default); or both after that delivery. The inviter's amount is fixed, or a percent of the first order's items total (not with both paid at signup). It is paid as wallet credit or as whole points at the points value, and the monthly cap stays in EGP. The friend's credit is always wallet credit. A minimum items total can be set for each side's credit (0 means any order). A per-order limit of 0 means no limit. Each invite keeps a copy of the rules at signup, so a change applies only to friends who sign up later. Moving the friend's only delivered order back takes back what that delivery paid (`409 INVITE_REWARD_SPENT` once spent). Optional app texts (card title, subtitle, share message) replace the generated ones when not empty; the home card and `GET /me/invite` carry them, and the new fields are additive for older builds.
+
 ## 9. Partner
 
 Partners receive live orders for their store, see the items, notes, schedule, payment breakdown and amount to collect from the driver, and perform the store steps in §8.8. Pickup and store delivery never dispatch a platform driver.

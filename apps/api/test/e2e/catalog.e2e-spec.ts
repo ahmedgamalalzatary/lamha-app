@@ -294,7 +294,7 @@ describe('/v1/catalog (e2e, what the apps read; contract §8.2–§8.4)', () => 
 
   it("gives the invite card's rewards with the home screen (§8.2: 300 for you, 25 for your friend)", async () => {
     const res = await get('/v1/catalog/home').expect(200);
-    expect(res.body.invite).toEqual({ reward: 300, friendReward: 25 });
+    expect(res.body.invite).toMatchObject({ reward: 300, friendReward: 25 });
   });
 
   it('gives the cuisines in order', async () => {

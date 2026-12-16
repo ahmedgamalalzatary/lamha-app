@@ -470,6 +470,13 @@
       "when": 1797413349252,
       "tag": "0066_email_key",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "5",
+      "when": 1797414175427,
+      "tag": "0067_invite_rules",
+      "breakpoints": true
     }
   ]
 }

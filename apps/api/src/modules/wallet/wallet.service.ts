@@ -35,6 +35,8 @@ export interface Grant {
   inviteId: number;
   perOrder: number | null;
   expiresAt: Date | null;
+  /** The least items total an order needs to use it (item 18); 0 or null for any. */
+  minOrder?: number | null;
 }
 
 const NO_PLAN: WalletPlan = { paid: 0, regular: 0, credits: [] };
@@ -78,15 +80,15 @@ export class WalletService {
   }
 
   /**
-   * How "رصيد المحفظة" would pay `total` on an order of this kind (all it can with no total), after
-   * taking out invite money that expired. Locks the customer's row.
+   * How "رصيد المحفظة" would pay `total` on an order of this kind and items total (all it can with no
+   * total), after taking out invite money that expired. Locks the customer's row.
    */
-  async plan(tx: Tx, userId: number, vertical: Vertical, total = Number.POSITIVE_INFINITY): Promise<WalletPlan> {
+  async plan(tx: Tx, userId: number, vertical: Vertical, total = Number.POSITIVE_INFINITY, itemsTotal = Number.POSITIVE_INFINITY): Promise<WalletPlan> {
     await this.expire(tx, userId);
     const balance = await this.balanceOf(tx, userId);
     const credits = await this.credits(tx, userId);
     const inCredits = cents(credits.reduce((n, c) => n + c.left, 0));
-    return walletPlan(Math.max(0, cents(balance - inCredits)), credits.map(toCredit), vertical, total);
+    return walletPlan(Math.max(0, cents(balance - inCredits)), credits.map(toCredit), vertical, total, itemsTotal);
   }
 
   /** "رصيد المحفظة" paying part or all of an order by its plan; the caller holds the customer's row lock. */
@@ -147,27 +149,29 @@ export class WalletService {
    * C2: a stopped order the admin moves back pays its wallet money again, by the same plan as at
    * checkout. 409 WALLET_SPENT when the wallet no longer covers it.
    */
-  async payAgain(tx: Tx, userId: number, orderId: number, vertical: Vertical, amount: number): Promise<void> {
+  async payAgain(tx: Tx, userId: number, orderId: number, vertical: Vertical, amount: number, itemsTotal: number): Promise<void> {
     if (amount <= 0) return;
     await this.lock(tx, userId);
-    const plan = await this.plan(tx, userId, vertical, amount);
+    const plan = await this.plan(tx, userId, vertical, amount, itemsTotal);
     if (cents(plan.paid) < cents(amount)) throw new ApiException(HttpStatus.CONFLICT, 'WALLET_SPENT', "The customer's wallet no longer covers what it paid");
     await this.pay(tx, userId, orderId, plan);
   }
 
   /**
    * C2: an invite reward taken back (the order that earned it is no longer delivered): only while none
-   * of it was spent; 409 INVITE_REWARD_SPENT otherwise.
+   * of it was spent; 409 INVITE_REWARD_SPENT otherwise. Item 18: with both paid at the first order,
+   * the friend's welcome money (`welcome`) goes back the same way.
    */
-  async revokeReward(tx: Tx, userId: number, inviteId: number): Promise<void> {
+  async revokeReward(tx: Tx, userId: number, inviteId: number, kind: 'reward' | 'welcome' = 'reward'): Promise<void> {
     await this.lock(tx, userId);
     const [credit] = await tx
       .select()
       .from(inviteCredits)
-      .where(and(eq(inviteCredits.userId, userId), eq(inviteCredits.inviteId, inviteId), eq(inviteCredits.kind, 'reward')));
+      .where(and(eq(inviteCredits.userId, userId), eq(inviteCredits.inviteId, inviteId), eq(inviteCredits.kind, kind)));
     if (!credit) return;
     if (credit.left < credit.amount || (await this.balanceOf(tx, userId)) < credit.amount) {
-      throw new ApiException(HttpStatus.CONFLICT, 'INVITE_REWARD_SPENT', 'The inviter already spent the reward of this order');
+      const who = kind === 'reward' ? 'The inviter' : 'The friend';
+      throw new ApiException(HttpStatus.CONFLICT, 'INVITE_REWARD_SPENT', `${who} already spent the invite money of this order`);
     }
     await tx.update(inviteCredits).set({ left: 0 }).where(eq(inviteCredits.id, credit.id));
     await this.move(tx, userId, { kind: 'deduct', reason: 'admin', amount: credit.amount, note: 'رجوع حالة طلب الصديق' });
@@ -185,6 +189,7 @@ export class WalletService {
       amount,
       left: amount,
       perOrder: grant.perOrder,
+      minOrder: grant.minOrder || null,
       expiresAt: grant.expiresAt,
     });
     await this.move(tx, userId, { kind: 'add', reason: grant.reason, amount });
@@ -324,7 +329,13 @@ export class WalletService {
   }
 }
 
-const toCredit = (c: InviteCreditRow): InviteCredit => ({ id: c.id, left: c.left, perOrder: c.perOrder, expiresAt: c.expiresAt?.toISOString() ?? null });
+const toCredit = (c: InviteCreditRow): InviteCredit => ({
+  id: c.id,
+  left: c.left,
+  perOrder: c.perOrder,
+  expiresAt: c.expiresAt?.toISOString() ?? null,
+  minOrder: c.minOrder,
+});
 
 function toEntry(row: WalletTransactionRow): WalletEntry {
   return {

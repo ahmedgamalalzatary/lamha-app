@@ -100,6 +100,26 @@ export class PointsService {
     await this.move(tx, userId, { kind: 'add', reason: 'order', points, orderId });
   }
 
+  /** An inviter's reward given as points (item 18), with the friend's name as its line. */
+  async inviteReward(tx: Tx, userId: number, points: number, note: string): Promise<void> {
+    if (points <= 0) return;
+    await this.lock(tx, userId);
+    await this.move(tx, userId, { kind: 'add', reason: 'invite_reward', points, note });
+  }
+
+  /**
+   * C2 with item 18: the reward's points taken back when the friend's first order is no longer
+   * delivered; 409 INVITE_REWARD_SPENT when the balance no longer holds them.
+   */
+  async revokeInviteReward(tx: Tx, userId: number, points: number): Promise<void> {
+    if (points <= 0) return;
+    await this.lock(tx, userId);
+    if ((await this.balanceOf(tx, userId)) < points) {
+      throw new ApiException(HttpStatus.CONFLICT, 'INVITE_REWARD_SPENT', 'The inviter already spent the reward points of this order');
+    }
+    await this.move(tx, userId, { kind: 'deduct', reason: 'invite_reward', points, note: 'رجوع حالة طلب الصديق' });
+  }
+
   /** The admin adds or deducts with a reason; never below 0. Gives the new balance. */
   async adjust(adminId: number, customerId: number, input: PointsAdjustInput): Promise<{ balance: number; name: string }> {
     return this.db.transaction(async (tx) => {

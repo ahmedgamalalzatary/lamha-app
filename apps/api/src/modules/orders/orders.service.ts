@@ -218,7 +218,7 @@ export class OrdersService {
       // "رصيد المحفظة" pays what it holds, up to the total; a balance that moved since the screen
       // loaded is a changed bill. The customer's row is locked, so nothing spends it meanwhile.
       const expectedWalletPaid = input.expectedWalletPaid ?? 0;
-      const plan = expectedWalletPaid > 0 ? await this.wallet.plan(tx, userId, bill.store.vertical, bill.total) : undefined;
+      const plan = expectedWalletPaid > 0 ? await this.wallet.plan(tx, userId, bill.store.vertical, bill.total, bill.itemsTotal) : undefined;
       const walletPaid = plan?.paid ?? 0;
       if (walletPaid !== expectedWalletPaid) {
         throw new ApiException(HttpStatus.CONFLICT, 'CHECKOUT_TOTAL_CHANGED', 'The wallet balance changed; check the bill again');
@@ -569,7 +569,7 @@ export class OrdersService {
           await this.invites.undoDelivered(tx, found.customerId, (others?.n ?? 0) > 0);
         } else if (step === 'restart') {
           const [store] = await tx.select({ vertical: stores.vertical }).from(stores).where(eq(stores.id, found.storeId));
-          await this.wallet.payAgain(tx, found.customerId, id, store!.vertical, found.walletPaid);
+          await this.wallet.payAgain(tx, found.customerId, id, store!.vertical, found.walletPaid, found.itemsTotal);
           await this.points.takeBack(tx, found.customerId, id, found.pointsSpent, 'spent');
           if (found.couponId !== null) await this.offers.useAgain(tx, found.couponId, found.customerId, id);
         } else if (step === 'stop') {
@@ -655,9 +655,9 @@ export class OrdersService {
    * What follows an order's delivery, by the store or its delivery man, in the same save: the points it
    * earns (§8.16) and, for a friend's first order, the inviter's reward (§8.17).
    */
-  async delivered(tx: Tx, row: Pick<OrderRow, 'id' | 'customerId' | 'pointsEarned'>): Promise<void> {
+  async delivered(tx: Tx, row: Pick<OrderRow, 'id' | 'customerId' | 'pointsEarned' | 'itemsTotal'>): Promise<void> {
     await this.points.earn(tx, row.customerId, row.id, row.pointsEarned);
-    await this.invites.onDelivered(tx, row.customerId);
+    await this.invites.onDelivered(tx, row.customerId, row.itemsTotal);
   }
 
   /** Every working delivery man is offered the order at once (§10). */
@@ -970,7 +970,7 @@ export class OrdersService {
     const mode = cart?.mode ?? 'delivery';
     const slots = deliverySlots(cairoMinuteOfDay(new Date()), { opensAt: hhmm(store.opensAt), closesAt: hhmm(store.closesAt), closedNow: store.closedNow });
     // What the wallet can pay on this order: its regular money and the invite money this store may take.
-    const walletBalance = (await this.wallet.plan(tx, userId, store.vertical)).paid;
+    const walletBalance = (await this.wallet.plan(tx, userId, store.vertical, Number.POSITIVE_INFINITY, itemsTotal)).paid;
     const pointsBalance = await this.points.balanceOf(tx, userId);
     const points = await this.points.settings(tx);
     const applied = input.couponCode ? await this.offers.apply(tx, userId, store.id, itemsTotal, input.couponCode, lock) : null;

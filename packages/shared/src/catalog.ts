@@ -2,6 +2,7 @@
 import type { LatLng } from './address.js';
 import type { CreatedAccount, StaffAccount } from './auth.js';
 import type { Vertical } from './enums.js';
+import type { InviteRewardForm, InviteRewardKind, InviteTexts, InviteTiming } from './invite.js';
 import type { PayoutOption } from './order.js';
 import type { HomeBanner, OfferKind, PaidBy, StoreOffers, Voucher } from './offers.js';
 import type { Ingredient, OptionGroup } from './product.js';
@@ -261,6 +262,12 @@ export interface InviteRewards {
   reward: number;
   /** What the friend gets on signing up. */
   friendReward: number;
+  /** Item 18 (additive; older builds read only the two above). */
+  timing: InviteTiming;
+  rewardForm: InviteRewardForm;
+  rewardKind: InviteRewardKind;
+  rewardPercent: number;
+  texts: InviteTexts;
 }
 
 

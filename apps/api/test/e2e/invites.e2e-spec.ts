@@ -72,7 +72,23 @@ describe('invite friends (e2e, contract §8.17, §11 A17)', () => {
   });
 
   it('the admin keeps Tawsilty\'s rules as settings; the home card shows them [Owner]', async () => {
-    const defaults = { reward: 300, rewardPerOrder: 30, rewardDays: 30, friendReward: 25, friendDays: 30, firstOrderDays: 30, monthlyCap: 1000, expires: true };
+    const defaults = {
+      reward: 300,
+      rewardPerOrder: 30,
+      rewardDays: 30,
+      friendReward: 25,
+      friendDays: 30,
+      firstOrderDays: 30,
+      monthlyCap: 1000,
+      expires: true,
+      timing: 'friend_signup_inviter_first',
+      rewardForm: 'wallet',
+      rewardKind: 'fixed',
+      rewardPercent: 10,
+      friendMinOrder: 0,
+      rewardMinOrder: 0,
+      texts: { title: '', subtitle: '', share: '' },
+    };
     expect((await http().get('/v1/admin/settings/invites').set(admin).expect(200)).body).toEqual(defaults);
     await http().patch('/v1/admin/settings/invites').set(admin).send({ rewardPerOrder: 400 }).expect(400);
     await http().patch('/v1/admin/settings/invites').set(admin).send({ friendDays: 0 }).expect(400);
@@ -85,7 +101,7 @@ describe('invite friends (e2e, contract §8.17, §11 A17)', () => {
     const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
     expect(log[0]).toMatchObject({ action: 'settings.invites', target: { type: 'settings' }, details: { reward: 50, expires: false } });
     const me = bearer(await signUp('01011111111', 'a@gmail.com', 'منى'));
-    expect((await http().get('/v1/catalog/home').set(me).expect(200)).body.invite).toEqual({ reward: 50, friendReward: 25 });
+    expect((await http().get('/v1/catalog/home').set(me).expect(200)).body.invite).toMatchObject({ reward: 50, friendReward: 25 });
   });
 
   it('the friend gets 25 at sign-up; the inviter gets 300 once the friend\'s first order is delivered, once', async () => {
