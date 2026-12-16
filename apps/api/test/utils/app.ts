@@ -6,6 +6,8 @@ import { configureApp } from '../../src/app.setup.js';
 import { Mailer, type MailMessage } from '../../src/core/mail/mailer.js';
 import { ExpoPush, type PushMessage, type PushTicket } from '../../src/core/push/expo-push.js';
 import { type SocialIdentity, SocialVerifier } from '../../src/modules/auth/social-verifier.js';
+import { ImageFetcher, ImageFetchError } from '../../src/modules/catalog/store-file/image-fetcher.js';
+import sharp from 'sharp';
 import type { SocialProvider } from '@tawsela/shared';
 
 /** Every email the app sent during the tests, newest last. Nothing leaves the machine. */
@@ -55,6 +57,14 @@ class FakeSocialVerifier {
   }
 }
 
+/** Item 16's image links, without the network: any https://img.test/ link is a small PNG, except one with "broken" in it. */
+class FakeImageFetcher {
+  async fetch(link: string): Promise<Buffer> {
+    if (!link.startsWith('https://img.test/') || link.includes('broken')) throw new ImageFetchError('الموقع رجّع 404');
+    return sharp({ create: { width: 8, height: 8, channels: 3, background: '#f60' } }).png().toBuffer();
+  }
+}
+
 /** The 4-digit code in the newest email to this address. */
 export function lastCodeTo(email: string): string {
   const mail = mailbox.filter((m) => m.to === email).at(-1);
@@ -72,6 +82,8 @@ export async function createTestApp(): Promise<INestApplication<App>> {
     .useClass(FakeExpoPush)
     .overrideProvider(SocialVerifier)
     .useClass(FakeSocialVerifier)
+    .overrideProvider(ImageFetcher)
+    .useClass(FakeImageFetcher)
     .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
   configureApp(app);

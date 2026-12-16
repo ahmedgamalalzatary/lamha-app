@@ -57,6 +57,7 @@ export const PERMISSION_GROUPS = [
       { key: 'stores.update', label: 'تعديل مورد' },
       { key: 'stores.commissions', label: 'نسب التطبيق' },
       { key: 'stores.export', label: 'تحميل بيانات المتجر (Excel أو CSV)' },
+      { key: 'stores.import', label: 'رفع ملف بيانات المتجر (يستبدل بياناته)' },
       { key: 'partners.manage', label: 'حسابات الموردين (إضافة، كلمة المرور، إيقاف، حذف)' },
     ],
   },
@@ -204,6 +205,8 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, readonly Per
   'stores.update': ['stores.read'],
   'stores.commissions': ['stores.read'],
   'stores.export': ['stores.read', 'products.read'],
+  // The file replaces everything: the store, its commissions, and its products added, changed or deleted.
+  'stores.import': ['stores.export', 'stores.update', 'stores.commissions', 'products.create', 'products.update', 'products.delete'],
   'partners.manage': ['stores.read'],
   'drivers.create': ['drivers.read'],
   'drivers.update': ['drivers.read'],

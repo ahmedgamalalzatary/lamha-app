@@ -6,7 +6,7 @@ import type { ApiErrorCode } from '@tawsela/shared';
  * text exists in Arabic and English, so the API sends a code, not a sentence).
  */
 export class ApiException extends HttpException {
-  constructor(status: HttpStatus, code: ApiErrorCode, message: string, extra: Record<string, number> = {}) {
+  constructor(status: HttpStatus, code: ApiErrorCode, message: string, extra: Record<string, unknown> = {}) {
     super({ statusCode: status, code, message, error: HttpStatus[status], ...extra }, status);
   }
 }

@@ -1,53 +1,83 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
-import type { StoreSnapshot, StoreSnapshotCategory, StoreSnapshotProduct } from '@tawsela/shared';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  sortStoreFileProblems,
+  STORE_FILE_FIELDS,
+  STORE_FILE_SHEETS,
+  type StoreFileDiff,
+  storeFileDiff,
+  type StoreFilePreview,
+  type StoreFileProblem,
+  type StoreSnapshot,
+  type StoreSnapshotCategory,
+  type StoreSnapshotProduct,
+  type StoreSnapshotStore,
+  storeSnapshotProblems,
+  storeSnapshotShapeProblem,
+} from '@tawsela/shared';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { ApiException } from '../../../common/api-exception.js';
 import { type Db, InjectDb } from '../../../core/db/db.module.js';
 import { zones } from '../../addresses/addresses.schema.js';
+import { AuditService } from '../../audit/audit.service.js';
+import { carts } from '../../cart/cart.schema.js';
+import { UploadsService } from '../../uploads/uploads.service.js';
+import { CatalogRepository, type Tx } from '../catalog.repository.js';
 import { cuisines, productIngredients, productOptionGroups, productOptions, products, storeCategories, storeCuisines, stores } from '../catalog.schema.js';
+import { ImageFetcher, ImageFetchError } from './image-fetcher.js';
 
 /** "09:00:00" → "09:00". */
 const hhmm = (time: string) => time.slice(0, 5);
+const LINK = /^https?:\/\//;
+const NUMBER_KEY = /^\d+$/;
+const S = STORE_FILE_SHEETS;
+
+/** The choices as the product form compares them: unchanged ones are not rewritten, so carts keep their ids. */
+const choicesShape = (p: Pick<StoreSnapshotProduct, 'optionGroups' | 'ingredients'>) =>
+  JSON.stringify([p.optionGroups.map((g) => [g.title, g.required, g.maxChoices, g.options.map((o) => [o.name, o.priceDelta])]), p.ingredients]);
+
+/** What the file names that the database must know: the zone and the cuisines, by name. */
+interface Names {
+  zoneId: number | null;
+  cuisineIds: number[];
+}
 
 /**
- * تحميل بيانات المتجر (item 16): the whole store as one snapshot, the dashboard's .xlsx/.csv. Rows are
- * keyed by their ids; a category comes after its parent, products in the categories' order.
+ * تحميل ورفع بيانات المتجر (item 16): the whole store as one snapshot (the dashboard's .xlsx/.csv),
+ * and a file back: a preview of what it adds, changes and deletes, then all of it in one save. Rows
+ * are keyed by their ids; a category comes after its parent, products in the categories' order.
  */
 @Injectable()
 export class StoreFileService {
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly catalog: CatalogRepository,
+    private readonly uploads: UploadsService,
+    private readonly images: ImageFetcher,
+    private readonly audit: AuditService,
+  ) {}
 
-  async snapshot(storeId: number): Promise<StoreSnapshot> {
-    const [row] = await this.db.select({ store: stores, zone: zones.name }).from(stores).leftJoin(zones, eq(zones.id, stores.zoneId)).where(eq(stores.id, storeId));
+  async snapshot(storeId: number, db: Db | Tx = this.db): Promise<StoreSnapshot> {
+    const [row] = await db.select({ store: stores, zone: zones.name }).from(stores).leftJoin(zones, eq(zones.id, stores.zoneId)).where(eq(stores.id, storeId));
     if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No store has this id');
     const s = row.store;
-    const cuisineRows = await this.db
+    const cuisineRows = await db
       .select({ name: cuisines.name })
       .from(storeCuisines)
       .innerJoin(cuisines, eq(cuisines.id, storeCuisines.cuisineId))
       .where(eq(storeCuisines.storeId, storeId))
       .orderBy(asc(cuisines.sortOrder), asc(cuisines.id));
-    const categoryRows = await this.db.select().from(storeCategories).where(eq(storeCategories.storeId, storeId)).orderBy(asc(storeCategories.sortOrder), asc(storeCategories.id));
+    const categoryRows = await db.select().from(storeCategories).where(eq(storeCategories.storeId, storeId)).orderBy(asc(storeCategories.sortOrder), asc(storeCategories.id));
     const categories = parentsFirst(categoryRows);
     const position = new Map(categories.map((c, i) => [c.id, i]));
-    const productRows = (await this.db.select().from(products).where(eq(products.storeId, storeId))).sort(
+    const productRows = (await db.select().from(products).where(eq(products.storeId, storeId))).sort(
       (a, b) => (position.get(a.categoryId) ?? 0) - (position.get(b.categoryId) ?? 0) || a.sortOrder - b.sortOrder || a.id - b.id,
     );
     const ids = productRows.map((p) => p.id);
-    const groups = ids.length ? await this.db.select().from(productOptionGroups).where(inArray(productOptionGroups.productId, ids)).orderBy(asc(productOptionGroups.sortOrder), asc(productOptionGroups.id)) : [];
-    const options = groups.length
-      ? await this.db
-          .select()
-          .from(productOptions)
-          .where(
-            inArray(
-              productOptions.groupId,
-              groups.map((g) => g.id),
-            ),
-          )
-          .orderBy(asc(productOptions.sortOrder), asc(productOptions.id))
-      : [];
-    const ingredients = ids.length ? await this.db.select().from(productIngredients).where(inArray(productIngredients.productId, ids)).orderBy(asc(productIngredients.sortOrder), asc(productIngredients.id)) : [];
+    const groups = ids.length ? await db.select().from(productOptionGroups).where(inArray(productOptionGroups.productId, ids)).orderBy(asc(productOptionGroups.sortOrder), asc(productOptionGroups.id)) : [];
+    const groupIds = groups.map((g) => g.id);
+    const options = groupIds.length ? await db.select().from(productOptions).where(inArray(productOptions.groupId, groupIds)).orderBy(asc(productOptions.sortOrder), asc(productOptions.id)) : [];
+    const ingredients = ids.length ? await db.select().from(productIngredients).where(inArray(productIngredients.productId, ids)).orderBy(asc(productIngredients.sortOrder), asc(productIngredients.id)) : [];
 
     return {
       store: {
@@ -113,6 +143,223 @@ export class StoreFileService {
       ),
     };
   }
+
+  /** What the file would change, its problems by sheet and row, and the hash the save must send back. */
+  async preview(storeId: number, body: unknown): Promise<StoreFilePreview> {
+    const next = this.assertShape(body);
+    const current = await this.snapshot(storeId);
+    const { diff, problems } = await this.check(current, next);
+    return { diff, problems, hash: hashOf(current, next) };
+  }
+
+  /**
+   * Saves the file: refused when the store changed since the preview (409 STORE_FILE_CHANGED) or the
+   * file has problems (422 STORE_FILE_INVALID with them). New image links are fetched first; then the
+   * store, its cuisines, categories, products and their choices change in one save, or nothing does.
+   */
+  async apply(adminId: number, storeId: number, body: unknown, hash: string): Promise<{ diff: StoreFileDiff }> {
+    const next = this.assertShape(body);
+    const current = await this.snapshot(storeId);
+    if (hashOf(current, next) !== hash) throw changed();
+    const { diff, problems, names } = await this.check(current, next);
+    if (problems.length) throw invalid(problems);
+
+    const fetched = await this.fetchImages(next);
+    try {
+      await this.catalog.withStoreLocked(storeId, async (tx) => {
+        // Another save between the check and the lock is a changed store too.
+        if (hashOf(await this.snapshot(storeId, tx), next) !== hash) throw changed();
+        await this.save(tx, storeId, current, withImages(next, fetched), names);
+      });
+    } catch (err) {
+      await Promise.all([...fetched.values()].map((path) => this.uploads.remove(path)));
+      throw err;
+    }
+    await this.audit.record(adminId, 'store.import', { type: 'store', id: storeId, name: next.store.name }, {
+      adds: diff.adds,
+      changes: diff.changes,
+      deletes: diff.deletes,
+      store: diff.store,
+      categories: diff.categories,
+      products: diff.products,
+    });
+    return { diff };
+  }
+
+  private assertShape(body: unknown): StoreSnapshot {
+    const problem = storeSnapshotShapeProblem(body);
+    if (problem) throw new BadRequestException(`snapshot.${problem} has the wrong type`);
+    return body as StoreSnapshot;
+  }
+
+  /** The file's own rules, the numbers this store has, and the zone and cuisines by name. */
+  private async check(current: StoreSnapshot, next: StoreSnapshot): Promise<{ diff: StoreFileDiff; problems: StoreFileProblem[]; names: Names }> {
+    const diff = storeFileDiff(current, next);
+    const problems = [...storeSnapshotProblems(next), ...diff.problems];
+    const zoneRow = STORE_FILE_FIELDS.findIndex((f) => f.key === 'zone') + 2;
+    let zoneId: number | null = null;
+    if (next.store.zone) {
+      const [zone] = await this.db.select({ id: zones.id }).from(zones).where(eq(zones.name, next.store.zone.trim())).orderBy(asc(zones.id)).limit(1);
+      if (zone) zoneId = zone.id;
+      else problems.push({ sheet: S.store.name, row: zoneRow, message: `المنطقة «${next.store.zone}» مش موجودة` });
+    }
+    const known = next.cuisines.length ? await this.db.select({ id: cuisines.id, name: cuisines.name }).from(cuisines).where(inArray(cuisines.name, next.cuisines)) : [];
+    const cuisineIds: number[] = [];
+    for (const name of next.cuisines) {
+      const row = known.find((c) => c.name === name);
+      if (row) cuisineIds.push(row.id);
+      else problems.push({ sheet: S.cuisines.name, row: null, message: `نوع الأكل «${name}» مش موجود في القائمة` });
+    }
+    return { diff, problems: sortStoreFileProblems(problems), names: { zoneId, cuisineIds } };
+  }
+
+  /** Every new image link of the file, fetched and saved as an upload; a failure names its sheet and row. */
+  private async fetchImages(next: StoreSnapshot): Promise<Map<string, string>> {
+    const places = new Map<string, StoreFileProblem>();
+    const note = (link: string | null, sheet: string, row: number) => {
+      if (link && LINK.test(link) && !places.has(link)) places.set(link, { sheet, row, message: '' });
+    };
+    for (const key of ['logo', 'cover'] as const) note(next.store[key], S.store.name, STORE_FILE_FIELDS.findIndex((f) => f.key === key) + 2);
+    next.categories.forEach((c, i) => note(c.image, S.categories.name, i + 2));
+    next.products.forEach((p, i) => p.images.forEach((link) => note(link, S.products.name, i + 2)));
+
+    const saved = new Map<string, string>();
+    const problems: StoreFileProblem[] = [];
+    for (const [link, place] of places) {
+      try {
+        saved.set(link, (await this.uploads.saveImage(await this.images.fetch(link))).url);
+      } catch (err) {
+        const why = err instanceof ImageFetchError ? err.message : 'الملف مش صورة نقدر نقراها';
+        problems.push({ ...place, message: `الصورة ${link}: ${why}` });
+      }
+    }
+    if (problems.length) {
+      await Promise.all([...saved.values()].map((path) => this.uploads.remove(path)));
+      throw invalid(sortStoreFileProblems(problems));
+    }
+    return saved;
+  }
+
+  private async save(tx: Tx, storeId: number, current: StoreSnapshot, next: StoreSnapshot, names: Names): Promise<void> {
+    const st = next.store;
+    await tx.update(stores).set({ ...storeColumns(st), zoneId: names.zoneId }).where(eq(stores.id, storeId));
+    // As the store form: no cart keeps pickup at a store without it.
+    if (!st.pickupAllowed || !current.store.pickupAllowed) {
+      await tx.update(carts).set({ mode: 'delivery' }).where(and(eq(carts.storeId, storeId), eq(carts.mode, 'pickup')));
+    }
+    await tx.delete(storeCuisines).where(eq(storeCuisines.storeId, storeId));
+    if (names.cuisineIds.length) await tx.insert(storeCuisines).values(names.cuisineIds.map((cuisineId) => ({ storeId, cuisineId })));
+
+    // Categories: the store's own numbers stay; new rows get ids; then every parent is set.
+    const existing = new Set(current.categories.map((c) => c.key));
+    const categoryIds = new Map<string, number>();
+    for (const c of next.categories) {
+      const values = { name: c.name, image: c.image, sortOrder: c.sortOrder, appPercent: c.appPercent };
+      if (c.key !== null && existing.has(c.key) && NUMBER_KEY.test(c.key)) {
+        await tx.update(storeCategories).set(values).where(eq(storeCategories.id, Number(c.key)));
+        categoryIds.set(c.key, Number(c.key));
+      } else {
+        const [row] = await tx
+          .insert(storeCategories)
+          .values({ ...values, storeId })
+          .$returningId();
+        if (c.key !== null) categoryIds.set(c.key, row!.id);
+      }
+    }
+    for (const c of next.categories) {
+      if (c.key === null) continue;
+      await tx
+        .update(storeCategories)
+        .set({ parentId: c.parent === null ? null : categoryIds.get(c.parent)! })
+        .where(eq(storeCategories.id, categoryIds.get(c.key)!));
+    }
+
+    // Products: the same; choices are rewritten only when they changed (carts point at their ids).
+    const before = new Map(current.products.map((p) => [p.key, p]));
+    const keptProducts = new Set<number>();
+    for (const p of next.products) {
+      const images = p.images;
+      const values = {
+        categoryId: categoryIds.get(p.category)!,
+        name: p.name,
+        description: p.description,
+        price: p.price,
+        oldPrice: p.oldPrice,
+        discountPaidBy: p.discountPaidBy,
+        unit: p.unit,
+        images,
+        image: images[0] ?? null,
+        calories: p.calories,
+        active: p.active,
+        sortOrder: p.sortOrder,
+        appPercent: p.appPercent,
+      };
+      const old = p.key === null ? undefined : before.get(p.key);
+      if (old) {
+        const id = Number(p.key);
+        keptProducts.add(id);
+        await tx.update(products).set(values).where(eq(products.id, id));
+        if (choicesShape(old) !== choicesShape(p)) await this.catalog.replaceChoices(tx, id, { optionGroups: p.optionGroups, ingredients: p.ingredients });
+      } else {
+        const [row] = await tx
+          .insert(products)
+          .values({ ...values, storeId })
+          .$returningId();
+        await this.catalog.replaceChoices(tx, row!.id, { optionGroups: p.optionGroups, ingredients: p.ingredients });
+      }
+    }
+    const goneProducts = current.products.map((p) => Number(p.key)).filter((id) => !keptProducts.has(id));
+    if (goneProducts.length) await tx.delete(products).where(inArray(products.id, goneProducts));
+
+    // Categories the file left out: sub-categories first, then their parents.
+    const keptCategories = new Set(categoryIds.values());
+    const goneCategories = current.categories.filter((c) => !keptCategories.has(Number(c.key))).sort((a, b) => (a.parent === null ? 1 : 0) - (b.parent === null ? 1 : 0));
+    for (const c of goneCategories) await tx.delete(storeCategories).where(eq(storeCategories.id, Number(c.key)));
+  }
+}
+
+const changed = () => new ApiException(HttpStatus.CONFLICT, 'STORE_FILE_CHANGED', 'The store changed since the preview; preview the file again');
+const invalid = (problems: StoreFileProblem[]) => new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'STORE_FILE_INVALID', 'The file has problems; nothing was saved', { problems });
+
+/** The store as it was previewed and the file sent: the save goes ahead only for the same two. */
+const hashOf = (current: StoreSnapshot, next: StoreSnapshot) => createHash('sha256').update(JSON.stringify(current)).update('\n').update(JSON.stringify(next)).digest('hex');
+
+/** The file with each fetched link replaced by its saved upload. */
+function withImages(next: StoreSnapshot, fetched: Map<string, string>): StoreSnapshot {
+  const swap = (v: string | null) => (v !== null && fetched.has(v) ? fetched.get(v)! : v);
+  return {
+    ...next,
+    store: { ...next.store, logo: swap(next.store.logo), cover: swap(next.store.cover) },
+    categories: next.categories.map((c) => ({ ...c, image: swap(c.image) })),
+    products: next.products.map((p) => ({ ...p, images: p.images.map((v) => swap(v)!) })),
+  };
+}
+
+/** The store row's columns from the file (the zone by id, set beside it). */
+function storeColumns(st: StoreSnapshotStore) {
+  return {
+    name: st.name,
+    vertical: st.vertical,
+    layout: st.layout,
+    logo: st.logo,
+    cover: st.cover,
+    deliveryMinutes: st.deliveryMinutes,
+    minimumOrder: st.minimumOrder,
+    deliveredBy: st.deliveredBy,
+    pickupAllowed: st.pickupAllowed,
+    payoutOption: st.payoutOption,
+    appPercent: st.appPercent,
+    opensAt: st.opensAt,
+    closesAt: st.closesAt,
+    closedNow: st.closedNow,
+    busyMinutes: st.busyMinutes,
+    active: st.active,
+    lat: st.lat,
+    lng: st.lng,
+    freeDeliveryFrom: st.freeDeliveryFrom,
+    freeDeliveryPaidBy: st.freeDeliveryPaidBy,
+    usesTiers: st.usesTiers,
+  };
 }
 
 /** Each category after its parent, keeping the sort order among siblings. */

@@ -240,6 +240,10 @@ export type ApiErrorCode =
   | 'CATEGORY_DEPTH'
   /** An option group asks for more choices than it has rows (§8.5). */
   | 'OPTION_GROUP'
+  /** Item 16: an uploaded store file has problems (listed by sheet and row in `problems`); nothing was saved. */
+  | 'STORE_FILE_INVALID'
+  /** Item 16: the store changed after the file's preview; preview it again. */
+  | 'STORE_FILE_CHANGED'
   /** A partner account with no store (contract §2). */
   | 'NO_STORE'
   /** D1: a cancel or reject reason not on its list, or "غير ذلك" without what it was. */

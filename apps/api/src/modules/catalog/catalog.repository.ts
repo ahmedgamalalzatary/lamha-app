@@ -301,7 +301,8 @@ export class CatalogRepository {
     });
   }
 
-  private async replaceChoices(tx: Tx, productId: number, choices: Partial<ProductOptionsInput>): Promise<void> {
+  /** Given option groups or ingredients replace the product's old ones (also item 16's upload, inside its save). */
+  async replaceChoices(tx: Tx, productId: number, choices: Partial<ProductOptionsInput>): Promise<void> {
     if (choices.optionGroups) {
       // Deleting a group deletes its options (cascade).
       await tx.delete(productOptionGroups).where(eq(productOptionGroups.productId, productId));

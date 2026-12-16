@@ -9,6 +9,8 @@ export class ApiRequestError extends Error {
     readonly status: number,
     message: string,
     readonly code?: ErrorCode,
+    /** The whole answer, for errors that carry more (item 16's problems by sheet and row). */
+    readonly body?: unknown,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -80,7 +82,7 @@ export function createApi({ base, fetch, store, onSignedOut, refreshLock = (fn) 
     if (!res.ok) {
       const err = data as ApiError | undefined;
       const m = err?.message;
-      throw new ApiRequestError(res.status, (Array.isArray(m) ? m[0] : m) ?? `HTTP ${res.status}`, err?.code as ErrorCode | undefined);
+      throw new ApiRequestError(res.status, (Array.isArray(m) ? m[0] : m) ?? `HTTP ${res.status}`, err?.code as ErrorCode | undefined, data);
     }
     return data as T;
   }

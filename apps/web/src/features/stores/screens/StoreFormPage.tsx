@@ -175,7 +175,7 @@ function StoreForm({ store }: { store?: AdminStore }) {
         <h1 className="text-2xl font-bold">{store ? store.name : 'إضافة متجر'}</h1>
         {store && can('stores.export') ? (
           <div className="ms-auto">
-            <StoreFileButtons storeId={store.id} storeName={store.name} />
+            <StoreFileButtons storeId={store.id} storeName={store.name} canImport={can('stores.import')} />
           </div>
         ) : null}
       </div>

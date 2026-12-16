@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = [
   'partner.enable',
   'store.create',
   'store.update',
+  'store.import',
   'zone.create',
   'zone.update',
   'settings.delivery',

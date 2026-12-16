@@ -99,4 +99,148 @@ describe('store file: the snapshot (e2e, item 16)', () => {
     await http().get(`/v1/admin/stores/${store}/snapshot`).set(await signIn('01000000002')).expect(200);
     await http().get('/v1/admin/stores/99999/snapshot').set(admin).expect(404);
   });
+
+  describe('upload (D3b)', () => {
+    let store: number;
+    let top: number;
+    let kofta: number;
+    let cola: number;
+
+    beforeEach(async () => {
+      store = await insertStore({ name: 'شاورما الساقية' });
+      await sql("INSERT INTO zones (name, polygon) VALUES ('المعادي', '[]'), ('الزمالك', '[]')");
+      await sql("UPDATE stores SET zone_id = (SELECT id FROM zones WHERE name = 'المعادي') WHERE id = ?", [store]);
+      await sql("INSERT INTO cuisines (name, sort_order) VALUES ('شاورما', 0), ('مشويات', 1)");
+      top = await insertCategory(store, 'سندوتشات', 0);
+      kofta = await insertProduct(store, top, 'كفتة', 70);
+      cola = await insertProduct(store, top, 'كولا', 15);
+      await http()
+        .patch(`/v1/admin/products/${kofta}`)
+        .set(admin)
+        .send({ optionGroups: [{ title: 'الحجم', required: true, maxChoices: 1, options: [{ name: 'كبير', priceDelta: 20 }] }], ingredients: ['بصل'] })
+        .expect(200);
+    });
+
+    const snapshot = async (): Promise<StoreSnapshot> => (await http().get(`/v1/admin/stores/${store}/snapshot`).set(admin).expect(200)).body;
+    const preview = (snap: StoreSnapshot, as = admin) => http().post(`/v1/admin/stores/${store}/import/preview`).set(as).send({ snapshot: snap });
+    const apply = (snap: StoreSnapshot, hash: string, as = admin) => http().post(`/v1/admin/stores/${store}/import`).set(as).send({ snapshot: snap, hash });
+    const groupIds = async (product: number) => (await sql<{ id: number }[]>('SELECT id FROM product_option_groups WHERE product_id = ? ORDER BY id', [product])).map((r) => r.id);
+
+    it('previews what the file changes, then applies it all in one go; unchanged choices keep their ids', async () => {
+      const next = await snapshot();
+      const keptGroups = await groupIds(kofta);
+      next.store.minimumOrder = 80;
+      next.store.zone = 'الزمالك';
+      next.cuisines = ['مشويات'];
+      next.categories.push({ key: 'حلو', parent: null, name: 'حلويات', image: null, sortOrder: 1, appPercent: 5 });
+      next.categories.push({ key: 'شرقي', parent: 'حلو', name: 'شرقي', image: null, sortOrder: 0, appPercent: null });
+      next.products[0]!.price = 75;
+      next.products = next.products.filter((p) => p.name !== 'كولا');
+      next.products.push({ ...next.products[0]!, key: null, name: 'بسبوسة', category: 'شرقي', price: 25, optionGroups: [], ingredients: ['سمنة'] });
+
+      const { body } = await preview(next).expect(200);
+      expect(body).toMatchObject({
+        problems: [],
+        diff: {
+          store: ['الحد الأدنى للطلب (ج.م)', 'المنطقة'],
+          cuisines: true,
+          categories: { adds: ['حلويات', 'شرقي'], changes: [], deletes: [] },
+          products: { adds: ['بسبوسة'], changes: ['كفتة'], deletes: ['كولا'] },
+          adds: 3,
+          changes: 4,
+          deletes: 1,
+        },
+        hash: expect.any(String),
+      });
+
+      await apply(next, body.hash).expect(200);
+      const after = await snapshot();
+      expect(after.store).toMatchObject({ minimumOrder: 80, zone: 'الزمالك' });
+      expect(after.cuisines).toEqual(['مشويات']);
+      expect(after.categories.map((c) => [c.name, c.parent === null ? null : after.categories.find((p) => p.key === c.parent)!.name])).toEqual([
+        ['سندوتشات', null],
+        ['حلويات', null],
+        ['شرقي', 'حلويات'],
+      ]);
+      expect(after.products.map((p) => [p.name, p.price])).toEqual([
+        ['كفتة', 75],
+        ['بسبوسة', 25],
+      ]);
+      expect(after.products[1]!.ingredients).toEqual(['سمنة']);
+      expect(await groupIds(kofta)).toEqual(keptGroups);
+      expect(await sql('SELECT id FROM products WHERE id = ?', [cola])).toEqual([]);
+      const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
+      expect(log[0]).toMatchObject({ action: 'store.import', target: { type: 'store', id: store }, details: { adds: 3, changes: 4, deletes: 1 } });
+    });
+
+    it('fills an empty new store from a file', async () => {
+      const empty = await insertStore({ name: 'جديد' });
+      await sql("UPDATE stores SET zone_id = (SELECT id FROM zones WHERE name = 'المعادي') WHERE id = ?", [empty]);
+      const source = await snapshot();
+      const fresh: StoreSnapshot = {
+        ...source,
+        store: { ...source.store, name: 'جديد' },
+        categories: source.categories.map((c) => ({ ...c, key: `ق${c.key}`, parent: c.parent && `ق${c.parent}` })),
+        products: source.products.map((p) => ({ ...p, key: null, category: `ق${p.category}` })),
+      };
+      const { body } = await http().post(`/v1/admin/stores/${empty}/import/preview`).set(admin).send({ snapshot: fresh }).expect(200);
+      expect(body.diff).toMatchObject({ adds: 3, deletes: 0, problems: [] });
+      await http().post(`/v1/admin/stores/${empty}/import`).set(admin).send({ snapshot: fresh, hash: body.hash }).expect(200);
+      const filled: StoreSnapshot = (await http().get(`/v1/admin/stores/${empty}/snapshot`).set(admin).expect(200)).body;
+      expect(filled.products.map((p) => p.name)).toEqual(['كفتة', 'كولا']);
+      expect(filled.products[0]!.optionGroups).toEqual(source.products[0]!.optionGroups);
+    });
+
+    it('lists every problem by sheet and row, and saves nothing', async () => {
+      const next = await snapshot();
+      next.store.zone = 'مدينة مش موجودة';
+      next.cuisines = ['سوشي'];
+      next.products[1]!.category = 'x';
+      next.products[0]!.key = '99999';
+      const { body } = await preview(next).expect(200);
+      expect(body.problems).toEqual([
+        { sheet: 'المتجر', row: 18, message: 'المنطقة «مدينة مش موجودة» مش موجودة' },
+        { sheet: 'المطابخ', row: null, message: 'نوع الأكل «سوشي» مش موجود في القائمة' },
+        { sheet: 'المنتجات', row: 2, message: 'الرقم «99999» مش موجود في المتجر ده؛ للصف الجديد اكتب اسم مش رقم أو سيبه فاضي' },
+        { sheet: 'المنتجات', row: 3, message: 'القسم «x» مش موجود في ورقة الأقسام' },
+      ]);
+      const res = await apply(next, body.hash ?? 'x').expect(422);
+      expect(res.body.code).toBe('STORE_FILE_INVALID');
+      expect((await snapshot()).products.map((p) => p.name)).toEqual(['كفتة', 'كولا']);
+    });
+
+    it('refuses a file previewed before the store changed', async () => {
+      const next = await snapshot();
+      next.products[0]!.price = 99;
+      const { body } = await preview(next).expect(200);
+      await sql('UPDATE products SET price = 71 WHERE id = ?', [kofta]);
+      expect((await apply(next, body.hash).expect(409)).body.code).toBe('STORE_FILE_CHANGED');
+      expect((await snapshot()).products[0]!.price).toBe(71);
+    });
+
+    it('downloads a new image link through the upload pipeline; a link that fails names its row and saves nothing', async () => {
+      const next = await snapshot();
+      next.products[0]!.images = ['https://img.test/kofta.png'];
+      next.store.logo = 'https://img.test/logo.png';
+      const { body } = await preview(next).expect(200);
+      await apply(next, body.hash).expect(200);
+      const after = await snapshot();
+      expect(after.products[0]!.images).toEqual([expect.stringMatching(/^\/uploads\/catalog\/[\w-]+\.jpg$/)]);
+      expect(after.store.logo).toMatch(/^\/uploads\/catalog\//);
+
+      after.products[1]!.images = ['https://img.test/broken.png'];
+      const second = await preview(after).expect(200);
+      const res = await apply(after, second.body.hash).expect(422);
+      expect(res.body).toMatchObject({ code: 'STORE_FILE_INVALID', problems: [{ sheet: 'المنتجات', row: 3, message: expect.stringContaining('https://img.test/broken.png') }] });
+      expect((await snapshot()).products[1]!.images).toEqual([]);
+    });
+
+    it('needs stores.import (and its keys); a malformed body is 400', async () => {
+      const staff = await insertUser('admin', '01000000002', PASSWORD);
+      await setPermissions(staff, ['stores.read', 'products.read', 'stores.export']);
+      const as = await signIn('01000000002');
+      await preview(await snapshot(), as).expect(403);
+      await http().post(`/v1/admin/stores/${store}/import/preview`).set(admin).send({ snapshot: { store: 1 } }).expect(400);
+    });
+  });
 });

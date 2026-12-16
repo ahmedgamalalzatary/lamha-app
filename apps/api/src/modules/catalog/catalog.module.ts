@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AddressesModule } from '../addresses/addresses.module.js';
+import { UploadsModule } from '../uploads/uploads.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AdminCatalogController } from './admin-catalog.controller.js';
@@ -14,11 +15,12 @@ import { HomeLayoutService } from './home-layout.service.js';
 import { AdminCommissionController, CommissionService } from './commission.controller.js';
 import { AdminStoreFileController } from './store-file/store-file.controller.js';
 import { StoreFileService } from './store-file/store-file.service.js';
+import { ImageFetcher } from './store-file/image-fetcher.js';
 
 @Module({
-  imports: [UsersModule, AddressesModule, SettingsModule, InvitesModule, OffersModule],
+  imports: [UsersModule, AddressesModule, SettingsModule, InvitesModule, OffersModule, UploadsModule],
   controllers: [CatalogController, AdminCatalogController, AdminCommissionController, AdminStoreFileController],
-  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer, StoreFileService],
+  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer, StoreFileService, ImageFetcher],
   exports: [CatalogRepository, CatalogService, AdminCatalogService],
 })
 export class CatalogModule {}
