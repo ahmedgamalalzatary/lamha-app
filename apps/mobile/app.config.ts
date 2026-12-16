@@ -131,6 +131,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: IDENTITY.id,
+    // Google sign-in returns to `<package>:/oauthredirect` (expo-auth-session); iOS already has the
+    // bundle id as a scheme.
+    scheme: IDENTITY.id,
     ...(GOOGLE_SERVICES_FILE ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
     versionCode: buildNumber(),
     adaptiveIcon: {

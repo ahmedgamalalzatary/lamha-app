@@ -24,6 +24,9 @@ jobs:
       EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.EXPO_PUBLIC_API_URL }}
       # Google Maps on iPhone (owner, 2026-12-05); without it the build draws Apple's map.
       GOOGLE_MAPS_IOS_API_KEY: ${{ secrets.GOOGLE_MAPS_IOS_API_KEY }}
+      # Google sign-in (L8 #17): the app's OAuth client ids, public values kept as repo variables.
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - name: Check the settings
