@@ -183,14 +183,14 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     });
   });
 
-  it('asks for the location first, as Tawsilty: تفعيل الموقع › تفعيل خدمة الموقع, then the home', async () => {
+  it('without the permission (location on), asks for the permission itself: السماح بالموقع, then the home', async () => {
     mockLocation.granted = false;
     await renderApp(ROUTES, { initialUrl: '/driver' });
-    expect(await screen.findByText('يرجى تفعيل الموقع')).toBeTruthy();
+    expect(await screen.findByText('اسمح لوصّل يعرف موقعك')).toBeTruthy();
+    expect(screen.queryByText('يرجى تفعيل الموقع')).toBeNull();
     expect(screen.queryByText('نوبة عمل محجوزة')).toBeNull();
 
-    await press('تفعيل الموقع');
-    await fireEvent.press(await screen.findByRole('button', { name: 'تفعيل خدمة الموقع' }));
+    await press('السماح بالموقع');
     expect(await screen.findByText('نوبة عمل محجوزة')).toBeTruthy();
     expect(mockRequest).toHaveBeenCalled();
   });

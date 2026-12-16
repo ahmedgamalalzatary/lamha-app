@@ -10,7 +10,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
-import { turnOnLocation } from '@/core/location/turn-on-location';
+import { type LocationMissing, locationMissing, turnOnLocation } from '@/core/location/turn-on-location';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
 import { useAddresses } from '../api/addresses';
 import { mapAvailable, mapProvider } from '../map-available';
@@ -51,7 +51,9 @@ export function MapPickerScreen() {
   const [region, setRegion] = useState<Region>(start ? near(start) : EGYPT);
   /** The area named for a spot; it arrives later than the spot, so it is kept with the spot it names. */
   const [place, setPlace] = useState<{ key: string; area: string } | null>(null);
-  const [locationOn, setLocationOn] = useState(true);
+  // What keeps the phone's location from the map: null once it is on (the banner hides).
+  const [missing, setMissing] = useState<LocationMissing>(null);
+  const locationOn = missing === null;
   const [satellite, setSatellite] = useState(false);
   /** The customer has moved the map by hand: a location fix that arrives later leaves it there (review F25). */
   const touched = useRef(false);
@@ -83,12 +85,9 @@ export function MapPickerScreen() {
   const locate = useCallback(
     async (onOpen = false) => {
       try {
-        const permission = await Location.getForegroundPermissionsAsync();
-        if (!permission.granted || !(await Location.hasServicesEnabledAsync())) {
-          setLocationOn(false);
-          return false;
-        }
-        setLocationOn(true);
+        const now = await locationMissing();
+        setMissing(now);
+        if (now) return false;
         const { coords } = await Location.getCurrentPositionAsync({});
         if (onOpen && touched.current) return true;
         const there = near({ lat: coords.latitude, lng: coords.longitude });
@@ -97,7 +96,7 @@ export function MapPickerScreen() {
         return true;
       } catch {
         // No fix (indoors, the service failed): the customer places the pin by hand.
-        setLocationOn(false);
+        setMissing('service');
         return false;
       }
     },
@@ -190,10 +189,15 @@ export function MapPickerScreen() {
         {locationOn ? null : (
           <View style={styles.banner}>
             <LocateOff size={26} color={colors.primary} />
-            <AppText style={styles.bannerText}>{t('map.locationOff')}</AppText>
-            <PressableScale accessibilityRole="button" accessibilityLabel={t('map.enable')} onPress={() => void enable()} hitSlop={8}>
+            <AppText style={styles.bannerText}>{t(missing === 'permission' ? 'map.permissionOff' : 'map.locationOff')}</AppText>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={t(missing === 'permission' ? 'map.allow' : 'map.enable')}
+              onPress={() => void enable()}
+              hitSlop={8}
+            >
               <AppText weight="bold" color={colors.primary}>
-                {t('map.enable')}
+                {t(missing === 'permission' ? 'map.allow' : 'map.enable')}
               </AppText>
             </PressableScale>
           </View>

@@ -46,7 +46,7 @@ export function DriverHomeScreen() {
   if (!location.on) {
     return (
       <SafeAreaView edges={['top']} style={styles.screen}>
-        <LocationGate check={location.check} />
+        <LocationGate check={location.check} missing={location.missing} />
       </SafeAreaView>
     );
   }

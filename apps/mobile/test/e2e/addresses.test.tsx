@@ -129,15 +129,17 @@ describe('addresses (contract §8.9; real API)', () => {
     await renderApp(ROUTES, { initialUrl: '/customer' });
     // No saved address yet: "حدد موقعك" opens the map, which offers "تخطي".
     await fireEvent.press(await screen.findByRole('button', { name: 'التوصيل إلى حدد موقعك' }));
-    expect(await screen.findByText('خدمة الموقع غير مفعّلة، يمكنك تحديد موقعك يدوياً على الخريطة')).toBeTruthy();
+    // The phone's location is on; only the app's permission is missing, and the banner says so.
+    expect(await screen.findByText('التطبيق مش مسموح له يعرف موقعك، اسمح له أو حدد موقعك يدوياً على الخريطة')).toBeTruthy();
+    expect(screen.queryByText('خدمة الموقع غير مفعّلة، يمكنك تحديد موقعك يدوياً على الخريطة')).toBeNull();
     expect(screen.getByRole('button', { name: 'تخطي' })).toBeTruthy();
     expect(screen.getByText('قرّب الخريطة لتحديد الموقع بدقة')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'تأكيد الموقع' })).toBeDisabled();
 
-    // "تفعيل" asks for the location and flies there, close enough to confirm.
-    await press('تفعيل');
+    // "السماح" asks for the permission and flies there, close enough to confirm.
+    await press('السماح');
     expect(await screen.findByText('8RCP+6H2، Qesm Al Fayoum')).toBeTruthy();
-    expect(screen.queryByText('خدمة الموقع غير مفعّلة، يمكنك تحديد موقعك يدوياً على الخريطة')).toBeNull();
+    expect(screen.queryByText('التطبيق مش مسموح له يعرف موقعك، اسمح له أو حدد موقعك يدوياً على الخريطة')).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'تأكيد الموقع' })).toBeEnabled());
     await press('تأكيد الموقع');
 
@@ -247,6 +249,15 @@ describe('addresses (contract §8.9; real API)', () => {
     } finally {
       mockLocation.reverseGeocodeAsync.mockImplementation(async () => [{ district: 'Qesm Al Fayoum', city: 'Fayoum' }]);
     }
+  });
+
+  it("with the permission given but the phone's location service off, the banner says the service is off", async () => {
+    mockPermission.granted = true;
+    mockLocation.hasServicesEnabledAsync.mockResolvedValueOnce(false);
+    await renderApp(ROUTES, { initialUrl: '/address/map' });
+    expect(await screen.findByText('خدمة الموقع غير مفعّلة، يمكنك تحديد موقعك يدوياً على الخريطة')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'تفعيل' })).toBeTruthy();
+    expect(screen.queryByText('التطبيق مش مسموح له يعرف موقعك، اسمح له أو حدد موقعك يدوياً على الخريطة')).toBeNull();
   });
 
   it('shows the location banner, not a crash, when the phone cannot get a fix (review F25)', async () => {
