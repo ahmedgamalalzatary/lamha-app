@@ -13,12 +13,13 @@ import { OrdersGateway } from './orders.gateway.js';
 import { OrdersService } from './orders.service.js';
 import { SendService } from './send.service.js';
 import { TrackingService } from './tracking.service.js';
+import { AdminAlertsService } from '../alerts/alerts.service.js';
 
 @Module({
   // Users and Catalog for the partner store guard and the live socket's account check.
   imports: [CartModule, AddressesModule, SettingsModule, UsersModule, CatalogModule, WalletModule, PointsModule, InvitesModule, OffersModule],
   controllers: [OrdersController, PartnerOrdersController, AdminOrdersController, SendController, AdminSendPricesController],
-  providers: [OrdersService, OrdersGateway, SendService, TrackingService],
-  exports: [OrdersService, OrdersGateway, TrackingService],
+  providers: [OrdersService, OrdersGateway, SendService, TrackingService, AdminAlertsService],
+  exports: [OrdersService, OrdersGateway, TrackingService, AdminAlertsService],
 })
 export class OrdersModule {}

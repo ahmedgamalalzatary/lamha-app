@@ -2,13 +2,14 @@ import { readdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { CRASH_REPORT_KEEP_DAYS, ORPHAN_UPLOAD_HOURS, REQUEST_IMAGE_PATTERN, RETENTION_DAYS, UPLOADS_DIR } from '@tawsela/shared';
+import { ADMIN_ALERT_KEEP_DAYS, CRASH_REPORT_KEEP_DAYS, ORPHAN_UPLOAD_HOURS, REQUEST_IMAGE_PATTERN, RETENTION_DAYS, UPLOADS_DIR } from '@tawsela/shared';
 import { and, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { otpCodes, refreshTokens } from '../auth/auth.schema.js';
 import { searchLogs } from '../catalog/catalog.schema.js';
 import { supportChats, supportMessages } from '../chat/chat.schema.js';
 import { crashReports } from '../crash-reports/crash-reports.schema.js';
+import { adminAlerts } from '../alerts/alerts.schema.js';
 import { orders } from '../orders/orders.schema.js';
 import { tickets } from '../support/support.schema.js';
 
@@ -49,6 +50,8 @@ export class RetentionService {
     const [tokens] = await this.db.delete(refreshTokens).where(lt(refreshTokens.expiresAt, new Date(now)));
     await this.db.delete(searchLogs).where(lt(searchLogs.createdAt, ago(now, RETENTION_DAYS.searches * DAY)));
     await this.db.delete(crashReports).where(lt(crashReports.receivedAt, ago(now, CRASH_KEEP_MS)));
+    // The admin bell (A2) keeps a month; read marks go with their alerts.
+    await this.db.delete(adminAlerts).where(lt(adminAlerts.createdAt, ago(now, ADMIN_ALERT_KEEP_DAYS * DAY)));
     await this.requestPhotos(now);
     await this.support(now);
     await this.oldOrders(now);

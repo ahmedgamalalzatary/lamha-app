@@ -36,9 +36,11 @@ export const ORDER_TABS: OrderStatus[] = ['pending_review', 'awaiting_approval',
  * beside a flagged row. [Open] The middle columns are hidden in the capture; these follow the demo.
  * 🛵 gives an accepted delivery to a delivery man (Phase 13); notifying waits for push (Phase 16).
  */
-export function OrdersPage({ initialTab = 'pending_review', customerId }: { initialTab?: OrderStatus; customerId?: number }) {
+export function OrdersPage({ initialTab = 'pending_review', customerId, orderId }: { initialTab?: OrderStatus; customerId?: number; orderId?: number }) {
   const [tab, setTab] = useState<OrderStatus>(initialTab);
-  const orders = useAdminOrders(tab, customerId);
+  // A2: the bell's link shows its one order, whatever its status, until a tab is picked.
+  const [single, setSingle] = useState(orderId);
+  const orders = useAdminOrders(single === undefined ? tab : undefined, customerId, single);
   const customerName = orders.data?.[0]?.customer.name;
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
@@ -55,15 +57,26 @@ export function OrdersPage({ initialTab = 'pending_review', customerId }: { init
           </Link>
         </p>
       ) : null}
+      {single !== undefined ? (
+        <p className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-semibold">طلب واحد #{100000 + single}</span>
+          <button type="button" onClick={() => setSingle(undefined)} className="font-semibold text-tw-700 hover:underline">
+            كل الطلبات
+          </button>
+        </p>
+      ) : null}
       <div role="tablist" className="flex flex-wrap gap-6 border-b border-tw-line">
         {ORDER_TABS.map((t) => (
           <button
             key={t}
             type="button"
             role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`-mb-px border-b-2 pb-2 text-sm font-semibold ${tab === t ? 'border-tw text-tw' : 'border-transparent text-tw-ink-2 hover:text-tw'}`}
+            aria-selected={single === undefined && tab === t}
+            onClick={() => {
+              setSingle(undefined);
+              setTab(t);
+            }}
+            className={`-mb-px border-b-2 pb-2 text-sm font-semibold ${single === undefined && tab === t ? 'border-tw text-tw' : 'border-transparent text-tw-ink-2 hover:text-tw'}`}
           >
             {orderStatusLabel(t)}
           </button>

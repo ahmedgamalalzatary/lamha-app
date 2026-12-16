@@ -24,6 +24,7 @@ import { nameOf } from '../audit/audit.service.js';
 import { stores } from '../catalog/catalog.schema.js';
 import { orderLines, orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
+import { AdminAlertsService } from '../alerts/alerts.service.js';
 import { signedFiles } from '../uploads/private-files.js';
 import { ratings, reviewBlocks, reviewReports, supportPhones, type TicketRow, tickets } from './support.schema.js';
 
@@ -40,7 +41,10 @@ const PROMPT_DAYS = 3;
 /** Ratings, complaints, suggestions and "تواصل معنا" (contract §8.8, §8.14, §11 الشكاوى والاقتراحات). */
 @Injectable()
 export class SupportService {
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly alerts: AdminAlertsService,
+  ) {}
 
   // The customer's side.
 
@@ -174,7 +178,11 @@ export class SupportService {
     } else if (lineIds.length) {
       throw new BadRequestException('Problem items need the order');
     }
-    await this.db.insert(tickets).values({ customerId: userId, type: input.type, orderId: input.orderId ?? null, text: input.text.trim(), items, photos: input.photos ?? [] });
+    const text = input.text.trim();
+    const [saved] = await this.db.insert(tickets).values({ customerId: userId, type: input.type, orderId: input.orderId ?? null, text, items, photos: input.photos ?? [] });
+    // The dashboard bell (A2).
+    const [from] = await this.db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, userId));
+    this.alerts.ticketCreated(saved.insertId, input.type, from ? nameOf(from) : '', text);
   }
 
   async phones(): Promise<SupportPhone[]> {

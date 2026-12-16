@@ -3,7 +3,7 @@
 import { ChevronUp, LogOut, Menu, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import Image from 'next/image';
 import { api, useSession } from '@/core/api/client';
 import { activeHref, filterNav, type NavGroup, navHrefs } from '../admin-nav';
@@ -13,7 +13,7 @@ import { activeHref, filterNav, type NavGroup, navHrefs } from '../admin-nav';
  * with an icon, a bold name and a chevron; pages indented on a thin rule; the open page soft orange
  * with an orange bar.
  */
-export function Sidebar({ nav, open = false, onClose }: { nav: NavGroup[]; open?: boolean; onClose?: () => void }) {
+export function Sidebar({ nav, open = false, onClose, top }: { nav: NavGroup[]; open?: boolean; onClose?: () => void; /** Beside the logo on a wide screen (the admin bell). */ top?: ReactNode }) {
   const pathname = usePathname();
   const session = useSession();
   const [query, setQuery] = useState('');
@@ -42,7 +42,10 @@ export function Sidebar({ nav, open = false, onClose }: { nav: NavGroup[]; open?
     >
       <div className="flex items-center justify-between">
         <Image src="/mark.png" alt="وصّل" width={36} height={36} />
-        <Menu className="hidden size-5 text-tw-ink-2 lg:block" aria-hidden />
+        <div className="hidden items-center gap-2 lg:flex">
+          {top}
+          <Menu className="size-5 text-tw-ink-2" aria-hidden />
+        </div>
         <button type="button" aria-label="إغلاق القائمة" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-input lg:hidden">
           <X className="size-5" aria-hidden />
         </button>

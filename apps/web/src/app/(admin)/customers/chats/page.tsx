@@ -1,3 +1,11 @@
-import { ChatsPage } from '@/features/chat/screens/ChatsPage';
+import { Suspense } from 'react';
+import { ChatsRoute } from '@/features/chat/screens/ChatsRoute';
 
-export default ChatsPage;
+// The search params (?chat=) are only known in the browser, so the page waits for them inside Suspense.
+export default function Page() {
+  return (
+    <Suspense>
+      <ChatsRoute />
+    </Suspense>
+  );
+}

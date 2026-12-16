@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = [
   'zone.create',
   'zone.update',
   'settings.delivery',
+  'settings.alerts',
   'driver.create',
   'driver.password',
   'driver.disable',

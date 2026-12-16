@@ -4,14 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminCancelInput, AdminOrder, OrderStatus } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
-/** الطلبات: one status tab, or every order; D14: one customer's only. */
-export const useAdminOrders = (status?: OrderStatus, customerId?: number) =>
+/** الطلبات: one status tab, or every order; D14: one customer's only; A2: one order (the bell's link). */
+export const useAdminOrders = (status?: OrderStatus, customerId?: number, orderId?: number) =>
   useQuery({
-    queryKey: ['admin', 'orders', status ?? 'all', customerId ?? 'everyone'],
+    queryKey: ['admin', 'orders', status ?? 'all', customerId ?? 'everyone', orderId ?? 'any'],
     queryFn: () => {
       const q = new URLSearchParams();
       if (status) q.set('status', status);
       if (customerId !== undefined) q.set('customerId', String(customerId));
+      if (orderId !== undefined) q.set('id', String(orderId));
       return api.request<AdminOrder[]>(q.size ? `/admin/orders?${q}` : '/admin/orders');
     },
     // New orders come in all the time; the table looks again every half minute.

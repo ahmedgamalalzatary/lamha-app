@@ -191,7 +191,7 @@ export class AdminOrdersController {
   @Get()
   @Permission('orders.read')
   list(@Query() query: AdminOrdersQuery): Promise<AdminOrder[]> {
-    return this.orders.adminList(query.status, query.customerId);
+    return this.orders.adminList(query.status, query.customerId, query.id);
   }
 
   @Post(':id/cancel')

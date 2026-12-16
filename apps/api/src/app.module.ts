@@ -35,6 +35,7 @@ import { PointsModule } from './modules/points/points.module.js';
 import { InvitesModule } from './modules/invites/invites.module.js';
 import { OffersModule } from './modules/offers/offers.module.js';
 import { OutreachModule } from './modules/outreach/outreach.module.js';
+import { AlertsModule } from './modules/alerts/alerts.module.js';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { OutreachModule } from './modules/outreach/outreach.module.js';
     OutreachModule,
     CartModule,
     OrdersModule,
+    AlertsModule,
     DriversModule,
     SettingsModule,
     SupportModule,

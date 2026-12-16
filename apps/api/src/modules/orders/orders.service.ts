@@ -87,6 +87,7 @@ import { signedFile } from '../uploads/private-files.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { noSendPrice, sendOff, SendService } from './send.service.js';
 import { TrackingService } from './tracking.service.js';
+import { AdminAlertsService } from '../alerts/alerts.service.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
@@ -131,6 +132,7 @@ export class OrdersService {
     private readonly offers: OffersService,
     private readonly send: SendService,
     private readonly tracking: TrackingService,
+    private readonly alerts: AdminAlertsService,
   ) {}
 
   quote(userId: number, input: CheckoutQuoteInput): Promise<CheckoutQuote> {
@@ -310,6 +312,7 @@ export class OrdersService {
     // lists still show it).
     if (newId !== undefined) {
       const id = newId;
+      this.alerts.orderPlaced(id);
       const told = placed.order.status === 'ready' ? this.offerToDrivers(id, placed.order.store.id) : this.announce(placed.order, id);
       await told.catch((err: unknown) => this.log.warn(`New order ${id} not announced: ${String(err)}`));
     }
@@ -374,6 +377,7 @@ export class OrdersService {
     });
     if (newId !== undefined) {
       const id = newId;
+      this.alerts.orderPlaced(id);
       await this.offerToDrivers(id, placed.order.store.id).catch((err: unknown) => this.log.warn(`Send order ${id} not announced: ${String(err)}`));
     }
     return placed;
@@ -487,7 +491,7 @@ export class OrdersService {
       await this.stop(tx, found, { status: 'cancelled', party: 'customer', reason: input.reason, note: input.note, byUserId: userId });
       return found;
     });
-    this.afterStop(row, input.reason, input.note, { customer: false });
+    this.afterStop(row, input.reason, input.note, { customer: false }, null);
     return this.details(userId, id);
   }
 
@@ -501,7 +505,7 @@ export class OrdersService {
       await this.stop(tx, found, { status: 'cancelled', party: input.party, reason: input.reason, note: input.note, byUserId: adminId });
       return found;
     });
-    this.afterStop(row, input.reason, input.note, { customer: true });
+    this.afterStop(row, input.reason, input.note, { customer: true }, adminId);
     const [shown] = await this.adminRows(eq(orders.id, id));
     return shown!;
   }
@@ -510,11 +514,13 @@ export class OrdersService {
    * After a cancel by the customer or the admin is saved: the lists, live, and the store's phones; the
    * customer when someone else cancelled; its delivery man, who must not carry on with it.
    */
-  private afterStop(row: OrderRow, reason: CancelReason, note: string | undefined, tell: { customer: boolean }): void {
+  private afterStop(row: OrderRow, reason: CancelReason, note: string | undefined, tell: { customer: boolean }, byAdmin: number | null): void {
     const id = row.id;
     const code = codeOf(id);
     this.live.orderChanged(row, { id, status: 'cancelled' });
     const why = (locale: 'ar' | 'en') => (reason === 'other' && note?.trim() ? note.trim() : cancelReasonLabel(reason, locale));
+    // The admin bell (A2); the admin who cancelled it has it read already.
+    this.alerts.orderStopped(id, 'cancelled', why('ar'), byAdmin);
     void this.notices
       .storePartners(row.storeId)
       .then((partners) => this.notices.tell(partners, (locale) => notice('order_cancelled_store', locale, { code, reason: why(locale) }), { path: `/partner-order/${id}`, keep: true }))
@@ -534,6 +540,7 @@ export class OrdersService {
     const id = row.id;
     const code = codeOf(id);
     this.live.orderChanged(row, { id, status: 'cancelled' });
+    this.alerts.orderStopped(id, lapsed ? 'expired' : 'cancelled', lapsed ? null : cancelReasonLabel('price_declined'));
     void this.notices
       .storePartners(row.storeId)
       .then((partners) => this.notices.tell(partners, (locale) => notice('order_declined', locale, { code }), { path: `/partner-order/${id}`, keep: true }))
@@ -660,6 +667,10 @@ export class OrdersService {
       return { status: next, row };
     });
     this.live.orderChanged(row, { id, status });
+    if (status === 'rejected') {
+      const reason = (why.reason as CancelReason | undefined) ?? null;
+      this.alerts.orderStopped(id, 'rejected', reason === 'other' && why.note?.trim() ? why.note.trim() : reason ? cancelReasonLabel(reason) : null);
+    }
     const code = codeOf(id);
     const pricedNow = status === 'awaiting_approval';
     this.notices.tell(
@@ -782,9 +793,11 @@ export class OrdersService {
     return { cart, skipped: skipped + lines.length - items.length };
   }
 
-  /** The dashboard's الطلبات table: newest first, optionally one status tab and one customer (D14). */
-  adminList(status?: OrderStatus, customerId?: number): Promise<AdminOrder[]> {
-    return this.adminRows(and(status ? eq(orders.status, status) : undefined, customerId === undefined ? undefined : eq(orders.customerId, customerId)));
+  /** The dashboard's الطلبات table: newest first, optionally one status tab, one customer (D14) or one order (A2). */
+  adminList(status?: OrderStatus, customerId?: number, id?: number): Promise<AdminOrder[]> {
+    return this.adminRows(
+      and(status ? eq(orders.status, status) : undefined, customerId === undefined ? undefined : eq(orders.customerId, customerId), id === undefined ? undefined : eq(orders.id, id)),
+    );
   }
 
   private async adminRows(where: SQL | undefined): Promise<AdminOrder[]> {

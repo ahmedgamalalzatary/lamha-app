@@ -150,6 +150,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'أرقام التواصل', href: '/settings/support' },
       // L12 #15: أسئلة بتتكرر in the app's المساعدة [Open: name and layout ours].
       { label: 'الأسئلة المتكررة', href: '/settings/faq' },
+      // A2 (item 6.1): when an order rings the bell as late.
+      { label: 'التنبيهات', href: '/settings/notifications' },
       { label: 'حسابات الإدارة', href: '/settings/admins' },
       // Review F70: who changed accounts, stores and zones [Open: not in Tawsilty's captures].
       { label: 'سجل التغييرات', href: '/settings/audit' },

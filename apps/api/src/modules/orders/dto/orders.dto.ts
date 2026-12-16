@@ -130,6 +130,14 @@ export class AdminOrdersQuery {
   @Type(() => Number)
   @IsInt()
   customerId?: number;
+
+  /** A2: one order, from the admin bell's link. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  id?: number;
 }
 
 /** POST /v1/partner/orders/:id/:action */

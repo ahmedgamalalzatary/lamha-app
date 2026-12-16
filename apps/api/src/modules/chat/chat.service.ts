@@ -23,6 +23,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { OrdersGateway } from '../orders/orders.gateway.js';
 import { orders } from '../orders/orders.schema.js';
 import { signedFiles } from '../uploads/private-files.js';
+import { AdminAlertsService } from '../alerts/alerts.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { users } from '../users/users.schema.js';
 import { faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessageRow, supportMessages } from './chat.schema.js';
@@ -54,6 +55,7 @@ export class ChatService {
     private readonly live: OrdersGateway,
     private readonly notifications: NotificationsService,
     private readonly accounts: UsersRepository,
+    private readonly alerts: AdminAlertsService,
   ) {}
 
   // The customer's side.
@@ -269,9 +271,11 @@ export class ChatService {
 
   private async tellAdmins(customerId: number, text: string, photos: number): Promise<void> {
     const [customer] = await this.db.select({ firstName: users.firstName, lastName: users.lastName, store: stores.name }).from(users).leftJoin(stores, storeOf()).where(eq(users.id, customerId));
+    const [chat] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, customerId));
+    // The dashboard bell (A2), on the same "rings once per burst" rule as the phones.
+    if (chat) this.alerts.chatMessage(chat.id, customer ? (customer.store ?? nameOf(customer)) : '', preview(text, photos));
     // Only the admins who may read the support chats (A1).
     const admins = await this.accounts.adminIdsAllowed(['chats.customers.read']);
-    const [chat] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, customerId));
     this.notifications.tell(
       admins,
       // A store goes by its name, which the team knows better than its partner's.

@@ -24,10 +24,11 @@ const time = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 
  * live support chats. The inbox on the side (open or closed, the latest first, unread counts), the
  * thread beside it with the attached orders, the answer box, and إغلاق المحادثة / إعادة فتح.
  */
-export function ChatsPage() {
+export function ChatsPage({ initialChat = null }: { initialChat?: number | null }) {
   useChatLive();
   const [status, setStatus] = useState<ChatStatus>('open');
-  const [openId, setOpenId] = useState<number | null>(null);
+  // A2: the admin bell's link opens its chat.
+  const [openId, setOpenId] = useState<number | null>(initialChat);
   const chats = useChats(status);
   const rows = chats.data?.pages.flat() ?? [];
 

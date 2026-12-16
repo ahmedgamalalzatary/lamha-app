@@ -22,6 +22,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'zone.create': 'إضافة منطقة',
   'zone.update': 'تعديل منطقة',
   'settings.delivery': 'تعديل رسوم التوصيل والدفع',
+  'settings.alerts': 'تعديل إعدادات التنبيهات',
   'driver.create': 'إضافة مندوب',
   'driver.password': 'إعادة تعيين كلمة مرور مندوب',
   'driver.disable': 'إيقاف مندوب',
