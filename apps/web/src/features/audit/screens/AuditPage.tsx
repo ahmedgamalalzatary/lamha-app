@@ -58,6 +58,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'partner.delete': 'حذف حساب شريك',
   'settings.drivers': 'تعديل نوبات العمل وقواعد المندوبين',
   'ticket.done': 'تغيير حالة شكوى أو اقتراح',
+  'ticket.take': 'استلام شكوى أو اقتراح',
+  'settings.ticket_bands': 'تعديل نطاقات أداء الشكاوى',
   'settings.support': 'تعديل أرقام التواصل',
   'campaign.send': 'إرسال إشعار تفاعلي',
   'customer.wallet': 'تعديل رصيد محفظة عميل',

@@ -3,6 +3,7 @@
 import { formatMoney } from '@tawsela/shared';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
+import { pageOf } from '@/features/reports/paging';
 
 export type CellValue = string | number | null;
 type Key = string | number;
@@ -79,6 +80,7 @@ export function DataTable<T>({
   rowLabel,
   selected,
   onSelectedChange,
+  pageSize,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -91,8 +93,11 @@ export function DataTable<T>({
   rowLabel?: (row: T) => string;
   selected?: Key[];
   onSelectedChange?: (keys: Key[]) => void;
+  /** B2: this many rows a page, after sorting, with the pages under the table; all rows without it. */
+  pageSize?: number;
 }) {
   const [sort, setSort] = useState<Sort>(null);
+  const [page, setPage] = useState(1);
   const shown = useMemo(() => {
     const column = sort && columns.find((c) => c.key === sort.key);
     const by = column?.value;
@@ -109,53 +114,81 @@ export function DataTable<T>({
   };
   const toggle = (key: Key) => onSelectedChange?.(picked.has(key) ? (selected ?? []).filter((k) => k !== key) : [...(selected ?? []), key]);
   const first = columns[0];
+  const paged = pageSize ? pageOf(shown, page, pageSize) : { rows: shown, page: 1, pages: 1 };
 
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-tw-line">
-      <table aria-label={label} aria-labelledby={labelledBy} className="w-full text-start text-sm">
-        <thead className="bg-tw text-white">
-          <tr>
-            {picking ? (
-              <th className="w-10 px-4 py-3">
-                <input type="checkbox" aria-label="اختيار الكل" checked={allPicked} onChange={toggleAll} className="size-4 accent-white" />
-              </th>
-            ) : null}
-            {columns.map((c) => {
-              const dir = sort?.key === c.key ? sort.dir : undefined;
-              return (
-                <th key={c.key} aria-sort={ariaSort(dir)} className="px-4 py-3 text-start font-semibold whitespace-nowrap">
-                  {c.value ? <SortButton label={c.label} dir={dir} onClick={() => setSort((s) => nextSort(s, c.key))} /> : c.label}
+    <>
+      <div className="w-full overflow-x-auto rounded-xl border border-tw-line">
+        <table aria-label={label} aria-labelledby={labelledBy} className="w-full text-start text-sm">
+          <thead className="bg-tw text-white">
+            <tr>
+              {picking ? (
+                <th className="w-10 px-4 py-3">
+                  <input type="checkbox" aria-label="اختيار الكل" checked={allPicked} onChange={toggleAll} className="size-4 accent-white" />
                 </th>
+              ) : null}
+              {columns.map((c) => {
+                const dir = sort?.key === c.key ? sort.dir : undefined;
+                return (
+                  <th key={c.key} aria-sort={ariaSort(dir)} className="px-4 py-3 text-start font-semibold whitespace-nowrap">
+                    {c.value ? <SortButton label={c.label} dir={dir} onClick={() => setSort((s) => nextSort(s, c.key))} /> : c.label}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {paged.rows.map((row) => {
+              const key = rowKey(row);
+              return (
+                <tr key={key} aria-label={rowLabel?.(row)} className={`border-t border-tw-line ${rowClassName?.(row) ?? ''}`}>
+                  {picking && first ? (
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`اختيار ${cellText(first, first.value?.(row) ?? null)}`}
+                        checked={picked.has(key)}
+                        onChange={() => toggle(key)}
+                        className="size-4 accent-tw"
+                      />
+                    </td>
+                  ) : null}
+                  {columns.map((c) => (
+                    <td key={c.key} className={`px-4 py-3 ${c.wrap ? 'max-w-md min-w-48 whitespace-pre-wrap' : 'whitespace-nowrap'}`}>
+                      {c.render ? c.render(row) : cellText(c, c.value?.(row) ?? null)}
+                    </td>
+                  ))}
+                </tr>
               );
             })}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((row) => {
-            const key = rowKey(row);
-            return (
-              <tr key={key} aria-label={rowLabel?.(row)} className={`border-t border-tw-line ${rowClassName?.(row) ?? ''}`}>
-                {picking && first ? (
-                  <td className="px-4 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label={`اختيار ${cellText(first, first.value?.(row) ?? null)}`}
-                      checked={picked.has(key)}
-                      onChange={() => toggle(key)}
-                      className="size-4 accent-tw"
-                    />
-                  </td>
-                ) : null}
-                {columns.map((c) => (
-                  <td key={c.key} className={`px-4 py-3 ${c.wrap ? 'max-w-md min-w-48 whitespace-pre-wrap' : 'whitespace-nowrap'}`}>
-                    {c.render ? c.render(row) : cellText(c, c.value?.(row) ?? null)}
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+          </tbody>
+        </table>
+      </div>
+      {paged.pages > 1 ? <Pager page={paged.page} pages={paged.pages} onPage={setPage} /> : null}
+    </>
+  );
+}
+
+function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
+  return (
+    <nav aria-label="صفحات الجدول" className="flex flex-wrap items-center justify-center gap-1">
+      <button type="button" disabled={page === 1} onClick={() => onPage(page - 1)} className="h-9 rounded-full px-3 text-sm font-semibold text-tw-700 disabled:opacity-40">
+        السابق
+      </button>
+      {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+        <button
+          key={n}
+          type="button"
+          aria-current={n === page ? 'page' : undefined}
+          onClick={() => onPage(n)}
+          className={`grid size-9 place-items-center rounded-full text-sm font-semibold ${n === page ? 'bg-tw text-white' : 'text-tw-ink-2 hover:bg-tw-50'}`}
+        >
+          {n}
+        </button>
+      ))}
+      <button type="button" disabled={page === pages} onClick={() => onPage(page + 1)} className="h-9 rounded-full px-3 text-sm font-semibold text-tw-700 disabled:opacity-40">
+        التالي
+      </button>
+    </nav>
   );
 }

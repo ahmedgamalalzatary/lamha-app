@@ -1,4 +1,4 @@
-import { RATING_TEXT_LIMIT, type RatingTag, REVIEW_REPORT_REASONS, TICKET_STATUSES, TICKET_TEXT_LIMIT, TICKET_TYPES } from '@tawsela/shared';
+import { RATING_TEXT_LIMIT, type RatingTag, REVIEW_REPORT_REASONS, TICKET_MEASURES, TICKET_STATUSES, TICKET_TEXT_LIMIT, TICKET_TYPES } from '@tawsela/shared';
 import { datetime, index, int, json, mysqlEnum, mysqlTable, smallint, timestamp, tinyint, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
 import { stores } from '../catalog/catalog.schema.js';
 import { orders } from '../orders/orders.schema.js';
@@ -78,12 +78,23 @@ export const tickets = mysqlTable(
     /** Photo paths from POST /v1/me/uploads (L4 #13). */
     photos: json('photos').$type<string[]>().notNull().default([]),
     status: mysqlEnum('status', TICKET_STATUSES).notNull().default('open'),
+    /** B2: "استلام" by an admin with tickets.take; null on tickets closed before taking existed. */
+    takenAt: datetime('taken_at'),
+    /** Who took it (backfilled with the closer for tickets closed before B2). */
+    takenById: id('taken_by_id').references(() => users.id),
     doneAt: datetime('done_at'),
     doneById: id('done_by_id').references(() => users.id),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('tickets_status_idx').on(t.status, t.createdAt)],
 );
+
+/** B2: the tickets report's band of minutes per measure (accept, resolve, total), set in the report. */
+export const ticketReportBands = mysqlTable('ticket_report_bands', {
+  measure: mysqlEnum('measure', TICKET_MEASURES).primaryKey(),
+  minMinutes: smallint('min_minutes', { unsigned: true }).notNull(),
+  maxMinutes: smallint('max_minutes', { unsigned: true }).notNull(),
+});
 
 /** "تواصل معنا": the numbers the admin lists, in order [Owner]. */
 export const supportPhones = mysqlTable('support_phones', {

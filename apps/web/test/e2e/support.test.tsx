@@ -50,10 +50,16 @@ describe('الشكاوى والاقتراحات (contract §11; real API)', () =
     expect(within(row).getByText('01554459196')).toBeInTheDocument();
     expect(within(row).getByText(`#${100000 + order}`)).toBeInTheDocument();
     expect(within(row).getByText('بطاطس & دوريتوس')).toBeInTheDocument();
-    expect(within(row).getByText('مفتوحة')).toBeInTheDocument();
+    expect(within(row).getByText('جديدة')).toBeInTheDocument();
     expect(within(row).getByRole('link', { name: 'واتساب 01554459196' })).toHaveAttribute('href', 'https://wa.me/201554459196');
     expect(screen.queryByText('ضيفوا الدفع بالفيزا')).not.toBeInTheDocument();
 
+    // B2: taken first ("استلام"), then closed; the row names who took it.
+    expect(within(row).queryByRole('button', { name: 'تم الحل' })).not.toBeInTheDocument();
+    await user.click(await within(row).findByRole('button', { name: 'استلام' }));
+    expect(await within(row).findByText('قيد المعالجة')).toBeInTheDocument();
+    // The customer and the admin who took it are both أحمد here.
+    expect(within(row).getAllByText('أحمد')).toHaveLength(2);
     await user.click(within(row).getByRole('button', { name: 'تم الحل' }));
     expect(await within(row).findByText('تم الحل', { selector: 'span' })).toBeInTheDocument();
     const [saved] = await sql<{ status: string }[]>('SELECT status FROM tickets WHERE order_id = ?', [order]);

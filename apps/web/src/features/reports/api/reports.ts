@@ -1,7 +1,7 @@
 'use client';
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { AppVersionsReport, CancelsReport, CourierReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport } from '@tawsela/shared';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AppVersionsReport, CancelsReport, CourierReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport, TicketBands, TicketReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -78,3 +78,19 @@ export const useAppVersionsReport = () =>
     queryKey: ['admin', 'reports', 'app-versions'],
     queryFn: () => api.request<AppVersionsReport>('/admin/reports/app-versions'),
   });
+
+/** B2 تقرير الشكاوى والاقتراحات: every ticket of the period, timed against the bands. */
+export const useTicketReport = (period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'tickets', period.from, period.to],
+    queryFn: () => api.request<TicketReport>(`/admin/reports/tickets?${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
+  });
+
+export function useSaveTicketBands() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (bands: TicketBands) => api.request<TicketBands>('/admin/reports/tickets/bands', { method: 'PUT', body: bands }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin', 'reports', 'tickets'] }),
+  });
+}

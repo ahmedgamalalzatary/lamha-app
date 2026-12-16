@@ -210,6 +210,10 @@ export type ApiErrorCode =
   | 'CANCEL_REASON'
   /** D0: a report's days are not real, run backwards, pass today or cover more than a year. */
   | 'REPORT_PERIOD'
+  /** B2: another admin took the ticket, or it is closed. */
+  | 'TICKET_TAKEN'
+  /** B2: a ticket is closed only after an admin took it. */
+  | 'TICKET_NOT_TAKEN'
   /** D5: a record names no courier or supplier, or one the regulation is not for. */
   | 'RECORD_WHO'
   /** D5: a suspended regulation is not used for a new record. */

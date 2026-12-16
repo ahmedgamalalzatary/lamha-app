@@ -120,8 +120,27 @@ export class AdminSupportController {
     return this.support.adminTickets(query);
   }
 
+  @Post('tickets/:id/take')
+  @ApiOperation({ summary: 'B2 "استلام": the ticket becomes this admin\'s; 409 TICKET_TAKEN when another has it or it is closed; logged' })
+  @Permission('tickets.take')
+  async take(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<AdminTicket> {
+    const before = await this.support.adminTickets({ id });
+    const ticket = await this.support.takeTicket(me.id, id);
+    if (before[0]?.status === 'open') await this.audit.record(me.id, 'ticket.take', { type: 'ticket', id, name: ticket.customer.name });
+    return ticket;
+  }
+
+  @Post('tickets/:id/done')
+  @ApiOperation({ summary: 'B2 "تم": closes a taken ticket; 409 TICKET_NOT_TAKEN for a new one; logged' })
+  @Permission('tickets.done')
+  async close(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<AdminTicket> {
+    const ticket = await this.support.closeTicket(me.id, id);
+    await this.audit.record(me.id, 'ticket.done', { type: 'ticket', id, name: ticket.customer.name }, { status: 'done' });
+    return ticket;
+  }
+
   @Patch('tickets/:id')
-  @ApiOperation({ summary: 'Mark a complaint or suggestion done (or open again)' })
+  @ApiOperation({ summary: 'Mark a complaint or suggestion done (taking a new one first) or open again; the route before B2' })
   @Permission('tickets.done')
   async setStatus(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: TicketStatusDto): Promise<AdminTicket> {
     const ticket = await this.support.setTicketStatus(me.id, id, body.status);

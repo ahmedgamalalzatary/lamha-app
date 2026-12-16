@@ -31,6 +31,10 @@ export const AUDIT_ACTIONS = [
   'order.assign',
   'settings.drivers',
   'ticket.done',
+  /** B2: an admin took a complaint or suggestion. */
+  'ticket.take',
+  /** B2: the tickets report's bands of minutes. */
+  'settings.ticket_bands',
   'settings.support',
   'campaign.send',
   'customer.wallet',

@@ -1,13 +1,14 @@
 'use client';
 
-import { type AdminRating, type AdminTicket, ratingTagLabel, REVIEW_REPLY, REVIEW_REPORT_LABELS, type TicketType } from '@tawsela/shared';
+import { type AdminRating, type AdminTicket, ratingTagLabel, REVIEW_REPLY, REVIEW_REPORT_LABELS, TICKET_STATUS_LABELS, type TicketType } from '@tawsela/shared';
 import { MessageSquareWarning, Star } from 'lucide-react';
 import { useState } from 'react';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
-import { Button, EmptyState, LoadState, Pill } from '@/components/ui';
-import { useRatings, useSetRatingHidden, useSetRatingReply, useSetTicketStatus, useTickets } from '../api/support';
+import { Button, EmptyState, ErrorLine, LoadState, Pill } from '@/components/ui';
+import { useCan } from '@/features/auth/permissions';
+import { useRatings, useSetRatingHidden, useSetRatingReply, useTicketAction, useTickets } from '../api/support';
 
 const TABS = [
   { key: 'complaint', label: 'الشكاوى' },
@@ -140,24 +141,43 @@ function Tickets({ type }: { type: TicketType }) {
     {
       key: 'status',
       label: 'الحالة',
-      value: (t) => (t.status === 'done' ? 'تم الحل' : 'مفتوحة'),
-      render: (t) => <Pill tone={t.status === 'done' ? 'ok' : 'danger'}>{t.status === 'done' ? 'تم الحل' : 'مفتوحة'}</Pill>,
+      value: (t) => TICKET_STATUS_LABELS[t.status],
+      render: (t) => <Pill tone={t.status === 'done' ? 'ok' : t.status === 'taken' ? 'muted' : 'danger'}>{TICKET_STATUS_LABELS[t.status]}</Pill>,
     },
+    // B2: the admin who took it.
+    { key: 'handler', label: 'المستلم', value: (t) => t.handler?.name ?? null },
     { key: 'actions', label: 'العمليات', render: (t) => <TicketActions ticket={t} /> },
   ];
   return <DataTable label={type === 'complaint' ? 'الشكاوى' : 'الاقتراحات'} columns={columns.filter((c) => c !== false)} rows={rows} rowKey={(t) => t.id} />;
 }
 
-function TicketActions({ ticket: t }: { ticket: AdminTicket }) {
-  const setStatus = useSetTicketStatus();
-  return t.status === 'open' ? (
-    <Button tone="soft" className="h-9 px-4" loading={setStatus.isPending} onClick={() => setStatus.mutate({ id: t.id, status: 'done' })}>
-      تم الحل
-    </Button>
-  ) : (
-    <button type="button" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: t.id, status: 'open' })} className="text-sm font-semibold text-tw-ink-2 hover:text-tw">
-      إعادة فتح
-    </button>
+/** B2: a new ticket is taken first ("استلام", with tickets.take); a taken one is closed ("تم الحل", with tickets.done). */
+export function TicketActions({ ticket: t }: { ticket: Pick<AdminTicket, 'id' | 'status'> }) {
+  const act = useTicketAction();
+  const can = useCan();
+  const button =
+    t.status === 'open' ? (
+      can('tickets.take') ? (
+        <Button tone="soft" className="h-9 px-4" loading={act.isPending} onClick={() => act.mutate({ id: t.id, action: 'take' })}>
+          استلام
+        </Button>
+      ) : null
+    ) : t.status === 'taken' ? (
+      can('tickets.done') ? (
+        <Button tone="soft" className="h-9 px-4" loading={act.isPending} onClick={() => act.mutate({ id: t.id, action: 'done' })}>
+          تم الحل
+        </Button>
+      ) : null
+    ) : can('tickets.done') ? (
+      <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: t.id, action: 'reopen' })} className="text-sm font-semibold text-tw-ink-2 hover:text-tw">
+        إعادة فتح
+      </button>
+    ) : null;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {button}
+      {act.error ? <ErrorLine>{errorMessage(act.error)}</ErrorLine> : null}
+    </div>
   );
 }
 

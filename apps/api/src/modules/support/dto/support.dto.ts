@@ -103,11 +103,11 @@ export class TicketsQuery {
   status?: TicketStatus;
 }
 
-/** PATCH /v1/admin/tickets/:id */
+/** PATCH /v1/admin/tickets/:id: closed, or opened again (B2: taking is POST …/take). */
 export class TicketStatusDto {
-  @ApiProperty({ enum: TICKET_STATUSES })
-  @IsIn(TICKET_STATUSES)
-  status: TicketStatus;
+  @ApiProperty({ enum: ['open', 'done'] })
+  @IsIn(['open', 'done'])
+  status: 'open' | 'done';
 }
 
 export class SupportPhoneDto {

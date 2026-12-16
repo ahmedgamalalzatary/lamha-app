@@ -17,6 +17,7 @@ import {
   type TicketType,
 } from '@tawsela/shared';
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
@@ -35,6 +36,9 @@ function refuseInsults(text: string): void {
   if (hasBannedWords(text)) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'TEXT_NOT_ALLOWED', 'The text holds words that are not allowed');
 }
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
+const noTicket = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No ticket has this id');
+/** B2: the admin who took a ticket (or, before tracking, closed it). */
+const handlers = alias(users, 'handlers');
 /** The popup asks only about orders from the last few days [Derived]. */
 const PROMPT_DAYS = 3;
 
@@ -192,19 +196,68 @@ export class SupportService {
 
   // The admin's side.
 
-  async adminTickets(filter: { type?: TicketType; status?: TicketStatus }): Promise<AdminTicket[]> {
-    const rows = await this.ticketRows(and(filter.type ? eq(tickets.type, filter.type) : undefined, filter.status ? eq(tickets.status, filter.status) : undefined));
+  async adminTickets(filter: { type?: TicketType; status?: TicketStatus; id?: number }): Promise<AdminTicket[]> {
+    const rows = await this.ticketRows(
+      and(filter.type ? eq(tickets.type, filter.type) : undefined, filter.status ? eq(tickets.status, filter.status) : undefined, filter.id ? eq(tickets.id, filter.id) : undefined),
+    );
     return rows;
   }
 
-  async setTicketStatus(adminId: number, id: number, status: TicketStatus): Promise<AdminTicket> {
-    const [res] = await this.db
-      .update(tickets)
-      .set(status === 'done' ? { status, doneAt: new Date(), doneById: adminId } : { status, doneAt: null, doneById: null })
-      .where(eq(tickets.id, id));
-    if (res.affectedRows === 0) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No ticket has this id');
+  /**
+   * "استلام" (B2): the ticket becomes this admin's. 409 TICKET_TAKEN when another admin has it or it
+   * is closed; taking one's own again changes nothing.
+   */
+  async takeTicket(adminId: number, id: number): Promise<AdminTicket> {
+    const [res] = await this.db.update(tickets).set({ status: 'taken', takenAt: new Date(), takenById: adminId }).where(and(eq(tickets.id, id), eq(tickets.status, 'open')));
+    if (res.affectedRows === 0) {
+      const ticket = await this.ticket(id);
+      if (ticket.status === 'done' || ticket.takenById !== adminId) {
+        throw new ApiException(HttpStatus.CONFLICT, 'TICKET_TAKEN', ticket.status === 'done' ? 'This ticket is closed' : 'Another admin took this ticket');
+      }
+    }
+    return this.adminTicket(id);
+  }
+
+  /** "تم" (B2): closes a taken ticket, by anyone with tickets.done. 409 TICKET_NOT_TAKEN for a new one. */
+  async closeTicket(adminId: number, id: number): Promise<AdminTicket> {
+    const [res] = await this.db.update(tickets).set({ status: 'done', doneAt: new Date(), doneById: adminId }).where(and(eq(tickets.id, id), eq(tickets.status, 'taken')));
+    if (res.affectedRows === 0) {
+      const ticket = await this.ticket(id);
+      if (ticket.status === 'open') throw new ApiException(HttpStatus.CONFLICT, 'TICKET_NOT_TAKEN', 'Take the ticket first');
+    }
+    return this.adminTicket(id);
+  }
+
+  /**
+   * The route before B2 (the admin app, older dashboards): closing a new ticket takes it for this
+   * admin first; opening a closed one again gives it back to whoever took it (new again if nobody did).
+   */
+  async setTicketStatus(adminId: number, id: number, status: 'open' | 'done'): Promise<AdminTicket> {
+    const ticket = await this.ticket(id);
+    if (status === 'done') {
+      if (ticket.status === 'open') await this.db.update(tickets).set({ status: 'taken', takenAt: new Date(), takenById: adminId }).where(eq(tickets.id, id));
+      if (ticket.status !== 'done') return this.closeTicket(adminId, id);
+      return this.adminTicket(id);
+    }
+    if (ticket.status === 'done') {
+      await this.db
+        .update(tickets)
+        .set(ticket.takenAt ? { status: 'taken', doneAt: null, doneById: null } : { status: 'open', doneAt: null, doneById: null, takenById: null })
+        .where(eq(tickets.id, id));
+    }
+    return this.adminTicket(id);
+  }
+
+  private async ticket(id: number): Promise<TicketRow> {
+    const [row] = await this.db.select().from(tickets).where(eq(tickets.id, id));
+    if (!row) throw noTicket();
+    return row;
+  }
+
+  private async adminTicket(id: number): Promise<AdminTicket> {
     const [row] = await this.ticketRows(eq(tickets.id, id));
-    return row!;
+    if (!row) throw noTicket();
+    return row;
   }
 
   /**
@@ -310,16 +363,18 @@ export class SupportService {
       .select({
         ticket: tickets,
         customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone, role: users.role },
+        handler: { id: handlers.id, firstName: handlers.firstName, lastName: handlers.lastName },
         storeName: stores.name,
       })
       .from(tickets)
       .innerJoin(users, eq(users.id, tickets.customerId))
+      .leftJoin(handlers, eq(handlers.id, tickets.takenById))
       .leftJoin(orders, eq(orders.id, tickets.orderId))
       .leftJoin(stores, eq(stores.id, orders.storeId))
       .where(where)
       .orderBy(desc(tickets.id))
       .limit(300);
-    return rows.map(({ ticket, customer, storeName }) => toAdminTicket(ticket, customer, storeName));
+    return rows.map(({ ticket, customer, handler, storeName }) => toAdminTicket(ticket, customer, storeName, handler));
   }
 }
 
@@ -328,7 +383,9 @@ function toStoreReview(rating: typeof ratings.$inferSelect, name: string): Store
   return { id: rating.id, name, stars: rating.stars, text: rating.text, createdAt: rating.createdAt.toISOString(), reply: rating.reply };
 }
 
-function toAdminTicket(t: TicketRow, customer: { id: number; firstName: string; lastName: string; phone: string; role: Role }, storeName: string | null): AdminTicket {
+type Handler = { id: number | null; firstName: string | null; lastName: string | null } | null;
+
+function toAdminTicket(t: TicketRow, customer: { id: number; firstName: string; lastName: string; phone: string; role: Role }, storeName: string | null, handler: Handler): AdminTicket {
   return {
     id: t.id,
     type: t.type,
@@ -341,5 +398,7 @@ function toAdminTicket(t: TicketRow, customer: { id: number; firstName: string; 
     photos: signedFiles(t.photos),
     createdAt: t.createdAt.toISOString(),
     doneAt: t.doneAt?.toISOString() ?? null,
+    takenAt: t.takenAt?.toISOString() ?? null,
+    handler: handler?.id ? { id: handler.id, name: nameOf({ firstName: handler.firstName ?? '', lastName: handler.lastName ?? '' }) } : null,
   };
 }

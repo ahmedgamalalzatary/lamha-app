@@ -89,6 +89,7 @@ describe('التقارير (D0: one page per report, as each arrives)', () => {
       { label: 'تقرير الطلبات الملغية', href: '/reports/cancellations' },
       { label: 'تقرير ساعات الذروة', href: '/reports/peak-hours' },
       { label: 'تقرير سرعة القبول والتجهيز', href: '/reports/speed' },
+      { label: 'تقرير الشكاوى والاقتراحات', href: '/reports/tickets' },
       { label: 'تقارير العملاء', href: '/reports/customers' },
       { label: 'العملاء الأوفياء لكل مورد', href: '/reports/loyal-customers' },
       { label: 'إحصائيات المندوبين', href: '/reports/couriers' },

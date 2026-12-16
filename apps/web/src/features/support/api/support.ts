@@ -10,11 +10,18 @@ const PHONES = ['admin', 'settings', 'support-phones'] as const;
 export const useTickets = (type: TicketType) =>
   useQuery({ queryKey: [...TICKETS, type], queryFn: () => api.request<AdminTicket[]>(`/admin/tickets?type=${type}`) });
 
-export function useSetTicketStatus() {
+/**
+ * B2: "استلام" (take), "تم الحل" (close a taken one), "إعادة فتح" (open a closed one again, through the
+ * route before B2). The report reads the same tickets, so it refreshes too.
+ */
+export function useTicketAction() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status }: { id: number; status: TicketStatus }) => api.request<AdminTicket>(`/admin/tickets/${id}`, { method: 'PATCH', body: { status } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: TICKETS }),
+    mutationFn: ({ id, action }: { id: number; action: 'take' | 'done' | 'reopen' }) =>
+      action === 'reopen'
+        ? api.request<AdminTicket>(`/admin/tickets/${id}`, { method: 'PATCH', body: { status: 'open' satisfies TicketStatus } })
+        : api.request<AdminTicket>(`/admin/tickets/${id}/${action}`, { method: 'POST' }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: TICKETS }), client.invalidateQueries({ queryKey: ['admin', 'reports', 'tickets'] })]),
   });
 }
 

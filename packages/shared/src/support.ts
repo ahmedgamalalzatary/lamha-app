@@ -64,7 +64,8 @@ export interface RatePrompt {
 
 export const TICKET_TYPES = ['complaint', 'suggestion'] as const;
 export type TicketType = (typeof TICKET_TYPES)[number];
-export const TICKET_STATUSES = ['open', 'done'] as const;
+/** B2: a new ticket, taken by an admin (استلام), or closed. */
+export const TICKET_STATUSES = ['open', 'taken', 'done'] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const TICKET_TEXT_LIMIT = 1000;
 
@@ -102,6 +103,9 @@ export interface AdminTicket {
   photos: string[];
   createdAt: string;
   doneAt: string | null;
+  /** B2: when an admin took it, and who (or, for one closed before taking existed, who closed it). */
+  takenAt: string | null;
+  handler: { id: number; name: string } | null;
 }
 
 /** A rating as the dashboard lists it. */

@@ -14,6 +14,7 @@ import { AdminPeakReportController, PeakReportService } from './peak-report.js';
 import { ReportScopeGuard } from './report-scope.guard.js';
 import { AdminRevenueReportController, RevenueReportService, StoreReportController } from './revenue-report.js';
 import { AdminSpeedReportController, SpeedReportService } from './speed-report.js';
+import { AdminTicketReportController, TicketReportService } from './ticket-report.js';
 
 /** D0: the reports' shared parts. Each report (D2, D4, D8–D17) adds its controller here. */
 @Module({
@@ -30,7 +31,8 @@ import { AdminSpeedReportController, SpeedReportService } from './speed-report.j
     AdminRevenueReportController,
     StoreReportController,
     AdminAppVersionsReportController,
+    AdminTicketReportController,
   ],
-  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService, LoyaltyReportService, CourierReportService, MoneyReportService, AppVersionsReportService],
+  providers: [ReportScopeGuard, HomeReportService, CancelReportService, CustomerReportsService, PeakReportService, SpeedReportService, RevenueReportService, LoyaltyReportService, CourierReportService, MoneyReportService, AppVersionsReportService, TicketReportService],
 })
 export class ReportsModule {}
