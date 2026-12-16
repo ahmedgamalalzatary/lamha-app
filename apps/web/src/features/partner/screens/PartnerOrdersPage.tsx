@@ -21,6 +21,9 @@ import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill } from '@/compon
 import { ORDER_TABS } from '../../orders/screens/OrdersPage';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
+import { useNewOrderRing } from '../hooks/ring';
+import { unseenCount } from '../ring-logic';
+import { SoundControl } from '@/features/alerts/components/SoundControl';
 import { PriceInput, priceReady, RequestBlock } from '../components/RequestBlock';
 
 const CAIRO = 'Africa/Cairo';
@@ -47,12 +50,20 @@ export function PartnerOrdersPage() {
   const [tab, setTab] = useState<OrderStatus>('pending_review');
   const [open, setOpen] = useState<number>();
   const orders = usePartnerOrders(tab);
+  // A3: new orders ring until answered or seen (their popup closed or their details opened).
+  const pending = usePartnerOrders('pending_review');
+  const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
+  const see = (id: number) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)));
+  useNewOrderRing(unseenCount(pending.data, seen));
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">الطلبات</h1>
-        <span className={`text-sm font-semibold ${connected ? 'text-tw-ok' : 'text-tw-ink-2'}`}>{connected ? 'متصل' : 'غير متصل'}</span>
+        <div className="flex items-center gap-3">
+          <SoundControl />
+          <span className={`text-sm font-semibold ${connected ? 'text-tw-ok' : 'text-tw-ink-2'}`}>{connected ? 'متصل' : 'غير متصل'}</span>
+        </div>
       </div>
       <div role="tablist" className="flex flex-wrap gap-6 border-b border-tw-line">
         {ORDER_TABS.map((t) => (
@@ -102,7 +113,14 @@ export function PartnerOrdersPage() {
               key: 'actions',
               label: 'العمليات',
               render: (o) => (
-                <Button tone="soft" className="h-9 px-4" onClick={() => setOpen(o.id)}>
+                <Button
+                  tone="soft"
+                  className="h-9 px-4"
+                  onClick={() => {
+                    see(o.id);
+                    setOpen(o.id);
+                  }}
+                >
                   التفاصيل
                 </Button>
               ),
@@ -111,7 +129,7 @@ export function PartnerOrdersPage() {
         />
       )}
 
-      <NewOrderPopup />
+      <NewOrderPopup dismissed={seen} onDismiss={see} />
       {open !== undefined ? <OrderDetailsDialog id={open} onClose={() => setOpen(undefined)} /> : null}
     </div>
   );
@@ -121,9 +139,8 @@ export function PartnerOrdersPage() {
  * The popup over the list as soon as an order arrives: the oldest new order not yet answered. Closing
  * it without an answer leaves the order in قيد المراجعة; the next arrival opens the popup again.
  */
-function NewOrderPopup() {
+function NewOrderPopup({ dismissed, onDismiss }: { dismissed: ReadonlySet<number>; onDismiss: (id: number) => void }) {
   const pending = usePartnerOrders('pending_review');
-  const [dismissed, setDismissed] = useState<ReadonlySet<number>>(new Set());
   const next = pending.data?.findLast((o) => !dismissed.has(o.id));
   const order = usePartnerOrder(next?.id);
   const step = usePartnerStep();
@@ -140,7 +157,7 @@ function NewOrderPopup() {
       { onSuccess: () => step.reset() },
     );
   return (
-    <Dialog title={`طلب رقم # ${o.code}`} onClose={() => setDismissed((s) => new Set(s).add(o.id))}>
+    <Dialog title={`طلب رقم # ${o.code}`} onClose={() => onDismiss(o.id)}>
       <p className="font-medium">هل تريد قبول أو رفض الطلب ?</p>
       {o.note.trim() ? (
         <div>

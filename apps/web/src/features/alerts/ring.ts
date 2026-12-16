@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { loopPlays } from '@/features/partner/ring-logic';
 
 /**
  * The dashboard's ring (A2; A3's partner ring uses it too): the app's own new-order sound.
@@ -11,6 +12,9 @@ const FILE = '/sounds/new_order.wav';
 const MUTED_KEY = 'tw.alerts.muted';
 
 let audio: HTMLAudioElement | null = null;
+/** A3: the partner's new-order ring, which repeats until the order is seen. */
+let loopAudio: HTMLAudioElement | null = null;
+let looping = false;
 let unlocked = false;
 let muted = typeof window !== 'undefined' && window.localStorage.getItem(MUTED_KEY) === '1';
 let snapshot = { unlocked, muted };
@@ -19,6 +23,7 @@ const listeners = new Set<() => void>();
 const notify = () => {
   snapshot = { unlocked, muted };
   listeners.forEach((l) => l());
+  applyLoop();
 };
 // jsdom (the dashboard's tests) has no media playback.
 const canPlay = () => typeof window !== 'undefined' && typeof Audio !== 'undefined' && !/jsdom/i.test(navigator.userAgent);
@@ -60,6 +65,24 @@ export function ringOnce(): void {
   a.loop = false;
   a.currentTime = 0;
   play(a).catch(() => undefined);
+}
+
+/** A3: rings again and again while `on` (once unlocked and not muted), silent when off. */
+export function setLooping(on: boolean): void {
+  looping = on;
+  applyLoop();
+}
+
+function applyLoop(): void {
+  if (!canPlay()) return;
+  if (loopPlays({ wanted: looping, unlocked, muted })) {
+    const a = (loopAudio ??= new Audio(FILE));
+    a.loop = true;
+    if (a.paused) play(a).catch(() => undefined);
+  } else if (loopAudio && !loopAudio.paused) {
+    loopAudio.pause();
+    loopAudio.currentTime = 0;
+  }
 }
 
 export function setMuted(on: boolean): void {

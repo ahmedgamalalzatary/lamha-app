@@ -99,6 +99,22 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
     expect(await screen.findByText('لا توجد طلبات')).toBeInTheDocument();
   });
 
+  it('rings while a new order is unseen: the tab title blinks until its popup is closed (A3)', async () => {
+    document.title = 'وصّل';
+    const id = await insertOrder('pending_review');
+    renderWith(<PartnerOrdersPage />);
+    expect(screen.getByRole('button', { name: 'تفعيل الصوت' })).toBeInTheDocument();
+    await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + id}` });
+    await waitFor(() => expect(document.title).toBe('(1) طلب جديد'), { timeout: 3000 });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.title).toBe('وصّل');
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(document.title).toBe('وصّل');
+    // Still in قيد المراجعة: seen, not answered.
+    expect(await statusOf(id)).toBe('pending_review');
+  });
+
   it("رفض asks why, from the store's list, then refuses the order (D1)", async () => {
     const id = await placePickup();
     renderWith(<PartnerOrdersPage />);
