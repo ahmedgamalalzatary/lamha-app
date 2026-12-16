@@ -20,8 +20,8 @@ export const AnyStaff = () => SetMetadata(PERMISSION_KEY, [] as PermissionKey[])
 export const LOOKUPS = {
   /** The stores list: الموردين and every page that picks a store. */
   stores: ['stores.read', 'products.read', 'home.read', 'coupons.read', 'discounts.manage', 'records.read', 'reports.loyalty'],
-  /** A store's products and categories: المنتجات, the banners' product picker, خصومات المنتجات. */
-  storeProducts: ['products.read', 'home.read', 'discounts.manage'],
+  /** A store's products and categories: المنتجات, the banners' product picker, خصومات المنتجات, تعديل الطلب. */
+  storeProducts: ['products.read', 'home.read', 'discounts.manage', 'orders.update'],
   /** The zones: المناطق, the store form, the campaigns, the home layout, المصاريف. */
   zones: ['zones.read', 'stores.read', 'campaigns.read', 'home.read', 'expenses.read'],
   /** The customers list: العملاء and تقارير العملاء. */

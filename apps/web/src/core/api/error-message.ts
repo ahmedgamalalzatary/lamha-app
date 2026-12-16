@@ -1,10 +1,12 @@
-import { ORDER_CONTROL_REFUSALS } from '@tawsela/shared';
+import { ORDER_CONTROL_REFUSALS, ORDER_EDIT_REFUSALS } from '@tawsela/shared';
 import { ApiRequestError, type ErrorCode } from './create-api';
 
 /** The dashboard is Arabic only (contract §3); the sign-in words match the mobile app's. */
 const MESSAGES: Partial<Record<ErrorCode, string>> = {
   // C2: an admin status change that cannot be undone, a captain off shift.
   ...ORDER_CONTROL_REFUSALS,
+  // C2: an order edit refused.
+  ...ORDER_EDIT_REFUSALS,
   BAD_CREDENTIALS: 'رقم الهاتف أو كلمة المرور غير صحيحة',
   ACCOUNT_DISABLED: 'هذا الحساب موقوف، تواصل مع الإدارة',
   SESSION_EXPIRED: 'انتهت الجلسة، سجّل الدخول مرة أخرى',

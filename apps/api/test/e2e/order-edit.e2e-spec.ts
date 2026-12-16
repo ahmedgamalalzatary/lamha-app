@@ -217,7 +217,10 @@ describe('the admin edits an order (e2e, C2b)', () => {
     await edit(id, { tip: 5 }, staff).expect(403);
     await http().post(`/v1/admin/orders/${id}/preview`).set(staff).send({ tip: 5 }).expect(403);
     await http().get(`/v1/admin/orders/${id}/edit`).set(staff).expect(403);
+    await http().get(`/v1/admin/stores/${store}/products`).set(staff).expect(403);
     await setPermissions(staffId, ['orders.read', 'orders.update']);
     await edit(id, { tip: 5 }, staff).expect(200);
+    // C2c: the form adds the store's products.
+    await http().get(`/v1/admin/stores/${store}/products`).set(staff).expect(200);
   });
 });

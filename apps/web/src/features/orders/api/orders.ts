@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminCancelInput, AdminOrder, AdminOrderChat, AssignableDriver, OrderStatus, OrderStatusInput } from '@tawsela/shared';
+import type { AdminCancelInput, AdminOrder, AdminOrderChat, AssignableDriver, OrderEditForm, OrderEditInput, OrderEditResult, OrderStatus, OrderStatusInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 /** الطلبات: one status tab, or every order; D14: one customer's only; A2: one order (the bell's link). */
@@ -45,6 +45,29 @@ export function useCancelOrder() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ orderId, ...body }: AdminCancelInput & { orderId: number }) => api.request<AdminOrder>(`/admin/orders/${orderId}/cancel`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin', 'orders'] }),
+  });
+}
+
+/** C2 تعديل الطلب: what the form starts from. */
+export const useOrderEditForm = (orderId: number) =>
+  useQuery({ queryKey: ['admin', 'orders', orderId, 'edit'], queryFn: () => api.request<OrderEditForm>(`/admin/orders/${orderId}/edit`), staleTime: 0 });
+
+/** C2: the edit worked out by the server and rolled back, for the live total; null input asks nothing. */
+export const useOrderEditPreview = (orderId: number, input: OrderEditInput | null) =>
+  useQuery({
+    queryKey: ['admin', 'orders', orderId, 'preview', input],
+    queryFn: () => api.request<OrderEditResult>(`/admin/orders/${orderId}/preview`, { method: 'POST', body: input! }),
+    enabled: input !== null,
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+
+/** C2: saves the edit; every money figure follows, the excess paid goes back. */
+export function useEditOrder() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, input }: { orderId: number; input: OrderEditInput }) => api.request<OrderEditResult>(`/admin/orders/${orderId}`, { method: 'PATCH', body: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['admin', 'orders'] }),
   });
 }

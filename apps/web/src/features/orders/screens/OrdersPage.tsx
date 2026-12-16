@@ -15,7 +15,7 @@ import {
   type StatusStep,
   statusJump,
 } from '@tawsela/shared';
-import { Ban, Bike, ClipboardList, MessagesSquare, Shuffle } from 'lucide-react';
+import { Ban, Bike, ClipboardList, MessagesSquare, Pencil, Shuffle } from 'lucide-react';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -26,6 +26,7 @@ import { useAssignDriver } from '@/features/drivers/api/drivers';
 import { useCan } from '@/features/auth/permissions';
 import { useAdminOrders, useAssignableDrivers, useCancelOrder, useOrderStatus } from '../api/orders';
 import { OrderChatDialog } from './OrderChatDialog';
+import { OrderEditDialog } from './OrderEditDialog';
 
 /**
  * The tabs in Tawsilty's order: its capture shows the first three; the rest follow the order flow.
@@ -49,6 +50,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
   const [chatting, setChatting] = useState<AdminOrder | null>(null);
   const [moving, setMoving] = useState<AdminOrder | null>(null);
+  const [editing, setEditing] = useState<AdminOrder | null>(null);
   const can = useCan();
 
   return (
@@ -95,7 +97,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       ) : (
         <DataTable
           label="الطلبات"
-          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null, can('orders.chat.read') ? setChatting : null, can('orders.status') ? setMoving : null)}
+          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null, can('orders.chat.read') ? setChatting : null, can('orders.status') ? setMoving : null, can('orders.update') ? setEditing : null)}
           rows={orders.data}
           rowKey={(o) => o.id}
           rowClassName={(o) => (flagsOf(o).length ? FLAGGED_ROW : '')}
@@ -105,6 +107,7 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       {cancelling ? <CancelOrder order={cancelling} onClose={() => setCancelling(null)} /> : null}
       {chatting ? <OrderChatDialog order={chatting} onClose={() => setChatting(null)} /> : null}
       {moving ? <OrderStatusDialog order={moving} onClose={() => setMoving(null)} /> : null}
+      {editing ? <OrderEditDialog order={editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );
 }
@@ -113,6 +116,9 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
 const needsCaptain = (o: AdminOrder) => o.mode === 'delivery' && o.deliveredBy === 'platform';
 /** The admin may give it to one until it is delivered (C2: on its way too, a hand-over). */
 const canAssign = (o: AdminOrder) => needsCaptain(o) && (o.status === 'preparing' || o.status === 'ready' || o.status === 'out_for_delivery');
+
+/** C2: only a live order is edited; a delivered, cancelled or rejected one is over. */
+const isLive = (o: AdminOrder) => o.status !== 'delivered' && o.status !== 'cancelled' && o.status !== 'rejected';
 
 /** The red bar beside a flagged row. */
 const FLAGGED_ROW = '[&>td:first-child]:border-s-4 [&>td:first-child]:border-s-tw-danger';
@@ -132,13 +138,14 @@ const captainOf = (o: AdminOrder) => (o.mode === 'pickup' ? 'استلام من �
  * One fact per column. The note, the wallet and points parts and the cancel columns show only when
  * a row on the tab has them.
  */
-/** onAssign / onCancel / onChat / onStatus: null hides the action (A1: the admin lacks its permission). */
+/** onAssign / onCancel / onChat / onStatus / onEdit: null hides the action (A1: the admin lacks its permission). */
 function orderColumns(
   rows: AdminOrder[],
   onAssign: ((o: AdminOrder) => void) | null,
   onCancel: ((o: AdminOrder) => void) | null,
   onChat: ((o: AdminOrder) => void) | null,
   onStatus: ((o: AdminOrder) => void) | null,
+  onEdit: ((o: AdminOrder) => void) | null,
 ): Column<AdminOrder>[] {
   const any = (has: (o: AdminOrder) => unknown) => rows.some(has);
   const optional: (Column<AdminOrder> | false)[] = [
@@ -192,6 +199,11 @@ function orderColumns(
           {onAssign && canAssign(o) ? (
             <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={() => onAssign(o)}>
               <Bike className="size-4" aria-hidden />
+            </IconButton>
+          ) : null}
+          {onEdit && isLive(o) ? (
+            <IconButton label={`تعديل الطلب #${o.code}`} onClick={() => onEdit(o)}>
+              <Pencil className="size-4" aria-hidden />
             </IconButton>
           ) : null}
           {onStatus ? (

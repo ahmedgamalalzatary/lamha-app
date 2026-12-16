@@ -333,6 +333,8 @@ The [dashboard navigation](../apps/web/src/features/nav/admin-nav.ts) follows pe
 
 **Arrival.** The order list shows the expected arrival and flags late orders. Before departure the estimate is the store's promise or later. On the way it uses the driver's live position when known.
 
+**Order edit.** With `orders.update`, a live order's row has "تعديل". The dialog edits lines (quantity, note, remove, add a store product with its choices), address and spot, delivery fee (keep, manual or recomputed), the app-paid discount, tip, time and note. It shows the money before and after from the server's preview, and saves only after a confirmation that names the new total and what goes back. That role may read the store's products for the picker.
+
 **Distance table.** `pricing.tiers.read` shows it, `pricing.tiers.manage` saves the whole table and `pricing.tiers.stores` switches stores, one by one in the store form or all at once.
 
 **Order chat.** `orders.chat.read`, which requires `orders.read`, shows the driver–customer thread of an app-delivered order read-only. Viewing it marks nothing read.
