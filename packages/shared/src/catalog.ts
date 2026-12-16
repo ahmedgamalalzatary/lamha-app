@@ -97,6 +97,8 @@ export interface StoreInput extends StoreHours {
   freeDeliveryFrom: number | null;
   /** Who pays the waived fee [Owner, 2026-11-26: set per offer]. */
   freeDeliveryPaidBy: PaidBy;
+  /** C1: "التوصيل العام (جدول المسافات)": priced by the distance table; changing it needs pricing.tiers.stores. */
+  usesTiers: boolean;
   /** Where the store is: "الأقرب إليك" and the delivery distance. Required for delivery orders. */
   location: LatLng | null;
 }

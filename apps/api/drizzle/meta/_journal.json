@@ -435,6 +435,13 @@
       "when": 1797404854806,
       "tag": "0061_order_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "5",
+      "when": 1797405812027,
+      "tag": "0062_delivery_tiers",
+      "breakpoints": true
     }
   ]
 }

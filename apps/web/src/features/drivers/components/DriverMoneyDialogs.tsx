@@ -182,6 +182,8 @@ export function DriverFeeDialog({ driver, onClose }: { driver: DriverAccount; on
         <p className="text-sm text-tw-ink-2">يكسب رسوم التوصيل التي يدفعها العميل.</p>
       )}
       <p className="text-xs text-tw-ink-2">تغيّر أرباحه فقط ولا تغيّر ما يدفعه العميل، وتُحسب على الطلبات التي يأخذها بعد الحفظ.</p>
+      {/* C1: an order priced by the distance table pays its row's تكلفة الكابتن. */}
+      <p className="text-xs text-tw-ink-2">لا يطبّق على متاجر جدول المسافات: بياخد فيها تكلفة الكابتن من الجدول.</p>
       {save.isError ? <ErrorLine>{errorMessage(save.error)}</ErrorLine> : null}
       <DialogActions ready={ready} busy={save.isPending} onClose={onClose} onSave={() => save.mutate({ id: driver.id, fee: own ? fee : null }, { onSuccess: onClose })} />
     </Dialog>

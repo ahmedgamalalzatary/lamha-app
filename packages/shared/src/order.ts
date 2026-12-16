@@ -119,6 +119,8 @@ export interface CheckoutQuote {
   deliveryFee: number;
   /** The fee before a free delivery: struck through beside "مجاني" when it differs. */
   usualDeliveryFee: number;
+  /** C1: رسوم الخدمة of the distance table, in the total; 0 off the table. A free delivery never waives it. */
+  serviceFee: number;
   /** The code taken off the items (§8.7 "وفر على طلبك"); null without one. */
   coupon: { code: string; title: string; discount: number } | null;
   /** Items plus the fee, less the code [Owner, 2026-11-26: the code first, then the wallet and points]. */
@@ -171,6 +173,8 @@ export interface CustomerOrder {
   count: number;
   itemsTotal: number;
   deliveryFee: number;
+  /** C1: رسوم الخدمة, in the total; 0 off the distance table. */
+  serviceFee: number;
   /** A code's discount (§8.7) and the code; 0 and null without one. */
   couponDiscount: number;
   couponCode: string | null;
@@ -299,6 +303,8 @@ export interface PartnerOrderDetails extends PartnerOrder {
   /** التوصيل إلى; null for a pickup. */
   addressText: string | null;
   deliveryFee: number;
+  /** C1: رسوم الخدمة the customer pays on top of the fee; 0 off the distance table. */
+  serviceFee: number;
   lines: OrderLine[];
   payoutOption: PayoutOption;
   /** "استلم من المندوب": what the delivery man pays the store in cash. */

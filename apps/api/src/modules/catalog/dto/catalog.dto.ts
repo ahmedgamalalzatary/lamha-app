@@ -171,6 +171,11 @@ export class StoreFieldsDto {
   @IsOptional()
   @IsIn(PAID_BY)
   freeDeliveryPaidBy?: PaidBy;
+
+  @ApiPropertyOptional({ description: 'C1: delivery priced by the distance table; changing it needs pricing.tiers.stores' })
+  @IsOptional()
+  @IsBoolean()
+  usesTiers?: boolean;
 }
 
 /** The partner account made with the store: name and phone; the password is generated (contract §2). */

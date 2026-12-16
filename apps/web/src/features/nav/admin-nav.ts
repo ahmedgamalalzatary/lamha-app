@@ -144,6 +144,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'المناطق', href: '/settings/zones' },
       // Phase 11: the delivery fee rule and who pays whom (§8.7) [Open: name and layout ours].
       { label: 'رسوم التوصيل والدفع', href: '/settings/delivery' },
+      // C1 (item 12): the distance table, its service fee and the stores on it.
+      { label: 'جدول مسافات التوصيل', href: '/settings/delivery-tiers' },
       // L7 #18: the zone-to-zone prices of "ابعت أي حاجة" [Open: name and layout ours].
       { label: 'أسعار ابعت أي حاجة', href: '/settings/send' },
       // Phase 18: what earns a point, what a point pays, the minimum (§8.16, A21) [Open: name and layout ours].

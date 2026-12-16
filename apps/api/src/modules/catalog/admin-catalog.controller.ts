@@ -56,6 +56,13 @@ export class AdminCatalogController {
     throw new ApiException(HttpStatus.FORBIDDEN, 'NO_PERMISSION', "Changing a store's app percent or payment option needs stores.commissions");
   }
 
+  /** C1: switching a store onto or off the distance table needs pricing.tiers.stores; an unchanged value saves. */
+  private async tiersCheck(me: AuthUser, sent: { usesTiers?: boolean }, now: { usesTiers: boolean }): Promise<boolean> {
+    if (me.owner || allows({ owner: false, keys: await this.users.permissionsOf(me.id) }, ['pricing.tiers.stores'])) return true;
+    if (sent.usesTiers === undefined || sent.usesTiers === now.usesTiers) return false;
+    throw new ApiException(HttpStatus.FORBIDDEN, 'NO_PERMISSION', 'Switching a store onto or off the distance table needs pricing.tiers.stores');
+  }
+
   @Get('stores')
   @LookupFor('stores')
   listStores(@CurrentUser() me: AuthUser, @Query() query: StoreListQuery): Promise<AdminStore[]> {
@@ -67,6 +74,7 @@ export class AdminCatalogController {
   @Permission('stores.create')
   async createStore(@CurrentUser() me: AuthUser, @Body() body: CreateStoreDto): Promise<CreatedStore> {
     await this.commissionsCheck(me, body, { appPercent: null, payoutOption: null });
+    await this.tiersCheck(me, body, { usesTiers: false });
     const created = await this.admin.createStore(me.id, body);
     const { partner, ...fields } = body;
     await this.audit.record(me.id, 'store.create', { type: 'store', id: created.store.id, name: created.store.name }, { ...fields, name: created.store.name });
@@ -85,10 +93,12 @@ export class AdminCatalogController {
   @Permission('stores.update')
   async updateStore(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: UpdateStoreDto): Promise<AdminStore> {
     // Without the key the unchanged values are not written back: a change made meanwhile stays.
-    if (!(await this.commissionsCheck(me, body, await this.admin.getStore(me.id, id)))) {
+    const now = await this.admin.getStore(me.id, id);
+    if (!(await this.commissionsCheck(me, body, now))) {
       delete body.appPercent;
       delete body.payoutOption;
     }
+    if (!(await this.tiersCheck(me, body, now))) delete body.usesTiers;
     const store = await this.admin.updateStore(me.id, id, body);
     await this.audit.record(me.id, 'store.update', { type: 'store', id, name: store.name }, { ...body });
     return store;

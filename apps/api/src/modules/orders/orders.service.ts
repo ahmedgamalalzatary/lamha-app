@@ -27,7 +27,8 @@ import {
   type CheckoutQuoteInput,
   type CustomerCart,
   type CustomerOrder,
-  deliveryFeeFor,
+  deliveryPrice,
+  type DeliveryTier,
   deliverySlots,
   distanceKm,
   DRIVER_SOCKET_EVENTS,
@@ -66,7 +67,6 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
-import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { AddressRow } from '../addresses/addresses.schema.js';
 import { AddressesService } from '../addresses/addresses.service.js';
@@ -89,6 +89,8 @@ import { OrdersGateway } from './orders.gateway.js';
 import { noSendPrice, sendOff, SendService } from './send.service.js';
 import { TrackingService } from './tracking.service.js';
 import { AdminAlertsService } from '../alerts/alerts.service.js';
+// Last: it reaches the orders schema through its own, which must not load before the catalog's.
+import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
@@ -111,6 +113,10 @@ interface Bill extends CheckoutQuote {
   store: StoreRow;
   address: AddressRow | null;
   spot: LatLng | null;
+  /** A store's free delivery: what it took off the fee (who pays it is the offer's). */
+  freeDeliveryWaived: number;
+  /** C1: the distance table's row the bill used, kept on the order; null off the table. */
+  tier: DeliveryTier | null;
   /** The code typed, once it passed its checks. */
   applied: AppliedCoupon | null;
 }
@@ -211,7 +217,8 @@ export class OrdersService {
       // Who pays each discount [Owner, 2026-11-26: set per offer]: the store is paid on its full prices
       // less what it pays itself. A store bringing its own orders keeps no fee to waive.
       const appProductSaving = (bill.cart?.lines ?? []).reduce((n, l) => (l.product.discountPaidBy === 'app' ? n + productSaving(l.product) * l.quantity : n), 0);
-      const waived = cents(bill.usualDeliveryFee - bill.deliveryFee);
+      // Only a store's free delivery: the distance table's own discount is the app's (C1).
+      const waived = bill.freeDeliveryWaived;
       const delivery = waived > 0 ? { discount: waived, paidBy: bill.store.freeDeliveryPaidBy } : null;
       const coupon = applied ? { discount: applied.discount, paidBy: applied.row.paidBy } : null;
       const base = storeItemsBase({
@@ -258,6 +265,8 @@ export class OrdersService {
           requestText: bill.request ? bill.request.text.trim() : null,
           itemsTotal: bill.itemsTotal,
           deliveryFee: bill.deliveryFee,
+          serviceFee: bill.serviceFee,
+          tierSnapshot: bill.tier,
           deliveryDiscount: waived,
           deliveryPaidBy: delivery?.paidBy ?? null,
           couponId: applied?.row.id ?? null,
@@ -612,6 +621,7 @@ export class OrdersService {
       customer: { name: `${customer.firstName} ${customer.lastName}`.trim(), phone: order.phone ?? customer.phone },
       addressText: order.addressText,
       deliveryFee: order.deliveryFee,
+      serviceFee: order.serviceFee,
       lines: lines.map(toOrderLine),
       payoutOption: order.payoutOption,
       storeFromDriver: order.storeFromDriver,
@@ -699,7 +709,7 @@ export class OrdersService {
     const { earnEvery } = await this.points.settings(tx);
     const values = {
       itemsTotal: price,
-      total: cents(price + row.deliveryFee),
+      total: cents(price + row.deliveryFee + row.serviceFee),
       pointsEarned: pointsEarned(earnBase(price, 0), earnEvery),
       pricedAt: new Date(),
       ...payout(base, row.payoutOption, row.appPercent),
@@ -864,7 +874,7 @@ export class OrdersService {
       tip, tipAllowed: canTip,
     };
     if (mode === 'pickup') {
-      return { ...base, deliveryFee: 0, usualDeliveryFee: 0, total: cents(itemsTotal - couponOff), distanceKm: null, address: null, spot: null };
+      return { ...base, deliveryFee: 0, usualDeliveryFee: 0, freeDeliveryWaived: 0, serviceFee: 0, tier: null, total: cents(itemsTotal - couponOff), distanceKm: null, address: null, spot: null };
     }
     if (input.addressId === undefined) throw new BadRequestException('addressId is required for a delivery');
     const address = await this.addresses.findOf(userId, input.addressId, tx);
@@ -877,10 +887,24 @@ export class OrdersService {
     const from = locationOf(store);
     if (!from) throw new ApiException(HttpStatus.CONFLICT, 'CHECKOUT_NO_STORE_LOCATION', 'The store has no location on the map');
     const km = distanceKm(from, spot);
-    const usualDeliveryFee = deliveryFeeFor(km, await this.settings.delivery(tx));
+    // C1: a store on the distance table pays its row (less the row's discount) and its service fee.
+    const price = deliveryPrice(km, store.usesTiers, await this.settings.delivery(tx), store.usesTiers ? await this.settings.tiers(tx) : []);
     // A request's items price is unknown, so a free delivery from an items amount never applies to it.
-    const deliveryFee = request ? usualDeliveryFee : cents(usualDeliveryFee - deliveryDiscount(store.freeDeliveryFrom, itemsTotal, usualDeliveryFee));
-    return { ...base, deliveryFee, usualDeliveryFee, total: cents(itemsTotal + deliveryFee - couponOff), distanceKm: km, address, spot };
+    const waived = request ? 0 : deliveryDiscount(store.freeDeliveryFrom, itemsTotal, price.fee);
+    const deliveryFee = cents(price.fee - waived);
+    const { serviceFee, tier } = price;
+    return {
+      ...base,
+      deliveryFee,
+      usualDeliveryFee: price.usualFee,
+      freeDeliveryWaived: waived,
+      serviceFee,
+      tier,
+      total: cents(itemsTotal + deliveryFee + serviceFee - couponOff),
+      distanceKm: km,
+      address,
+      spot,
+    };
   }
 
   /** D3: each product's percent, the most specific level that has one. */
@@ -999,6 +1023,7 @@ function toCustomerOrder(row: OrderRow, store: CustomerOrder['store'], count: nu
     count,
     itemsTotal: row.itemsTotal,
     deliveryFee: row.deliveryFee,
+    serviceFee: row.serviceFee,
     couponDiscount: row.couponDiscount,
     couponCode: row.couponCode,
     total: row.total,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminSendPrices, DeliverySettings, PointsSettings, SendPriceInput } from '@tawsela/shared';
+import type { AdminSendPrices, DeliverySettings, DeliveryTier, DeliveryTiersSettings, PointsSettings, SendPriceInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'settings', 'delivery'] as const;
@@ -39,5 +39,30 @@ export function useSaveDeliverySettings() {
   return useMutation({
     mutationFn: (body: DeliverySettings) => api.request<DeliverySettings>('/admin/settings/delivery', { method: 'PATCH', body }),
     onSuccess: (saved) => client.setQueryData(KEY, saved),
+  });
+}
+
+const TIERS_KEY = ['admin', 'settings', 'delivery-tiers'] as const;
+
+/** C1 جدول مسافات التوصيل: the rows and how many stores use them. */
+export const useDeliveryTiers = () => useQuery({ queryKey: TIERS_KEY, queryFn: () => api.request<DeliveryTiersSettings>('/admin/settings/delivery-tiers') });
+
+export function useSaveDeliveryTiers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (tiers: DeliveryTier[]) => api.request<DeliveryTiersSettings>('/admin/settings/delivery-tiers', { method: 'PUT', body: { tiers } }),
+    onSuccess: (saved) => client.setQueryData(TIERS_KEY, saved),
+  });
+}
+
+/** "تفعيل لكل المتاجر" / "إلغاء التفعيل لكل المتاجر"; the stores' forms read it again. */
+export function useTiersForAllStores() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) => api.request<DeliveryTiersSettings>('/admin/settings/delivery-tiers/stores', { method: 'POST', body: { on } }),
+    onSuccess: (saved) => {
+      client.setQueryData(TIERS_KEY, saved);
+      void client.invalidateQueries({ queryKey: ['admin', 'catalog'] });
+    },
   });
 }

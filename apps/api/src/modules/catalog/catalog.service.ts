@@ -6,6 +6,7 @@ import {
   type Category,
   type Cuisine,
   type DeliveryFeeRule,
+  type DeliveryTier,
   hasOffer,
   type HomeScreen,
   type HomeSection,
@@ -49,6 +50,8 @@ interface StoreList {
   cuisineIds: Map<number, number[]>;
   offers: Map<number, StoreOffers>;
   rule: DeliveryFeeRule;
+  /** C1: the distance table, for the stores on it. */
+  tiers: DeliveryTier[];
 }
 
 /** A store page before anything about one customer (the fee to their address and their vouchers). */
@@ -57,6 +60,7 @@ interface PageBase {
   cuisineIds: number[];
   offers: StoreOffers;
   rule: DeliveryFeeRule;
+  tiers: DeliveryTier[];
   categories: (Category & { products: Product[] })[];
   area: string | null;
 }
@@ -186,14 +190,19 @@ export class CatalogService {
 
   /** What every customer shares about these stores: their cuisines, offers and the fee rule. */
   private async storeList(rows: StoreRow[]): Promise<StoreList> {
-    const [cuisineIds, rule, offers] = await Promise.all([this.catalog.cuisineIdsOf(rows.map((r) => r.id)), this.settings.delivery(), this.offers.storeOffers(rows)]);
-    return { rows, cuisineIds, offers, rule };
+    const [cuisineIds, rule, offers, tiers] = await Promise.all([
+      this.catalog.cuisineIdsOf(rows.map((r) => r.id)),
+      this.settings.delivery(),
+      this.offers.storeOffers(rows),
+      rows.some((r) => r.usesTiers) ? this.settings.tiers() : [],
+    ]);
+    return { rows, cuisineIds, offers, rule, tiers };
   }
 
   /** With `from` (the chosen address's spot), each store's delivery fee to it (§8.7). */
-  private toStores({ rows, cuisineIds, offers, rule }: StoreList, from?: LatLng): CatalogStore[] {
+  private toStores({ rows, cuisineIds, offers, rule, tiers }: StoreList, from?: LatLng): CatalogStore[] {
     const now = new Date();
-    return rows.map((row) => toCatalogStore(row, cuisineIds.get(row.id) ?? [], now, feeFrom(row, from, rule), offers.get(row.id)!));
+    return rows.map((row) => toCatalogStore(row, cuisineIds.get(row.id) ?? [], now, feeFrom(row, from, rule, tiers), offers.get(row.id)!));
   }
 
   /**
@@ -208,7 +217,7 @@ export class CatalogService {
     const { from } = await this.deliverTo(userId, { addressId });
     const vouchers = await this.offers.vouchersFor(id, userId);
     return {
-      ...toCatalogStore(row, base.cuisineIds, new Date(), feeFrom(row, from, base.rule), base.offers),
+      ...toCatalogStore(row, base.cuisineIds, new Date(), feeFrom(row, from, base.rule, base.tiers), base.offers),
       categories: base.categories,
       vouchers,
       hours: { opensAt: row.opensAt.slice(0, 5), closesAt: row.closesAt.slice(0, 5) },
@@ -220,7 +229,7 @@ export class CatalogService {
   private async pageBase(id: number): Promise<PageBase | null> {
     const row = await this.catalog.findStore(id);
     if (!row?.active) return null;
-    const [cuisineIds, categories, rows, rule, offers, area] = await Promise.all([
+    const [cuisineIds, categories, rows, rule, offers, area, tiers] = await Promise.all([
       this.catalog.cuisineIdsOf([id]),
       this.catalog.listCategories(id),
       // Switched-off products come too: the app greys them with "غير متوفر", as Tawsilty does.
@@ -228,6 +237,7 @@ export class CatalogService {
       this.settings.delivery(),
       this.offers.storeOffers([row]),
       this.catalog.zoneName(row.zoneId),
+      row.usesTiers ? this.settings.tiers() : [],
     ]);
     const products = await this.catalog.withChoices(rows);
     const all = categories.map((c) => {
@@ -235,7 +245,7 @@ export class CatalogService {
       return { ...toCategory(c, items.length), products: items };
     });
     const filled = new Set(all.filter((c) => c.products.length).flatMap((c) => (c.parentId ? [c.id, c.parentId] : [c.id])));
-    return { row, cuisineIds: cuisineIds.get(id) ?? [], offers: offers.get(id)!, rule, categories: all.filter((c) => filled.has(c.id)), area };
+    return { row, cuisineIds: cuisineIds.get(id) ?? [], offers: offers.get(id)!, rule, tiers, categories: all.filter((c) => filled.has(c.id)), area };
   }
 
   /**

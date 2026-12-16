@@ -269,6 +269,8 @@ export interface DriverOrderDetails extends DriverOrder {
   count: number;
   itemsTotal: number;
   deliveryFee: number;
+  /** C1: رسوم الخدمة he collects with the rest (it is the app's); 0 off the distance table. */
+  serviceFee: number;
   storeFromDriver: number;
   /**
    * Paid from the customer's wallet: he collects that much less, and the app owes it to him

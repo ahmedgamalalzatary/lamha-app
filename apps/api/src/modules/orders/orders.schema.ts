@@ -1,6 +1,7 @@
 import {
   CANCEL_PARTIES,
   type CancelReason,
+  type DeliveryTier,
   CANCEL_NOTE_LIMIT,
   CART_MODES,
   CART_NOTE_LIMIT,
@@ -79,6 +80,10 @@ export const orders = mysqlTable(
     couponPaidBy: mysqlEnum('coupon_paid_by', PAID_BY),
     /** Of the items' discounts, what the app pays: the store is paid its full prices (§8.10). */
     appProductSaving: money('app_product_saving').notNull().default(0),
+    /** C1: the distance table's رسوم الخدمة, in the total; 0 off the table. */
+    serviceFee: money('service_fee').notNull().default(0),
+    /** C1: the table's row the order was priced by, as it was; null off the table. */
+    tierSnapshot: json('tier_snapshot').$type<DeliveryTier>(),
     total: money('total').notNull(),
   /** "إكرامية الطيار" (L3 #8): cash on top of the total, all the rider's; never in the shares or points. */
   tip: money('tip').notNull().default(0),

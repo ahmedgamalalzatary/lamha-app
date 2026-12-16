@@ -34,7 +34,6 @@ import {
 import { and, asc, desc, eq, gt, inArray, isNull, like, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
-import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { addresses, zones } from '../addresses/addresses.schema.js';
 import { nameOf } from '../audit/audit.service.js';
@@ -56,6 +55,8 @@ import { type UserRow, users } from '../users/users.schema.js';
 import { DriverSettingsService } from './driver-settings.service.js';
 import type { CreateAdminDto } from '../admins/dto/admins.dto.js';
 import { type DriverRow, drivers, orderSkips, type ShiftRow, shifts } from './drivers.schema.js';
+// Last: it reaches the orders schema through its own, which must not load before the catalog's.
+import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 
 /** An order waiting for a delivery man: accepted by a store the app's captains deliver for, nobody on it yet. */
 const OFFER_STATUSES: OrderStatus[] = ['preparing', 'ready'];
@@ -274,7 +275,7 @@ export class DriversService {
       const [still] = await tx.select({ disabledAt: users.disabledAt, deletedAt: users.deletedAt }).from(users).where(eq(users.id, driverId)).for('update');
       if (!still || still.disabledAt || still.deletedAt) throw conflict('NOT_ON_SHIFT', 'Offers need a shift running now');
       // What he earns on it is fixed now, by his own fee rule if he has one (§8.7).
-      await tx.update(orders).set({ driverId, takenAt: now, driverFee: driverEarning(order, feeRuleOf(me)) }).where(eq(orders.id, orderId));
+      await tx.update(orders).set({ driverId, takenAt: now, driverFee: driverEarning(earningOf(order), feeRuleOf(me)) }).where(eq(orders.id, orderId));
       await tx.update(drivers).set({ skipsInRow: 0 }).where(eq(drivers.userId, driverId));
       return order;
     });
@@ -359,6 +360,7 @@ export class DriversService {
     return {
       ...toDriverOrder(order, store, area),
       chatUnread: await orderChatUnread(this.db, orderId, 'driver'),
+      serviceFee: order.serviceFee,
       mode: order.mode,
       scheduledFor: iso(order.scheduledFor),
       note: order.note,
@@ -578,7 +580,7 @@ export class DriversService {
       const him = await this.driverRow(tx, driverId);
       await tx
         .update(orders)
-        .set({ driverId, atStoreAt: null, takenAt: new Date(), driverFee: driverEarning(order, feeRuleOf(him)) })
+        .set({ driverId, atStoreAt: null, takenAt: new Date(), driverFee: driverEarning(earningOf(order), feeRuleOf(him)) })
         .where(eq(orders.id, orderId));
       return order;
     });
@@ -710,6 +712,9 @@ function toDriverAccount(user: UserRow, driver: DriverRow | null, onShift: boole
 }
 
 /** His own fee rule, when the admin set all three. */
+/** C1: an order priced by the distance table pays its row's captain amount. */
+const earningOf = (order: OrderRow) => ({ ...order, tierDriverAmount: order.tierSnapshot?.driverAmount ?? null });
+
 function feeRuleOf(driver: DriverRow): DeliveryFeeRule | null {
   const { baseFee, baseKm, perKm } = driver;
   return baseFee !== null && baseKm !== null && perKm !== null ? { baseFee, baseKm, perKm } : null;

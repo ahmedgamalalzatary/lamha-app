@@ -10,6 +10,7 @@ export * from './cart.js';
 export * from './address.js';
 export * from './audit.js';
 export * from './order.js';
+export * from './delivery-tiers.js';
 export * from './driver.js';
 export * from './driver-location.js';
 export * from './tracking.js';

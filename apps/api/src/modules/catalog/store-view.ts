@@ -3,7 +3,8 @@ import {
   type Category,
   type Cuisine,
   type DeliveryFeeRule,
-  deliveryFeeFor,
+  type DeliveryTier,
+  listFee,
   distanceKm,
   type HomeTile,
   type LatLng,
@@ -54,6 +55,7 @@ export function toStoreInput(row: StoreRow, cuisineIds: number[]): StoreInput {
     location: locationOf(row),
     freeDeliveryFrom: row.freeDeliveryFrom,
     freeDeliveryPaidBy: row.freeDeliveryPaidBy,
+    usesTiers: row.usesTiers,
   };
 }
 
@@ -61,12 +63,13 @@ export const locationOf = (row: Pick<StoreRow, 'lat' | 'lng'>): LatLng | null =>
   row.lat === null || row.lng === null ? null : { lat: row.lat, lng: row.lng };
 
 /**
- * The delivery fee to a spot (§8.7): straight line from the store. Without a spot, or without the
- * store's location, the lists show the base fee.
+ * The delivery fee to a spot (§8.7): straight line from the store, by the distance table for a store
+ * on it (C1, after its discount, without the service fee). Without a spot, or without the store's
+ * location, the lists show the base fee (the table's nearest row).
  */
-export function feeFrom(row: Pick<StoreRow, 'lat' | 'lng'>, to: LatLng | undefined, rule: DeliveryFeeRule): number {
+export function feeFrom(row: Pick<StoreRow, 'lat' | 'lng' | 'usesTiers'>, to: LatLng | undefined, rule: DeliveryFeeRule, tiers: readonly DeliveryTier[]): number {
   const at = locationOf(row);
-  return at && to ? deliveryFeeFor(distanceKm(at, to), rule) : rule.baseFee;
+  return listFee(at && to ? distanceKm(at, to) : null, row.usesTiers, rule, tiers);
 }
 
 /** A store as the apps list it: the average of its ratings (§8.8), or "جديد" (null) with none. */

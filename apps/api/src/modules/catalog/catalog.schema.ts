@@ -50,6 +50,8 @@ export const stores = mysqlTable('stores', {
   /** Free delivery from this items total, 0 for every order; null for none (§8.4). Admin only. */
   freeDeliveryFrom: money('free_delivery_from'),
   freeDeliveryPaidBy: mysqlEnum('free_delivery_paid_by', PAID_BY).notNull().default('store'),
+  /** C1: delivery priced by the distance table (and its service fee) instead of the fee rule. */
+  usesTiers: boolean('uses_tiers').notNull().default(false),
   /** The customers' stars so far (§8.8): the lists show the average, or "جديد" with none. */
   ratingSum: int('rating_sum', { unsigned: true }).notNull().default(0),
   ratingCount: int('rating_count', { unsigned: true }).notNull().default(0),

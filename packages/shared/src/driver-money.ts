@@ -62,10 +62,15 @@ export function isSpeedLevels(v: unknown): v is SpeedLevel[] {
 // His earning on an order (§8.7).
 
 /**
- * Fixed when he takes the order: his own rule on the order's distance, or the fee the customer was
- * asked for before a free delivery took it off.
+ * Fixed when he takes the order: on a store using the distance table (C1), its row's captain amount;
+ * else his own rule on the order's distance, or the fee the customer was asked for before a free
+ * delivery took it off.
  */
-export function driverEarning(order: { distanceKm: number | null; deliveryFee: number; deliveryDiscount: number }, own: DeliveryFeeRule | null): number {
+export function driverEarning(
+  order: { distanceKm: number | null; deliveryFee: number; deliveryDiscount: number; tierDriverAmount?: number | null },
+  own: DeliveryFeeRule | null,
+): number {
+  if (order.tierDriverAmount != null) return order.tierDriverAmount;
   if (own && order.distanceKm !== null) return deliveryFeeFor(order.distanceKm, own);
   return cents(order.deliveryFee + order.deliveryDiscount);
 }

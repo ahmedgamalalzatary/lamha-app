@@ -22,6 +22,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'zone.create': 'إضافة منطقة',
   'zone.update': 'تعديل منطقة',
   'settings.delivery': 'تعديل رسوم التوصيل والدفع',
+  'settings.delivery_tiers': 'تعديل جدول مسافات التوصيل',
+  'settings.delivery_tiers_stores': 'تفعيل جدول المسافات لكل المتاجر',
   'settings.alerts': 'تعديل إعدادات التنبيهات',
   'driver.create': 'إضافة مندوب',
   'driver.password': 'إعادة تعيين كلمة مرور مندوب',

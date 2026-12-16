@@ -154,6 +154,8 @@ export type ApiErrorCode =
   | 'ORDER_STATUS'
   /** B3: the order's chat opens when a driver takes it and is read-only once it ends. */
   | 'ORDER_CHAT_CLOSED'
+  /** C1: the distance table has a bad row (a gap, an overlap, a discount over the fee); the message names it. */
+  | 'DELIVERY_TIERS'
   /** A delivery man still on an order not yet delivered is not deleted: nobody else could finish it. */
   | 'DRIVER_HAS_ORDERS'
   /** The admin's deduction is more than the wallet holds (never below 0, §8.15). */

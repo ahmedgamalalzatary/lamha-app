@@ -65,6 +65,7 @@ const EMPTY: Draft = {
   location: null,
   freeDeliveryFrom: '',
   freeDeliveryPaidBy: 'store',
+  usesTiers: false,
 };
 
 /** Only the fields the admin edits; the API refuses the read-only ones (id, partners…). */
@@ -89,6 +90,7 @@ const toDraft = (s: AdminStore): Draft => ({
   appPercent: s.appPercent === null ? '' : String(s.appPercent),
   freeDeliveryFrom: s.freeDeliveryFrom === null ? '' : String(s.freeDeliveryFrom),
   freeDeliveryPaidBy: s.freeDeliveryPaidBy,
+  usesTiers: s.usesTiers,
 });
 
 /** The select's value for "حسب الإعدادات العامة". */
@@ -118,7 +120,8 @@ function StoreForm({ store }: { store?: AdminStore }) {
   // Counts edits, so a save confirms only if nothing was typed while it was on its way.
   const edits = useRef(0);
   // A1: a store's percent and payment option are نسب التطبيق.
-  const commissions = useCan()('stores.commissions');
+  const can = useCan();
+  const commissions = can('stores.commissions');
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     edits.current++;
     setSaved(false);
@@ -232,6 +235,13 @@ function StoreForm({ store }: { store?: AdminStore }) {
           onChange={(v) => set('deliveredBy', v)}
         />
         <Switch label="الاستلام من المحل" checked={draft.pickupAllowed} onChange={(v) => set('pickupAllowed', v)} />
+        {/* C1: priced by الإعدادات › جدول مسافات التوصيل, with its service fee. */}
+        <Switch
+          label="التوصيل العام (جدول المسافات)"
+          checked={draft.usesTiers}
+          disabled={!can('pricing.tiers.stores')}
+          onChange={(v) => set('usesTiers', v)}
+        />
       </Section>
 
       <Section

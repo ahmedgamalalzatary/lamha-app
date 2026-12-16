@@ -168,10 +168,11 @@ The [orders service](../apps/api/src/modules/orders/orders.service.ts) quotes th
 
 1. For delivery, confirm the address and map pin in the store's zone. Pickup has no delivery charge. Choose now or an available half-hour slot at least 30 minutes ahead. An overnight opening can extend past midnight.
 2. Charge the global base fee through the base distance, then each started extra kilometre at the configured rate. Use straight-line distance, including for store delivery. Apply eligible free delivery against the items subtotal.
-3. Subtract the coupon, then eligible wallet funds, then whole points. Collect the balance in cash. There is no service or payment-method fee.
+   - A store on the [distance table](../packages/shared/src/delivery-tiers.ts) charges its row's customer fee, less the row's app-funded discount, plus its service fee. Rows start where the previous one ends. Nearer than the first row uses the first, farther than the last uses the last. An empty table falls back to the rule. Free delivery waives the fee, never the service fee. Orders keep a copy of the row. Parcel requests and pickup never use it.
+3. Subtract the coupon, then eligible wallet funds, then whole points. Collect the balance in cash. There is no payment-method fee.
 4. A platform delivery can include an optional whole-EGP cash tip up to 500. The driver keeps it all. Exclude it from discounts, rewards, commission and wallet or points payments.
 
-**Cash due = items + net delivery fee − coupon − wallet − points value + tip.**
+**Cash due = items + net delivery fee + service fee − coupon − wallet − points value + tip.**
 
 **Worked bill.** At EGP 20 for the first 2 km and EGP 10 per started extra kilometre, a 2.3 km delivery costs EGP 30. With EGP 205 of items, a 20 coupon, 50 from the wallet, 10 in points value and a 5 tip, the order total before wallet and points is EGP 215. The driver collects **EGP 160**, including the tip. A driver's personal fee rule changes earnings only.
 
@@ -294,7 +295,7 @@ Send [tracking updates](../packages/shared/src/tracking.ts) every 10 seconds or 
 
 Use a foreground location fix at most one minute old for offer sorting. A missing fix leaves the offers without distances. During delivery, keep the platform's visible location indicator or Android notification. With no live position, show the known endpoints only. A delayed fetch must never move a marker back to an older timestamp. On the admin map distinguish live drivers, last-known positions and drivers never located.
 
-**Earnings and settlement.** Fix driver earnings at assignment using the driver's own distance rule when present, otherwise the original delivery fee before discounts. Tips belong to the driver. Speed points use minutes from acceptance to delivery per straight-line kilometre and the fastest qualifying configured level. Show trips by delivery day, tips, rewards and penalties.
+**Earnings and settlement.** Fix driver earnings at assignment. A distance-table order pays its row's captain amount. Otherwise use the driver's own distance rule when present, or the original delivery fee before discounts. Tips belong to the driver. Speed points use minutes from acceptance to delivery per straight-line kilometre and the fastest qualifying configured level. Show trips by delivery day, tips, rewards and penalties.
 
 For [settlement](../packages/shared/src/settlement.ts), compare cash kept after paying the store, excluding tips, with earned delivery fees. Offset platform cash and penalties against uncovered fees, speed-point value and rewards. Record who pays the difference and close only the settled entries.
 
@@ -318,6 +319,8 @@ The [dashboard navigation](../apps/web/src/features/nav/admin-nav.ts) follows pe
 **Store setup.** Creating a store also creates its first partner account. Require a zone. Configure its location, layout, opening hours, cover, delivery settings and minimum. Restrict cuisines to restaurants. Keep categories in menu order and prevent deletion of a category with products or children. Preserve unchanged choice IDs so existing carts remain valid.
 
 **Audit.** Record the actor, time, action and target for sensitive changes. Preserve names as they were at the time. Include before and after values for permission and partner price changes. Never store generated passwords in the audit trail.
+
+**Distance table.** `pricing.tiers.read` shows it, `pricing.tiers.manage` saves the whole table and `pricing.tiers.stores` switches stores, one by one in the store form or all at once.
 
 **Order chat.** `orders.chat.read`, which requires `orders.read`, shows the driver–customer thread of an app-delivered order read-only. Viewing it marks nothing read.
 
@@ -384,6 +387,7 @@ The following routes are relative to `/v1`. Consult each controller for request 
 | [Authentication](../apps/api/src/modules/auth/auth.controller.ts) | `POST /auth/phone` checks the number. `GET /auth/providers` controls provider visibility |
 | Checkout | `POST /me/checkout/quote` previews the bill. `POST /me/orders` places it. `POST /me/send` places a parcel request |
 | [Support](../apps/api/src/modules/chat/chat.controller.ts) | `/me/support/chat` and `/admin/support/chats` serve threads. `support:message` updates the participant and `support:chat` updates authorized inboxes |
+| [Distance table](../apps/api/src/modules/settings/settings.controller.ts) | `GET` and `PUT /admin/settings/delivery-tiers` read and replace the table. A bad row returns `400 DELIVERY_TIERS` naming it. `POST /admin/settings/delivery-tiers/stores` switches every store. Quotes and orders add `serviceFee` |
 | [Order chat](../apps/api/src/modules/order-chat/order-chat.controller.ts) | `/me/orders/:id/chat` and `/driver/orders/:id/chat` read and post, with `/read` to mark the other side's messages read. Writing outside the open window returns `409 ORDER_CHAT_CLOSED`. `GET /admin/orders/:id/chat` is read-only. Live event `order:chat` reaches both participants |
 | [Tickets](../apps/api/src/modules/support/support.controller.ts) | `POST /admin/tickets/:id/take` and `POST /admin/tickets/:id/done` record actions. Keep `PATCH /admin/tickets/:id` for older clients |
 | [Ticket metrics](../apps/api/src/modules/reports/ticket-report.ts) | `GET /admin/reports/tickets?from=&to=` returns overview, bands, compliance and rows. `PUT /admin/reports/tickets/bands` audits changes |
