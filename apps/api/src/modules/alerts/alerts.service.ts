@@ -9,6 +9,7 @@ import {
   type AdminAlertPush,
   alertKindsFor,
   type AlertSettings,
+  type ChatParty,
   type TicketType,
 } from '@tawsela/shared';
 import { and, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
@@ -123,8 +124,15 @@ export class AdminAlertsService {
     });
   }
 
-  chatMessage(chatId: number, from: string, preview: string): void {
-    this.tell('chat_message', { title: `رسالة جديدة من ${from || 'عميل'}`, body: preview, link: `/customers/chats?chat=${chatId}`, subjectId: chatId });
+  /** B1: a driver's message is its own kind, seen only with the drivers' chat key. */
+  chatMessage(chatId: number, from: string, preview: string, party: ChatParty = 'customer'): void {
+    const driver = party === 'driver';
+    this.tell(driver ? 'driver_chat_message' : 'chat_message', {
+      title: driver ? `رسالة جديدة من المندوب ${from}`.trim() : `رسالة جديدة من ${from || 'عميل'}`,
+      body: preview,
+      link: `/customers/chats?chat=${chatId}`,
+      subjectId: chatId,
+    });
   }
 
   ticketCreated(ticketId: number, type: TicketType, from: string, text: string): void {

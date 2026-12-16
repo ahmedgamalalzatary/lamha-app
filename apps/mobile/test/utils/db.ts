@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
-import { type AuthResponse, OTP, type OtpPurpose, type Role } from '@tawsela/shared';
+import { type AuthResponse, OTP, type OtpPurpose, PERMISSION_KEYS, type Role } from '@tawsela/shared';
 import { createConnection, type ResultSetHeader } from 'mysql2/promise';
 import { API_URL, mobileTestDbUrl } from './env';
 
@@ -52,7 +52,7 @@ interface NewAccount {
   inviteCode?: string | null;
 }
 
-/** Adds an account row, as sign-up, the seed or an admin would. */
+/** Adds an account row, as sign-up, the seed or an admin would. An admin gets every permission key (A1), as in the API's tests. */
 export async function insertUser(role: Role, phone: string, account: NewAccount = {}): Promise<number> {
   const res = await sql<ResultSetHeader>(
     'INSERT INTO users (role, phone, email, first_name, last_name, password_hash, invite_code) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -66,6 +66,9 @@ export async function insertUser(role: Role, phone: string, account: NewAccount 
       account.inviteCode ?? null,
     ],
   );
+  if (role === 'admin') {
+    await sql(`INSERT INTO admin_permissions (user_id, \`key\`) VALUES ${PERMISSION_KEYS.map(() => '(?, ?)').join(', ')}`, PERMISSION_KEYS.flatMap((k) => [res.insertId, k]));
+  }
   return res.insertId;
 }
 

@@ -3,8 +3,9 @@
 // the admin app. One thread per account; a message
 // may carry photos and one of the customer's orders. The admin closes a thread; the customer's next
 // message opens it again. The questions are managed in the dashboard.
-import type { OrderStatus } from './enums.js';
+import type { OrderStatus, Role } from './enums.js';
 import type { Locale } from './format.js';
+import { allows, type PermissionHolder, type PermissionKey } from './permissions.js';
 
 export const CHAT = {
   textMax: 1000,
@@ -18,12 +19,31 @@ export const CHAT = {
 
 export const CHAT_STATUSES = ['open', 'closed'] as const;
 export type ChatStatus = (typeof CHAT_STATUSES)[number];
+/** `customer` is the account's own side of the thread, whoever the account is. */
 export type ChatSender = 'customer' | 'admin';
 
-/** POST /v1/me/support/chat/messages; the admin's reply sends the text only. */
+/**
+ * Whose thread it is (B1, items 10 and 11): customers and stores on one side, drivers on the other.
+ * The dashboard shows each side in its own tab, opened by its own keys.
+ */
+export const CHAT_PARTIES = ['customer', 'driver'] as const;
+export type ChatParty = (typeof CHAT_PARTIES)[number];
+
+export const CHAT_PARTY_KEYS: Readonly<Record<ChatParty, { read: PermissionKey; reply: PermissionKey }>> = {
+  customer: { read: 'chats.customers.read', reply: 'chats.customers.reply' },
+  driver: { read: 'chats.drivers.read', reply: 'chats.drivers.reply' },
+};
+
+/** A driver's thread is on the drivers' side; a customer's and a store's on the customers'. */
+export const chatPartyOf = (role: Role): ChatParty => (role === 'driver' ? 'driver' : 'customer');
+
+/** The sides this account may read, in tab order. */
+export const chatPartiesFor = (holder: PermissionHolder): ChatParty[] => CHAT_PARTIES.filter((party) => allows(holder, [CHAT_PARTY_KEYS[party].read]));
+
+/** POST /v1/me/support/chat/messages. */
 export interface ChatMessageInput {
   text: string;
-  /** Paths from POST /v1/me/uploads; customers only. */
+  /** Paths from POST /v1/me/uploads (customers and drivers). */
   photos?: string[];
   /** One of the customer's orders ("كلّم الدعم" on its page). */
   orderId?: number;
@@ -56,10 +76,22 @@ export interface CustomerChat {
   next: number | null;
 }
 
+/** POST /v1/admin/support/chats/:id/messages: words, photos (B1) or both. */
+export interface ChatReplyInput {
+  text: string;
+  /** Paths from POST /v1/admin/support/chats/photos. */
+  photos?: string[];
+}
+
+/** GET /v1/admin/support/chats/unread: the threads waiting on the team, per side the account may read. */
+export type ChatUnread = Partial<Record<ChatParty, number>>;
+
 /** A row of the admin's inbox. */
 export interface AdminChat {
   id: number;
   status: ChatStatus;
+  /** B1: a driver's thread, or a customer's or store's. */
+  party: ChatParty;
   /** Who writes: a customer, or a store's partner (`store` is then the store's name, else null). */
   customer: { id: number; name: string; phone: string; store: string | null };
   last: { from: ChatSender; text: string; photos: number; at: string };
@@ -87,6 +119,12 @@ export const SUPPORT_QUICK: Record<Locale, readonly string[]> = {
 export const STORE_SUPPORT_QUICK: Record<Locale, readonly string[]> = {
   ar: ['المندوب اتأخر', 'العميل مش بيرد', 'صنف مش متوفر', 'عايز ألغي الطلب', 'عايز أكلم حد'],
   en: ['The courier is late', 'The customer is not answering', 'An item is out of stock', 'I want to cancel the order', 'I want to talk to someone'],
+};
+
+/** A driver's ready messages (B1), from his help section or his order. */
+export const DRIVER_SUPPORT_QUICK: Record<Locale, readonly string[]> = {
+  ar: ['العميل مش بيرد', 'العنوان مش واضح', 'المورد اتأخر في التجهيز', 'مشكلة في التطبيق', 'عايز أكلم حد'],
+  en: ['The customer is not answering', 'The address is not clear', 'The store is late preparing', 'A problem with the app', 'I want to talk to someone'],
 };
 
 export const FAQ_LIMITS = { question: 200, answer: 1000 } as const;

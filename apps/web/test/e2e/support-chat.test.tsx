@@ -8,6 +8,7 @@ import { forgetSession } from '@/core/api/client';
 import { ChatsPage } from '@/features/chat/screens/ChatsPage';
 import { FaqPage } from '@/features/chat/screens/FaqPage';
 import { insertStore } from '../utils/catalog';
+import { pngFile } from '../utils/image';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/customers/chats' }));
@@ -98,6 +99,39 @@ describe('العملاء › المحادثات (L12 #15; real API)', () => {
     expect(within(dialog).getByText('بطاطس & دوريتوس')).toBeInTheDocument();
     expect(within(dialog).getByText('تم التوصيل')).toBeInTheDocument();
     expect(within(dialog).getByText(/200/)).toBeInTheDocument();
+  });
+
+  it("B1: drivers' chats sit in their own tab with a waiting count; the team answers with a photo", async () => {
+    await insertChat(['فين طلبي؟']);
+    const driver = await insertUser('driver', '01000000003');
+    await sql("UPDATE users SET first_name = 'كريم', last_name = 'حسن' WHERE id = ?", [driver]);
+    customer = driver;
+    const id = await insertChat(['العنوان مش واضح']);
+    await sql("UPDATE support_chats SET party = 'driver' WHERE id = ?", [id]);
+    renderWith(<ChatsPage />);
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('tab', { name: 'العملاء، 1 بانتظار الرد' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('button', { name: 'منى السيد، 1 غير مقروءة' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^كريم حسن/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'المناديب، 1 بانتظار الرد' }));
+    await user.click(await screen.findByRole('button', { name: 'كريم حسن، مندوب، 1 غير مقروءة' }));
+    const thread = await screen.findByRole('region', { name: 'محادثة كريم حسن' });
+    await screen.findByRole('tab', { name: 'المناديب' });
+
+    await user.upload(within(thread).getByLabelText('إرفاق صور'), [pngFile('a.png'), pngFile('b.png')]);
+    expect(within(thread).getAllByRole('button', { name: /^إزالة الصورة/ })).toHaveLength(2);
+    await user.click(within(thread).getByRole('button', { name: 'إزالة الصورة 2' }));
+    await user.click(within(thread).getByRole('button', { name: 'إرسال' }));
+    const messages = within(thread).getByRole('list', { name: 'الرسائل' });
+    const shown = await within(messages).findByRole('button', { name: 'صورة 1' });
+    await waitFor(async () => expect(await sql("SELECT JSON_LENGTH(photos) AS n FROM support_messages WHERE sender = 'admin'")).toEqual([{ n: 1 }]));
+    expect(within(thread).queryByRole('button', { name: /^إزالة الصورة/ })).not.toBeInTheDocument();
+
+    await user.click(shown);
+    const viewer = await screen.findByRole('dialog', { name: 'صورة 1' });
+    expect(within(viewer).getByRole('img')).toHaveAttribute('src', expect.stringContaining('/v1/files/requests/'));
   });
 
   it('closed chats sit under مغلقة', async () => {

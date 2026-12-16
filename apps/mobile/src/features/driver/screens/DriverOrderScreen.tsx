@@ -1,6 +1,6 @@
 import { type DriverAction, type DriverOrderDetails, formatMoney } from '@tawsela/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronUp, MapPin, MessageCircle, MessageSquareText, Phone, Store } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, Headset, MapPin, MessageCircle, MessageSquareText, Phone, Store } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -219,6 +219,14 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
           {/* The customer's tip (L3 #8): inside the cash above, and all his. */}
           {o.tip > 0 ? <Line label={t('driver.tip')} amount={money(o.tip)} color={colors.success} /> : null}
         </Card>
+
+        {/* B1: the live chat with the team, this order attached to the next message. */}
+        <Button
+          label={t('chat.orderLink')}
+          variant="ghost"
+          icon={Headset}
+          onPress={() => router.push({ pathname: '/support-chat', params: { orderId: String(o.id), code: o.code } })}
+        />
       </ScrollView>
       <StepButton order={o} busy={busy} onStep={onStep} />
     </>

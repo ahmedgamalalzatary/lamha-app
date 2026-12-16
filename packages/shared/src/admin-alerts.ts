@@ -4,12 +4,14 @@ import { allows, type PermissionHolder, type PermissionKey } from './permissions
  * The admin bell (A2, items 6 and 6.1): what the team should notice in the dashboard, with a ring.
  * Every new event goes through the API's AdminAlertsService.raise, never a notifier of its own.
  */
-export const ADMIN_ALERT_KINDS = ['chat_message', 'ticket_new', 'order_new', 'order_problem'] as const;
+export const ADMIN_ALERT_KINDS = ['chat_message', 'driver_chat_message', 'ticket_new', 'order_new', 'order_problem'] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 
 /** An account sees a kind only with the key that opens its page. */
 export const ADMIN_ALERT_KEYS: Readonly<Record<AdminAlertKind, PermissionKey>> = {
   chat_message: 'chats.customers.read',
+  /** B1: a driver's message in his live chat. */
+  driver_chat_message: 'chats.drivers.read',
   ticket_new: 'tickets.read',
   order_new: 'orders.read',
   order_problem: 'orders.read',

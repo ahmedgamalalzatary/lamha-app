@@ -4,18 +4,26 @@ import {
   type AdminChatThread,
   type AdminFaq,
   CHAT,
+  CHAT_PARTY_KEYS,
   type ChatMessage,
   type ChatMessageInput,
   chatMessageProblem,
+  type ChatParty,
+  chatPartiesFor,
+  chatPartyOf,
+  type ChatReplyInput,
   type ChatStatus,
+  type ChatUnread,
   type CustomerChat,
   type Faq,
   type FaqInput,
   notice,
   type OrderStatus,
+  type Role,
 } from '@tawsela/shared';
-import { and, asc, desc, eq, inArray, lt, max, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lt, max, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { nameOf } from '../audit/audit.service.js';
 import { stores } from '../catalog/catalog.schema.js';
@@ -31,6 +39,7 @@ import { faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessa
 const codeOf = (id: number) => String(100000 + id);
 const noChat = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No support chat has this id');
 const noFaq = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No question has this id');
+const noSide = () => new ApiException(HttpStatus.FORBIDDEN, 'NO_PERMISSION', "You may not open this side's chats");
 /** A push shows the start of a long message. */
 const PUSH_TEXT = 120;
 const preview = (text: string, photos: number) => (text ? (text.length > PUSH_TEXT ? `${text.slice(0, PUSH_TEXT)}…` : text) : photos ? '📷' : '');
@@ -66,15 +75,22 @@ export class ChatService {
     return { status: chat.status, unread: chat.customerUnread, ...(await this.page(chat.id, before)) };
   }
 
-  async send(customer: { id: number }, input: ChatMessageInput): Promise<ChatMessage> {
+  async send(customer: { id: number; role: Role }, input: ChatMessageInput): Promise<ChatMessage> {
     const text = input.text.trim();
     const photos = input.photos ?? [];
     const problem = chatMessageProblem({ text, photos });
     if (problem) throw new BadRequestException(problem === 'empty' ? 'Write a message or add a photo' : `Invalid message (${problem})`);
     if (input.orderId !== undefined) {
-      // A customer's own order; a store's, one placed at its store.
+      // A customer's own order; a store's, one placed at its store; a driver's, one he carries (B1).
       const [me] = await this.db.select({ role: users.role, storeId: users.storeId }).from(users).where(eq(users.id, customer.id));
-      const owns = me?.role === 'partner' ? (me.storeId === null ? sql`false` : eq(orders.storeId, me.storeId)) : eq(orders.customerId, customer.id);
+      const owns =
+        me?.role === 'partner'
+          ? me.storeId === null
+            ? sql`false`
+            : eq(orders.storeId, me.storeId)
+          : me?.role === 'driver'
+            ? eq(orders.driverId, customer.id)
+            : eq(orders.customerId, customer.id);
       const [order] = await this.db
         .select({ id: orders.id })
         .from(orders)
@@ -82,11 +98,11 @@ export class ChatService {
       if (!order) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
     }
     const now = new Date();
-    const { chatId, messageId, wasQuiet } = await this.db.transaction(async (tx) => {
+    const { chatId, messageId, wasQuiet, party } = await this.db.transaction(async (tx) => {
       // The thread's row is made once and locked, so two messages at once count both unread.
       await tx
         .insert(supportChats)
-        .values({ customerId: customer.id, lastMessageAt: now })
+        .values({ customerId: customer.id, party: chatPartyOf(customer.role), lastMessageAt: now })
         .onDuplicateKeyUpdate({ set: { customerId: sql`${supportChats.customerId}` } });
       const [chat] = await tx.select().from(supportChats).where(eq(supportChats.customerId, customer.id)).for('update');
       await tx
@@ -94,12 +110,12 @@ export class ChatService {
         .set({ status: 'open', closedAt: null, closedById: null, adminUnread: sql`${supportChats.adminUnread} + 1`, lastMessageAt: now })
         .where(eq(supportChats.id, chat!.id));
       const [res] = await tx.insert(supportMessages).values({ chatId: chat!.id, sender: 'customer', text, photos, orderId: input.orderId ?? null, createdAt: now });
-      return { chatId: chat!.id, messageId: res.insertId, wasQuiet: chat!.adminUnread === 0 };
+      return { chatId: chat!.id, messageId: res.insertId, wasQuiet: chat!.adminUnread === 0, party: chat!.party };
     });
-    this.live.toAdminsChat(chatId);
+    this.live.toAdminsChat(chatId, party);
     this.live.toCustomerChat(customer.id);
     // In the background: a failed lookup is logged, never left to end the process.
-    if (wasQuiet) this.tellAdmins(customer.id, text, photos.length).catch((err: unknown) => this.log.warn(`Admins not told: ${String(err)}`));
+    if (wasQuiet) this.tellAdmins(customer.id, party, text, photos.length).catch((err: unknown) => this.log.warn(`Admins not told: ${String(err)}`));
     return this.message(messageId);
   }
 
@@ -110,13 +126,16 @@ export class ChatService {
 
   // The admins' side.
 
-  async inbox(status: ChatStatus, offset = 0): Promise<AdminChat[]> {
+  /** One side (B1), or every side the account may read (the admin app before B1 asks without one). */
+  async inbox(me: AuthUser, status: ChatStatus, offset = 0, party?: ChatParty): Promise<AdminChat[]> {
+    const sides = await this.sidesOf(me);
+    if (party && !sides.includes(party)) throw noSide();
     const rows = await this.db
       .select({ chat: supportChats, customer: WRITER })
       .from(supportChats)
       .innerJoin(users, eq(users.id, supportChats.customerId))
       .leftJoin(stores, storeOf())
-      .where(eq(supportChats.status, status))
+      .where(and(eq(supportChats.status, status), inArray(supportChats.party, party ? [party] : sides)))
       .orderBy(desc(supportChats.lastMessageAt), desc(supportChats.id))
       .limit(CHAT.inboxPage)
       .offset(offset);
@@ -137,15 +156,32 @@ export class ChatService {
     return rows.map(({ chat, customer }) => toAdminChat(chat, customer, byChat.get(chat.id)));
   }
 
-  async thread(chatId: number, before?: number): Promise<AdminChatThread> {
+  /** The threads waiting on the team (B1 tabs' badges), per side the account may read. */
+  async unread(me: AuthUser): Promise<ChatUnread> {
+    const sides = await this.sidesOf(me);
+    const out: ChatUnread = Object.fromEntries(sides.map((s) => [s, 0]));
+    if (!sides.length) return out;
+    const rows = await this.db
+      .select({ party: supportChats.party, n: count() })
+      .from(supportChats)
+      .where(and(gt(supportChats.adminUnread, 0), inArray(supportChats.party, sides)))
+      .groupBy(supportChats.party);
+    for (const r of rows) out[r.party] = r.n;
+    return out;
+  }
+
+  async thread(me: AuthUser, chatId: number, before?: number): Promise<AdminChatThread> {
+    await this.chatFor(me, chatId, 'read');
     return { chat: await this.adminChat(chatId), ...(await this.page(chatId, before)) };
   }
 
-  async reply(adminId: number, chatId: number, text: string): Promise<ChatMessage> {
-    const reply = text.trim();
-    if (!reply) throw new BadRequestException('Write a message');
-    const [chat] = await this.db.select().from(supportChats).where(eq(supportChats.id, chatId));
-    if (!chat) throw noChat();
+  /** Words, photos (B1, private like the customer's) or both. */
+  async reply(me: AuthUser, chatId: number, input: ChatReplyInput): Promise<ChatMessage> {
+    const reply = input.text.trim();
+    const photos = input.photos ?? [];
+    const problem = chatMessageProblem({ text: reply, photos });
+    if (problem) throw new BadRequestException(problem === 'empty' ? 'Write a message or add a photo' : `Invalid message (${problem})`);
+    const chat = await this.chatFor(me, chatId, 'reply');
     const now = new Date();
     const messageId = await this.db.transaction(async (tx) => {
       // Answering a closed thread opens it again: the customer is waiting on it.
@@ -153,31 +189,30 @@ export class ChatService {
         .update(supportChats)
         .set({ status: 'open', closedAt: null, closedById: null, customerUnread: sql`${supportChats.customerUnread} + 1`, lastMessageAt: now })
         .where(eq(supportChats.id, chatId));
-      const [res] = await tx.insert(supportMessages).values({ chatId, sender: 'admin', adminId, text: reply, createdAt: now });
+      const [res] = await tx.insert(supportMessages).values({ chatId, sender: 'admin', adminId: me.id, text: reply, photos, createdAt: now });
       return res.insertId;
     });
     this.live.toCustomerChat(chat.customerId);
-    this.live.toAdminsChat(chatId);
-    this.notifications.tell([chat.customerId], (locale) => notice('support_reply', locale, { text: preview(reply, 0) }), { path: '/support-chat', keep: false });
+    this.live.toAdminsChat(chatId, chat.party);
+    this.notifications.tell([chat.customerId], (locale) => notice('support_reply', locale, { text: preview(reply, photos.length) }), { path: '/support-chat', keep: false });
     return this.message(messageId);
   }
 
-  async adminRead(chatId: number): Promise<void> {
-    const res = await this.db.update(supportChats).set({ adminUnread: 0 }).where(eq(supportChats.id, chatId));
-    if (!res[0].affectedRows) throw noChat();
-    this.live.toAdminsChat(chatId);
+  async adminRead(me: AuthUser, chatId: number): Promise<void> {
+    const chat = await this.chatFor(me, chatId, 'read');
+    await this.db.update(supportChats).set({ adminUnread: 0 }).where(eq(supportChats.id, chatId));
+    this.live.toAdminsChat(chatId, chat.party);
   }
 
-  async setStatus(adminId: number, chatId: number, status: ChatStatus): Promise<AdminChat> {
-    const [chat] = await this.db.select().from(supportChats).where(eq(supportChats.id, chatId));
-    if (!chat) throw noChat();
+  async setStatus(me: AuthUser, chatId: number, status: ChatStatus): Promise<AdminChat> {
+    const chat = await this.chatFor(me, chatId, 'read');
     const closing = status === 'closed';
     await this.db
       .update(supportChats)
-      .set({ status, closedAt: closing ? new Date() : null, closedById: closing ? adminId : null })
+      .set({ status, closedAt: closing ? new Date() : null, closedById: closing ? me.id : null })
       .where(eq(supportChats.id, chatId));
     this.live.toCustomerChat(chat.customerId);
-    this.live.toAdminsChat(chatId);
+    this.live.toAdminsChat(chatId, chat.party);
     return this.adminChat(chatId);
   }
 
@@ -225,6 +260,22 @@ export class ChatService {
 
   // Helpers.
 
+  /** The sides this admin may read (B1); the owner reads both. */
+  private async sidesOf(me: AuthUser): Promise<ChatParty[]> {
+    return chatPartiesFor({ owner: !!me.owner, keys: me.owner ? [] : await this.accounts.permissionsOf(me.id) });
+  }
+
+  /** The thread, when this admin may read (or answer) its side: 404 for none, 403 for the other side. */
+  private async chatFor(me: AuthUser, chatId: number, need: 'read' | 'reply'): Promise<SupportChatRow> {
+    const [chat] = await this.db.select().from(supportChats).where(eq(supportChats.id, chatId));
+    if (!chat) throw noChat();
+    if (!me.owner) {
+      const keys = await this.accounts.permissionsOf(me.id);
+      if (!keys.includes(CHAT_PARTY_KEYS[chat.party][need])) throw noSide();
+    }
+    return chat;
+  }
+
   private async faq(id: number): Promise<AdminFaq> {
     const [row] = await this.db.select().from(faqs).where(eq(faqs.id, id));
     if (!row) throw noFaq();
@@ -269,13 +320,13 @@ export class ChatService {
     return toMessage(row!.message, row!.order, row!.store);
   }
 
-  private async tellAdmins(customerId: number, text: string, photos: number): Promise<void> {
+  private async tellAdmins(customerId: number, party: ChatParty, text: string, photos: number): Promise<void> {
     const [customer] = await this.db.select({ firstName: users.firstName, lastName: users.lastName, store: stores.name }).from(users).leftJoin(stores, storeOf()).where(eq(users.id, customerId));
     const [chat] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, customerId));
     // The dashboard bell (A2), on the same "rings once per burst" rule as the phones.
-    if (chat) this.alerts.chatMessage(chat.id, customer ? (customer.store ?? nameOf(customer)) : '', preview(text, photos));
-    // Only the admins who may read the support chats (A1).
-    const admins = await this.accounts.adminIdsAllowed(['chats.customers.read']);
+    if (chat) this.alerts.chatMessage(chat.id, customer ? (customer.store ?? nameOf(customer)) : '', preview(text, photos), party);
+    // Only the admins who may read this side's chats (A1, B1).
+    const admins = await this.accounts.adminIdsAllowed([CHAT_PARTY_KEYS[party].read]);
     this.notifications.tell(
       admins,
       // A store goes by its name, which the team knows better than its partner's.
@@ -303,6 +354,7 @@ function toAdminChat(chat: SupportChatRow, customer: Customer, last: SupportMess
   return {
     id: chat.id,
     status: chat.status,
+    party: chat.party,
     customer: { id: customer.id, name: nameOf(customer), phone: customer.phone, store: customer.store },
     last: { from: last?.sender ?? 'customer', text: last?.text ?? '', photos: last?.photos.length ?? 0, at: (last?.createdAt ?? chat.lastMessageAt).toISOString() },
     unread: chat.adminUnread,

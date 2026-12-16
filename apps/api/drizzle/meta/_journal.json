@@ -407,6 +407,13 @@
       "when": 1797395614650,
       "tag": "0057_admin_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "5",
+      "when": 1797399569242,
+      "tag": "0058_driver_chat",
+      "breakpoints": true
     }
   ]
 }

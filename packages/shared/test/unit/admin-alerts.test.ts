@@ -15,6 +15,9 @@ describe('the admin bell (A2, items 6 and 6.1)', () => {
     expect(alertKindsFor({ owner: false, keys: ['orders.read'] })).toEqual(['order_new', 'order_problem']);
     expect(alertKindsFor({ owner: false, keys: ['chats.customers.read', 'tickets.read'] })).toEqual(['chat_message', 'ticket_new']);
     expect(alertKindsFor({ owner: false, keys: ['stores.read'] })).toEqual([]);
+    // B1: a driver's message rings only for the accounts that may read the drivers' chats.
+    expect(ADMIN_ALERT_KEYS.driver_chat_message).toBe('chats.drivers.read');
+    expect(alertKindsFor({ owner: false, keys: ['chats.drivers.read'] })).toEqual(['driver_chat_message']);
   });
 
   it('starts with 5 minutes for the store and 10 for a driver', () => {

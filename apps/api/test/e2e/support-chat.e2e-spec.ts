@@ -224,10 +224,10 @@ describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () 
     await answered;
   });
 
-  it('only customers and stores chat, only admins answer, and each sees only their own thread', async () => {
+  it('only admins answer, and each account sees only its own thread (drivers chat too since B1)', async () => {
     await write({ text: 'سر' }).expect(201);
     expect((await mine(other)).messages).toEqual([]);
-    await write({ text: 'x' }, driver).expect(403);
+    expect((await mine(driver)).messages).toEqual([]);
     await http().get('/v1/admin/support/chats').set(customer).expect(403);
     await reply(999, 'x').expect(404);
   });

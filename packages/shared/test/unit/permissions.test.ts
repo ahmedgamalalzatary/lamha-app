@@ -32,6 +32,11 @@ describe('the permission catalog (A1, item 19)', () => {
       for (const key of keys) expect(isPermissionKey(key)).toBe(true);
     }
   });
+
+  it("opens the chats page with either side's key (B1)", () => {
+    expect(ADMIN_NAV_KEYS['/customers/chats']).toEqual(['chats.customers.read', 'chats.drivers.read']);
+    expect(normalizePermissions(['chats.drivers.reply'])).toEqual(['chats.drivers.read', 'chats.drivers.reply']);
+  });
 });
 
 describe('normalizePermissions', () => {

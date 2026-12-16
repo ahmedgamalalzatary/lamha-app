@@ -11,6 +11,7 @@ import { DriverHistoryScreen } from '@/features/driver/screens/DriverHistoryScre
 import { DriverMoneyScreen } from '@/features/driver/screens/DriverMoneyScreen';
 import { DriverOrderScreen } from '@/features/driver/screens/DriverOrderScreen';
 import { DriverPointsScreen } from '@/features/driver/screens/DriverPointsScreen';
+import { SupportChatScreen } from '@/features/chat/screens/SupportChatScreen';
 import { TicketScreen } from '@/features/support/screens/TicketScreen';
 import { insertCategory, insertMenuItem, insertStore } from '../utils/catalog';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
@@ -34,6 +35,7 @@ const ROUTES = {
   'driver-points': DriverPointsScreen,
   'driver-support/[type]': TicketScreen,
   'driver-order/[id]': DriverOrderScreen,
+  'support-chat': SupportChatScreen,
 };
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -258,5 +260,28 @@ describe("the delivery man's money (contract §10; real API)", () => {
     });
     expect(await screen.findByText(`الطلب #${code(delivered)}`)).toBeTruthy();
     expect(await screen.findByText('الشكوى اتسجلت وهنتواصل معاك')).toBeTruthy();
+  });
+});
+
+describe("the delivery man's live chat with the team (B1, items 10 and 11; real API)", () => {
+  it('محادثة الدعم in his help rows opens the chat with his own ready messages; the team answers', async () => {
+    await renderApp(ROUTES, { initialUrl: '/driver/account' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'محادثة الدعم' }));
+    expect(await screen.findByText('أهلاً بيك في دعم وصّل')).toBeTruthy();
+
+    await press('العميل مش بيرد');
+    await waitFor(async () => expect(await sql('SELECT party, customer_id FROM support_chats')).toEqual([{ party: 'driver', customer_id: driver }]));
+    expect(await sql('SELECT sender, text FROM support_messages')).toEqual([{ sender: 'customer', text: 'العميل مش بيرد' }]);
+    expect(within(await screen.findByTestId(/^message-/)).getByText('العميل مش بيرد')).toBeTruthy();
+  });
+
+  it('"كلّم الدعم" on his order attaches it to the next message', async () => {
+    const id = await insertOrder('out_for_delivery', driver);
+    await renderApp(ROUTES, { initialUrl: `/driver-order/${id}` });
+    await fireEvent.press(await screen.findByRole('button', { name: 'كلّم الدعم عن الطلب ده' }));
+    expect(await screen.findByText(`عن طلب #${code(id)}`)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('اكتب رسالة'), 'العنوان مش واضح');
+    await press('ابعت');
+    await waitFor(async () => expect(await sql('SELECT text, order_id FROM support_messages')).toEqual([{ text: 'العنوان مش واضح', order_id: id }]));
   });
 });

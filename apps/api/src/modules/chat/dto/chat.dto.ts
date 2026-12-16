@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CHAT, CHAT_STATUSES, type ChatStatus, FAQ_LIMITS, REQUEST_IMAGE_PATTERN } from '@tawsela/shared';
+import { CHAT, CHAT_PARTIES, CHAT_STATUSES, type ChatParty, type ChatStatus, FAQ_LIMITS, REQUEST_IMAGE_PATTERN } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { toStoredPath } from '../../uploads/private-files.js';
@@ -28,14 +28,21 @@ export class ChatMessageDto {
   orderId?: number;
 }
 
-/** POST /v1/admin/support/chats/:id/messages: the team answers in words. */
+/** POST /v1/admin/support/chats/:id/messages: the team answers in words, photos (B1) or both. */
 export class ChatReplyDto {
-  @ApiProperty({ minLength: 1, maxLength: CHAT.textMax })
+  @ApiProperty({ maxLength: CHAT.textMax, description: 'May be empty when photos are sent' })
   @Transform(trim)
   @IsString()
-  @MinLength(1)
   @MaxLength(CHAT.textMax)
   text: string;
+
+  @ApiPropertyOptional({ type: [String], description: `Up to ${CHAT.photosMax} photo paths from POST /v1/admin/support/chats/photos` })
+  @IsOptional()
+  @Transform(toStoredPath)
+  @IsArray()
+  @ArrayMaxSize(CHAT.photosMax)
+  @Matches(REQUEST_IMAGE_PATTERN, { each: true })
+  photos?: string[];
 }
 
 /** `before` is the last page's `next`. */
@@ -49,6 +56,11 @@ export class ChatPageQuery {
 }
 
 export class ChatsQuery {
+  @ApiPropertyOptional({ enum: CHAT_PARTIES, description: "B1: one side's threads; without it, every side the account may read" })
+  @IsOptional()
+  @IsIn(CHAT_PARTIES)
+  party?: ChatParty;
+
   @ApiPropertyOptional({ enum: CHAT_STATUSES, default: 'open' })
   @IsOptional()
   @IsIn(CHAT_STATUSES)

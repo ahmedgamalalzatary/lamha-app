@@ -18,6 +18,7 @@ const ICONS: Record<AdminAlertKind, typeof Bell> = {
   order_new: ClipboardList,
   order_problem: AlertTriangle,
   chat_message: MessageCircle,
+  driver_chat_message: MessageCircle,
   ticket_new: MessageSquareWarning,
 };
 

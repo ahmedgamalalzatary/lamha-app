@@ -78,8 +78,12 @@ function ChatRow({ chat }: { chat: AdminChat }) {
   const t = useT();
   const last = chat.last.text || (chat.last.photos ? t('inbox.photo') : '');
   const preview = chat.last.from === 'admin' ? t('inbox.you', { text: last }) : last;
-  // A store writes as its partner; the team knows it by the store's name.
-  const name = chat.customer.store ? t('inbox.store', { store: chat.customer.store }) : chat.customer.name;
+  // A store writes as its partner; the team knows it by the store's name. B1: a driver is marked.
+  const name = chat.customer.store
+    ? t('inbox.store', { store: chat.customer.store })
+    : chat.party === 'driver'
+      ? t('inbox.driver', { name: chat.customer.name })
+      : chat.customer.name;
   return (
     <PressableScale
       testID={`chat-${name}`}

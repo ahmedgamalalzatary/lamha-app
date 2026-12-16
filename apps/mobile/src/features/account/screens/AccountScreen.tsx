@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   Clock,
   FileText,
+  Headset,
   Heart,
   Languages,
   LifeBuoy,
@@ -124,6 +125,8 @@ function DriverRows() {
         onPress={() => router.push('/driver-money')}
       />
       <GroupTitle label={t('support.group')} />
+      {/* B1: the live chat with the team, like the customer's كلّم الدعم. */}
+      <AccountRow icon={Headset} label={t('driver.supportChat')} onPress={() => router.push('/support-chat')} />
       <AccountRow icon={Lightbulb} label={t('support.suggest')} onPress={() => ticket('suggestion')} />
       <AccountRow icon={TriangleAlert} label={t('support.complain')} onPress={() => setMenu(true)} />
       <ComplaintTypeMenu

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { STORE_SUPPORT_QUICK, SUPPORT_QUICK } from '@tawsela/shared';
+import { DRIVER_SUPPORT_QUICK, STORE_SUPPORT_QUICK, SUPPORT_QUICK } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Lock, MessageCircle } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -21,13 +21,13 @@ import { Composer, MessageList } from '../components/ChatParts';
 /**
  * كلّم الدعم (L12 #15, lamha's chat sheet as a page): the customer's one thread with the Wassal team,
  * live. The ready messages, photos (up to 3) and, from an order's page, that order attached to the next
- * message. A store has the same chat, from an order card, with its own ready messages. Opening it marks the team's answers read. A closed thread says so; writing opens it again.
+ * message. A store has the same chat, from an order card, with its own ready messages; so does a driver (B1), from his help rows or his order. Opening it marks the team's answers read. A closed thread says so; writing opens it again.
  */
 export function SupportChatScreen() {
   const t = useT();
   const locale = useLocale();
   const client = useQueryClient();
-  const store = useSession((s) => s.user?.role === 'partner');
+  const role = useSession((s) => s.user?.role);
   const params = useLocalSearchParams<{ orderId?: string; code?: string }>();
   const fromOrder = params.orderId && params.code ? { id: Number(params.orderId), code: params.code } : null;
   const [attached, setAttached] = useState(fromOrder);
@@ -71,7 +71,7 @@ export function SupportChatScreen() {
           />
         )}
         <Composer
-          quick={(store ? STORE_SUPPORT_QUICK : SUPPORT_QUICK)[locale]}
+          quick={(role === 'partner' ? STORE_SUPPORT_QUICK : role === 'driver' ? DRIVER_SUPPORT_QUICK : SUPPORT_QUICK)[locale]}
           photos
           sending={send.isPending}
           attached={attached ? { code: attached.code, onRemove: () => setAttached(null) } : null}

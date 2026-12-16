@@ -1,18 +1,20 @@
 'use client';
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type AdminChat, type AdminChatThread, type AdminFaq, CHAT, type ChatMessage, type ChatStatus, type FaqInput } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, type AdminFaq, CHAT, type ChatMessage, type ChatParty, type ChatStatus, type ChatUnread, type FaqInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
+import { uploadImage } from '@/core/api/uploads';
 
 /** The support inbox (L12 #15); the admins' socket refreshes it (useChatLive). */
 export const CHATS = ['admin', 'support'] as const;
 const FAQS = ['admin', 'faqs'] as const;
 
-/** The inbox, 50 at a time, the latest first. */
-export function useChats(status: ChatStatus) {
+/** One side's inbox (B1), 50 at a time, the latest first; waits until the side is known. */
+export function useChats(party: ChatParty | null, status: ChatStatus) {
   return useInfiniteQuery({
-    queryKey: [...CHATS, 'list', status],
-    queryFn: ({ pageParam }) => api.request<AdminChat[]>(`/admin/support/chats?status=${status}&offset=${pageParam}`),
+    queryKey: [...CHATS, 'list', party, status],
+    queryFn: ({ pageParam }) => api.request<AdminChat[]>(`/admin/support/chats?party=${party}&status=${status}&offset=${pageParam}`),
+    enabled: party !== null,
     initialPageParam: 0,
     // A full page may have more after it; the next starts where the shown rows end.
     getNextPageParam: (last, pages) => (last.length === CHAT.inboxPage ? pages.reduce((n, p) => n + p.length, 0) : undefined),
@@ -29,10 +31,18 @@ export function useThread(id: number | null) {
   });
 }
 
+/** The threads waiting per side; only the sides this account may read are in it (the tabs). */
+export const useChatUnread = () => useQuery({ queryKey: [...CHATS, 'unread'], queryFn: () => api.request<ChatUnread>('/admin/support/chats/unread') });
+
+/** Photos go up first (private, B1), then the answer with their paths. */
 export function useReply(id: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) => api.request<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text } }),
+    mutationFn: async ({ text, photos }: { text: string; photos: File[] }) => {
+      const paths: string[] = [];
+      for (const file of photos) paths.push((await uploadImage(file, '/admin/support/chats/photos')).url);
+      return api.request<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text, photos: paths } });
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: CHATS }),
   });
 }

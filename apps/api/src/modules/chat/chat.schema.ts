@@ -1,11 +1,14 @@
-import { CHAT, CHAT_STATUSES, FAQ_LIMITS } from '@tawsela/shared';
+import { CHAT, CHAT_PARTIES, CHAT_STATUSES, FAQ_LIMITS } from '@tawsela/shared';
 import { boolean, datetime, index, int, json, mysqlEnum, mysqlTable, smallint, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { orders } from '../orders/orders.schema.js';
 import { users } from '../users/users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 
-/** The live support chat (L12 #15): one thread per customer, opened by their first message. */
+/**
+ * The live support chat (L12 #15): one thread per account, opened by its first message. `customer_id`
+ * keeps its name but holds any account: a customer's, a store partner's, or since B1 a driver's.
+ */
 export const supportChats = mysqlTable(
   'support_chats',
   {
@@ -14,6 +17,8 @@ export const supportChats = mysqlTable(
       .notNull()
       .unique()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** B1: the dashboard tab it shows in, set from the account's role on its first message. */
+    party: mysqlEnum('party', CHAT_PARTIES).notNull().default('customer'),
     /** An admin closes it; the customer's next message opens it again. */
     status: mysqlEnum('status', CHAT_STATUSES).notNull().default('open'),
     /** The team's messages the customer has not opened. */
@@ -25,7 +30,7 @@ export const supportChats = mysqlTable(
     closedById: id('closed_by_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
-  (t) => [index('support_chats_inbox_idx').on(t.status, t.lastMessageAt)],
+  (t) => [index('support_chats_inbox_idx').on(t.status, t.lastMessageAt), index('support_chats_party_idx').on(t.party, t.status, t.lastMessageAt)],
 );
 
 export const supportMessages = mysqlTable(

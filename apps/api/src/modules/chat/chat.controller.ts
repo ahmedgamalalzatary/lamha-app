@@ -1,6 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AdminChat, AdminChatThread, AdminFaq, ChatMessage, CustomerChat, Faq } from '@tawsela/shared';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { type AdminChat, type AdminChatThread, type AdminFaq, CATALOG, type ChatMessage, type ChatUnread, type CustomerChat, type Faq, type UploadedImage } from '@tawsela/shared';
+import { ApiException } from '../../common/api-exception.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -9,10 +12,10 @@ import { ChatService } from './chat.service.js';
 import { ChatMessageDto, ChatPageQuery, ChatReplyDto, ChatsQuery, ChatStatusDto, FaqDto, FaqOrderDto, FaqPatchDto } from './dto/chat.dto.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';
 
-/** كلّم الدعم (L12 #15): the account's own thread. Customers, and stores ("احصل على مساعدة"). */
+/** كلّم الدعم (L12 #15): the account's own thread. Customers, stores ("احصل على مساعدة") and drivers (B1). */
 @ApiTags('support')
 @ApiBearerAuth()
-@Roles('customer', 'partner')
+@Roles('customer', 'partner', 'driver')
 @Controller('me/support/chat')
 export class ChatController {
   constructor(private readonly chat: ChatService) {}
@@ -24,7 +27,7 @@ export class ChatController {
   }
 
   @Post('messages')
-  @ApiOperation({ summary: "Words, up to 3 photos, or both; optionally one of their orders (a store: one of its store's). Opens a closed thread again" })
+  @ApiOperation({ summary: "Words, up to 3 photos, or both; optionally one of their orders (a store: one of its store's; a driver: one he carries). Opens a closed thread again" })
   send(@CurrentUser() me: AuthUser, @Body() body: ChatMessageDto): Promise<ChatMessage> {
     return this.chat.send(me, body);
   }
@@ -50,46 +53,76 @@ export class FaqsController {
   }
 }
 
-/** The support inbox (L12 #15): the dashboard's المحادثات and the admin app's الدعم. */
+/**
+ * The support inbox (L12 #15): the dashboard's المحادثات and the admin app's الدعم. B1: customers'
+ * (and stores') threads and drivers' threads are two sides, each opened by its own keys; a thread of
+ * the other side answers 403.
+ */
 @ApiTags('admin')
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin/support/chats')
 export class AdminChatController {
-  constructor(private readonly chat: ChatService) {}
+  constructor(
+    private readonly chat: ChatService,
+    private readonly uploads: UploadsService,
+  ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Open (default) or closed threads, the latest message first, 50 a page (offset)' })
-  @Permission('chats.customers.read')
-  inbox(@Query() query: ChatsQuery): Promise<AdminChat[]> {
-    return this.chat.inbox(query.status ?? 'open', query.offset ?? 0);
+  @ApiOperation({ summary: "Open (default) or closed threads of one side (party) or of every side the account may read, the latest message first, 50 a page (offset)" })
+  @Permission('chats.customers.read', 'chats.drivers.read')
+  inbox(@CurrentUser() me: AuthUser, @Query() query: ChatsQuery): Promise<AdminChat[]> {
+    return this.chat.inbox(me, query.status ?? 'open', query.offset ?? 0, query.party);
+  }
+
+  @Get('unread')
+  @ApiOperation({ summary: 'Threads with unread messages, per side the account may read (the tabs\' badges)' })
+  @Permission('chats.customers.read', 'chats.drivers.read')
+  unread(@CurrentUser() me: AuthUser): Promise<ChatUnread> {
+    return this.chat.unread(me);
+  }
+
+  /** One photo for an answer (B1), kept private like the customer's: send its path in the answer's photos. */
+  @Post('photos')
+  @Permission('chats.customers.reply', 'chats.drivers.reply')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { image: { type: 'string', format: 'binary' } } } })
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: CATALOG.uploadMaxBytes, files: 1 },
+      fileFilter: (_req, file, done) => done(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype)),
+    }),
+  )
+  photo(@UploadedFile() file?: { buffer: Buffer }): Promise<UploadedImage> {
+    if (!file) throw new ApiException(HttpStatus.BAD_REQUEST, 'IMAGE_INVALID', 'Add a photo (JPEG, PNG or WebP) in the image field');
+    return this.uploads.saveImage(file.buffer, 'requests');
   }
 
   @Get(':id')
-  @Permission('chats.customers.read')
-  thread(@Param('id', ParseIntPipe) id: number, @Query() query: ChatPageQuery): Promise<AdminChatThread> {
-    return this.chat.thread(id, query.before);
+  @Permission('chats.customers.read', 'chats.drivers.read')
+  thread(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Query() query: ChatPageQuery): Promise<AdminChatThread> {
+    return this.chat.thread(me, id, query.before);
   }
 
   @Post(':id/messages')
-  @ApiOperation({ summary: 'Answer in words; the customer is pushed. Opens a closed thread again' })
-  @Permission('chats.customers.reply')
+  @ApiOperation({ summary: 'Answer in words, up to 3 photos, or both; the account is pushed. Opens a closed thread again' })
+  @Permission('chats.customers.reply', 'chats.drivers.reply')
   reply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ChatReplyDto): Promise<ChatMessage> {
-    return this.chat.reply(me.id, id, body.text);
+    return this.chat.reply(me, id, body);
   }
 
   @Post(':id/read')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Permission('chats.customers.read')
-  read(@Param('id', ParseIntPipe) id: number): Promise<void> {
-    return this.chat.adminRead(id);
+  @Permission('chats.customers.read', 'chats.drivers.read')
+  read(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.chat.adminRead(me, id);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Close (solved) or open again' })
   @Permission('chats.status')
   setStatus(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ChatStatusDto): Promise<AdminChat> {
-    return this.chat.setStatus(me.id, id, body.status);
+    return this.chat.setStatus(me, id, body.status);
   }
 }
 

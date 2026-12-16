@@ -1,7 +1,7 @@
 import { Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { type OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { CHAT_SOCKET_EVENTS, normalizePermissions, ORDER_SOCKET_EVENTS, PERMISSION_KEYS, type PermissionKey } from '@tawsela/shared';
+import { CHAT_PARTY_KEYS, CHAT_SOCKET_EVENTS, type ChatParty, normalizePermissions, ORDER_SOCKET_EVENTS, PERMISSION_KEYS, type PermissionKey } from '@tawsela/shared';
 import type { Server, Socket } from 'socket.io';
 import type { AccessPayload } from '../auth/auth.service.js';
 import type { UserRow } from '../users/users.schema.js';
@@ -126,9 +126,9 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(customerRoom(customerId)).emit(event, payload);
   }
 
-  /** The support chat of a customer or a store's partner changed (L12 #15): their phone refreshes the thread. */
-  toCustomerChat(customerId: number): void {
-    this.server?.to(customerRoom(customerId)).emit(CHAT_SOCKET_EVENTS.customer, {});
+  /** The support chat of a customer, a store's partner or (B1) a driver changed (L12 #15): their phone refreshes the thread. */
+  toCustomerChat(userId: number): void {
+    this.server?.to([customerRoom(userId), driverRoom(userId)]).emit(CHAT_SOCKET_EVENTS.customer, {});
   }
 
   /** Sends an event to every admin connected now who has this permission (the drivers' live map, §11). */
@@ -136,9 +136,9 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(permissionRoom(key)).emit(event, payload);
   }
 
-  /** A support chat changed: the inbox of every admin who may read it refreshes it. */
-  toAdminsChat(chatId: number): void {
-    this.toAdmins('chats.customers.read', CHAT_SOCKET_EVENTS.admin, { chatId });
+  /** A support chat changed: the inbox of every admin who may read its side (B1) refreshes it. */
+  toAdminsChat(chatId: number, party: ChatParty): void {
+    this.toAdmins(CHAT_PARTY_KEYS[party].read, CHAT_SOCKET_EVENTS.admin, { chatId });
   }
 
   /** Checked like every HTTP call (AccessTokenGuard): a live, enabled account on its current session. */
