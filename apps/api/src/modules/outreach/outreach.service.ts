@@ -1,9 +1,9 @@
-import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   type AdminCoupon,
   cairoDay,
   cairoDayRange,
-  type Notice,
+  campaignStatusOf,
   OUTREACH_LARGE,
   OUTREACH_SKIPS,
   type OutreachInput,
@@ -17,10 +17,12 @@ import {
 } from '@tawsela/shared';
 import { createHash } from 'node:crypto';
 import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import type { Jobs } from '@tawsela/jobs';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { JOB_STORE } from '../jobs/jobs.tokens.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { notifications, pushTokens, couponCustomers, couponUses, users, outreachRecipients, outreachSends } from '@tawsela/db';
+import { pushTokens, couponCustomers, couponUses, users, outreachRecipients, outreachSends } from '@tawsela/db';
 import { OffersService } from '../offers/offers.service.js';
 
 /** Rows per insert, and ids per lookup. */
@@ -61,6 +63,7 @@ export class OutreachService {
     @InjectDb() private readonly db: Db,
     private readonly offers: OffersService,
     private readonly notifications: NotificationsService,
+    @Inject(JOB_STORE) private readonly jobs: Jobs,
   ) {}
 
   async preview(input: OutreachInput): Promise<OutreachPreview> {
@@ -88,7 +91,7 @@ export class OutreachService {
       throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'OUTREACH_CONFIRM', `Over ${OUTREACH_LARGE} customers: send again with confirmed`);
     }
     const ids = plan.reached.map((r) => r.id);
-    let made: { id: number; linked: number };
+    let made: { id: number; linked: number; jobId: number | null };
     try {
       made = await this.db.transaction(async (tx) => {
         const [send] = await tx
@@ -106,8 +109,15 @@ export class OutreachService {
           .$returningId();
         for (const part of chunks(plan.reached)) {
           await tx.insert(outreachRecipients).values(part.map((r) => ({ sendId: send!.id, userId: r.id })));
-          await tx.insert(notifications).values(part.map((r) => ({ userId: r.id, kind: 'campaign' as const, title: r.notice.title, body: r.notice.body, path })));
         }
+        // The notices and pushes are frozen into the job in the same transaction as the send row.
+        const jobId = await this.jobs.enqueue(tx, {
+          type: 'outreach',
+          ref: { type: 'outreach_send', id: send!.id },
+          payload: { sendId: send!.id, path },
+          items: plan.reached.map((r) => ({ userId: r.id, title: r.notice.title, body: r.notice.body })),
+          chunkSize: CHUNK,
+        });
         let linked = 0;
         // A code for specific customers is linked to those who got it, so it works for them.
         if (plan.kind === 'message' && plan.coupon?.audience === 'listed') {
@@ -119,15 +129,16 @@ export class OutreachService {
             linked += res.affectedRows;
           }
         }
-        return { id: send!.id, linked };
+        return { id: send!.id, linked, jobId };
       });
     } catch (err) {
       if (isDedupeClash(err)) throw this.duplicate(plan.kind);
       throw err;
     }
-    const notices = new Map<number, Notice>(plan.reached.map((r) => [r.id, { kind: 'campaign', ...r.notice }]));
-    this.notifications.tell(ids, (_locale, userId) => notices.get(userId) ?? null, { path, keep: false });
-    return { sent: { id: made.id, sent: ids.length, skipped: plan.skipped.length, linked: made.linked }, plan };
+    return {
+      sent: { id: made.id, sent: ids.length, skipped: plan.skipped.length, linked: made.linked, jobId: made.jobId, status: campaignStatusOf(made.jobId === null ? null : 'queued') },
+      plan,
+    };
   }
 
   private duplicate(kind: Plan['kind']): ApiException {

@@ -36,6 +36,7 @@ import { PointsModule } from './modules/points/points.module.js';
 import { InvitesModule } from './modules/invites/invites.module.js';
 import { OffersModule } from './modules/offers/offers.module.js';
 import { OutreachModule } from './modules/outreach/outreach.module.js';
+import { JobsModule } from './modules/jobs/jobs.module.js';
 import { AlertsModule } from './modules/alerts/alerts.module.js';
 
 @Module({
@@ -58,6 +59,7 @@ import { AlertsModule } from './modules/alerts/alerts.module.js';
     DbModule,
     MailModule,
     PushModule,
+    JobsModule,
     NotificationsModule,
     HealthModule,
     AuthModule,

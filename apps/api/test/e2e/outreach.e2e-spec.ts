@@ -40,7 +40,6 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
   });
   const preview = (body: object, as: Auth = admin) => http().post('/v1/admin/outreach/preview').set(as).send(body);
   const send = (body: object, as: Auth = admin) => http().post('/v1/admin/outreach').set(as).send(body);
-  const pushedTo = (token: string) => pushOutbox.filter((m) => m.to === token);
 
   /**
    * A customer by first name; with a phone registered unless `push` is false, and with "العروض
@@ -120,15 +119,23 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
     const mona = await customer('01000000011', 'منى');
     const omar = await customer('01000000012', 'عمر');
     const body = { userIds: [mona, omar], title: 'عرض النهارده', body: 'يا {الاسم}، التوصيل مجاني' };
-    expect((await send(body).expect(201)).body).toMatchObject({ sent: 2, skipped: 0, linked: 0 });
+    const sent = (await send(body).expect(201)).body;
+    expect(sent).toMatchObject({ sent: 2, skipped: 0, linked: 0, status: 'queued' });
+    expect(sent.jobId).toBeGreaterThan(0);
 
-    await expect.poll(() => pushOutbox.length).toBe(2);
-    expect(pushedTo('ExponentPushToken[01000000011]')[0]).toMatchObject({ title: 'عرض النهارده', body: 'يا منى، التوصيل مجاني' });
-    expect(pushedTo('ExponentPushToken[01000000012]')[0]).toMatchObject({ body: 'يا عمر، التوصيل مجاني' });
-    expect(await sql('SELECT user_id, kind, body FROM notifications ORDER BY user_id')).toEqual([
-      { user_id: mona, kind: 'campaign', body: 'يا منى، التوصيل مجاني' },
-      { user_id: omar, kind: 'campaign', body: 'يا عمر، التوصيل مجاني' },
+    // Each customer's own notice is frozen into the job; the rows and pushes come from the worker.
+    const [job] = await sql<{ id: number; total_items: number; total_chunks: number; payload: Record<string, unknown> }[]>(
+      "SELECT id, total_items, total_chunks, payload FROM jobs WHERE ref_type = 'outreach_send' ORDER BY id DESC LIMIT 1",
+    );
+    expect(job).toMatchObject({ total_items: 2, total_chunks: 1 });
+    expect(job!.payload).toMatchObject({ sendId: sent.id, path: null });
+    const [chunk] = await sql<{ items: { userId: number; title: string; body: string }[] }[]>('SELECT items FROM job_chunks WHERE job_id = ?', [job!.id]);
+    expect(chunk!.items).toEqual([
+      { userId: mona, title: 'عرض النهارده', body: 'يا منى، التوصيل مجاني' },
+      { userId: omar, title: 'عرض النهارده', body: 'يا عمر، التوصيل مجاني' },
     ]);
+    expect(await sql('SELECT COUNT(*) AS n FROM notifications')).toEqual([{ n: 0 }]);
+    expect(pushOutbox).toHaveLength(0);
     const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
     expect(log[0]).toMatchObject({ action: 'outreach.send', target: { type: 'campaign', name: 'عرض النهارده' }, details: { recipients: 2, skipped: 0, coupon: null } });
 
@@ -137,7 +144,6 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
     expect((await send({ ...body, userIds: [omar, mona] }).expect(409)).body.code).toBe('OUTREACH_DUPLICATE');
     // Another text the same day: both were already sent one, so nobody is left.
     expect((await send({ ...body, body: 'تاني' }).expect(422)).body.code).toBe('OUTREACH_EMPTY');
-    expect(pushOutbox).toHaveLength(2);
   });
 
   it('a send yesterday does not count as today', async () => {
@@ -159,8 +165,9 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
     // Linked: the one who got it; the left-out one is not.
     expect(res).toMatchObject({ sent: 1, skipped: 1, linked: 1 });
     expect(await sql('SELECT user_id FROM coupon_customers WHERE coupon_id = ?', [listed])).toEqual([{ user_id: mona }]);
-    await expect.poll(() => pushOutbox.length).toBe(1);
-    expect(pushOutbox[0]!.body).toBe('خصم ليك يا منى\nكود الخصم: WELCOME20');
+    const [couponJob] = await sql<{ id: number }[]>("SELECT id FROM jobs WHERE ref_type = 'outreach_send' ORDER BY id DESC LIMIT 1");
+    const [couponChunk] = await sql<{ items: { body: string }[] }[]>('SELECT items FROM job_chunks WHERE job_id = ?', [couponJob!.id]);
+    expect(couponChunk!.items[0]!.body).toBe('خصم ليك يا منى\nكود الخصم: WELCOME20');
 
     const everyone = await coupon({ code: 'ALL10', audience: 'all' });
     const sara = await customer('01000000013', 'سارة');
@@ -182,9 +189,9 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
     const body = { userIds: ids, title: 'عرض', body: 'خصم' };
     expect((await preview(body).expect(200)).body).toMatchObject({ reach: 501, large: true });
     expect((await send(body).expect(422)).body.code).toBe('OUTREACH_CONFIRM');
-    expect((await send({ ...body, confirmed: true }).expect(201)).body.sent).toBe(501);
-    // The pushes go after the answer: let them all land before the next test clears the outbox.
-    await expect.poll(() => pushOutbox.length, { timeout: 10_000 }).toBe(501);
+    expect((await send({ ...body, confirmed: true }).expect(201)).body).toMatchObject({ sent: 501, status: 'queued' });
+    const [job] = await sql<{ total_items: number; total_chunks: number }[]>("SELECT total_items, total_chunks FROM jobs WHERE ref_type = 'outreach_send' ORDER BY id DESC LIMIT 1");
+    expect(job).toMatchObject({ total_items: 501, total_chunks: 1 });
   });
 
   it('checks the text and the customers', async () => {
@@ -198,7 +205,7 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
   });
 
   it("a coupon's reminder goes to its linked customers who have not used it, once a day, and shows beside it", async () => {
-    await customer('01000000011', 'منى');
+    const mona = await customer('01000000011', 'منى');
     const omar = await customer('01000000012', 'عمر');
     const sara = await customer('01000000013', 'سارة', false);
     const listed = await coupon();
@@ -209,9 +216,10 @@ describe('the send window and coupon reminders (e2e, D13)', () => {
     expect((await preview(text).expect(200)).body).toMatchObject({ total: 2, reach: 1, counts: { no_push: 1 }, sample: { body: 'يا منى الكود مستنيك\nكود الخصم: WELCOME20' } });
     expect((await http().get('/v1/admin/coupons').set(admin).expect(200)).body[0].lastReminder).toBeNull();
 
-    expect((await send(text).expect(201)).body).toMatchObject({ sent: 1, skipped: 1 });
-    await expect.poll(() => pushOutbox.length).toBe(1);
-    expect(pushOutbox[0]!.to).toBe('ExponentPushToken[01000000011]');
+    expect((await send(text).expect(201)).body).toMatchObject({ sent: 1, skipped: 1, status: 'queued' });
+    const [reminderJob] = await sql<{ id: number }[]>("SELECT id FROM jobs WHERE ref_type = 'outreach_send' ORDER BY id DESC LIMIT 1");
+    const [reminderChunk] = await sql<{ items: { userId: number; body: string }[] }[]>('SELECT items FROM job_chunks WHERE job_id = ?', [reminderJob!.id]);
+    expect(reminderChunk!.items).toEqual([{ userId: mona, title: 'متنساش', body: 'يا منى الكود مستنيك\nكود الخصم: WELCOME20' }]);
     const [listedRow] = (await http().get('/v1/admin/coupons').set(admin).expect(200)).body;
     expect(listedRow.lastReminder).toMatchObject({ count: 1 });
     expect(Date.now() - Date.parse(listedRow.lastReminder.at)).toBeLessThan(60_000);

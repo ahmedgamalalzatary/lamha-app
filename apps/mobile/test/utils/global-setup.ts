@@ -1,10 +1,14 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { config } from 'dotenv';
 import { createConnection } from 'mysql2/promise';
 import { API_URL, DB_NAME, mobileTestDbUrl } from './env';
 
 const apiDir = path.resolve(__dirname, '../../../api');
+const workerDir = path.resolve(__dirname, '../../../worker');
+const workerHeartbeat = path.join(tmpdir(), 'tawsela-worker-mobile-e2e');
 
 /** Runs a built API script (apps/api/dist, built first by turbo) with the test env. */
 function node(script: string, env: NodeJS.ProcessEnv): ChildProcess {
@@ -65,6 +69,23 @@ export default async function setup() {
     api.kill();
     throw e;
   }
-  // global-teardown.ts stops it; both run in the same context.
-  (globalThis as { __tawselaApi?: ChildProcess }).__tawselaApi = api;
+  // The worker sends campaigns and outreach in the background.
+  const worker = spawn(process.execPath, ['dist/main.js'], {
+    cwd: workerDir,
+    env: { ...env, WORKER_ID: 'mobile-e2e', WORKER_POLL_MS: '200', WORKER_CHUNK_PAUSE_MS: '0', WORKER_LEASE_SECONDS: '30', WORKER_HEARTBEAT_FILE: workerHeartbeat },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  const deadline = Date.now() + 20_000;
+  while (!existsSync(workerHeartbeat)) {
+    if (worker.exitCode !== null) throw new Error(`The worker stopped (exit ${worker.exitCode})`);
+    if (Date.now() > deadline) {
+      worker.kill();
+      api.kill();
+      throw new Error('The worker did not start within 20 s');
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  // global-teardown.ts stops both; both run in the same context.
+  (globalThis as { __tawselaApi?: ChildProcess; __tawselaWorker?: ChildProcess }).__tawselaApi = api;
+  (globalThis as { __tawselaApi?: ChildProcess; __tawselaWorker?: ChildProcess }).__tawselaWorker = worker;
 }

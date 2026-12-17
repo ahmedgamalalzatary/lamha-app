@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@tawsela/db": "workspace:*",
+    "@tawsela/shared": "workspace:*",
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {

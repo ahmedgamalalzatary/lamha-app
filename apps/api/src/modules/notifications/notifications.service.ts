@@ -1,14 +1,13 @@
-import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { audienceLabel, type CampaignAudience, campaignPath, type CampaignPreview, cairoDayRange, type AppNotification, type Campaign, type CampaignInput, type NotificationsPage, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
+import { BadRequestException, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { audienceLabel, type CampaignAudience, campaignPath, campaignStatusOf, type CampaignPreview, cairoDayRange, type AppNotification, type Campaign, type CampaignInput, type NotificationsPage, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
 import { and, count, desc, eq, exists, gt, gte, inArray, isNull, lt, notExists, or, sql, sum, type SQL } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { Deliverer, ExpoPush, type NoticeFor, type Send } from '@tawsela/notify';
 import { addresses, zones, drivers, shifts, products, stores, orders, users, campaigns, notifications, pushTokens } from '@tawsela/db';
+import type { Jobs } from '@tawsela/jobs';
+import { JOB_STORE } from '../jobs/jobs.tokens.js';
 import { nameOf } from '../audit/audit.service.js';
-
-/** Rows per insert when a campaign fills every customer's الإشعارات. */
-const INSERT_CHUNK = 1000;
 
 /**
  * الإشعارات and push (contract §8.14, §9, §10, §11). Every notice is sent after the change it tells
@@ -23,6 +22,7 @@ export class NotificationsService {
   constructor(
     @InjectDb() private readonly db: Db,
     expo: ExpoPush,
+    @Inject(JOB_STORE) private readonly jobs: Jobs,
   ) {
     this.deliverer = new Deliverer(db, expo, { warn: (message) => this.log.warn(message) });
   }
@@ -110,8 +110,8 @@ export class NotificationsService {
     const opens = await this.opens(input.storeId ?? null, input.productId ?? null);
     const ids = await this.audienceIds(audience);
     const path = opens?.path ?? null;
-    // The campaign and every customer's الإشعارات entry are saved together before the answer, so
-    // "تم الإرسال" never stands for a campaign half kept; only the pushes go after.
+    // The campaign and its job are saved in one transaction, so a campaign can never be kept without
+    // the work that sends it. The answer is at once; the worker fills الإشعارات and pushes in chunks.
     const createdId = await this.db.transaction(async (tx) => {
       const [created] = await tx
         .insert(campaigns)
@@ -126,14 +126,14 @@ export class NotificationsService {
           sentById: adminId,
         })
         .$returningId();
-      for (let i = 0; i < ids.length; i += INSERT_CHUNK) {
-        await tx
-          .insert(notifications)
-          .values(ids.slice(i, i + INSERT_CHUNK).map((userId) => ({ userId, kind: 'campaign' as const, title: input.title, body: input.body, path })));
-      }
+      await this.jobs.enqueue(tx, {
+        type: 'campaign',
+        ref: { type: 'campaign', id: created!.id },
+        payload: { campaignId: created!.id, title: input.title, body: input.body, path },
+        items: ids,
+      });
       return created!.id;
     });
-    this.tell(ids, () => ({ kind: 'campaign', title: input.title, body: input.body }), { path, keep: false });
     const [sent] = await this.campaignRows(eq(campaigns.id, createdId));
     return sent!;
   }
@@ -242,8 +242,10 @@ export class NotificationsService {
     const productNames = new Map(
       productIds.length ? (await this.db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds))).map((r) => [r.id, r.name]) : [],
     );
+    const progress = await this.jobs.progress(rows.map(({ campaign: c }) => ({ type: 'campaign', id: c.id })));
     return rows.map(({ campaign: c, zone, admin }) => {
       const audience: CampaignAudience = c.audience ?? (c.zoneId !== null ? { kind: 'zone', zoneId: c.zoneId } : { kind: 'all' });
+      const job = progress.get(`campaign:${c.id}`);
       return {
         id: c.id,
         title: c.title,
@@ -258,6 +260,8 @@ export class NotificationsService {
               }
             : null,
         recipients: c.recipients,
+        status: campaignStatusOf(job?.status ?? null),
+        delivered: job ? job.done : c.recipients,
         sentBy: nameOf(admin),
         createdAt: c.createdAt.toISOString(),
       };

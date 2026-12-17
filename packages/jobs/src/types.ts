@@ -1,4 +1,7 @@
 import type { Tx } from '@tawsela/db';
+import type { JobProgress } from '@tawsela/shared';
+
+export type { JobProgress, JobStatus } from '@tawsela/shared';
 
 /**
  * What each job type carries. Payload is what every chunk shares; item is one piece of work. The API's
@@ -16,18 +19,6 @@ export interface JobTypes {
 }
 
 export type JobType = keyof JobTypes;
-
-export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-
-/** A job as the API shows it: counts and its last error. */
-export interface JobProgress {
-  id: number;
-  type: string;
-  status: JobStatus;
-  total: number;
-  done: number;
-  error: string | null;
-}
 
 export interface EnqueueJob<T extends JobType> {
   type: T;
@@ -61,6 +52,9 @@ export interface ClaimedJob {
   maxAttempts: number;
   workerId: string;
 }
+
+/** Both sides of the queue; the API enqueues and reads progress, the worker claims and processes. */
+export interface Jobs extends JobQueue, JobStore {}
 
 /** What the worker uses. MySQL implementation: MysqlJobStore. */
 export interface JobStore {

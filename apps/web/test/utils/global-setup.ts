@@ -1,10 +1,15 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
 import { createConnection } from 'mysql2/promise';
 import { API_URL, DB_NAME, webTestDbUrl } from './env';
 
 const apiDir = fileURLToPath(new URL('../../../api', import.meta.url));
+const workerDir = fileURLToPath(new URL('../../../worker', import.meta.url));
+const workerHeartbeat = join(tmpdir(), 'tawsela-worker-web-e2e');
 
 /** Runs a built API script (apps/api/dist) with the test env. */
 function node(script: string, env: NodeJS.ProcessEnv): ChildProcess {
@@ -62,7 +67,26 @@ export default async function setup() {
     api.kill();
     throw e;
   }
+
+  // The worker sends campaigns and outreach in the background; the dashboard tests wait for its work.
+  const worker = spawn(process.execPath, ['dist/main.js'], {
+    cwd: workerDir,
+    env: { ...env, WORKER_ID: 'web-e2e', WORKER_POLL_MS: '200', WORKER_CHUNK_PAUSE_MS: '0', WORKER_LEASE_SECONDS: '30', WORKER_HEARTBEAT_FILE: workerHeartbeat },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  const deadline = Date.now() + 20_000;
+  while (!existsSync(workerHeartbeat)) {
+    if (worker.exitCode !== null) throw new Error(`The worker stopped (exit ${worker.exitCode})`);
+    if (Date.now() > deadline) {
+      worker.kill();
+      api.kill();
+      throw new Error('The worker did not start within 20 s');
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+
   return () => {
     api.kill();
+    worker.kill();
   };
 }

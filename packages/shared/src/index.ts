@@ -18,6 +18,7 @@ export * from './driver-money.js';
 export * from './customer-order.js';
 export * from './support.js';
 export * from './notification.js';
+export * from './jobs.js';
 export * from './wallet.js';
 export * from './points.js';
 export * from './invite.js';

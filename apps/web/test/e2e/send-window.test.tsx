@@ -90,7 +90,7 @@ describe('the send window (D13; real API)', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'إرسال' }));
     expect(await within(dialog).findByRole('status')).toHaveTextContent('اتبعت لـ 1 عميل، واتربط بالكوبون 1');
-    expect(await sql('SELECT user_id, body FROM notifications')).toEqual([{ user_id: mona, body: 'اطلب النهارده يا منى\nكود الخصم: WELCOME20' }]);
+    await expect.poll(async () => await sql('SELECT user_id, body FROM notifications')).toEqual([{ user_id: mona, body: 'اطلب النهارده يا منى\nكود الخصم: WELCOME20' }]);
     expect(await sql('SELECT user_id FROM coupon_customers WHERE coupon_id = ?', [code])).toEqual([{ user_id: mona }]);
     await user.click(within(dialog).getByRole('button', { name: 'تمام' }));
     expect(screen.queryByRole('dialog')).toBeNull();

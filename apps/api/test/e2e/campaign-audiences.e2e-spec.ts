@@ -41,6 +41,15 @@ describe('campaign audiences and taps (e2e, D1)', () => {
     );
   }
   const cairoDay = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  /** The frozen work of the newest campaign: who it will reach, and what a tap opens. */
+  async function lastCampaignJob() {
+    const [job] = await sql<{ id: number; total_items: number; payload: Record<string, unknown> }[]>("SELECT id, total_items, payload FROM jobs WHERE ref_type = 'campaign' ORDER BY id DESC LIMIT 1");
+    return job!;
+  }
+  async function jobItems(id: number): Promise<number[]> {
+    const chunks = await sql<{ items: number[] }[]>('SELECT items FROM job_chunks WHERE job_id = ? ORDER BY seq', [id]);
+    return chunks.flatMap((c) => c.items);
+  }
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -99,19 +108,24 @@ describe('campaign audiences and taps (e2e, D1)', () => {
     // Only the days chosen: 45 to 30 days ago holds the regular's order alone.
     expect(await count({ kind: 'top', by: 'orders', limit: 10, from: cairoDay(45), to: cairoDay(30) })).toBe(1);
 
-    await send({ audience: { kind: 'top', by: 'spent', limit: 1, ...days } }).expect(201);
-    await expect.poll(() => pushOutbox.map((p) => p.to)).toEqual(['ExponentPushToken[fan]']);
+    expect((await send({ audience: { kind: 'top', by: 'spent', limit: 1, ...days } }).expect(201)).body).toMatchObject({ status: 'queued', delivered: 0 });
+    const job = await lastCampaignJob();
+    expect(job.total_items).toBe(1);
+    expect(await jobItems(job.id)).toEqual([fan]);
   });
 
   it('a tap opens the store or its product; the list names the audience and the page', async () => {
     const sent = (await send({ audience: { kind: 'ordered_from_store', storeId: pizza }, storeId: pizza, productId: margherita }).expect(201)).body;
-    expect(sent).toMatchObject({ recipients: 2, audience: 'طلبوا من بيتزا', opens: { store: { id: pizza, name: 'بيتزا' }, product: { id: margherita, name: 'مارجريتا' } } });
-    await expect.poll(() => pushOutbox.map((p) => p.to).sort()).toEqual(['ExponentPushToken[fan]', 'ExponentPushToken[regular]']);
-    expect(pushOutbox[0]).toMatchObject({ data: { path: `/store/${pizza}?product=${margherita}` } });
-    expect(await sql("SELECT DISTINCT path FROM notifications WHERE kind = 'campaign'")).toEqual([{ path: `/store/${pizza}?product=${margherita}` }]);
+    expect(sent).toMatchObject({ recipients: 2, status: 'queued', audience: 'طلبوا من بيتزا', opens: { store: { id: pizza, name: 'بيتزا' }, product: { id: margherita, name: 'مارجريتا' } } });
+    const first = await lastCampaignJob();
+    expect(first.payload).toMatchObject({ path: `/store/${pizza}?product=${margherita}` });
+    expect((await jobItems(first.id)).sort((a, b) => a - b)).toEqual([fan, regular].sort((a, b) => a - b));
+    expect(await sql("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'campaign'")).toEqual([{ n: 0 }]);
 
     await send({ audience: { kind: 'picked', userIds: [fresh] }, storeId: grill }).expect(201);
-    await expect.poll(() => pushOutbox.find((p) => p.to === 'ExponentPushToken[fresh]')?.data).toMatchObject({ path: `/store/${grill}` });
+    const second = await lastCampaignJob();
+    expect(second.payload).toMatchObject({ path: `/store/${grill}` });
+    expect(await jobItems(second.id)).toEqual([fresh]);
     const list = (await http().get('/v1/admin/campaigns').set(admin).expect(200)).body;
     expect(list[0]).toMatchObject({ audience: '1 عملاء مختارين', opens: { store: { id: grill }, product: null } });
   });
@@ -128,16 +142,20 @@ describe('campaign audiences and taps (e2e, D1)', () => {
   });
 
   it('the old body (a zone or everyone) still works', async () => {
-    expect((await send({ zoneId: null }).expect(201)).body).toMatchObject({ recipients: 3, audience: 'كل العملاء', opens: null });
+    expect((await send({ zoneId: null }).expect(201)).body).toMatchObject({ recipients: 3, audience: 'كل العملاء', opens: null, status: 'queued' });
+    const job = await lastCampaignJob();
+    expect(await jobItems(job.id)).toHaveLength(3);
   });
 
   it('a send from the reports (🔔) opens the store too', async () => {
-    await http()
+    const sent = await http()
       .post('/v1/admin/outreach')
       .set(admin)
       .send({ userIds: [fan], title: 'وحشتنا', body: 'اطلب تاني', storeId: pizza })
       .expect(201);
-    await expect.poll(() => pushOutbox.find((p) => p.to === 'ExponentPushToken[fan]')?.data).toMatchObject({ path: `/store/${pizza}` });
+    expect(sent.body).toMatchObject({ sent: 1, status: 'queued' });
+    const [job] = await sql<{ payload: Record<string, unknown> }[]>("SELECT payload FROM jobs WHERE ref_type = 'outreach_send' ORDER BY id DESC LIMIT 1");
+    expect(job!.payload).toMatchObject({ path: `/store/${pizza}` });
     expect((await http().post('/v1/admin/outreach').set(admin).send({ userIds: [fan], title: 'x', body: 'y', storeId: pizza, productId: kofta }).expect(422)).body.code).toBe('CAMPAIGN_PRODUCT');
   });
 

@@ -2,6 +2,7 @@
 // HTTP API (§15.1 #7). Which events push [Owner, 2026-11-25]: the customer's order status, the
 // store's new order, a delivery man's new offer, his order ready, and the skip warning and block.
 import type { CampaignAudience } from './campaign-audience.js';
+import type { JobStatus } from './jobs.js';
 import type { CartMode } from './cart.js';
 import type { OrderStatus } from './enums.js';
 import { formatMoney, type Locale } from './format.js';
@@ -196,6 +197,18 @@ export interface CampaignInput {
   productId?: number | null;
 }
 
+/** A campaign or outreach send, as the background job's state shows it. */
+export const CAMPAIGN_STATUSES = ['queued', 'sending', 'sent', 'failed'] as const;
+export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
+
+/** The job's state in words the dashboard uses; a send from before jobs (no job) is sent. */
+export function campaignStatusOf(jobStatus: JobStatus | null): CampaignStatus {
+  if (jobStatus === 'queued') return 'queued';
+  if (jobStatus === 'running') return 'sending';
+  if (jobStatus === 'failed') return 'failed';
+  return 'sent';
+}
+
 export interface Campaign {
   id: number;
   title: string;
@@ -206,6 +219,10 @@ export interface Campaign {
   /** D1: what a tap opens; null for nothing. */
   opens: { store: { id: number; name: string }; product: { id: number; name: string } | null } | null;
   recipients: number;
+  /** The background job's state; a send with no job (before jobs, or 0 recipients) is sent. */
+  status: CampaignStatus;
+  /** Customers the job has done so far (recipients when there is no job). */
+  delivered: number;
   sentBy: string;
   createdAt: string;
 }

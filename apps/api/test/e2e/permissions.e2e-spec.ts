@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants.js';
 import { ModulesContainer } from '@nestjs/core';
 import { isPermissionKey, PERMISSION_KEYS } from '@tawsela/shared';
+import type { ResultSetHeader } from 'mysql2/promise';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -158,6 +159,27 @@ describe('staff permissions (e2e, A1 / item 19)', () => {
 
     it('image upload is open to any staff account', async () => {
       await http().post('/v1/admin/uploads').set(staff).expect(400);
+    });
+
+    it('a send job is readable only with its own page\'s key; another type and an unknown one are not shown', async () => {
+      const job = async (type: string) =>
+        (await sql<ResultSetHeader>("INSERT INTO jobs (type, status, ref_type, ref_id, payload, total_chunks, total_items, run_after) VALUES (?, 'queued', ?, 1, '{}', 1, 1, NOW(3))", [type, type === 'outreach' ? 'outreach_send' : 'campaign'])).insertId;
+      const campaign = await job('campaign');
+      const outreach = await job('outreach');
+      const mystery = await job('mystery');
+
+      expect((await http().get(`/v1/admin/jobs/${campaign}`).set(owner).expect(200)).body).toMatchObject({ id: campaign, type: 'campaign', status: 'queued', total: 1, done: 0, error: null });
+      await http().get(`/v1/admin/jobs/${campaign}`).set(staff).expect(403);
+
+      await setPermissions(staffId, ['campaigns.read']);
+      await http().get(`/v1/admin/jobs/${campaign}`).set(staff).expect(200);
+      await http().get(`/v1/admin/jobs/${outreach}`).set(staff).expect(403);
+      await http().get(`/v1/admin/jobs/${mystery}`).set(staff).expect(404);
+
+      await setPermissions(staffId, ['outreach.send']);
+      await http().get(`/v1/admin/jobs/${outreach}`).set(staff).expect(200);
+      await http().get(`/v1/admin/jobs/${campaign}`).set(staff).expect(403);
+      await http().get('/v1/admin/jobs/999999').set(owner).expect(404);
     });
   });
 

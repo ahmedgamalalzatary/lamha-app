@@ -4,7 +4,7 @@
 // disabled, unable to get a push (no phone registered or notifications off), or already sent one
 // from this window today (Cairo); the same text to the same customers twice in a day is refused, a
 // coupon gets one reminder a day, and over OUTREACH_LARGE customers needs one more confirmation.
-import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_TITLE_LIMIT } from './notification.js';
+import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_TITLE_LIMIT, type CampaignStatus } from './notification.js';
 
 /** Written in the title or the text, it becomes each customer's first name. */
 export const NAME_TOKEN = '{الاسم}';
@@ -114,6 +114,10 @@ export interface OutreachSent {
   skipped: number;
   /** Customers newly linked to the coupon. */
   linked: number;
+  /** The background job that sends the notices and pushes; null when nobody was reached. */
+  jobId: number | null;
+  /** The job's state in the dashboard's words. */
+  status: CampaignStatus;
 }
 
 /** A coupon's last reminder, beside it on the coupons page. */

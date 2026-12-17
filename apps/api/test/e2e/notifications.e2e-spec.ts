@@ -240,24 +240,24 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
     await send({ title: 'خصم', body: 'x', zoneId: 99999 }).expect(404);
 
     const zone = await send({ title: 'خصم 20%', body: 'على كل المطاعم النهارده', zoneId: fayoum }).expect(201);
-    expect(zone.body).toMatchObject({ recipients: 1, zone: { id: fayoum, name: 'الفيوم' }, title: 'خصم 20%' });
-    // Kept in الإشعارات before the answer, not after it.
-    expect(await sql("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'campaign'")).toEqual([{ n: 1 }]);
-    await expect.poll(() => pushedTo('ExponentPushToken[customer]')).toHaveLength(1);
-    expect(pushedTo('ExponentPushToken[customer]')[0]).toMatchObject({ title: 'خصم 20%', body: 'على كل المطاعم النهارده', data: { path: null } });
-    expect(pushedTo('ExponentPushToken[other]')).toEqual([]);
+    expect(zone.body).toMatchObject({ recipients: 1, zone: { id: fayoum, name: 'الفيوم' }, title: 'خصم 20%', status: 'queued', delivered: 0 });
+    // The campaign and its frozen job are saved together; the answer does not wait for the sending.
+    const [job] = await sql<{ id: number; total_items: number; total_chunks: number; payload: Record<string, unknown> }[]>(
+      "SELECT id, total_items, total_chunks, payload FROM jobs WHERE ref_type = 'campaign' ORDER BY id DESC LIMIT 1",
+    );
+    expect(job).toMatchObject({ total_items: 1, total_chunks: 1 });
+    expect(job!.payload).toMatchObject({ title: 'خصم 20%', body: 'على كل المطاعم النهارده', path: null });
+    expect(await sql("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'campaign'")).toEqual([{ n: 0 }]);
+    expect(pushOutbox).toHaveLength(0);
 
     expect((await send({ title: 'أهلاً', body: 'جرب توصيلة', zoneId: null }).expect(201)).body.recipients).toBe(2);
-    await expect.poll(() => pushedTo('ExponentPushToken[other]')).toHaveLength(1);
-    expect(pushedTo('ExponentPushToken[store]')).toEqual([]);
-    expect(pushedTo('ExponentPushToken[quiet]')).toEqual([]);
+    await expect.poll(async () => (await sql<{ n: number }[]>("SELECT COUNT(*) AS n FROM jobs WHERE ref_type = 'campaign'"))[0]?.n).toBe(2);
     expect(await sql('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?', [quiet])).toEqual([{ n: 0 }]);
-    expect((await list(customer)).items.map((n: { kind: string }) => n.kind)).toEqual(['campaign', 'campaign']);
-    expect(await sql('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?', [other])).toEqual([{ n: 1 }]);
     expect((await http().get('/v1/me').set(customer).expect(200)).body.offersEnabled).toBe(true);
 
     const sent = (await http().get('/v1/admin/campaigns').set(admin).expect(200)).body;
     expect(sent.map((c: { title: string }) => c.title)).toEqual(['أهلاً', 'خصم 20%']);
+    expect(sent.every((c: { status: string; delivered: number }) => c.status === 'queued' && c.delivered === 0)).toBe(true);
     const log = (await http().get('/v1/admin/audit').set(admin).expect(200)).body.entries;
     expect(log[0]).toMatchObject({ action: 'campaign.send', target: { type: 'campaign', name: 'أهلاً' } });
   });
@@ -266,7 +266,9 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
     await sql('UPDATE users SET offers_opt_in = 1 WHERE id = ?', [customerId]);
     await register('ExponentPushToken[customer]', customer).expect(204);
     await sql('UPDATE users SET disabled_at = NOW() WHERE id = ?', [customerId]);
-    await http().post('/v1/admin/campaigns').set(admin).send({ title: 'x', body: 'y', zoneId: null }).expect(201);
+    const res = await http().post('/v1/admin/campaigns').set(admin).send({ title: 'x', body: 'y', zoneId: null }).expect(201);
+    expect(res.body).toMatchObject({ recipients: 0, status: 'sent', delivered: 0 });
+    expect(await sql('SELECT COUNT(*) AS n FROM jobs')).toEqual([{ n: 0 }]);
     expect(pushedTo('ExponentPushToken[customer]')).toEqual([]);
   });
 

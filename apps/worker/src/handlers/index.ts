@@ -1,6 +1,9 @@
 import type { JobHandler, JobType } from '@tawsela/jobs';
+import type { Deliverer } from '@tawsela/notify';
+import { campaignHandler } from './campaign.js';
+import { outreachHandler } from './outreach.js';
 
-/** The job handlers this worker runs, by job type. Grows one handler at a time (campaign, outreach). */
+/** The job handlers this worker runs, by job type. Grows one handler at a time. */
 export type WorkerHandlers = Map<string, JobHandler<JobType>>;
 
 export const HANDLERS = Symbol('WORKER_HANDLERS');
@@ -21,8 +24,10 @@ const noop = {
   },
 };
 
-export function createHandlers(nodeEnv: string): WorkerHandlers {
+export function createHandlers(deliverer: Deliverer, nodeEnv: string): WorkerHandlers {
   const handlers: WorkerHandlers = new Map();
+  handlers.set('campaign', campaignHandler(deliverer) as unknown as JobHandler<JobType>);
+  handlers.set('outreach', outreachHandler(deliverer) as unknown as JobHandler<JobType>);
   if (nodeEnv === 'test') handlers.set('noop', noop as unknown as JobHandler<JobType>);
   return handlers;
 }

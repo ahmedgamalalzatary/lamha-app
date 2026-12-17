@@ -59,7 +59,8 @@ describe('الإشعارات التفاعلية (contract §11; real API)', () =
     expect(within(row).getByText('منطقة الفيوم')).toBeInTheDocument();
     expect(within(row).getByText('1')).toBeInTheDocument();
     expect(screen.getByLabelText('العنوان')).toHaveValue('');
-    expect(await sql('SELECT COUNT(*) AS n FROM notifications')).toEqual([{ n: 1 }]);
+    // The worker fills الإشعارات and pushes after the answer.
+    await expect.poll(async () => await sql('SELECT COUNT(*) AS n FROM notifications')).toEqual([{ n: 1 }]);
   });
 
   it('sends to every customer by default', async () => {
