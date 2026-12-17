@@ -1,7 +1,7 @@
 import { CHAT, ORDER_CHAT_SENDERS, type OrderChatQuick } from '@tawsela/shared';
 import { datetime, index, int, json, mysqlEnum, mysqlTable, varchar } from 'drizzle-orm/mysql-core';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { orders } from './orders.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

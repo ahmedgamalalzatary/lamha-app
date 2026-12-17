@@ -1,7 +1,7 @@
 import type { OrderChatSender } from '@tawsela/shared';
 import { and, count, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../../core/db/db.module.js';
-import { orderMessages } from './order-chat.schema.js';
+import { orderMessages } from '@tawsela/db';
 
 export const otherOf = (side: OrderChatSender): OrderChatSender => (side === 'customer' ? 'driver' : 'customer');
 

@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { ResultSetHeader } from 'mysql2';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { users } from '../users/users.schema.js';
-import { type RefreshTokenRow, refreshTokens } from './auth.schema.js';
+import { users, type RefreshTokenRow, refreshTokens } from '@tawsela/db';
 
 /** Refresh tokens (one per signed-in device). */
 @Injectable()

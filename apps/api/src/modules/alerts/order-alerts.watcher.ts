@@ -2,8 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { and, eq, exists, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { stores } from '../catalog/catalog.schema.js';
-import { orderEvents, orders } from '../orders/orders.schema.js';
+import { stores, orderEvents, orders } from '@tawsela/db';
 import { AdminAlertsService } from './alerts.service.js';
 
 const BATCH = 200;

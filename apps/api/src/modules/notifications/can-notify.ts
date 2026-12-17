@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { users } from '../users/users.schema.js';
-import { pushTokens } from './notifications.schema.js';
+import { users, pushTokens } from '@tawsela/db';
 
 /**
  * 🔔 (D1): a push can reach this account: a phone registered its token, notifications are on, and the

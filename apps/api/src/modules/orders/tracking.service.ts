@@ -12,9 +12,8 @@ import {
 } from '@tawsela/shared';
 import { and, eq } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { drivers } from '../drivers/drivers.schema.js';
+import { drivers, orders } from '@tawsela/db';
 import { OrdersGateway } from './orders.gateway.js';
-import { orders } from './orders.schema.js';
 
 /**
  * His latest spot in memory: `at` when it was kept, `dirty` until saved, `lastSave` the last save (or his

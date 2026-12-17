@@ -9,20 +9,7 @@ import { drizzle } from 'drizzle-orm/mysql2';
 import { createConnection } from 'mysql2/promise';
 import { defaultLayout, type Role, type TileRow, UPLOADS_DIR, type Vertical } from '@tawsela/shared';
 import { hashPassword } from '../../modules/auth/password.js';
-import {
-  cuisines,
-  homeTiles,
-  productIngredients,
-  productOptionGroups,
-  productOptions,
-  products,
-  storeCategories,
-  storeCuisines,
-  stores,
-} from '../../modules/catalog/catalog.schema.js';
-import { users } from '../../modules/users/users.schema.js';
-import { zones } from '../../modules/addresses/addresses.schema.js';
-import { driverSettings, drivers } from '../../modules/drivers/drivers.schema.js';
+import { cuisines, homeTiles, productIngredients, productOptionGroups, productOptions, products, storeCategories, storeCuisines, stores, users, zones, driverSettings, drivers } from '@tawsela/db';
 
 config({ path: '../../.env', quiet: true });
 

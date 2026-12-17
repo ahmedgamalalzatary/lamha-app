@@ -6,7 +6,7 @@ config({ path: '../../.env', quiet: true });
 
 export default defineConfig({
   dialect: 'mysql',
-  schema: './src/core/db/schema.ts',
+  schema: './src/schema/index.ts',
   out: './drizzle',
   dbCredentials: { url: process.env.DATABASE_URL! },
 });

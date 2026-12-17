@@ -4,13 +4,8 @@ import { and, count, desc, eq, exists, gt, gte, inArray, isNull, lt, notExists, 
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { ExpoPush, type PushMessage } from '../../core/push/expo-push.js';
-import { addresses, zones } from '../addresses/addresses.schema.js';
+import { addresses, zones, drivers, shifts, products, stores, orders, users, campaigns, notifications, pushTokens } from '@tawsela/db';
 import { nameOf } from '../audit/audit.service.js';
-import { drivers, shifts } from '../drivers/drivers.schema.js';
-import { products, stores } from '../catalog/catalog.schema.js';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
-import { campaigns, notifications, pushTokens } from './notifications.schema.js';
 
 /** Rows per insert when a campaign fills every customer's الإشعارات. */
 const INSERT_CHUNK = 1000;

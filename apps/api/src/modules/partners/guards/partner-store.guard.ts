@@ -10,7 +10,7 @@ import {
 import { ApiException } from '../../../common/api-exception.js';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../../common/decorators/roles.decorator.js';
-import type { StoreRow } from '../../catalog/catalog.schema.js';
+import { type StoreRow } from '@tawsela/db';
 import { CatalogRepository } from '../../catalog/catalog.repository.js';
 import { UsersRepository } from '../../users/users.repository.js';
 

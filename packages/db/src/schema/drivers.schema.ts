@@ -1,8 +1,8 @@
 import { DRIVER_DOCUMENT_KINDS, type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
 import { datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { degrees } from '../addresses/addresses.schema.js';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { degrees } from './addresses.schema.js';
+import { orders } from './orders.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 const minutes = (name: string, value: number) => smallint(name, { unsigned: true }).notNull().default(value);

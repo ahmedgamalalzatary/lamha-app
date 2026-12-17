@@ -6,7 +6,7 @@ import { hashPassword } from '../auth/password.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
 import { generatePassword } from '../users/generated-password.js';
 import { UsersRepository } from '../users/users.repository.js';
-import type { UserRow } from '../users/users.schema.js';
+import { type UserRow } from '@tawsela/db';
 import { toStaffAccount } from '../users/staff-account.js';
 import type { CreateAdminDto } from './dto/admins.dto.js';
 

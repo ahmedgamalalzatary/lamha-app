@@ -1,5 +1,5 @@
 import { char, datetime, index, int, mysqlEnum, mysqlTable, tinyint, varchar } from 'drizzle-orm/mysql-core';
-import { users } from '../users/users.schema.js';
+import { users } from './users.schema.js';
 
 /**
  * Emailed 4-digit codes (contract §8.1). Only a hash of the code is kept. The newest row for a

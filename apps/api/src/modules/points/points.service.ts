@@ -3,9 +3,7 @@ import { type MyPoints, type PointsAdjustInput, pointsAdjustProblem, type Points
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { users } from '../users/users.schema.js';
-import { pointsSettings, type PointsSettingsRow, pointsTransactions, type PointsTransactionRow } from './points.schema.js';
+import { type Tx, users, pointsSettings, type PointsSettingsRow, pointsTransactions, type PointsTransactionRow  } from '@tawsela/db';
 
 const ROW = 1;
 const codeOf = (id: number) => String(100000 + id);

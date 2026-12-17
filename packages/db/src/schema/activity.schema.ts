@@ -1,5 +1,5 @@
 import { date, index, int, mysqlTable, primaryKey } from 'drizzle-orm/mysql-core';
-import { users } from '../users/users.schema.js';
+import { users } from './users.schema.js';
 
 /**
  * D1: the Cairo days a customer opened the app, one row a day. The app sends it on launch and on

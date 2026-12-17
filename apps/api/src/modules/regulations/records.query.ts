@@ -2,7 +2,7 @@ import type { OwnRecord, RecordKind } from '@tawsela/shared';
 import { and, desc, eq, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../../core/db/db.module.js';
 import { inPeriod } from '../reports/report-period.js';
-import { regulations, rewardRecords } from './regulations.schema.js';
+import { regulations, rewardRecords } from '@tawsela/db';
 
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 const codeOf = (id: number) => String(100000 + id);

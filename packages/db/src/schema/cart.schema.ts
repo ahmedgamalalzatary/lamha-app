@@ -1,7 +1,7 @@
 import { CART_MODES, CART_NOTE_LIMIT, LINE_NOTE_LIMIT } from '@tawsela/shared';
 import { char, index, int, json, mysqlEnum, mysqlTable, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
-import { products, stores } from '../catalog/catalog.schema.js';
-import { users } from '../users/users.schema.js';
+import { products, stores } from './catalog.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

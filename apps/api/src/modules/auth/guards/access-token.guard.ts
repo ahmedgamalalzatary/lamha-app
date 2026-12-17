@@ -6,7 +6,7 @@ import type { Request } from 'express';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator.js';
 import { GUEST_OK, IS_PUBLIC, SIGN_IN_OPTIONAL } from '../../../common/decorators/public.decorator.js';
 import { UsersRepository } from '../../users/users.repository.js';
-import type { UserRow } from '../../users/users.schema.js';
+import { type UserRow } from '@tawsela/db';
 import type { AccessPayload } from '../auth.service.js';
 
 /**

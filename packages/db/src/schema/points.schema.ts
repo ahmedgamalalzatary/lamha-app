@@ -1,7 +1,7 @@
 import { POINTS_REASONS, WALLET_KINDS, WALLET_NOTE_LIMIT } from '@tawsela/shared';
 import { decimal, index, int, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { orders } from './orders.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

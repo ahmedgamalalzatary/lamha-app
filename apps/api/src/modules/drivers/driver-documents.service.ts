@@ -6,8 +6,7 @@ import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { nameOf } from '../audit/audit.service.js';
 import { signedFile } from '../uploads/private-files.js';
 import { UploadsService } from '../uploads/uploads.service.js';
-import { users } from '../users/users.schema.js';
-import { driverDocuments } from './drivers.schema.js';
+import { users, driverDocuments } from '@tawsela/db';
 
 const notFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No delivery man has this id');
 

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import { OTP, type OtpPurpose } from '@tawsela/shared';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { type OtpRow, otpCodes } from './auth.schema.js';
+import { type OtpRow, otpCodes } from '@tawsela/db';
 
 /** Emailed codes. Only the newest code for a phone and purpose counts. */
 @Injectable()

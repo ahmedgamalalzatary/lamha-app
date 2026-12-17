@@ -16,11 +16,9 @@ import { and, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { stores } from '../catalog/catalog.schema.js';
+import { stores, orders, adminAlertReads, type AdminAlertRow, adminAlerts, alertSettings } from '@tawsela/db';
 import { OrdersGateway } from '../orders/orders.gateway.js';
-import { orders } from '../orders/orders.schema.js';
 import { UsersRepository } from '../users/users.repository.js';
-import { adminAlertReads, type AdminAlertRow, adminAlerts, alertSettings } from './alerts.schema.js';
 
 const ROW = 1;
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);

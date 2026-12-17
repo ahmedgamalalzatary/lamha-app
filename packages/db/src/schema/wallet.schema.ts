@@ -1,7 +1,7 @@
 import { WALLET_KINDS, WALLET_NOTE_LIMIT, WALLET_REASONS } from '@tawsela/shared';
 import { datetime, decimal, index, int, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { orders } from './orders.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 const money = (name: string) => decimal(name, { precision: 10, scale: 2, mode: 'number' });

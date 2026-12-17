@@ -16,11 +16,9 @@ import {
 } from '@tawsela/shared';
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import type { Tx } from '../catalog/catalog.repository.js';
 import { PointsService } from '../points/points.service.js';
-import { users } from '../users/users.schema.js';
+import { type Tx, users, type InviteRow, invites, inviteSettings, type InviteSettingsRow  } from '@tawsela/db';
 import { WalletService } from '../wallet/wallet.service.js';
-import { type InviteRow, invites, inviteSettings, type InviteSettingsRow } from './invites.schema.js';
 
 const ROW = 1;
 const DAY = 24 * 60 * 60_000;

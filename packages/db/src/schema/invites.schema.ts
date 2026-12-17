@@ -1,6 +1,6 @@
 import { INVITE_REWARD_FORMS, INVITE_REWARD_KINDS, INVITE_TIMINGS, type InviteRules, type InviteTexts } from '@tawsela/shared';
 import { boolean, datetime, decimal, index, int, json, mysqlEnum, mysqlTable, timestamp } from 'drizzle-orm/mysql-core';
-import { users } from '../users/users.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 const money = (name: string) => decimal(name, { precision: 10, scale: 2, mode: 'number' });

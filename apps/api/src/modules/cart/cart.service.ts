@@ -17,12 +17,10 @@ import {
 import { and, asc, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { CatalogRepository, type Tx } from '../catalog/catalog.repository.js';
-import { products, stores } from '../catalog/catalog.schema.js';
+import { CatalogRepository } from '../catalog/catalog.repository.js';
+import { type Tx, products, stores, users, cartLines, carts } from '@tawsela/db';
 import { storeIsOpen, toProduct } from '../catalog/store-view.js';
-import { users } from '../users/users.schema.js';
 import type { EditCartDto } from './dto/cart.dto.js';
-import { cartLines, carts } from './cart.schema.js';
 
 type CartRow = typeof carts.$inferSelect;
 type LineRow = typeof cartLines.$inferSelect;

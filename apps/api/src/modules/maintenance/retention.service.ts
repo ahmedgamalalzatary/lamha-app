@@ -5,15 +5,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { ADMIN_ALERT_KEEP_DAYS, CRASH_REPORT_KEEP_DAYS, ORPHAN_UPLOAD_HOURS, REQUEST_IMAGE_PATTERN, RETENTION_DAYS, UPLOADS_DIR } from '@tawsela/shared';
 import { and, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { otpCodes, refreshTokens } from '../auth/auth.schema.js';
-import { searchLogs } from '../catalog/catalog.schema.js';
-import { supportChats, supportMessages } from '../chat/chat.schema.js';
-import { crashReports } from '../crash-reports/crash-reports.schema.js';
-import { adminAlerts } from '../alerts/alerts.schema.js';
-import { driverDocuments } from '../drivers/drivers.schema.js';
-import { orderMessages } from '../order-chat/order-chat.schema.js';
-import { orders } from '../orders/orders.schema.js';
-import { tickets } from '../support/support.schema.js';
+import { otpCodes, refreshTokens, searchLogs, supportChats, supportMessages, crashReports, adminAlerts, driverDocuments, orderMessages, orders, tickets } from '@tawsela/db';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;

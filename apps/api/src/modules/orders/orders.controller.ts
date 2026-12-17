@@ -23,7 +23,7 @@ import {
 } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
-import type { StoreRow } from '../catalog/catalog.schema.js';
+import { type StoreRow } from '@tawsela/db';
 import { CurrentStore, PartnerArea } from '../partners/guards/partner-store.guard.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AdminCancelDto, AdminOrdersQuery, OrderEditDto, OrderStatusDto, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';

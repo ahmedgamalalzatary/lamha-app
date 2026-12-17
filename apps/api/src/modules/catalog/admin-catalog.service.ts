@@ -6,8 +6,8 @@ import { hashPassword } from '../auth/password.js';
 import { generatePassword } from '../users/generated-password.js';
 import { toStaffAccount } from '../users/staff-account.js';
 import { UsersRepository } from '../users/users.repository.js';
-import { cuisines as cuisinesTable, type HomeSectionRow, homeSections as homeSectionsTable, type HomeTileRow, homeTiles as homeTilesTable, storeCategories as storeCategoriesTable, type StoreRow } from './catalog.schema.js';
-import { CatalogRepository, type Tx } from './catalog.repository.js';
+import { cuisines as cuisinesTable, type HomeSectionRow, homeSections as homeSectionsTable, type HomeTileRow, homeTiles as homeTilesTable, storeCategories as storeCategoriesTable, type StoreRow, type Tx } from '@tawsela/db';
+import { CatalogRepository } from './catalog.repository.js';
 import { toProduct } from './store-view.js';
 import type {
   CategoryDto,

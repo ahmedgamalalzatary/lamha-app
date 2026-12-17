@@ -1,9 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { type Address, type LatLng, type Zone, type ZoneCheck, type ZoneOption, zoneAt, zoneShapeError } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
-import type { Tx } from '../catalog/catalog.repository.js';
 import { AddressesRepository } from './addresses.repository.js';
-import type { AddressRow, ZoneRow } from './addresses.schema.js';
+import { type Tx, type AddressRow, type ZoneRow  } from '@tawsela/db';
 import type { AddressDto, UpdateZoneDto, ZoneDto } from './dto/addresses.dto.js';
 
 const notFound = (what: string) => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', `No ${what} has this id`);

@@ -1,6 +1,6 @@
 import { ADDRESS_TYPES, type LatLng } from '@tawsela/shared';
 import { boolean, decimal, index, int, json, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { users } from '../users/users.schema.js';
+import { users } from './users.schema.js';
 
 /** Degrees with six decimals (about 11 cm). */
 export const degrees = (name: string) => decimal(name, { precision: 9, scale: 6, mode: 'number' });

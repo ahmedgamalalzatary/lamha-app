@@ -22,12 +22,9 @@ import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { nameOf } from '../audit/audit.service.js';
-import { stores } from '../catalog/catalog.schema.js';
-import { orderLines, orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { stores, orderLines, orders, users, ratings, reviewBlocks, reviewReports, supportPhones, type TicketRow, tickets } from '@tawsela/db';
 import { AdminAlertsService } from '../alerts/alerts.service.js';
 import { signedFiles } from '../uploads/private-files.js';
-import { ratings, reviewBlocks, reviewReports, supportPhones, type TicketRow, tickets } from './support.schema.js';
 
 const codeOf = (id: number) => String(100000 + id);
 

@@ -4,8 +4,7 @@ import { CURRENT_STATUSES, type CurrentStatus, type HomeReport } from '@tawsela/
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { orderEvents, orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { orderEvents, orders, users } from '@tawsela/db';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';

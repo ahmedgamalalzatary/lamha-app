@@ -4,7 +4,7 @@ import { type OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@ne
 import { CHAT_PARTY_KEYS, CHAT_SOCKET_EVENTS, type ChatParty, normalizePermissions, ORDER_SOCKET_EVENTS, PERMISSION_KEYS, type PermissionKey } from '@tawsela/shared';
 import type { Server, Socket } from 'socket.io';
 import type { AccessPayload } from '../auth/auth.service.js';
-import type { UserRow } from '../users/users.schema.js';
+import { type UserRow } from '@tawsela/db';
 import { UsersRepository } from '../users/users.repository.js';
 
 const storeRoom = (storeId: number) => `store:${storeId}`;

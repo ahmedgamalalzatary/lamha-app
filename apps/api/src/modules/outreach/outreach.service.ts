@@ -20,11 +20,8 @@ import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { notifications, pushTokens } from '../notifications/notifications.schema.js';
-import { couponCustomers, couponUses } from '../offers/offers.schema.js';
+import { notifications, pushTokens, couponCustomers, couponUses, users, outreachRecipients, outreachSends } from '@tawsela/db';
 import { OffersService } from '../offers/offers.service.js';
-import { users } from '../users/users.schema.js';
-import { outreachRecipients, outreachSends } from './outreach.schema.js';
 
 /** Rows per insert, and ids per lookup. */
 const CHUNK = 1000;

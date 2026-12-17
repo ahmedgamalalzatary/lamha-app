@@ -13,12 +13,9 @@ import {
 import { and, count, desc, eq, gte, lte, ne, sum } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { zones } from '../addresses/addresses.schema.js';
-import { orders } from '../orders/orders.schema.js';
+import { zones, orders, users, expenseCategories, expenses } from '@tawsela/db';
 import { reportPeriod } from '../reports/report-period.js';
 import { deliveredIn } from '../reports/revenue-report.js';
-import { users } from '../users/users.schema.js';
-import { expenseCategories, expenses } from './expenses.schema.js';
 
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 const LIST_LIMIT = 1000;

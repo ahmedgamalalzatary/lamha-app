@@ -1,7 +1,7 @@
 import { OUTREACH_BODY_LIMIT, OUTREACH_TITLE_LIMIT } from '@tawsela/shared';
 import { index, int, mysqlEnum, mysqlTable, primaryKey, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { coupons } from '../offers/offers.schema.js';
-import { users } from '../users/users.schema.js';
+import { coupons } from './offers.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

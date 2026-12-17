@@ -3,9 +3,7 @@ import { type DeliverySettings, type DeliveryTier, type DeliveryTiersSettings, t
 import { asc, count, eq, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { stores } from '../catalog/catalog.schema.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { deliverySettings, type DeliverySettingsRow, type DeliveryTierRow, deliveryTiers } from './settings.schema.js';
+import { type Tx, stores, deliverySettings, type DeliverySettingsRow, type DeliveryTierRow, deliveryTiers  } from '@tawsela/db';
 
 const ROW = 1;
 

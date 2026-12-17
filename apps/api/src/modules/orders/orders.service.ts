@@ -83,17 +83,12 @@ import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, ne, type 
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import type { AddressRow } from '../addresses/addresses.schema.js';
+import { type Tx, type AddressRow, carts, products, storeCategories, type StoreRow, stores, ratings, users, drivers, coupons, orderEvents, orderLines, type OrderLineRow, type OrderRow, orders  } from '@tawsela/db';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CartService } from '../cart/cart.service.js';
-import { carts } from '../cart/cart.schema.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { products, storeCategories, type StoreRow, stores } from '../catalog/catalog.schema.js';
 import { cairoMinuteOfDay, locationOf, storeIsOpen } from '../catalog/store-view.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { ratings } from '../support/support.schema.js';
-import { users } from '../users/users.schema.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { PointsService } from '../points/points.service.js';
 import { InvitesService } from '../invites/invites.service.js';
@@ -106,14 +101,11 @@ import { TrackingService } from './tracking.service.js';
 import { AdminAlertsService } from '../alerts/alerts.service.js';
 // Last: it reaches the orders schema through its own, which must not load before the catalog's.
 import { orderChatUnread } from '../order-chat/order-chat-unread.js';
-import { drivers } from '../drivers/drivers.schema.js';
-import { coupons } from '../offers/offers.schema.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
 /** A sub-category's main category, joined beside it (D3). */
 const mainCategories = alias(storeCategories, 'main_categories');
-import { orderEvents, orderLines, type OrderLineRow, type OrderRow, orders } from './orders.schema.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const hhmm = (time: string) => time.slice(0, 5);

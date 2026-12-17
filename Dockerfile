@@ -17,6 +17,7 @@ WORKDIR /repo
 FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/db/package.json packages/db/
 COPY packages/tsconfig packages/tsconfig
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
@@ -27,13 +28,15 @@ RUN --mount=type=cache,id=tawsela-pnpm,target=/pnpm-store \
 
 FROM deps AS shared
 COPY packages/shared packages/shared
-RUN pnpm --filter @tawsela/shared build
+COPY packages/db packages/db
+RUN pnpm --filter @tawsela/shared build && pnpm --filter @tawsela/db build
 
 # The API's production packages, from the manifests only: this layer (the big one) is rebuilt and
 # re-exported only when pnpm-lock.yaml changes, not on every code change.
 FROM base AS api-prod-deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/db/package.json packages/db/
 COPY packages/tsconfig/package.json packages/tsconfig/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
@@ -72,8 +75,10 @@ COPY --from=api-prod-deps /repo/node_modules ./node_modules
 COPY --from=api-prod-deps /repo/apps/api/node_modules ./apps/api/node_modules
 COPY --from=shared /repo/packages/shared/package.json ./packages/shared/
 COPY --from=shared /repo/packages/shared/dist ./packages/shared/dist
+COPY --from=shared /repo/packages/db/package.json ./packages/db/
+COPY --from=shared /repo/packages/db/dist ./packages/db/dist
+COPY --from=shared /repo/packages/db/drizzle ./packages/db/drizzle
 COPY --from=api-build /repo/apps/api/package.json ./apps/api/
-COPY --from=api-build /repo/apps/api/drizzle ./apps/api/drizzle
 COPY --from=api-build /repo/apps/api/dist ./apps/api/dist
 WORKDIR /app/apps/api
 USER node

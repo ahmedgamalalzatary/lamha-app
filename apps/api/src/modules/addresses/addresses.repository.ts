@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { users } from '../users/users.schema.js';
-import { type AddressRow, addresses, type ZoneRow, zones } from './addresses.schema.js';
+import { type Tx, users, type AddressRow, addresses, type ZoneRow, zones } from '@tawsela/db';
 
 type AddressValues = Omit<typeof addresses.$inferInsert, 'id' | 'userId' | 'createdAt' | 'isDefault'>;
 
@@ -100,8 +99,6 @@ export class AddressesRepository {
     });
   }
 }
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Locks the account's row until the transaction ends; false when the account is deleted. */
 async function lockLiveUser(tx: Tx, userId: number): Promise<boolean> {

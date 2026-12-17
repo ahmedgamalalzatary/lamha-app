@@ -1,7 +1,7 @@
 import { EXPENSE_CATEGORY_NAME_LIMIT, EXPENSE_NOTES_LIMIT } from '@tawsela/shared';
 import { date, decimal, index, int, mysqlTable, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
-import { zones } from '../addresses/addresses.schema.js';
-import { users } from '../users/users.schema.js';
+import { zones } from './addresses.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

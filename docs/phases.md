@@ -6,7 +6,7 @@ The order in which the real product is built. Each phase points at the contract 
 
 **Definition of done ("full green"):**
 
-1. **Database (when the phase changes the schema):** the Drizzle schema is changed and a migration generated (`db:generate`). The migration runs on an empty database and on the previous one.
+1. **Database (when the phase changes the schema):** the schema in `packages/db` is changed and a migration generated (`db:generate`). The migration runs on an empty database and on the previous one.
 2. **API:** endpoints work as listed, with role guards and validated input; Swagger is updated; unit tests cover every business rule; e2e tests cover the main flow, including forbidden and invalid cases.
 3. **Mobile:** screens follow the lamha look (contract §6) with the content of §8–§10; Arabic RTL and English LTR both work; loading, empty and error states use the shared parts (§6.3); data comes from the real API.
 4. **Dashboard:** pages match the Tawsilty admin layout (contract §11); Arabic RTL.

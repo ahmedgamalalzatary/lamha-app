@@ -1,6 +1,6 @@
 import { APP_PLATFORMS, CRASH_REPORT_LIMITS, type CrashDevice } from '@tawsela/shared';
 import { boolean, datetime, index, int, json, mysqlEnum, mysqlTable, text, varchar } from 'drizzle-orm/mysql-core';
-import { users } from '../users/users.schema.js';
+import { users } from './users.schema.js';
 
 /**
  * تقارير الأعطال (owner 2026-11-30): what failed in the app, on which phone and build, and the account

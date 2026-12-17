@@ -14,6 +14,7 @@ A delivery app for Egypt (restaurants, desserts, markets, pharmacies, send anyth
 | `apps/mobile` | Mobile app (Expo; `web` for screenshots) | 3001 |
 | `apps/api` | Backend (NestJS + MySQL) | 4000 |
 | `packages/shared` | Shared types and formatters | |
+| `packages/db` | Drizzle schema, MySQL client and migrations | |
 
 ## First run (Windows or macOS)
 
@@ -26,7 +27,7 @@ Needs Node 22 or newer (the builds use 24), pnpm and MySQL 8.
    ```sh
    pnpm --filter @tawsela/shared build
    cd apps/api
-   pnpm db:migrate   # every migration in apps/api/drizzle, in order
+   pnpm db:migrate   # every migration in packages/db/drizzle, in order
    pnpm db:seed      # try-out accounts (password: SEED_PASSWORD) and the catalog
    cd ../..
    ```
@@ -34,7 +35,7 @@ Needs Node 22 or newer (the builds use 24), pnpm and MySQL 8.
 
 To try the app on a phone, the phone and the PC must share a Wi-Fi network, and `EXPO_PUBLIC_API_URL` must use the PC's address (for example `http://192.168.1.14:4000/v1`; `ipconfig` shows it), not `localhost`.
 
-Database changes always go through a migration (`npx drizzle-kit generate --name …` in `apps/api`, then `pnpm db:migrate`); there is no schema push.
+Database changes always go through a migration (edit the schema in `packages/db`, run `pnpm --filter @tawsela/db db:generate --name …`, then `pnpm db:migrate`); there is no schema push.
 
 ## Checks
 

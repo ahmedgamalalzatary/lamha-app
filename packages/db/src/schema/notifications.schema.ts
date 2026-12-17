@@ -1,7 +1,7 @@
 import { CAMPAIGN_BODY_LIMIT, type CampaignAudience, CAMPAIGN_TITLE_LIMIT, NOTICE_KINDS } from '@tawsela/shared';
 import { datetime, index, int, json, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { zones } from '../addresses/addresses.schema.js';
-import { users } from '../users/users.schema.js';
+import { zones } from './addresses.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

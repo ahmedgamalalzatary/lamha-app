@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type DriverSettings, WEEK_DAYS } from '@tawsela/shared';
 import { eq } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { driverSettings } from './drivers.schema.js';
+import { type Tx, driverSettings  } from '@tawsela/db';
 
 const ROW = 1;
 

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { desc, eq, and } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { favoriteStores } from './favorites.schema.js';
+import { favoriteStores } from '@tawsela/db';
 
 @Injectable()
 export class FavoritesRepository {

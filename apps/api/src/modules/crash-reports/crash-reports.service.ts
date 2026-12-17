@@ -2,9 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { CRASH_REPORTS_PAGE_SIZE, type CrashReport, type CrashReportPage } from '@tawsela/shared';
 import { desc, eq, lt } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { users } from '../users/users.schema.js';
+import { users, crashReports } from '@tawsela/db';
 import type { CrashReportDto } from './dto/crash-reports.dto.js';
-import { crashReports } from './crash-reports.schema.js';
 
 /** تقارير الأعطال (owner 2026-11-30): the app sends, admins read; RetentionService deletes after 90 days. */
 @Injectable()

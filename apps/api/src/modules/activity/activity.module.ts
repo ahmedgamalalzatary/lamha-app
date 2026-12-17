@@ -4,7 +4,7 @@ import { cairoDay } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { appOpens } from './activity.schema.js';
+import { appOpens } from '@tawsela/db';
 
 /** D1: the customer opened the app today (Cairo). Once a day is kept; repeats change nothing. */
 @ApiTags('me')

@@ -1,8 +1,8 @@
 import { BANNER_OPENS, BANNER_PLACES, COUPON, COUPON_AUDIENCES, COUPON_KINDS, PAID_BY } from '@tawsela/shared';
 import { boolean, datetime, decimal, index, int, mysqlEnum, mysqlTable, primaryKey, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
-import { products, stores } from '../catalog/catalog.schema.js';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { products, stores } from './catalog.schema.js';
+import { orders } from './orders.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 const money = (name: string) => decimal(name, { precision: 10, scale: 2, mode: 'number' });

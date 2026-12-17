@@ -1,8 +1,8 @@
 import { RATING_TEXT_LIMIT, type RatingTag, REVIEW_REPORT_REASONS, TICKET_MEASURES, TICKET_STATUSES, TICKET_TEXT_LIMIT, TICKET_TYPES } from '@tawsela/shared';
 import { datetime, index, int, json, mysqlEnum, mysqlTable, smallint, timestamp, tinyint, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
-import { stores } from '../catalog/catalog.schema.js';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { stores } from './catalog.schema.js';
+import { orders } from './orders.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

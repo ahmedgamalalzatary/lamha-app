@@ -18,12 +18,10 @@ import {
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { ApiException } from '../../../common/api-exception.js';
 import { type Db, InjectDb } from '../../../core/db/db.module.js';
-import { zones } from '../../addresses/addresses.schema.js';
+import { zones, carts, type Tx, cuisines, productIngredients, productOptionGroups, productOptions, products, storeCategories, storeCuisines, stores } from '@tawsela/db';
 import { AuditService } from '../../audit/audit.service.js';
-import { carts } from '../../cart/cart.schema.js';
 import { UploadsService } from '../../uploads/uploads.service.js';
-import { CatalogRepository, type Tx } from '../catalog.repository.js';
-import { cuisines, productIngredients, productOptionGroups, productOptions, products, storeCategories, storeCuisines, stores } from '../catalog.schema.js';
+import { CatalogRepository } from '../catalog.repository.js';
 import { ImageFetcher, ImageFetchError } from './image-fetcher.js';
 
 /** "09:00:00" → "09:00". */

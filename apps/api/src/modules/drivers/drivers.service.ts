@@ -38,26 +38,21 @@ import { and, asc, count, desc, eq, gt, inArray, isNull, like, or, type SQL, sql
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { addresses, zones } from '../addresses/addresses.schema.js';
+import { type Tx, addresses, zones, stores, orderEvents, orderLines, type OrderRow, orders, type UserRow, users, driverDocuments, type DriverRow, drivers, orderSkips, type ShiftRow, shifts  } from '@tawsela/db';
 import { nameOf } from '../audit/audit.service.js';
 import { hashPassword } from '../auth/password.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { stores } from '../catalog/catalog.schema.js';
 import { locationOf } from '../catalog/store-view.js';
 import { sendOf } from '../orders/orders.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
 import { TrackingService } from '../orders/tracking.service.js';
-import { orderEvents, orderLines, type OrderRow, orders } from '../orders/orders.schema.js';
 import { generatePassword } from '../users/generated-password.js';
 import { toStaffAccount } from '../users/staff-account.js';
 import { UsersRepository } from '../users/users.repository.js';
-import { type UserRow, users } from '../users/users.schema.js';
 import { DriverSettingsService } from './driver-settings.service.js';
 import type { CreateAdminDto } from '../admins/dto/admins.dto.js';
-import { driverDocuments, type DriverRow, drivers, orderSkips, type ShiftRow, shifts } from './drivers.schema.js';
 // Last: it reaches the orders schema through its own, which must not load before the catalog's.
 import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 

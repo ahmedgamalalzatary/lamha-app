@@ -7,7 +7,7 @@ import { type AuthUser, CurrentUser } from '../../common/decorators/current-user
 import { AdminCatalogService } from '../catalog/admin-catalog.service.js';
 import { CatalogRepository } from '../catalog/catalog.repository.js';
 import { AuditService } from '../audit/audit.service.js';
-import type { ProductRow, StoreRow } from '../catalog/catalog.schema.js';
+import { type ProductRow, type StoreRow } from '@tawsela/db';
 import { CategoryDto, CreateProductDto, OrderDto, UpdateCategoryDto, UpdateProductDto } from '../catalog/dto/catalog.dto.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { PartnerStoreDto } from './dto/partner-store.dto.js';

@@ -6,7 +6,7 @@ import { UploadsService } from '../uploads/uploads.service.js';
 import type { UpdateMeDto } from './dto/me.dto.js';
 import { newInviteCode } from './invite-code.js';
 import { UsersRepository } from './users.repository.js';
-import type { UserRow } from './users.schema.js';
+import { type UserRow } from '@tawsela/db';
 
 /** What the apps see of an account: never the password hash or internal dates. */
 export function toMe(row: UserRow): Me {

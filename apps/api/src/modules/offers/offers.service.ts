@@ -27,13 +27,8 @@ import {
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, gte, type SQL, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { type ProductRow, products, storeCategories, type StoreRow, stores } from '../catalog/catalog.schema.js';
+import { type Tx, type ProductRow, products, storeCategories, type StoreRow, stores, orders, outreachSends, users, banners, type BannerRow, couponCustomers, couponUses, type CouponRow, coupons, railPicks  } from '@tawsela/db';
 import { canNotifySql } from '../notifications/can-notify.js';
-import { orders } from '../orders/orders.schema.js';
-import { outreachSends } from '../outreach/outreach.schema.js';
-import { users } from '../users/users.schema.js';
-import { banners, type BannerRow, couponCustomers, couponUses, type CouponRow, coupons, railPicks } from './offers.schema.js';
 
 /** Products on a home rail (§8.2). */
 const RAIL_PRODUCTS = 10;

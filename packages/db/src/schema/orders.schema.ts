@@ -16,9 +16,9 @@ import {
   SEND_WHATS,
 } from '@tawsela/shared';
 import { char, datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, timestamp, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
-import { addresses, degrees, zones } from '../addresses/addresses.schema.js';
-import { products, stores } from '../catalog/catalog.schema.js';
-import { users } from '../users/users.schema.js';
+import { addresses, degrees, zones } from './addresses.schema.js';
+import { products, stores } from './catalog.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 const money = (name: string) => decimal(name, { precision: 10, scale: 2, mode: 'number' });

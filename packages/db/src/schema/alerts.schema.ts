@@ -1,6 +1,6 @@
 import { ADMIN_ALERT_KINDS, DEFAULT_ALERT_SETTINGS } from '@tawsela/shared';
 import { index, int, mysqlEnum, mysqlTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { users } from '../users/users.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

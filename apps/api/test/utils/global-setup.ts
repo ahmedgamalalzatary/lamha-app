@@ -1,7 +1,6 @@
-import { existsSync } from 'node:fs';
+import { runMigrations } from '@tawsela/db';
 import { config } from 'dotenv';
 import { createConnection } from 'mysql2/promise';
-import { runMigrations } from '../../src/core/db/migrate.js';
 
 /**
  * Runs once before the e2e suite: rebuild the root .env.test's database (tawsela_test by default; any
@@ -26,6 +25,5 @@ export default async function setup() {
   for (const { t } of rows) await conn.query(`DROP TABLE \`${t}\``);
   await conn.query('SET FOREIGN_KEY_CHECKS = 1');
   await conn.end();
-  // Phase 0 has no tables yet, so there may be no migrations to run.
-  if (existsSync('./drizzle/meta/_journal.json')) await runMigrations(url);
+  await runMigrations(url);
 }

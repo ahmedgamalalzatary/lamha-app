@@ -15,7 +15,7 @@ import {
   type StoreInput,
   type StoreOffers,
 } from '@tawsela/shared';
-import type { CategoryRow, CuisineRow, HomeTileRow, ProductRow, StoreRow } from './catalog.schema.js';
+import { type CategoryRow, type CuisineRow, type HomeTileRow, type ProductRow, type StoreRow } from '@tawsela/db';
 
 const cairoClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 

@@ -32,7 +32,7 @@ import { cacheKey, TtlCache } from '../../common/ttl-cache.js';
 import type { Env } from '../../core/config/env.js';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CatalogRepository } from './catalog.repository.js';
-import type { StoreRow } from './catalog.schema.js';
+import { type StoreRow } from '@tawsela/db';
 import { SettingsService } from '../settings/settings.service.js';
 import { InvitesService } from '../invites/invites.service.js';
 import { OffersService } from '../offers/offers.service.js';

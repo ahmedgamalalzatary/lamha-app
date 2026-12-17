@@ -5,7 +5,7 @@ import { and, count, gte, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { AppVersionService } from '../app-version/app-version.service.js';
-import { users } from '../users/users.schema.js';
+import { users } from '@tawsela/db';
 import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** إصدارات التطبيق (contract §14): the accounts seen in the last 30 days, per platform, build and role. */

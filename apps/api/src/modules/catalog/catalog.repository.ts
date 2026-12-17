@@ -3,36 +3,10 @@ import type { Ingredient, OptionGroup, Product, ProductOptionsInput, SearchScope
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, max, min, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { zones } from '../addresses/addresses.schema.js';
-import { carts } from '../cart/cart.schema.js';
-import { type NewUser, users } from '../users/users.schema.js';
-import {
-  cuisines,
-  homeLayout,
-  homeSections,
-  homeTexts,
-  type HomeTextsRow,
-  homeSectionStores,
-  searchLogs,
-  type HomeSectionRow,
-  homeTiles,
-  type HomeTileRow,
-  type NewStore,
-  productIngredients,
-  productOptionGroups,
-  productOptions,
-  products,
-  type ProductRow,
-  storeCategories,
-  storeCuisines,
-  type StoreRow,
-  stores,
-} from './catalog.schema.js';
+import { type Tx, zones, carts, type NewUser, users, cuisines, homeLayout, homeSections, homeTexts, type HomeTextsRow, homeSectionStores, searchLogs, type HomeSectionRow, homeTiles, type HomeTileRow, type NewStore, productIngredients, productOptionGroups, productOptions, products, type ProductRow, storeCategories, storeCuisines, type StoreRow, stores } from '@tawsela/db';
 import { toProduct } from './store-view.js';
 
 type Sortable = typeof storeCategories | typeof cuisines | typeof homeTiles | typeof homeSections;
-/** A transaction's handle; repository methods that take one run inside it. */
-export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Most products one search returns. */
 const SEARCH_LIMIT = 200;

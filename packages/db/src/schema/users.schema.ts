@@ -1,6 +1,6 @@
 import { APP_PLATFORMS, GENDERS, ROLES } from '@tawsela/shared';
 import { boolean, datetime, decimal, index, int, mysqlEnum, mysqlTable, primaryKey, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { stores } from '../catalog/catalog.schema.js';
+import { stores } from './catalog.schema.js';
 
 /**
  * Every account: customers sign up themselves; partners, drivers and admins are created by an admin

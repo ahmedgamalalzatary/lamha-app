@@ -2,13 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type AppPlatform, allows, emailKey, type PermissionKey, type Role, type SocialProvider } from '@tawsela/shared';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { addresses } from '../addresses/addresses.schema.js';
-import { otpCodes, refreshTokens } from '../auth/auth.schema.js';
-import { carts } from '../cart/cart.schema.js';
-import { favoriteStores } from '../favorites/favorites.schema.js';
-import { notifications, pushTokens } from '../notifications/notifications.schema.js';
-import { ratings } from '../support/support.schema.js';
-import { adminPermissions, type NewUser, type UserRow, users } from './users.schema.js';
+import { addresses, otpCodes, refreshTokens, carts, favoriteStores, notifications, pushTokens, ratings, adminPermissions, type NewUser, type UserRow, users } from '@tawsela/db';
 
 /** Any write that sets the email sets its inbox key too (item 18), so the two never part. */
 function keyed<T extends Partial<NewUser>>(values: T): T {

@@ -26,15 +26,12 @@ import { ApiException } from '../../common/api-exception.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { nameOf } from '../audit/audit.service.js';
-import { stores } from '../catalog/catalog.schema.js';
+import { stores, orders, users, faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessageRow, supportMessages } from '@tawsela/db';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
-import { orders } from '../orders/orders.schema.js';
 import { signedFiles } from '../uploads/private-files.js';
 import { AdminAlertsService } from '../alerts/alerts.service.js';
 import { UsersRepository } from '../users/users.repository.js';
-import { users } from '../users/users.schema.js';
-import { faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessageRow, supportMessages } from './chat.schema.js';
 
 const codeOf = (id: number) => String(100000 + id);
 const noChat = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No support chat has this id');

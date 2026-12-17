@@ -5,14 +5,11 @@ import { ApiException } from '../../../common/api-exception.js';
 import { type Db, InjectDb } from '../../../core/db/db.module.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { hashPassword } from '../../auth/password.js';
-import { coupons } from '../../offers/offers.schema.js';
+import { type Tx, coupons, users, storeCuisines, stores  } from '@tawsela/db';
 import { generatePassword } from '../../users/generated-password.js';
 import { toStaffAccount } from '../../users/staff-account.js';
 import { UsersRepository } from '../../users/users.repository.js';
-import { users } from '../../users/users.schema.js';
 import { AdminCatalogService } from '../admin-catalog.service.js';
-import type { Tx } from '../catalog.repository.js';
-import { storeCuisines, stores } from '../catalog.schema.js';
 import { StoreFileService } from './store-file.service.js';
 
 /**

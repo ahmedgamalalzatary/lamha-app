@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { StoreReviews } from '@tawsela/shared';
-import type { StoreRow } from '../catalog/catalog.schema.js';
+import { type StoreRow } from '@tawsela/db';
 import { CurrentStore, PartnerArea } from '../partners/guards/partner-store.guard.js';
 import { StoreReviewsQuery } from './dto/support.dto.js';
 import { SupportService } from './support.service.js';

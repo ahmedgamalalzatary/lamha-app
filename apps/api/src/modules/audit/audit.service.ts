@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AUDIT_PAGE_SIZE, type AuditAction, type AuditEntry, type AuditPage, type AuditTargetType } from '@tawsela/shared';
 import { desc, eq, lt } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { users } from '../users/users.schema.js';
-import { type AuditRow, auditLog } from './audit.schema.js';
+import { users, type AuditRow, auditLog } from '@tawsela/db';
 
 const toEntry = (r: AuditRow): AuditEntry => ({
   id: r.id,

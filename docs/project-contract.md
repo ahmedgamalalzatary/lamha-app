@@ -70,7 +70,7 @@ The web dashboard has one `/sign-in` page. Customers and drivers cannot enter. A
 
 Use strict TypeScript, Node 22+, the [pinned pnpm version](../package.json) and Turborepo. Build shared code before its consumers. Keep client routes in `src/app`, feature logic in `src/features`, and API domains in [src/modules](../apps/api/src/modules). Use `core` for infrastructure.
 
-MySQL stores durable state. Apply schema changes through [Drizzle migrations](../apps/api/drizzle). Keep `innodb_flush_log_at_trx_commit=1` unless the owner explicitly changes the durability requirement.
+MySQL stores durable state. Apply schema changes through [Drizzle migrations](../packages/db/drizzle). Keep `innodb_flush_log_at_trx_commit=1` unless the owner explicitly changes the durability requirement.
 
 ## 5. Working rules
 
@@ -352,7 +352,7 @@ With `stores.import` (it also needs store edit, commissions and product add, edi
 
 **Ticket ownership.** `open → taken → done`. Taking a ticket requires `tickets.take`. Repeating one's own claim is safe. Another claim returns `409 TICKET_TAKEN`. Any admin with `tickets.done` can close a taken ticket. Closing an unclaimed ticket returns `409 TICKET_NOT_TAKEN`. The legacy status update claims first when closing. Reopening restores the original handler.
 
-**Ticket report.** With `reports.tickets`, filter tickets sent in the selected period by handler, type and status. Show counts, averages, below/within/above-band percentages and sortable details, ten per page. Selecting a band filters the table. Open a row to view and act on the ticket. For [legacy closed tickets](../apps/api/drizzle/0059_tickets_take.sql), show the closer as handler and exclude missing times from averages and percentages. Editing [performance bands](../packages/shared/src/ticket-report.ts) requires `reports.tickets.bands` and an audit entry. Use whole minutes with the lower bound below the upper bound.
+**Ticket report.** With `reports.tickets`, filter tickets sent in the selected period by handler, type and status. Show counts, averages, below/within/above-band percentages and sortable details, ten per page. Selecting a band filters the table. Open a row to view and act on the ticket. For [legacy closed tickets](../packages/db/drizzle/0059_tickets_take.sql), show the closer as handler and exclude missing times from averages and percentages. Editing [performance bands](../packages/shared/src/ticket-report.ts) requires `reports.tickets.bands` and an audit entry. Use whole minutes with the lower bound below the upper bound.
 
 | Measure | Interval | Default (min) | Maximum (min) |
 | --- | --- | --- | --- |
@@ -386,7 +386,7 @@ When adding a partner, select the existing store first. Show the generated passw
 
 ## 12. Data and privacy
 
-[Module schemas](../apps/api/src/core/db/schema.ts) define storage. Preserve order snapshots, status events and financial movements independently of later catalogue or account changes. Restrict contact details to operational need. Use short-lived signed links for prescription, complaint and chat photos. Keep credentials and signed link secrets out of logs and audit records.
+[Module schemas](../packages/db/src/schema/index.ts) define storage. Preserve order snapshots, status events and financial movements independently of later catalogue or account changes. Restrict contact details to operational need. Use short-lived signed links for prescription, complaint and chat photos. Keep credentials and signed link secrets out of logs and audit records.
 
 Customer deletion requires the password. Revoke sessions, remove personal profile data, carts, addresses, favourites, login codes, push tokens and notifications, clear review text and release login identifiers. Historical order amounts remain. Admins handle staff deletion. Resolve a driver's outstanding orders first.
 

@@ -9,7 +9,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { AuditService } from '../audit/audit.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { products, storeCategories, stores } from './catalog.schema.js';
+import { products, storeCategories, stores } from '@tawsela/db';
 import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** PUT …/app-percent: 0 to 100 with two decimals, or null to follow the level above. Required. */

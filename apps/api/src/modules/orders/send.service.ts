@@ -3,11 +3,8 @@ import { type AdminSendPrices, pairOf, type SendOptions, type SendPrice, type Se
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { zones } from '../addresses/addresses.schema.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { type StoreRow, stores } from '../catalog/catalog.schema.js';
+import { type Tx, zones, type StoreRow, stores, sendPrices  } from '@tawsela/db';
 import { storeIsOpen } from '../catalog/store-view.js';
-import { sendPrices } from './orders.schema.js';
 
 /**
  * "ابعت أي حاجة" (L7 #18): the admin's zone-to-zone prices and the store that carries the orders. The

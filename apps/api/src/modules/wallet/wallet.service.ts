@@ -14,10 +14,8 @@ import {
 import { and, asc, desc, eq, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import type { Tx } from '../catalog/catalog.repository.js';
 import { canNotifySql } from '../notifications/can-notify.js';
-import { users } from '../users/users.schema.js';
-import { inviteCreditUses, inviteCredits, type InviteCreditRow, walletTransactions, type WalletTransactionRow } from './wallet.schema.js';
+import { type Tx, users, inviteCreditUses, inviteCredits, type InviteCreditRow, walletTransactions, type WalletTransactionRow  } from '@tawsela/db';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 /** "#506898": six digits, as the orders read. */

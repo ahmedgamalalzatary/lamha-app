@@ -4,10 +4,7 @@ import { cairoDay, type CourierOrder, type CourierReport, courierReport } from '
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { zones } from '../addresses/addresses.schema.js';
-import { stores } from '../catalog/catalog.schema.js';
-import { orderEvents, orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { zones, stores, orderEvents, orders, users } from '@tawsela/db';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';

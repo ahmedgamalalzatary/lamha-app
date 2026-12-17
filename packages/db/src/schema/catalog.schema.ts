@@ -15,7 +15,7 @@ import {
   timestamp,
   varchar,
 } from 'drizzle-orm/mysql-core';
-import { degrees, zones } from '../addresses/addresses.schema.js';
+import { degrees, zones } from './addresses.schema.js';
 
 const money = (name: string) => decimal(name, { precision: 10, scale: 2, mode: 'number' });
 

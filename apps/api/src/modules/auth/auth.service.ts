@@ -7,7 +7,7 @@ import { Mailer, type MailMessage } from '../../core/mail/mailer.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { InvitesService } from '../invites/invites.service.js';
 import { UsersRepository } from '../users/users.repository.js';
-import type { UserRow } from '../users/users.schema.js';
+import { type UserRow } from '@tawsela/db';
 import { toMe, UsersService } from '../users/users.service.js';
 import type { LoginDto, ResetPasswordDto, SignupDto } from './dto/auth.dto.js';
 import { emailChangedMail, otpMail } from './otp-mail.js';

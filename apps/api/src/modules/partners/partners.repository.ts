@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, isNull, like, or, type SQL, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { stores } from '../catalog/catalog.schema.js';
-import { type UserRow, users } from '../users/users.schema.js';
+import { stores, type UserRow, users } from '@tawsela/db';
 
 export interface PartnerRow {
   user: UserRow;

@@ -1,7 +1,7 @@
 import { CHAT, CHAT_PARTIES, CHAT_STATUSES, FAQ_LIMITS } from '@tawsela/shared';
 import { boolean, datetime, index, int, json, mysqlEnum, mysqlTable, smallint, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { orders } from './orders.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 

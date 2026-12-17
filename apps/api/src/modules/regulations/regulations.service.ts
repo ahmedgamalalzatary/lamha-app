@@ -18,13 +18,9 @@ import { and, count, desc, eq, isNull, max, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { stores } from '../catalog/catalog.schema.js';
+import { stores, orders, tickets, users, regulations, rewardRecords } from '@tawsela/db';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { orders } from '../orders/orders.schema.js';
 import { inPeriod, reportPeriod } from '../reports/report-period.js';
-import { tickets } from '../support/support.schema.js';
-import { users } from '../users/users.schema.js';
-import { regulations, rewardRecords } from './regulations.schema.js';
 
 const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 const codeOf = (id: number) => String(100000 + id);

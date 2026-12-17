@@ -1,5 +1,5 @@
 import type { StaffAccount } from '@tawsela/shared';
-import type { UserRow } from './users.schema.js';
+import { type UserRow } from '@tawsela/db';
 
 /** What the dashboard sees of an account it manages. */
 export function toStaffAccount(row: UserRow, meId: number): StaffAccount {

@@ -10,11 +10,8 @@ import { Permission } from '../../common/decorators/permission.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { AuditService, nameOf } from '../audit/audit.service.js';
-import { stores } from '../catalog/catalog.schema.js';
-import { orders } from '../orders/orders.schema.js';
-import { ticketReportBands, tickets } from '../support/support.schema.js';
+import { stores, orders, ticketReportBands, tickets, users } from '@tawsela/db';
 import { signedFiles } from '../uploads/private-files.js';
-import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 

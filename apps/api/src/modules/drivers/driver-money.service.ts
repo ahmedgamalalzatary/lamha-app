@@ -24,16 +24,10 @@ import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import type { Tx } from '../catalog/catalog.repository.js';
-import { stores } from '../catalog/catalog.schema.js';
-import { addresses, zones } from '../addresses/addresses.schema.js';
-import { orderEvents, orderLines, orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
+import { type Tx, stores, addresses, zones, orderEvents, orderLines, orders, users, rewardRecords, driverPayouts, driverSettlements, drivers  } from '@tawsela/db';
 import { DriverSettingsService } from './driver-settings.service.js';
 import { ownRecords } from '../regulations/records.query.js';
-import { rewardRecords } from '../regulations/regulations.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { driverPayouts, driverSettlements, drivers } from './drivers.schema.js';
 
 /** طلباتى shows the orders he finished: delivered, or stopped after he had it. */
 const FINISHED: OrderStatus[] = ['delivered', 'cancelled', 'rejected'];

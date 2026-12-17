@@ -22,11 +22,8 @@ import { and, between, count, desc, eq, inArray, isNull, max, type SQL, sql, sum
 import { ApiException } from '../../common/api-exception.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { appOpens } from '../activity/activity.schema.js';
-import { stores } from '../catalog/catalog.schema.js';
+import { appOpens, stores, orderLines, orders, users } from '@tawsela/db';
 import { canNotifySql } from '../notifications/can-notify.js';
-import { orderLines, orders } from '../orders/orders.schema.js';
-import { users } from '../users/users.schema.js';
 import { inPeriod, reportPeriod } from './report-period.js';
 import { ReportPeriodQuery } from './report-query.dto.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';

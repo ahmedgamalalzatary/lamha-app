@@ -1,10 +1,10 @@
 import { RECORD_AUDIENCES, RECORD_KINDS, RECORD_NOTES_LIMIT, RECORD_REASON_LIMIT, REGULATION_NAME_LIMIT } from '@tawsela/shared';
 import { boolean, decimal, index, int, mysqlEnum, mysqlTable, timestamp, varchar } from 'drizzle-orm/mysql-core';
-import { stores } from '../catalog/catalog.schema.js';
-import { driverSettlements } from '../drivers/drivers.schema.js';
-import { orders } from '../orders/orders.schema.js';
-import { tickets } from '../support/support.schema.js';
-import { users } from '../users/users.schema.js';
+import { stores } from './catalog.schema.js';
+import { driverSettlements } from './drivers.schema.js';
+import { orders } from './orders.schema.js';
+import { tickets } from './support.schema.js';
+import { users } from './users.schema.js';
 
 const id = (name: string) => int(name, { unsigned: true });
 const money = (name: string) => decimal(name, { precision: 10, scale: 2, mode: 'number' });

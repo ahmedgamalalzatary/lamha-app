@@ -1,6 +1,6 @@
 import { index, int, mysqlTable, primaryKey, timestamp } from 'drizzle-orm/mysql-core';
-import { stores } from '../catalog/catalog.schema.js';
-import { users } from '../users/users.schema.js';
+import { stores } from './catalog.schema.js';
+import { users } from './users.schema.js';
 
 /** A customer's favourite stores (§8.14 "الخدمات المفضلة", the heart on the store page §8.4). */
 export const favoriteStores = mysqlTable(
