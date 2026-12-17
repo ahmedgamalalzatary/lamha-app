@@ -11,6 +11,8 @@ export default defineConfig({
     include: ['test/**/*.spec.ts'],
     globalSetup: ['test/global-setup.ts'],
     env,
+    // Seeding 2,500 accounts takes a few seconds when every package's tests run at once at the root.
+    testTimeout: 30_000,
     // The tests share one database, so run the files one after another.
     fileParallelism: false,
   },
