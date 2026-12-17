@@ -36,6 +36,9 @@ export function configureApp(app: INestApplication): void {
   if (hops > 0) (app as NestExpressApplication).set('trust proxy', hops);
 
   app.use(helmet());
+  // JSON bodies up to 4 MB (express's default is 100 KB): a big store's whole file (item 16) is a few
+  // MB. nginx keeps every other route at 1 MB and allows 4 MB only on the store file routes.
+  (app as NestExpressApplication).useBodyParser('json', { limit: '4mb' });
   // The phone app needs no CORS. Browsers get the listed origins; with none listed,
   // any origin is allowed outside production, and none in production.
   const origins = config.get('CORS_ORIGINS', { infer: true });

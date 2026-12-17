@@ -242,5 +242,27 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       await preview(await snapshot(), as).expect(403);
       await http().post(`/v1/admin/stores/${store}/import/preview`).set(admin).send({ snapshot: { store: 1 } }).expect(400);
     });
+
+    /** The store with `count` new products, each about 1 KB as JSON, and the body's size in bytes. */
+    const bigFile = async (count: number) => {
+      const big = await snapshot();
+      const base = big.products[0]!;
+      big.products = Array.from({ length: count }, (_, i) => ({ ...base, key: null, name: `منتج ${i}`, description: 'وصف '.repeat(120) }));
+      return { big, bytes: Buffer.byteLength(JSON.stringify({ snapshot: big })) };
+    };
+
+    it("takes a big store's whole file up to 4 MB (a real one was 2.8 MB)", async () => {
+      const { big, bytes } = await bigFile(3000);
+      expect(bytes).toBeGreaterThan(3_000_000);
+      expect(bytes).toBeLessThan(4 * 1024 * 1024);
+      const { body } = await preview(big).expect(200);
+      expect(body.diff.products.adds).toHaveLength(3000);
+    });
+
+    it('refuses a file over 4 MB (413)', async () => {
+      const { big, bytes } = await bigFile(4500);
+      expect(bytes).toBeGreaterThan(4 * 1024 * 1024);
+      await preview(big).expect(413);
+    });
   });
 });
