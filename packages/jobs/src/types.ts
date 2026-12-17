@@ -66,6 +66,8 @@ export interface JobStore {
    * so the transaction rolls back.
    */
   completeChunk(job: ClaimedJob, seq: number, items: number, tx: Tx, leaseMs: number): Promise<boolean>;
+  /** Renews the lease while work outside a chunk's transaction runs (pushes). False: the lease was lost. */
+  extend(job: ClaimedJob, leaseMs: number): Promise<boolean>;
   finish(job: ClaimedJob): Promise<void>;
   /** Retry with backoff, or fail when the attempts are used up (or at once when `terminal`). */
   fail(job: ClaimedJob, error: unknown, terminal?: boolean): Promise<'retry' | 'failed'>;

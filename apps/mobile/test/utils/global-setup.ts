@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { config } from 'dotenv';
@@ -70,6 +70,8 @@ export default async function setup() {
     throw e;
   }
   // The worker sends campaigns and outreach in the background.
+  // A heartbeat left by an earlier run would pass the start check before this worker is up.
+  rmSync(workerHeartbeat, { force: true });
   const worker = spawn(process.execPath, ['dist/main.js'], {
     cwd: workerDir,
     env: { ...env, WORKER_ID: 'mobile-e2e', WORKER_POLL_MS: '200', WORKER_CHUNK_PAUSE_MS: '0', WORKER_LEASE_SECONDS: '30', WORKER_HEARTBEAT_FILE: workerHeartbeat },
@@ -77,7 +79,10 @@ export default async function setup() {
   });
   const deadline = Date.now() + 20_000;
   while (!existsSync(workerHeartbeat)) {
-    if (worker.exitCode !== null) throw new Error(`The worker stopped (exit ${worker.exitCode})`);
+    if (worker.exitCode !== null) {
+      api.kill();
+      throw new Error(`The worker stopped (exit ${worker.exitCode})`);
+    }
     if (Date.now() > deadline) {
       worker.kill();
       api.kill();

@@ -115,6 +115,14 @@ export class MysqlJobStore implements JobQueue, JobStore {
     return res.affectedRows === 1;
   }
 
+  async extend(job: ClaimedJob, leaseMs: number): Promise<boolean> {
+    const [res] = await this.db
+      .update(jobs)
+      .set({ lockedUntil: leaseUntil(leaseMs) })
+      .where(and(eq(jobs.id, job.id), eq(jobs.lockedBy, job.workerId), eq(jobs.status, 'running')));
+    return res.affectedRows === 1;
+  }
+
   async finish(job: ClaimedJob): Promise<void> {
     await this.db
       .update(jobs)

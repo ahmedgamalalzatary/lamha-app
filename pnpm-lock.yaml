@@ -836,6 +836,9 @@ importers:
       '@tawsela/shared':
         specifier: workspace:*
         version: link:../shared
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(mysql2@3.24.6(@types/node@24.19.2))
     devDependencies:
       '@tawsela/tsconfig':
         specifier: workspace:*
@@ -849,9 +852,6 @@ importers:
       dotenv:
         specifier: ^18.0.9
         version: 18.0.10
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(mysql2@3.24.6(@types/node@24.19.2))
       mysql2:
         specifier: ^3.24.6
         version: 3.24.6(@types/node@24.19.2)

@@ -53,7 +53,10 @@ export class Runner {
     this.beat();
     this.heartbeatTimer = setInterval(() => this.beat(), HEARTBEAT_INTERVAL_MS);
     this.heartbeatTimer.unref();
-    for (let i = 0; i < this.options.concurrency; i++) this.loops.push(this.loop());
+    // Each loop gets its own lease owner: with one shared id, a loop could pick up another loop's
+    // expired job and both would pass the lease checks.
+    const { workerId, concurrency } = this.options;
+    for (let i = 0; i < concurrency; i++) this.loops.push(this.loop(concurrency > 1 ? `${workerId}:${i}` : workerId));
   }
 
   /** Stops claiming; lets the chunk in hand finish (transaction plus after), then releases the job. */
@@ -77,12 +80,12 @@ export class Runner {
     }
   }
 
-  private async loop(): Promise<void> {
+  private async loop(workerId: string): Promise<void> {
     while (!this.stopping) {
       this.beat();
       let job: ClaimedJob | null;
       try {
-        job = await this.deps.store.claim(this.options.workerId, this.options.leaseMs);
+        job = await this.deps.store.claim(workerId, this.options.leaseMs);
       } catch (err) {
         this.deps.log.warn(`Claim failed: ${err instanceof Error ? err.message : String(err)}`);
         await this.sleep(this.options.pollMs);
@@ -92,7 +95,34 @@ export class Runner {
         await this.sleep(this.options.pollMs);
         continue;
       }
-      await this.runJob(job);
+      try {
+        await this.runJob(job);
+      } catch (err) {
+        // The store itself failed (fail/release/finish, e.g. the database went away). Keep the loop
+        // alive: the heartbeat timer would otherwise report a dead loop as healthy. The lease runs out
+        // and the job is claimed again.
+        this.deps.log.warn(`Job ${job.id} not settled: ${err instanceof Error ? err.message : String(err)}`);
+        await this.sleep(this.options.pollMs);
+      }
+    }
+  }
+
+  /** Runs `after` while renewing the job's lease, so slow pushes don't let another worker take it. */
+  private async afterWithLease(job: ClaimedJob, run: () => Promise<void>): Promise<void> {
+    const { store, log } = this.deps;
+    const { leaseMs } = this.options;
+    const timer = setInterval(() => {
+      store.extend(job, leaseMs).then(
+        (ok) => {
+          if (!ok) log.warn(`Job ${job.id} lost its lease while sending`);
+        },
+        (err: unknown) => log.warn(`Job ${job.id} lease not renewed: ${err instanceof Error ? err.message : String(err)}`),
+      );
+    }, Math.max(Math.floor(leaseMs / 3), 1));
+    try {
+      await run();
+    } finally {
+      clearInterval(timer);
     }
   }
 
@@ -127,7 +157,8 @@ export class Runner {
         });
         if (!chunk) break;
         this.beat();
-        if (handler.after) await handler.after(job.payload as never, chunk.items as never);
+        const after = handler.after;
+        if (after) await this.afterWithLease(job, () => after(job.payload as never, chunk.items as never));
         if (this.stopping) {
           await store.release(job);
           log.log(`Job ${job.id} released`);

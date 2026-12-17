@@ -105,14 +105,18 @@ export function SendWindow({ userIds, reminder, onClose }: { userIds?: number[];
     queryKey: ['admin', 'job', sent?.jobId],
     enabled: sent?.jobId != null,
     queryFn: () => api.request<JobProgress>(`/admin/jobs/${sent!.jobId}`),
+    // A failed progress request says nothing about the send itself (the worker keeps going), so keep
+    // asking; only the job's own status can say it stopped.
     refetchInterval: (query) => {
+      if (query.state.status === 'error') return 5000;
       const state = query.state.data?.status;
       return state === 'queued' || state === 'running' ? 2000 : false;
     },
     retry: false,
   });
   const jobStatus = job.data?.status ?? (sent ? 'queued' : null);
-  const sendingFailed = jobStatus === 'failed' || (sent !== null && job.isError);
+  const sendingFailed = jobStatus === 'failed';
+  const progressUnknown = sent !== null && job.isError;
 
   const input = (): OutreachInput =>
     reminder ? { reminderOf: reminder.id, title, body } : { userIds: userIds ?? [], title, body, couponId: couponId ? Number(couponId) : null };
@@ -157,6 +161,9 @@ export function SendWindow({ userIds, reminder, onClose }: { userIds?: number[];
             بيتبعت لـ {sent.sent} عميل…
           </p>
         )}
+        {progressUnknown && !sendingFailed && jobStatus !== 'done' ? (
+          <p className="text-xs text-tw-ink opacity-60">مش قادرين نعرف التقدم دلوقتي، بنحاول تاني. الإرسال نفسه شغال في الخلفية.</p>
+        ) : null}
         <Button onClick={onClose}>تمام</Button>
       </Dialog>
     );

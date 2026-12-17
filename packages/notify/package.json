@@ -25,14 +25,14 @@
   },
   "dependencies": {
     "@tawsela/db": "workspace:*",
-    "@tawsela/shared": "workspace:*"
+    "@tawsela/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@tawsela/tsconfig": "workspace:*",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "4.1.12",
     "dotenv": "^18.0.9",
-    "drizzle-orm": "^0.45.4",
     "mysql2": "^3.24.6",
     "oxlint": "^1.91.0",
     "typescript": "^5.9.3",

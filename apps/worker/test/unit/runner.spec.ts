@@ -30,11 +30,19 @@ class FakeStore implements JobStore {
   events: string[] = [];
   failResult: 'retry' | 'failed' = 'retry';
   claimError: Error | null = null;
+  failError: Error | null = null;
+  claimedBy: string[] = [];
 
-  async claim(): Promise<ClaimedJob | null> {
+  async claim(workerId: string): Promise<ClaimedJob | null> {
     this.events.push('claim');
+    this.claimedBy.push(workerId);
     if (this.claimError) throw this.claimError;
     return this.claims.shift() ?? null;
+  }
+
+  async extend(job: ClaimedJob): Promise<boolean> {
+    this.events.push(`extend ${job.id}`);
+    return true;
   }
 
   async nextChunk<T>(job: ClaimedJob): Promise<{ seq: number; items: T[] } | null> {
@@ -53,6 +61,11 @@ class FakeStore implements JobStore {
 
   async fail(job: ClaimedJob, error: unknown, terminal?: boolean): Promise<'retry' | 'failed'> {
     this.events.push(`fail ${job.id}${terminal ? ' terminal' : ''}: ${error instanceof Error ? error.message : String(error)}`);
+    if (this.failError) {
+      const err = this.failError;
+      this.failError = null;
+      throw err;
+    }
     return this.failResult;
   }
 
@@ -235,5 +248,71 @@ describe('Runner', () => {
     expect(Date.now() - started).toBeLessThan(500);
     expect(log.warns[0]).toMatch(/Claim failed: db down/);
     expect(store.events.some((e) => e.startsWith('fail') || e.startsWith('release'))).toBe(false);
+  });
+
+  it('keeps its loop alive when marking a job failed throws (the database went away)', async () => {
+    const store = new FakeStore();
+    store.claims = [makeJob({ id: 7 }), makeJob({ id: 8 })];
+    store.chunks = [{ seq: 0, items: [1] }];
+    store.failError = new Error('db down');
+    let calls = 0;
+    const handler: JobHandler<'campaign'> = {
+      type: 'campaign',
+      async persist() {
+        calls++;
+        if (calls === 1) throw new Error('boom');
+      },
+    };
+    const log = collector();
+    const runner = makeRunner(store, [['campaign', handler]], log);
+    runner.start();
+    await waitFor(() => store.events.includes('finish 8'));
+    await runner.stop();
+
+    expect(store.events).toContain('fail 7: boom');
+    expect(log.warns.some((w) => /Job 7 .*db down/.test(w))).toBe(true);
+  });
+
+  it('renews the lease while after runs (pushes can outlast it)', async () => {
+    const store = new FakeStore();
+    store.claims = [makeJob()];
+    store.chunks = [{ seq: 0, items: [1] }];
+    const handler: JobHandler<'campaign'> = {
+      type: 'campaign',
+      async persist() {},
+      async after() {
+        await new Promise((r) => setTimeout(r, 120));
+      },
+    };
+    const log = collector();
+    const runner = makeRunner(store, [['campaign', handler]], log, { leaseMs: 60 });
+    runner.start();
+    await waitFor(() => store.events.includes('finish 7'));
+    await runner.stop();
+
+    const afterChunk = store.events.slice(store.events.indexOf('complete 0 1'));
+    expect(afterChunk.filter((e) => e === 'extend 7').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('gives each loop its own worker id, so two loops never share a lease', async () => {
+    const store = new FakeStore();
+    const log = collector();
+    const runner = makeRunner(store, [], log, { concurrency: 2 });
+    runner.start();
+    await waitFor(() => new Set(store.claimedBy).size >= 2);
+    await runner.stop();
+
+    expect(new Set(store.claimedBy)).toEqual(new Set(['w1:0', 'w1:1']));
+  });
+
+  it('keeps the plain worker id with one loop', async () => {
+    const store = new FakeStore();
+    const log = collector();
+    const runner = makeRunner(store, [], log);
+    runner.start();
+    await waitFor(() => store.claimedBy.length > 0);
+    await runner.stop();
+
+    expect(store.claimedBy[0]).toBe('w1');
   });
 });

@@ -232,6 +232,18 @@ describe('MysqlJobStore chunks, finish, progress', () => {
     const [row] = await db.select().from(jobs);
     expect(row).toMatchObject({ doneChunks: 0, doneItems: 0 });
   });
+
+  it('extend renews the lease for its owner only', async () => {
+    const { id } = await enqueueJob(store, db, [1, 2, 3]);
+    const job = (await store.claim('w1', 1_000))!;
+    const before = Date.now();
+    expect(await store.extend(job, 60_000)).toBe(true);
+    const [row] = await db.select().from(jobs);
+    expect(row!.lockedUntil!.getTime()).toBeGreaterThan(before + 30_000);
+
+    await db.execute(sql`UPDATE jobs SET locked_by = 'w2' WHERE id = ${id}`);
+    expect(await store.extend(job, 60_000)).toBe(false);
+  });
 });
 
 describe('MysqlJobStore.fail and release', () => {
