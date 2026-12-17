@@ -5,7 +5,7 @@ import { type Env, validateEnv } from './core/config/env.js';
 import { DbModule } from './core/db/db.module.js';
 import { httpLogOptions, RuntimeMonitor } from './core/logging.js';
 import { MailModule } from './core/mail/mailer.js';
-import { PushModule } from './core/push/expo-push.js';
+import { PushModule } from './core/push/push.module.js';
 import { AddressesModule } from './modules/addresses/addresses.module.js';
 import { AdminsModule } from './modules/admins/admins.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';

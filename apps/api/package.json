@@ -41,6 +41,7 @@
     "@nestjs/websockets": "^12.3.2",
     "@node-rs/argon2": "^2.2.2",
     "@tawsela/db": "workspace:*",
+    "@tawsela/notify": "workspace:*",
     "@tawsela/shared": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",

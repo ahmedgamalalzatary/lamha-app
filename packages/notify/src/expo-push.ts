@@ -1,7 +1,4 @@
-import { Global, Injectable, Logger, Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { NEW_ORDER_SOUND, PushChannel } from '@tawsela/shared';
-import type { Env } from '../config/env.js';
 
 /**
  * One push, as Expo's API takes it. `data.path` is where tapping it goes in the app; `data.ring` marks a
@@ -26,6 +23,19 @@ export interface PushTicket {
   details?: { error?: string };
 }
 
+/** The slice of a logger this package needs. */
+export interface PushLog {
+  warn(message: string): void;
+}
+
+export interface ExpoPushOptions {
+  /** The Expo project's push access token, when push security is on. */
+  accessToken?: string;
+  /** True in tests: nothing is sent, every message gets an "ok" ticket. */
+  testing?: boolean;
+  log?: PushLog;
+}
+
 const EXPO_URL = 'https://exp.host/--/api/v2/push/send';
 /** Expo takes up to 100 messages per request… */
 const CHUNK = 100;
@@ -34,18 +44,18 @@ const PAUSE_MS = 200;
 
 /**
  * Sends pushes through Expo's push HTTP API, no SDK (contract §15.1 #7). EXPO_ACCESS_TOKEN is used
- * when set (push security on in the Expo project). Nothing is sent while NODE_ENV is test: the
- * dashboard's and the app's test servers never reach Expo.
+ * when set (push security on in the Expo project). Nothing is sent while testing: the dashboard's
+ * and the app's test servers never reach Expo.
  */
-@Injectable()
 export class ExpoPush {
-  private readonly log = new Logger(ExpoPush.name);
   private readonly token: string | undefined;
   private readonly testing: boolean;
+  private readonly log: PushLog;
 
-  constructor(config: ConfigService<Env, true>) {
-    this.token = config.get('EXPO_ACCESS_TOKEN', { infer: true });
-    this.testing = config.get('NODE_ENV', { infer: true }) === 'test';
+  constructor(options: ExpoPushOptions = {}) {
+    this.token = options.accessToken;
+    this.testing = options.testing ?? false;
+    this.log = options.log ?? console;
   }
 
   /** One ticket per message, in order. A failed request gives error tickets, never throws. */
@@ -77,7 +87,3 @@ export class ExpoPush {
     return tickets;
   }
 }
-
-@Global()
-@Module({ providers: [ExpoPush], exports: [ExpoPush] })
-export class PushModule {}

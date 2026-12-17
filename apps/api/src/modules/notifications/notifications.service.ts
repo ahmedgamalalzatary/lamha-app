@@ -1,26 +1,14 @@
 import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { audienceLabel, type CampaignAudience, campaignPath, type CampaignPreview, cairoDayRange, type AppNotification, type Campaign, type CampaignInput, type Locale, type Notice, type NotificationsPage, NEW_ORDER_SOUND, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
+import { audienceLabel, type CampaignAudience, campaignPath, type CampaignPreview, cairoDayRange, type AppNotification, type Campaign, type CampaignInput, type NotificationsPage, PUSH_CHANNELS, type PushChannel } from '@tawsela/shared';
 import { and, count, desc, eq, exists, gt, gte, inArray, isNull, lt, notExists, or, sql, sum, type SQL } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { ExpoPush, type PushMessage } from '../../core/push/expo-push.js';
+import { Deliverer, ExpoPush, type NoticeFor, type Send } from '@tawsela/notify';
 import { addresses, zones, drivers, shifts, products, stores, orders, users, campaigns, notifications, pushTokens } from '@tawsela/db';
 import { nameOf } from '../audit/audit.service.js';
 
 /** Rows per insert when a campaign fills every customer's الإشعارات. */
 const INSERT_CHUNK = 1000;
-
-/** What to tell each account, in its language (D13: or its own text); null tells that one nothing. */
-export type NoticeFor = (locale: Locale, userId: number) => Notice | null;
-
-interface Send {
-  /** Where tapping it goes in the app. */
-  path: string | null;
-  /** Kept in الإشعارات too (new offers are pushed only). */
-  keep: boolean;
-  /** A store's new order: its own tone and long vibration ("orders" channel), sent high priority. */
-  ring?: boolean;
-}
 
 /**
  * الإشعارات and push (contract §8.14, §9, §10, §11). Every notice is sent after the change it tells
@@ -30,15 +18,18 @@ interface Send {
 @Injectable()
 export class NotificationsService {
   private readonly log = new Logger(NotificationsService.name);
+  private readonly deliverer: Deliverer;
 
   constructor(
     @InjectDb() private readonly db: Db,
-    private readonly expo: ExpoPush,
-  ) {}
+    expo: ExpoPush,
+  ) {
+    this.deliverer = new Deliverer(db, expo, { warn: (message) => this.log.warn(message) });
+  }
 
   /** Fire and forget: the caller has already answered its own request. */
   tell(userIds: number[], build: NoticeFor, send: Send): void {
-    void this.deliver(userIds, build, send).catch((err: unknown) => this.log.warn(`Notice not sent: ${String(err)}`));
+    void this.deliverer.deliver(userIds, build, send).catch((err: unknown) => this.log.warn(`Notice not sent: ${String(err)}`));
   }
 
   /** Every partner account of a store. */
@@ -271,50 +262,5 @@ export class NotificationsService {
         createdAt: c.createdAt.toISOString(),
       };
     });
-  }
-
-  private async deliver(userIds: number[], build: NoticeFor, send: Send): Promise<void> {
-    if (!userIds.length) return;
-    const people = await this.db
-      .select({ id: users.id, locale: users.locale, enabled: users.notificationsEnabled, sound: users.notificationSound })
-      .from(users)
-      .where(and(inArray(users.id, [...new Set(userIds)]), isNull(users.deletedAt), isNull(users.disabledAt)));
-    const told = people.flatMap((p) => {
-      const n = build(p.locale, p.id);
-      return n ? [{ ...p, notice: n }] : [];
-    });
-    if (!told.length) return;
-    if (send.keep) {
-      await this.db
-        .insert(notifications)
-        .values(told.map((p) => ({ userId: p.id, kind: p.notice.kind, title: p.notice.title, body: p.notice.body, path: send.path })));
-    }
-    const pushed = told.filter((p) => p.enabled);
-    if (!pushed.length) return;
-    const tokens = await this.db
-      .select({ userId: pushTokens.userId, token: pushTokens.token, channels: pushTokens.channels })
-      .from(pushTokens)
-      .where(
-        inArray(
-          pushTokens.userId,
-          pushed.map((p) => p.id),
-        ),
-      );
-    const byUser = new Map(pushed.map((p) => [p.id, p]));
-    const messages: PushMessage[] = tokens.map((t) => {
-      const { notice: n, sound } = byUser.get(t.userId)!;
-      // "صوت الإشعار" off (L5 #20): no sound on iOS, and Android's channel without one when the phone
-      // made it; a phone that never did gets "default", which rings but still shows.
-      const has = t.channels.split(',');
-      const message: PushMessage = { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: sound ? 'default' : null, channelId: !sound && has.includes('silent') ? 'silent' : 'default' };
-      if (!send.ring) return message;
-      // A new order rings with its tone, on a phone that made the "orders" channel; an older build
-      // keeps its usual sound. Its sound switch still wins.
-      const ring = sound && has.includes('orders');
-      return { ...message, data: { ...message.data, ring: true as const }, ...(ring ? { sound: NEW_ORDER_SOUND, channelId: 'orders' as const } : {}), priority: 'high' as const };
-    });
-    const tickets = await this.expo.send(messages);
-    const gone = messages.filter((_, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((m) => m.to);
-    if (gone.length) await this.db.delete(pushTokens).where(inArray(pushTokens.token, gone));
   }
 }
