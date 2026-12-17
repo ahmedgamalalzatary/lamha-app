@@ -86,7 +86,8 @@ describe('a store list (contract §8.3; real API)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'رتب حسب' }));
     await fireEvent.press(await screen.findByRole('radio', { name: 'الأحدث' }));
-    await waitFor(() => expect(rows()).toEqual(['أسماك الزعيم', 'كبدة الحاج', 'شاورما الساقية']));
+    // Open restaurants first (459be0a), newest first inside each group; أسماك الزعيم is closed.
+    await waitFor(() => expect(rows()).toEqual(['كبدة الحاج', 'شاورما الساقية', 'أسماك الزعيم']));
 
     await fireEvent.press(screen.getByRole('button', { name: 'الاستلام' }));
     await waitFor(() => expect(rows()).toEqual(['كبدة الحاج']));
