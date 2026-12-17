@@ -1,4 +1,4 @@
-import { isCustomizable, type Product } from '@tawsela/shared';
+import { cardCustomizable, type Product, type RailProduct } from '@tawsela/shared';
 import { ChevronLeft, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet } from 'react-native';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
@@ -15,9 +15,9 @@ const ignore = () => undefined;
  * item has choices, and the count in orange once it is in the cart. Tapping the count does nothing
  * (customer/store/grid-count-badge.png); it still takes the tap so the item behind it does not open.
  */
-export function AddButton({ product, count, onPress }: { product: Product; count: number; onPress: () => void }) {
+export function AddButton({ product, count, onPress }: { product: Product | RailProduct; count: number; onPress: () => void }) {
   const t = useT();
-  const custom = isCustomizable(product);
+  const custom = cardCustomizable(product);
   if (count) {
     return (
       <Pressable accessible accessibilityLabel={t('store.inCart', { name: product.name, count })} onPress={ignore} hitSlop={6} style={[styles.button, styles.filled]}>

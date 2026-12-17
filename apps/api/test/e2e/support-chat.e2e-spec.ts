@@ -108,6 +108,29 @@ describe('the live support chat and أسئلة بتتكرر (e2e, L12 #15)', () 
     expect((await inbox())[0].unread).toBe(0);
   });
 
+  it('a message to an existing thread never tries to make the thread again (load test v5, problem 1)', async () => {
+    // The old upsert ran on every message: under load it locked other customers' threads (2,009 lock
+    // waits at 60 senders), and each try used up a chat id, which is what this test can see.
+    await write({ text: 'السلام عليكم' }).expect(201);
+    await write({ text: 'فين طلبي؟' }).expect(201);
+    await write({ text: 'لسه مستني' }).expect(201);
+    await write({ text: 'أهلاً' }, other).expect(201);
+    const ids = await sql<{ customer_id: number; id: number }[]>('SELECT customer_id, id FROM support_chats ORDER BY id');
+    expect(ids).toEqual([
+      { customer_id: customerId, id: 1 },
+      { customer_id: otherId, id: 2 },
+    ]);
+    expect((await mine()).messages).toHaveLength(3);
+    expect((await inbox()).find((c: { customer: { id: number } }) => c.customer.id === customerId).unread).toBe(3);
+  });
+
+  it('two first messages at once make one thread and count both unread', async () => {
+    await Promise.all([write({ text: 'واحد' }).expect(201), write({ text: 'اتنين' }).expect(201)]);
+    const rows = await inbox();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].unread).toBe(2);
+  });
+
   it('the admin answers: the customer sees it unread, is pushed, and reads it', async () => {
     await http().post('/v1/me/push-tokens').set(customer).send({ token: 'ExponentPushToken[customer]' }).expect(204);
     await write({ text: 'فين طلبي؟' }).expect(201);

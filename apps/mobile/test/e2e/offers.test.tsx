@@ -3,6 +3,7 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { Stack } from 'expo-router';
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
+import { SHORT_RAIL_BUILD } from '@tawsela/shared';
 import { ToastHost, toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
@@ -10,9 +11,16 @@ import { OffersScreen } from '@/features/offers/screens/OffersScreen';
 import { StoreProductsScreen } from '@/features/store/screens/StoreProductsScreen';
 import { StoreScreen } from '@/features/store/screens/StoreScreen';
 import { StoresScreen } from '@/features/stores/screens/StoresScreen';
-import { insertCategory, insertMenuItem, insertStore } from '../utils/catalog';
+import { insertCategory, insertMenuItem, insertOptionGroup, insertStore } from '../utils/catalog';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
 import { renderApp, testQueryClient } from '../utils/render';
+
+// The build the app says it is: null is a local build (1); the rail tests are the app from the short cards on.
+const mockBuild: { current: number | null } = { current: null };
+jest.mock('@/core/version/app-update', () => {
+  const actual = jest.requireActual('@/core/version/app-update');
+  return { ...actual, appBuild: () => (mockBuild.current === null ? actual.appBuild() : { build: mockBuild.current, platform: 'android' }) };
+});
 
 let client: QueryClient;
 function Root() {
@@ -149,6 +157,34 @@ describe('the offers screen (contract §8.10; real API)', () => {
 });
 
 describe('home banners (contract §8.2; real API)', () => {
+  beforeEach(() => {
+    mockBuild.current = SHORT_RAIL_BUILD;
+  });
+  afterEach(() => {
+    mockBuild.current = null;
+  });
+
+  it('a rail\'s short card loads the whole product when opened; "+" adds a simple one at once (load test v5, problem 4)', async () => {
+    const res = await sql<{ insertId: number }>("INSERT INTO banners (image, place, store_id, opens, sort_order) VALUES ('/uploads/catalog/b.jpg', 'rail', ?, 'products', 0)", [kebab]);
+    const [{ id: kebabItem }] = await sql<{ id: number }[]>("SELECT id FROM products WHERE name = 'كباب'");
+    await insertOptionGroup(kebabItem!, 'الحجم', true, 1, [['كبير', 20]]);
+    await sql('INSERT INTO rail_picks (banner_id, product_id, sort_order, sticker) VALUES (?, ?, 0, NULL), (?, ?, 1, NULL)', [res.insertId, kebabItem, res.insertId, tomato]);
+    await renderApp(ROUTES, { initialUrl: '/customer' });
+    const rail = await screen.findByTestId('banner-rail', {}, { timeout: 5000 });
+
+    // A product with choices: "+" reads "اختر", and the sheet opens with its choices loaded.
+    await fireEvent.press(within(rail).getByRole('button', { name: 'اختر كباب' }));
+    expect(await screen.findByRole('radio', { name: 'كبير (+20.00 ج.م)' })).toBeTruthy();
+    expect(await sql('SELECT id FROM carts')).toEqual([]);
+    await fireEvent.press(screen.getByRole('radio', { name: 'كبير (+20.00 ج.م)' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'ضيف للفاتورة • 170.00 ج.م' }));
+    await waitFor(async () => expect(await sql('SELECT store_id FROM carts')).toEqual([{ store_id: kebab }]));
+
+    // A simple one goes to its own store's cart at once.
+    await fireEvent.press(within(rail).getByRole('button', { name: 'أضف عرض الطماطم' }));
+    await waitFor(async () => expect((await sql<{ store_id: number }[]>('SELECT store_id FROM carts ORDER BY store_id')).map((c) => c.store_id)).toEqual([kebab, mart].sort((a, b) => a - b)));
+  });
+
   it('a carousel banner opens its store; a rail shows the store\'s products and opens them as one grid', async () => {
     await sql("INSERT INTO banners (image, place, store_id, opens, sort_order) VALUES ('/uploads/catalog/a.jpg', 'carousel', ?, 'store', 0)", [kebab]);
     await sql("INSERT INTO banners (image, place, store_id, opens, sort_order) VALUES ('/uploads/catalog/b.jpg', 'rail', ?, 'products', 0)", [mart]);

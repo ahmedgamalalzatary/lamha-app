@@ -11,7 +11,12 @@ import {
   type HomeScreen,
   type HomeSection,
   inSearchScope,
+  isCustomizable,
+  priceByChoice,
   type OffersQuery,
+  RAIL_ITEMS_BUILD,
+  type RailProduct,
+  SHORT_RAIL_BUILD,
   type LatLng,
   type Product,
   type SearchResult,
@@ -252,9 +257,18 @@ export class CatalogService {
    * The customer home (§8.2): the tiles customers may open, the invite card's rewards, the banners, the
    * sections, and the blocks in the admin's order (H2), leaving out shown blocks with nothing in them.
    */
-  async home(userId?: number, scope: { addressId?: number; zoneId?: number } = {}): Promise<HomeScreen> {
+  async home(userId?: number, scope: { addressId?: number; zoneId?: number } = {}, build?: number): Promise<HomeScreen> {
     const { zoneId } = await this.deliverTo(userId, scope);
-    return this.homes.get(String(zoneId ?? ''), () => this.buildHome(zoneId));
+    return railsFor(await this.homes.get(String(zoneId ?? ''), () => this.buildHome(zoneId)), build);
+  }
+
+  /** A product opened from a rail's short card (load test v5, problem 4): an active one of a store customers can see. */
+  async product(id: number): Promise<Product> {
+    const row = await this.catalog.findProduct(id);
+    const base = row?.active ? await this.pages.get(String(row.storeId), () => this.pageBase(row.storeId)) : null;
+    const product = base?.categories.flatMap((c) => c.products).find((p) => p.id === id && p.active);
+    if (!product) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No product has this id');
+    return product;
   }
 
   /** The home of one zone (or of no zone): the same for every customer in it. */
@@ -280,7 +294,7 @@ export class CatalogService {
               ? picked
               : (await this.offers.railProducts(store.id)).map((product) => ({ product, store: { id: store.id, name: store.name, logo }, sticker: null }));
         const withChoices = await this.catalog.withChoices(chosen.map((c) => c.product));
-        const items = chosen.map((c, i) => ({ product: withChoices[i]!, store: c.store, sticker: c.sticker }));
+        const items = chosen.map((c, i) => ({ product: { ...withChoices[i]!, customizable: isCustomizable(withChoices[i]!), priceByChoice: priceByChoice(withChoices[i]!) }, store: c.store, sticker: c.sticker }));
         return {
           id: banner.id,
           image: banner.image,
@@ -329,3 +343,34 @@ export class CatalogService {
     return (await this.catalog.listCuisines()).map(toCuisine);
   }
 }
+
+/**
+ * The rails as each app build reads them (load test v5, problem 4: home was 87 KB). The cached home has
+ * the whole products; builds from H4 do without the own store's copy in `products`, and builds from
+ * SHORT_RAIL_BUILD get short cards (the full product loads when one is opened).
+ */
+export function railsFor(home: HomeScreen, build?: number): HomeScreen {
+  if (build === undefined || build < RAIL_ITEMS_BUILD) return home;
+  const short = build >= SHORT_RAIL_BUILD;
+  return {
+    ...home,
+    banners: home.banners.map((b) => ({
+      ...b,
+      products: [],
+      items: short ? b.items.map((i) => ({ ...i, product: shortCard(i.product) })) : b.items,
+    })),
+  };
+}
+
+const shortCard = ({ id, storeId, name, price, oldPrice, unit, image, active, customizable, priceByChoice }: RailProduct): RailProduct => ({
+  id,
+  storeId,
+  name,
+  price,
+  oldPrice,
+  unit,
+  image,
+  active,
+  customizable,
+  priceByChoice,
+});

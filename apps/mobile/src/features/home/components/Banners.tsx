@@ -1,6 +1,7 @@
-import type { HomeBanner, Product, RailItem } from '@tawsela/shared';
+import { cardCustomizable, type HomeBanner, type Product, type RailItem, type RailProduct } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '@/components/AppText';
@@ -9,7 +10,10 @@ import { SideScroll, type SideScrollHandle } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
 import { colors, fontSizes, radius, spacing } from '@/core/theme';
-import { ProductCard } from '@/features/store/components/ProductItems';
+import { toast } from '@/components/Toast';
+import { errorMessage } from '@/core/api/error-message';
+import { ProductCard, type ProductActions } from '@/features/store/components/ProductItems';
+import { fetchProduct } from '@/features/store/api/store';
 import { ProductSheet } from '@/features/store/components/ProductSheet';
 import { useProductTaps } from '@/features/store/hooks/useProductTaps';
 
@@ -113,7 +117,7 @@ export function BannerRail({ banner }: { banner: HomeBanner }) {
       {banner.items.length ? (
         <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {banner.items.map((item) => (
-            <RailCard key={item.product.id} item={item} menu={banner.items.filter((i) => i.store.id === item.store.id).map((i) => i.product)} />
+            <RailCard key={item.product.id} item={item} />
           ))}
         </SideScroll>
       ) : null}
@@ -121,10 +125,29 @@ export function BannerRail({ banner }: { banner: HomeBanner }) {
   );
 }
 
-/** One product on a rail, with its own store's cart and product sheet (H4). */
-function RailCard({ item, menu }: { item: RailItem; menu: Product[] }) {
-  const { actions, cart, sheet, setSheet } = useProductTaps(item.store.id);
+/**
+ * One product on a rail, with its own store's cart and product sheet (H4). The card is short (load test
+ * v5, problem 4): opening it, or "‹" on one with choices, loads the whole product; "+" on a simple one
+ * adds it at once.
+ */
+function RailCard({ item }: { item: RailItem }) {
+  const client = useQueryClient();
+  const { cart, sheet, setSheet } = useProductTaps(item.store.id);
   const logo = mediaUrl(item.store.logo);
+  const open = (p: RailProduct) =>
+    void fetchProduct(client, p.id)
+      .then(setSheet)
+      .catch((e: unknown) => toast.show(errorMessage(e), 'error'));
+  const actions: ProductActions<RailProduct> = {
+    open,
+    add: (p) => {
+      if (cardCustomizable(p)) open(p);
+      else void cart.add({ product: { id: p.id, price: p.price, optionGroups: [], ingredients: [] }, optionIds: [], removedIngredientIds: [], quantity: 1 }).catch((e: unknown) => toast.show(errorMessage(e), 'error'));
+    },
+    countOf: cart.countOf,
+  };
+  // "تُطلب معًا" needs whole products: on a rail the sheet shows the product alone.
+  const menu: Product[] = [];
   return (
     <View>
       <ProductCard product={item.product} actions={actions} width={RAIL_CARD} />

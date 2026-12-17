@@ -1,4 +1,4 @@
-import { type CartItem, isCustomizable, type Product, quantityOf } from '@tawsela/shared';
+import { type CartItem, isCustomizable, type Product, quantityOf, type SheetProduct } from '@tawsela/shared';
 import { useState } from 'react';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
@@ -18,7 +18,7 @@ export function useProductTaps(storeId: number) {
   const [sheet, setSheet] = useState<Product | null>(null);
   const countOf = (id: number) => (cart ? quantityOf(cart.lines, id) : 0);
 
-  async function add({ product, ...item }: CartItem<Product>): Promise<boolean> {
+  async function add({ product, ...item }: CartItem<SheetProduct>): Promise<boolean> {
     const generation = session.generation();
     const started = !cart;
     await run(() => cartApi.add({ ...item, productId: product.id }));

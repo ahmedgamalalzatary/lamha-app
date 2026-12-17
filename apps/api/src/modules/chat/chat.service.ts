@@ -98,12 +98,12 @@ export class ChatService {
       if (!order) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
     }
     const now = new Date();
+    // The thread's row is made once per account, outside the transaction and only when missing: an
+    // insert on every message (the old upsert) locked other customers' threads under load (load test v5).
+    const [had] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, customer.id));
+    if (!had) await this.db.insert(supportChats).ignore().values({ customerId: customer.id, party: chatPartyOf(customer.role), lastMessageAt: now });
     const { chatId, messageId, wasQuiet, party } = await this.db.transaction(async (tx) => {
-      // The thread's row is made once and locked, so two messages at once count both unread.
-      await tx
-        .insert(supportChats)
-        .values({ customerId: customer.id, party: chatPartyOf(customer.role), lastMessageAt: now })
-        .onDuplicateKeyUpdate({ set: { customerId: sql`${supportChats.customerId}` } });
+      // Locked, so two messages at once count both unread.
       const [chat] = await tx.select().from(supportChats).where(eq(supportChats.customerId, customer.id)).for('update');
       await tx
         .update(supportChats)

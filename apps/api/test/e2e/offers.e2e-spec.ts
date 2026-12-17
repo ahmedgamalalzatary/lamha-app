@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import type { AdminCoupon, CatalogStore, HomeScreen, StorePage } from '@tawsela/shared';
+import { type AdminCoupon, type CatalogStore, type HomeScreen, type Product, RAIL_ITEMS_BUILD, SHORT_RAIL_BUILD, type StorePage } from '@tawsela/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { createTestApp } from '../utils/app.js';
@@ -411,6 +411,52 @@ describe('offers, codes and banners (e2e, contract §8.2, §8.4, §8.7, §8.10, 
         .send({ picks: [{ productId: shawarma, sticker: null }, { productId: shawarma, sticker: null }] })
         .expect(400);
       await http().patch(`/v1/admin/banners/${rail.id}`).set(admin).send({ picks: [{ productId: shawarma, sticker: 'x'.repeat(25) }] }).expect(400);
+    });
+
+    it('home sends each app build only the rail cards it reads (load test v5, problem 4)', async () => {
+      await http()
+        .post('/v1/admin/banners')
+        .set(admin)
+        .send({ image: '/uploads/catalog/b.jpg', place: 'rail', storeId: store, opens: 'products', sortOrder: 0, active: true, picks: [{ productId: shawarma, sticker: 'يظبط يومك' }] })
+        .expect(201);
+      const railOf = async (build?: number) => {
+        const req = http().get('/v1/catalog/home').set(customer);
+        if (build !== undefined) req.set('x-app-build', String(build)).set('x-app-platform', 'android');
+        return ((await req.expect(200)).body as HomeScreen).banners[0]!;
+      };
+      // Before H4 (and with no build said): the full cards, and the own store's copy in `products`.
+      for (const old of [undefined, RAIL_ITEMS_BUILD - 1]) {
+        const rail = await railOf(old);
+        expect(rail.products.map((p) => p.id)).toEqual([shawarma]);
+        expect(rail.items[0]!.product).toHaveProperty('optionGroups');
+      }
+      // H4 up to the short cards (every store build so far): the full cards once, no copy.
+      const full = await railOf(SHORT_RAIL_BUILD - 1);
+      expect(full.products).toEqual([]);
+      expect(full.items[0]!.product).toMatchObject({ id: shawarma, optionGroups: expect.any(Array), ingredients: expect.any(Array) });
+      // From the short cards on: what the card shows; the full product loads when it is opened.
+      const short = await railOf(SHORT_RAIL_BUILD);
+      expect(short.products).toEqual([]);
+      expect(short.items).toEqual([
+        {
+          product: { id: shawarma, storeId: store, name: 'شاورما فراخ', price: expect.any(Number), oldPrice: null, unit: null, image: null, active: true, customizable: false, priceByChoice: false },
+          store: { id: store, name: 'شاورما الساقية', logo: null },
+          sticker: 'يظبط يومك',
+        },
+      ]);
+    });
+
+    it('a product opened from a rail loads in full; a hidden or switched-off one is 404 (problem 4)', async () => {
+      const product: Product = (await http().get(`/v1/catalog/products/${shawarma}`).set(customer).expect(200)).body;
+      expect(product).toMatchObject({ id: shawarma, storeId: store, name: 'شاورما فراخ', optionGroups: expect.any(Array), ingredients: expect.any(Array) });
+      // Guests browse too.
+      await http().get(`/v1/catalog/products/${shawarma}`).expect(200);
+      await http().get('/v1/catalog/products/999999').expect(404);
+      const off = await insertProduct(store, await insertCategory(store, 'مقفول'), 'خلص', 10, false);
+      await http().get(`/v1/catalog/products/${off}`).expect(404);
+      const hidden = await insertStore({ name: 'مقفول', active: false });
+      const gone = await insertProduct(hidden, await insertCategory(hidden), 'مخفي', 10);
+      await http().get(`/v1/catalog/products/${gone}`).expect(404);
     });
 
     it('a rail with no picks keeps showing its own store\'s first products, with no stickers (H4)', async () => {

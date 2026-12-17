@@ -1,6 +1,6 @@
-import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { Controller, Get, Headers, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { CatalogStore, Cuisine, HomeScreen, SearchResult, SearchSuggestion, StorePage } from '@tawsela/shared';
+import { APP_VERSION_HEADERS, type CatalogStore, type Cuisine, type HomeScreen, type Product, readAppBuild, type SearchResult, type SearchSuggestion, type StorePage } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { CatalogService } from './catalog.service.js';
@@ -17,8 +17,15 @@ export class CatalogController {
 
   /** H6: with `addressId` or `zoneId`, the blocks of that zone. */
   @Get('home')
-  home(@CurrentUser() me: AuthUser | undefined, @Query() query: HomeQuery): Promise<HomeScreen> {
-    return this.catalog.home(me?.id, query);
+  home(@CurrentUser() me: AuthUser | undefined, @Query() query: HomeQuery, @Headers(APP_VERSION_HEADERS.build) build?: string): Promise<HomeScreen> {
+    // The rails' shape depends on the app build (load test v5, problem 4).
+    return this.catalog.home(me?.id, query, readAppBuild(build) ?? undefined);
+  }
+
+  /** A product opened from a rail's short card, with its choices (load test v5, problem 4). */
+  @Get('products/:id')
+  product(@Param('id', ParseIntPipe) id: number): Promise<Product> {
+    return this.catalog.product(id);
   }
 
   @Get('cuisines')

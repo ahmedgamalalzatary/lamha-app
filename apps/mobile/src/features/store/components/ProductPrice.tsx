@@ -1,4 +1,4 @@
-import { formatMoney, priceByChoice, type Product, productSaving } from '@tawsela/shared';
+import { cardPriceByChoice, formatMoney, type Product, productSaving, type RailProduct } from '@tawsela/shared';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useLocale, useT } from '@/core/i18n';
@@ -8,10 +8,10 @@ import { colors, fontSizes, spacing } from '@/core/theme';
  * The price on a product, or "السعر حسب الاختيار" when a required choice sets it (§6.3). A discounted
  * product shows its price in red with the old price struck through (§8.4 "العروض").
  */
-export function ProductPrice({ product }: { product: Product }) {
+export function ProductPrice({ product }: { product: Product | RailProduct }) {
   const locale = useLocale();
   const t = useT();
-  if (priceByChoice(product)) {
+  if (cardPriceByChoice(product)) {
     return (
       <AppText color={colors.ink2} size={fontSizes.body}>
         {t('store.priceByChoice')}

@@ -248,9 +248,34 @@ export interface AdminBanner extends Omit<BannerInput, 'title' | 'subtitle' | 'p
   picks: (RailPick & { name: string; storeName: string })[];
 }
 
+/**
+ * Load test v5, problem 4: what a rail card shows. App builds from SHORT_RAIL_BUILD get only this and
+ * load the full product (GET /v1/catalog/products/:id) when it is opened; older builds get the whole
+ * Product, which has these fields too.
+ */
+export interface RailProduct {
+  id: number;
+  storeId: number;
+  name: string;
+  price: number;
+  oldPrice: number | null;
+  unit: string | null;
+  image: string | null;
+  active: boolean;
+  /** It has choices or ingredients: "+" opens the product sheet instead of adding it at once. */
+  customizable: boolean;
+  /** "السعر حسب الاختيار": no price of its own, a required choice sets it. */
+  priceByChoice: boolean;
+}
+
+/** Builds from H4 read `items`; older ones (and a call with no build) also get the own store's copy in `products`. */
+export const RAIL_ITEMS_BUILD = 101;
+/** Builds from here show short rail cards (RailProduct); below, every card carries the whole Product. */
+export const SHORT_RAIL_BUILD = 199;
+
 /** H4: a product on a rail, with the store it comes from (its logo shows on the card) and its sticker. */
 export interface RailItem {
-  product: Product;
+  product: RailProduct;
   store: { id: number; name: string; logo: string | null };
   sticker: string | null;
 }
@@ -267,6 +292,6 @@ export interface HomeBanner {
   subtitle: string | null;
   /** H4: a rail's products in order: the admin's picks from any stores, or else the banner's store's first ones. */
   items: RailItem[];
-  /** The rail's products from the banner's own store only (apps before H4 add them to that store's cart). */
+  /** The rail's products from the banner's own store only (apps before H4 add them to that store's cart); empty from RAIL_ITEMS_BUILD. */
   products: Product[];
 }

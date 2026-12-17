@@ -53,6 +53,10 @@ export const isCustomizable = (p: SheetProduct) => p.optionGroups.length > 0 || 
 /** "السعر حسب الاختيار": the product has no price of its own; a required choice sets it. */
 export const priceByChoice = (p: SheetProduct) => p.price === 0 && p.optionGroups.some((g) => g.required);
 
+/** The same two facts for a card: from the whole product, or as a rail's short card carries them (load test v5, problem 4). */
+export const cardCustomizable = (p: SheetProduct | { customizable: boolean }) => ('optionGroups' in p ? isCustomizable(p) : p.customizable);
+export const cardPriceByChoice = (p: SheetProduct | { priceByChoice: boolean }) => ('optionGroups' in p ? priceByChoice(p) : p.priceByChoice);
+
 /**
  * The chosen option ids after tapping one row. A one-choice group swaps its choice (a required one
  * keeps the tapped row chosen; an optional one clears it); a bigger group toggles, up to its limit.

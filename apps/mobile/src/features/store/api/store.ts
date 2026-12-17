@@ -1,5 +1,5 @@
-import type { CatalogStore, ReviewReportInput, StorePage, StoreReviews } from '@tawsela/shared';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CatalogStore, Product, ReviewReportInput, StorePage, StoreReviews } from '@tawsela/shared';
+import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
 import { signInFor } from '@/features/auth/finish';
@@ -18,6 +18,10 @@ export function useStorePage(id: number) {
     enabled: Number.isInteger(id) && (scope.ready || scope.failed),
   });
 }
+
+/** A whole product, with its choices, for a rail's short card when it is opened (load test v5, problem 4). */
+export const fetchProduct = (client: QueryClient, id: number) =>
+  client.fetchQuery({ queryKey: ['product', id], queryFn: () => api<Product>(`/catalog/products/${id}`), staleTime: 60_000 });
 
 /** The store's reviews (L2 #5), loaded when the sheet opens, twenty at a time. */
 export function useStoreReviews(id: number, enabled: boolean) {

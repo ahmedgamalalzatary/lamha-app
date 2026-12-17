@@ -1,4 +1,4 @@
-import { formatMoney, isCustomizable, type Product, productSaving } from '@tawsela/shared';
+import { formatMoney, isCustomizable, type Product, productSaving, type RailProduct } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { UtensilsCrossed } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
@@ -10,11 +10,12 @@ import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { AddButton } from './AddButton';
 import { ProductPrice } from './ProductPrice';
 
-export interface ProductActions {
+/** What a tap does; a rail's short card (RailProduct) loads the whole product first. */
+export interface ProductActions<P extends Product | RailProduct = Product> {
   /** Opens the product sheet. */
-  open: (product: Product) => void;
+  open: (product: P) => void;
   /** "+": adds a simple item at once; an item with choices opens the sheet. */
-  add: (product: Product) => void;
+  add: (product: P) => void;
   countOf: (productId: number) => number;
 }
 
@@ -22,7 +23,7 @@ export interface ProductActions {
  * A product's picture, or a soft placeholder when it has none. A switched-off product is grey with a
  * white "غير متوفر" pill on it, as in Tawsilty; a discounted one has the lime "وفر 5.00 ج.م" tag (§8.4).
  */
-export function ProductPicture({ product, size, pill = true }: { product: Product; size?: number; pill?: boolean }) {
+export function ProductPicture({ product, size, pill = true }: { product: Product | RailProduct; size?: number; pill?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const uri = mediaUrl(product.image);
@@ -104,7 +105,7 @@ export function ProductRow({ product, actions }: { product: Product; actions: Pr
 }
 
 /** A product in a grid (contract §8.4 market and category pages): picture with "+", name, price. */
-export function ProductCard({ product, actions, width }: { product: Product; actions: ProductActions; width?: number }) {
+export function ProductCard<P extends Product | RailProduct>({ product, actions, width }: { product: P; actions: ProductActions<P>; width?: number }) {
   return (
     <View style={width ? { width } : styles.cell}>
       <PressableScale
