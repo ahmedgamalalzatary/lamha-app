@@ -73,8 +73,8 @@ export interface JobStore {
    */
   completeChunk(job: ClaimedJob, seq: number, items: number, tx: Tx, leaseMs: number): Promise<boolean>;
   finish(job: ClaimedJob): Promise<void>;
-  /** Retry with backoff, or fail when the attempts are used up. */
-  fail(job: ClaimedJob, error: unknown): Promise<'retry' | 'failed'>;
+  /** Retry with backoff, or fail when the attempts are used up (or at once when `terminal`). */
+  fail(job: ClaimedJob, error: unknown, terminal?: boolean): Promise<'retry' | 'failed'>;
   /** Graceful stop: back to queued, lease cleared, the attempt not counted. */
   release(job: ClaimedJob): Promise<void>;
   /** The latest job per ref, keyed `type:id`, for the API's lists. */

@@ -122,10 +122,10 @@ export class MysqlJobStore implements JobQueue, JobStore {
       .where(and(eq(jobs.id, job.id), eq(jobs.lockedBy, job.workerId)));
   }
 
-  async fail(job: ClaimedJob, error: unknown): Promise<'retry' | 'failed'> {
+  async fail(job: ClaimedJob, error: unknown, terminal = false): Promise<'retry' | 'failed'> {
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
     const mine = and(eq(jobs.id, job.id), eq(jobs.lockedBy, job.workerId));
-    if (job.attempts >= job.maxAttempts) {
+    if (terminal || job.attempts >= job.maxAttempts) {
       await this.db
         .update(jobs)
         .set({ status: 'failed', lastError: message, finishedAt: now(), lockedBy: null, lockedUntil: null })
