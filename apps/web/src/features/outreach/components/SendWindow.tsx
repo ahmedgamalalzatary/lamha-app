@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type JobProgress,
   NAME_TOKEN,
   OUTREACH_BODY_LIMIT,
   OUTREACH_SKIP_LABELS,
@@ -12,6 +13,8 @@ import {
   outreachProblem,
   REMINDER_TEXT,
 } from '@tawsela/shared';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/core/api/client';
 import { useId, useRef, useState } from 'react';
 import { Button, Dialog, ErrorLine, SelectField, TextField } from '@/components/ui';
 import { errorMessage } from '@/core/api/error-message';
@@ -97,6 +100,19 @@ export function SendWindow({ userIds, reminder, onClose }: { userIds?: number[];
   const [sent, setSent] = useState<OutreachSent | null>(null);
   const preview = usePreviewOutreach();
   const send = useSendOutreach();
+  // The send answers at once with a job; the window follows the job every 2 s until it is done.
+  const job = useQuery({
+    queryKey: ['admin', 'job', sent?.jobId],
+    enabled: sent?.jobId != null,
+    queryFn: () => api.request<JobProgress>(`/admin/jobs/${sent!.jobId}`),
+    refetchInterval: (query) => {
+      const state = query.state.data?.status;
+      return state === 'queued' || state === 'running' ? 2000 : false;
+    },
+    retry: false,
+  });
+  const jobStatus = job.data?.status ?? (sent ? 'queued' : null);
+  const sendingFailed = jobStatus === 'failed' || (sent !== null && job.isError);
 
   const input = (): OutreachInput =>
     reminder ? { reminderOf: reminder.id, title, body } : { userIds: userIds ?? [], title, body, couponId: couponId ? Number(couponId) : null };
@@ -130,9 +146,17 @@ export function SendWindow({ userIds, reminder, onClose }: { userIds?: number[];
   if (sent) {
     return (
       <Dialog title={heading} onClose={onClose}>
-        <p role="status" className="text-sm font-semibold text-tw-ok">
-          اتبعت لـ {sent.sent} عميل{sent.linked ? `، واتربط بالكوبون ${sent.linked}` : ''}
-        </p>
+        {sendingFailed ? (
+          <ErrorLine>الإرسال وقف — حاول تاني</ErrorLine>
+        ) : jobStatus === 'done' || sent.jobId === null ? (
+          <p role="status" className="text-sm font-semibold text-tw-ok">
+            اتبعت لـ {sent.sent} عميل{sent.linked ? `، واتربط بالكوبون ${sent.linked}` : ''}
+          </p>
+        ) : (
+          <p role="status" className="text-sm font-semibold text-tw-ok">
+            بيتبعت لـ {sent.sent} عميل…
+          </p>
+        )}
         <Button onClick={onClose}>تمام</Button>
       </Dialog>
     );

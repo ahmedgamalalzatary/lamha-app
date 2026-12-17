@@ -89,7 +89,7 @@ describe('the send window (D13; real API)', () => {
     expect(within(dialog).getByText('اطلب النهارده يا منى كود الخصم: WELCOME20', { normalizer: (t) => t.replace(/\s+/g, ' ').trim() })).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'إرسال' }));
-    expect(await within(dialog).findByRole('status')).toHaveTextContent('اتبعت لـ 1 عميل، واتربط بالكوبون 1');
+    expect(await within(dialog).findByText('اتبعت لـ 1 عميل، واتربط بالكوبون 1', undefined, { timeout: 10_000 })).toBeInTheDocument();
     await expect.poll(async () => await sql('SELECT user_id, body FROM notifications')).toEqual([{ user_id: mona, body: 'اطلب النهارده يا منى\nكود الخصم: WELCOME20' }]);
     expect(await sql('SELECT user_id FROM coupon_customers WHERE coupon_id = ?', [code])).toEqual([{ user_id: mona }]);
     await user.click(within(dialog).getByRole('button', { name: 'تمام' }));
@@ -169,7 +169,7 @@ describe('the send window (D13; real API)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('هيوصل لـ 501 عميل. متأكد؟');
     expect(await sql('SELECT COUNT(*) AS n FROM outreach_sends')).toEqual([{ n: 1 }]);
     await user.click(screen.getByRole('button', { name: 'تأكيد الإرسال' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('اتبعت لـ 501 عميل');
+    expect(await screen.findByText(/اتبعت لـ 501 عميل/, undefined, { timeout: 10_000 })).toBeInTheDocument();
   });
 
   it("reminds a coupon's linked customers who have not used it, and shows the last reminder beside it", async () => {
@@ -188,7 +188,7 @@ describe('the send window (D13; real API)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'التالي' }));
     expect(await within(dialog).findByText('هيوصل لـ 1 من 1')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'إرسال' }));
-    expect(await within(dialog).findByRole('status')).toHaveTextContent('اتبعت لـ 1 عميل');
+    expect(await within(dialog).findByText(/اتبعت لـ 1 عميل/, undefined, { timeout: 10_000 })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'تمام' }));
 
     // The last reminder's time and how many it reached, each in its own column.

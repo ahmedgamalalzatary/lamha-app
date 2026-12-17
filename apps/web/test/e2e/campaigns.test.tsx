@@ -53,7 +53,7 @@ describe('الإشعارات التفاعلية (contract §11; real API)', () =
     expect(within(dialog).getByText('سيصل الإشعار الآن إلى 1 عميل.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'تأكيد' }));
 
-    expect(await screen.findByText('تم الإرسال إلى 1 عميل')).toBeInTheDocument();
+    expect(await screen.findByText('بيتبعت لـ 1 عميل في الخلفية — تقدر تتابعه في الجدول تحت')).toBeInTheDocument();
     const row = (await screen.findByText('على كل المطاعم النهارده')).closest('tr')!;
     expect(within(row).getByText('خصم 20%')).toBeInTheDocument();
     expect(within(row).getByText('منطقة الفيوم')).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe('الإشعارات التفاعلية (contract §11; real API)', () =
     await user.click(screen.getByRole('button', { name: 'إرسال' }));
     expect(screen.getByText('سيصل الإشعار الآن إلى 2 عميل.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تأكيد' }));
-    expect(await screen.findByText('تم الإرسال إلى 2 عميل')).toBeInTheDocument();
+    expect(await screen.findByText('بيتبعت لـ 2 عميل في الخلفية — تقدر تتابعه في الجدول تحت')).toBeInTheDocument();
     expect(within((await screen.findByText('جرب توصيلة')).closest('tr')!).getByText('كل العملاء')).toBeInTheDocument();
   });
 });

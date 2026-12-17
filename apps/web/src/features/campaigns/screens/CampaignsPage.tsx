@@ -1,6 +1,6 @@
 'use client';
 
-import { audienceProblem, CAMPAIGN_BODY_LIMIT, CAMPAIGN_LIMITS, CAMPAIGN_TITLE_LIMIT, type CampaignAudience, type CampaignAudienceKind, type TopBy } from '@tawsela/shared';
+import { audienceProblem, CAMPAIGN_BODY_LIMIT, CAMPAIGN_LIMITS, CAMPAIGN_TITLE_LIMIT, type Campaign, type CampaignAudience, type CampaignAudienceKind, type CampaignStatus, type TopBy } from '@tawsela/shared';
 import { BellRing, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
@@ -13,6 +13,13 @@ import { useZones } from '@/features/zones/api/zones';
 import { useCampaignPreview, useCampaigns, useSendCampaign } from '../api/campaigns';
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' });
+
+/** The send's background progress, in the table's الحالة column. */
+function statusText(campaign: Campaign): string {
+  if (campaign.status === 'sending') return `بيتبعت ${campaign.delivered} من ${campaign.recipients}`;
+  const labels: Record<CampaignStatus, string> = { queued: 'في الانتظار', sending: '', sent: 'اتبعت', failed: 'فشل' };
+  return labels[campaign.status];
+}
 const cairoDay = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
 const KINDS: { value: CampaignAudienceKind; label: string }[] = [
@@ -191,7 +198,7 @@ export function CampaignsPage() {
           </Button>
           {sentTo !== null ? (
             <p role="status" className="text-sm font-semibold text-tw-ok">
-              تم الإرسال إلى {sentTo} عميل
+              بيتبعت لـ {sentTo} عميل في الخلفية — تقدر تتابعه في الجدول تحت
             </p>
           ) : null}
         </div>
@@ -242,6 +249,7 @@ export function CampaignsPage() {
               { key: 'to', label: 'إلى', value: (c) => c.audience },
               { key: 'opens', label: 'يفتح', value: (c) => (c.opens ? (c.opens.product ? `${c.opens.store.name} › ${c.opens.product.name}` : c.opens.store.name) : null) },
               { key: 'recipients', label: 'عدد العملاء', kind: 'number', value: (c) => c.recipients },
+              { key: 'status', label: 'الحالة', value: statusText },
               { key: 'by', label: 'أرسله', value: (c) => c.sentBy },
               { key: 'date', label: 'التاريخ', value: (c) => c.createdAt, render: (c) => <span dir="ltr">{when(c.createdAt)}</span> },
             ]}

@@ -6,7 +6,13 @@ import { api } from '@/core/api/client';
 
 const KEY = ['admin', 'campaigns'] as const;
 
-export const useCampaigns = () => useQuery({ queryKey: KEY, queryFn: () => api.request<Campaign[]>('/admin/campaigns') });
+/** The list, polled every 3 s while a send is still queued or going (the worker's progress). */
+export const useCampaigns = () =>
+  useQuery({
+    queryKey: KEY,
+    queryFn: () => api.request<Campaign[]>('/admin/campaigns'),
+    refetchInterval: (query) => ((query.state.data ?? []).some((c) => c.status === 'queued' || c.status === 'sending') ? 3000 : false),
+  });
 
 export function useSendCampaign() {
   const client = useQueryClient();
