@@ -492,6 +492,27 @@ const isImage = (v: string | null) => v === null || IMAGE_PATH.test(v) || IMAGE_
 const IMAGE_RULE = 'مسار من /uploads أو رابط http(s)';
 const NAME_MAX = 120;
 
+/** Products one file may hold; a market's whole catalog is several thousand. */
+export const STORE_FILE_PRODUCTS_MAX = 20_000;
+/** The biggest upload the API and nginx take (preview and save send the whole file as JSON). */
+export const STORE_FILE_BODY_MAX = 4 * 1024 * 1024;
+/** The upload's size as sent: UTF-8 bytes, so an Arabic letter counts 2. */
+export function storeFileBodyBytes(snapshot: StoreSnapshot): number {
+  // Counted by hand: this package builds without DOM or Node types, so no TextEncoder or Buffer.
+  const text = JSON.stringify({ snapshot });
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      bytes += 4; // a pair of UTF-16 halves is one 4-byte letter (an emoji)
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
 /** The row each product's choices start on in the الإضافات sheet, as storeFileSheets writes them. */
 function optionRows(products: StoreSnapshotProduct[]): Map<StoreSnapshotProduct['optionGroups'][number], number> {
   const rows = new Map<StoreSnapshotProduct['optionGroups'][number], number>();
@@ -530,6 +551,9 @@ export function storeSnapshotProblems(s: StoreSnapshot): StoreFileProblem[] {
   if ((st.lat === null) !== (st.lng === null)) atStore('lat', 'خط العرض وخط الطول: الاتنين أو ولا واحد');
   else if (st.lat !== null && !(Math.abs(st.lat) <= 90 && Math.abs(st.lng!) <= 180)) atStore('lat', 'خط العرض وخط الطول: إحداثيات غير صحيحة');
   if (st.freeDeliveryFrom !== null && !isMoney(st.freeDeliveryFrom)) atStore('freeDeliveryFrom', 'توصيل مجاني من (ج.م): رقم من 0 لـ 100000 أو فاضي');
+  if (s.products.length > STORE_FILE_PRODUCTS_MAX) {
+    problems.push({ sheet: S.products.name, row: null, message: `الملف فيه ${s.products.length} منتج، والحد ${STORE_FILE_PRODUCTS_MAX}` });
+  }
   if (s.cuisines.length && st.vertical !== 'restaurant') problems.push({ sheet: S.cuisines.name, row: null, message: 'أنواع الأكل للمطاعم بس' });
   if (new Set(s.cuisines).size !== s.cuisines.length) problems.push({ sheet: S.cuisines.name, row: null, message: 'نوع أكل متكرر' });
 
@@ -699,7 +723,9 @@ function shapeProblem(value: unknown, shape: Shape, path: string): string | null
     return typeof value === type && (type !== 'number' || Number.isFinite(value)) ? null : path;
   }
   if ('list' in shape && Object.keys(shape).length === 1) {
-    if (!Array.isArray(value) || value.length > 5000) return path;
+    // Only a guard against a malformed request: the real limits (STORE_FILE_PRODUCTS_MAX, the 4 MB
+    // body) come back as problems the dashboard shows.
+    if (!Array.isArray(value) || value.length > 100_000) return path;
     for (const [i, item] of value.entries()) {
       const problem = shapeProblem(item, shape.list as Shape, `${path}[${i}]`);
       if (problem) return problem;

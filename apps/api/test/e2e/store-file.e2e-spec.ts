@@ -259,6 +259,14 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       expect(body.diff.products.adds).toHaveLength(3000);
     });
 
+    it("previews a market's file of more than 5,000 products (the real one was refused as malformed)", async () => {
+      const big = await snapshot();
+      big.products = Array.from({ length: 6000 }, (_, i) => ({ ...big.products[0]!, key: null, name: `منتج ${i}`, description: null, optionGroups: [], ingredients: [] }));
+      const { body } = await preview(big).expect(200);
+      expect(body.problems).toEqual([]);
+      expect(body.diff.products.adds).toHaveLength(6000);
+    });
+
     it('refuses a file over 4 MB (413)', async () => {
       const { big, bytes } = await bigFile(4500);
       expect(bytes).toBeGreaterThan(4 * 1024 * 1024);

@@ -4,6 +4,8 @@ import {
   cairoDay,
   parseStoreCsv,
   readStoreFile,
+  STORE_FILE_BODY_MAX,
+  storeFileBodyBytes,
   type StoreFileChanges,
   type StoreFileDiff,
   type StoreFilePreview,
@@ -71,6 +73,14 @@ export function StoreFileButtons({ storeId, storeName, canImport }: { storeId: n
       const { snapshot, problems } = readStoreFile(sheets);
       if (!snapshot) {
         setStep({ kind: 'problems', problems });
+        return;
+      }
+      // The server takes 4 MB: say so here instead of sending a file it refuses.
+      const bytes = storeFileBodyBytes(snapshot);
+      if (bytes > STORE_FILE_BODY_MAX) {
+        const mb = (n: number) => (n / 1024 / 1024).toLocaleString('ar-EG', { maximumFractionDigits: 1 });
+        const message = `الملف كبير: ${mb(bytes)} ميجا، والحد ${mb(STORE_FILE_BODY_MAX)} ميجا. قلّل المنتجات أو الوصف فيه`;
+        setStep({ kind: 'problems', problems: [{ sheet: file.name, row: null, message }] });
         return;
       }
       const preview = await api.request<StoreFilePreview>(`/admin/stores/${storeId}/import/preview`, { method: 'POST', body: { snapshot } });

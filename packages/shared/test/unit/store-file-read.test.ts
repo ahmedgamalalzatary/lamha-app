@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   parseStoreCsv,
   readStoreFile,
+  STORE_FILE_BODY_MAX,
+  STORE_FILE_PRODUCTS_MAX,
   STORE_FILE_SHEETS,
+  storeFileBodyBytes,
   storeFileCsv,
   storeFileDiff,
   storeFileSheets,
@@ -262,5 +265,31 @@ describe('the shape the upload sends (item 16)', () => {
     const t = copy();
     (t.store as { pickupAllowed: unknown }).pickupAllowed = 'نعم';
     expect(storeSnapshotShapeProblem(t)).toBe('store.pickupAllowed');
+  });
+
+  it("passes a big market's file: more than 5,000 products is not a malformed request", () => {
+    const s = copy();
+    s.products = Array.from({ length: 8000 }, (_, i) => ({ ...BASE.products[1]!, key: null, name: `منتج ${i}` }));
+    expect(storeSnapshotShapeProblem(s)).toBeNull();
+  });
+});
+
+describe('how big a store file may be (item 16)', () => {
+  it(`names a file with more than ${STORE_FILE_PRODUCTS_MAX} products, in the products sheet`, () => {
+    const s = copy();
+    s.products = Array.from({ length: STORE_FILE_PRODUCTS_MAX + 1 }, (_, i) => ({ ...BASE.products[1]!, key: null, name: `منتج ${i}` }));
+    expect(storeSnapshotProblems(s)).toContainEqual({ sheet: 'المنتجات', row: null, message: `الملف فيه ${STORE_FILE_PRODUCTS_MAX + 1} منتج، والحد ${STORE_FILE_PRODUCTS_MAX}` });
+  });
+
+  it('measures the upload in bytes as it is sent (Arabic letters are 2 bytes), against the 4 MB the server takes', () => {
+    expect(STORE_FILE_BODY_MAX).toBe(4 * 1024 * 1024);
+    const s = copy();
+    const text = JSON.stringify({ snapshot: s });
+    const twoByte = text.match(/[\u0080-\u07ff]/g)?.length ?? 0;
+    const threeByte = text.match(/[\u0800-\ud7ff\ue000-\uffff]/g)?.length ?? 0;
+    expect(twoByte).toBeGreaterThan(0);
+    expect(storeFileBodyBytes(s)).toBe(text.length + twoByte + 2 * threeByte);
+    s.store.name = '🍔';
+    expect(storeFileBodyBytes(s) - storeFileBodyBytes({ ...s, store: { ...s.store, name: 'a' } })).toBe(3);
   });
 });
