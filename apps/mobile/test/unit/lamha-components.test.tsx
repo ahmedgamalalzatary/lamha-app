@@ -5,10 +5,15 @@ import { Rating, formatCount } from '@/components/Rating';
 import { ReceiptRow } from '@/components/Receipt';
 import { Segmented } from '@/components/Segmented';
 import { Stamp } from '@/components/Stamp';
+import { StoreLogo } from '@/components/StoreLogo';
 import { Stepper } from '@/components/Stepper';
 import { Switch } from '@/components/Switch';
 import { TopBar } from '@/components/TopBar';
+import { mediaUrl } from '@/core/api/client';
 import { ProductPrice } from '@/features/store/components/ProductPrice';
+
+// expo-image's native view keeps its source to itself: a plain view shows what it was given.
+jest.mock('expo-image', () => ({ Image: (props: object) => require('react').createElement(require('react-native').View, props) }));
 
 describe('Stepper', () => {
   it('adds and removes one', async () => {
@@ -139,5 +144,24 @@ describe('ProductPrice', () => {
     expect(screen.getByText('58.00 ج.م')).toBeTruthy();
     expect(screen.getByText('70.00')).toBeTruthy();
     expect(screen.getByLabelText('السعر قبل الخصم 70.00 ج.م')).toBeTruthy();
+  });
+});
+
+describe('StoreLogo', () => {
+  it('loads a stored logo from the API server, also when given its path (the store page showed an empty tile)', async () => {
+    await render(<StoreLogo name="وافليتش" logo="/uploads/catalog/logo.jpg" />);
+    expect(mediaUrl('/uploads/catalog/logo.jpg')).toMatch(/^https?:\/\/.+\/uploads\/catalog\/logo\.jpg$/);
+    expect(screen.getByTestId('store-logo', { includeHiddenElements: true })).toHaveProp('source', { uri: mediaUrl('/uploads/catalog/logo.jpg') });
+  });
+
+  it('keeps a full link as it is (what most screens pass)', async () => {
+    await render(<StoreLogo name="وافليتش" logo="https://img.test/logo.jpg" />);
+    expect(screen.getByTestId('store-logo', { includeHiddenElements: true })).toHaveProp('source', { uri: 'https://img.test/logo.jpg' });
+  });
+
+  it('shows the first letter of the name when the store has no logo', async () => {
+    await render(<StoreLogo name="وافليتش" logo={null} />);
+    expect(screen.getByText('و', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('store-logo', { includeHiddenElements: true })).toBeNull();
   });
 });

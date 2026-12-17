@@ -3,7 +3,7 @@ import { CHAT_SOCKET_EVENTS } from '@tawsela/shared';
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { apiOrigin } from '@/core/api/client';
-import { renewAndReconnect } from '@/core/api/live-reconnect';
+import { liveSocketOptions, renewAndReconnect } from '@/core/api/live-reconnect';
 import { session, useSession } from '@/core/auth/session';
 import { chatApi, INBOX_KEY } from '../api/chat';
 
@@ -17,7 +17,7 @@ export function useAdminLive(): void {
 
   useEffect(() => {
     if (adminId === undefined) return;
-    const socket = io(apiOrigin(), { transports: ['websocket'], auth: (cb) => cb({ token: session.accessToken() ?? '' }) });
+    const socket = io(apiOrigin(), { transports: ['websocket'], ...liveSocketOptions(), auth: (cb) => cb({ token: session.accessToken() ?? '' }) });
     const refresh = () => void queries.invalidateQueries({ queryKey: INBOX_KEY });
     let cancelRetry: (() => void) | undefined;
     socket.on('ready', refresh);

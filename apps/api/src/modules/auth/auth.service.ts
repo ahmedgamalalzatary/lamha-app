@@ -285,7 +285,13 @@ export class AuthService {
   async refresh(refreshToken: string): Promise<AuthResponse> {
     const row = await this.sessions.findByHash(sha256(refreshToken));
     if (!row || row.expiresAt.getTime() < Date.now()) throw this.sessionExpired();
-    if (!row.revokedAt && (await this.sessions.revoke(row.id))) return this.issue(row.userId, row.sessionVersion, row.id);
+    if (!row.revokedAt) {
+      // The new token first, then one update that revokes the old one and links it (2 writes, not 3).
+      const next = await this.issueSession(row.userId, row.sessionVersion);
+      if (await this.sessions.rotate(row.id, next.id)) return next.response;
+      // Another renewal of the same token won: this one was never given out.
+      await this.sessions.remove(next.id);
+    }
     if (await this.retryWithinGrace(row)) return this.issue(row.userId, row.sessionVersion, row.id);
     await this.users.endSessions(row.userId);
     await this.sessions.revokeAllForUser(row.userId);
@@ -391,17 +397,23 @@ export class AuthService {
    * `rotatedFrom`: the refresh token it replaces, which remembers it for the grace retry.
    */
   private async issue(userId: number, version: number, rotatedFrom?: number): Promise<AuthResponse> {
+    const { id, response } = await this.issueSession(userId, version);
+    if (rotatedFrom !== undefined) await this.sessions.setReplacedBy(rotatedFrom, id);
+    return response;
+  }
+
+  /** A new session's token row and answer, linked to nothing yet. */
+  private async issueSession(userId: number, version: number): Promise<{ id: number; response: AuthResponse }> {
     const row = await this.users.findLiveById(userId);
     if (!row) throw this.sessionExpired();
     const refreshToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + AUTH.refreshTokenDays * 86_400_000);
     const id = await this.sessions.create(row.id, version, sha256(refreshToken), expiresAt);
     if (id === undefined) throw this.sessionExpired();
-    if (rotatedFrom !== undefined) await this.sessions.setReplacedBy(rotatedFrom, id);
 
     const payload: AccessPayload = { typ: 'access', sub: row.id, role: row.role, ver: version };
     const accessToken = await this.jwt.signAsync(payload, { expiresIn: AUTH.accessTokenTtl });
     const { exp, iat } = this.jwt.decode<{ exp: number; iat: number }>(accessToken);
-    return { user: toMe(row), accessToken, refreshToken, expiresIn: exp - iat };
+    return { id, response: { user: toMe(row), accessToken, refreshToken, expiresIn: exp - iat } };
   }
 }

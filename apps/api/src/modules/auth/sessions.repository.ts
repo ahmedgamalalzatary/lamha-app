@@ -39,6 +39,23 @@ export class SessionsRepository {
     await this.db.update(refreshTokens).set({ replacedById }).where(eq(refreshTokens.id, id));
   }
 
+  /**
+   * A renewal in one write (load test v5, problem 3): the live token `id` is revoked and pointed at
+   * `replacedById`. False when it was already revoked (another renewal used it first).
+   */
+  async rotate(id: number, replacedById: number): Promise<boolean> {
+    const [res] = await this.db
+      .update(refreshTokens)
+      .set({ revokedAt: new Date(), replacedById })
+      .where(and(eq(refreshTokens.id, id), isNull(refreshTokens.revokedAt)));
+    return res.affectedRows === 1;
+  }
+
+  /** Drops a token nobody was given (a renewal that lost its race). */
+  async remove(id: number): Promise<void> {
+    await this.db.delete(refreshTokens).where(eq(refreshTokens.id, id));
+  }
+
   /** Revokes one token; false when it was already revoked (someone else used it first). */
   async revoke(id: number): Promise<boolean> {
     const [res] = await this.db

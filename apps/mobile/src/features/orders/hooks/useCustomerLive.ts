@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { apiOrigin } from '@/core/api/client';
 import { session, useSession } from '@/core/auth/session';
-import { renewAndReconnect } from '@/core/api/live-reconnect';
+import { liveSocketOptions, renewAndReconnect } from '@/core/api/live-reconnect';
 import { CHAT_KEY } from '@/features/chat/api/chat';
 import { ordersApi, ordersKey } from '../api/orders';
 
@@ -22,6 +22,7 @@ export function useCustomerLive(): void {
     if (customerId === undefined) return;
     const socket = io(apiOrigin(), {
       transports: ['websocket'],
+      ...liveSocketOptions(),
       auth: (cb) => cb({ token: session.accessToken() ?? '' }),
     });
     const refresh = () => void queries.invalidateQueries({ queryKey: ordersKey });
