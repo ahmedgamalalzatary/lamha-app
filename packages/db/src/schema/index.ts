@@ -23,3 +23,4 @@ export * from './regulations.schema.js';
 export * from './expenses.schema.js';
 export * from './outreach.schema.js';
 export * from './alerts.schema.js';
+export * from './jobs.schema.js';

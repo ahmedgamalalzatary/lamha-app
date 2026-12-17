@@ -1,0 +1,40 @@
+{
+  "name": "@tawsela/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The jobs queue (jobs and job_chunks) and its MySQL store, shared by the API and the worker.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc",
+    "clean": "rm -rf dist",
+    "lint": "oxlint src/ test/",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@tawsela/db": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@tawsela/tsconfig": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "4.1.12",
+    "dotenv": "^18.0.9",
+    "mysql2": "^3.24.6",
+    "oxlint": "^1.91.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
