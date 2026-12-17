@@ -1,13 +1,16 @@
 #!/bin/sh
 # Runs on the server, from deploy/deploy.sh: `sh deploy/server-deploy.sh <tag> <domain>`.
-# Build both images, back up, migrate, start the API, start the dashboard; roll back what is not
-# healthy. It only ever acts on Wassal's compose project.
+# Build the three images, back up, migrate, start the worker, the API, then the dashboard; roll back
+# what is not healthy. It only ever acts on Wassal's compose project.
 #
-# Order: both images are built before anything running changes, so a failed build changes nothing.
+# Order: all images are built before anything running changes, so a failed build changes nothing.
+# The worker starts before the API: a new worker beside the old API is harmless (the old API sends
+# the old way and adds no jobs), and if the new worker fails, the old API keeps running, so no job
+# is left waiting for a worker that is not there.
 # Migrations must stay backward-compatible with the previous API image: add tables and columns
 # first; renaming or dropping waits for the deploy after the code that stops using them is live.
 # A failed migration leaves the old API running (a half-applied one is retried by the next run);
-# an unhealthy new API or dashboard is rolled back to its previous image.
+# an unhealthy new worker, API or dashboard is rolled back to its previous image.
 #
 # Backup: the database is dumped right before the migrations to
 # /root/tawsela-backups/pre-deploy-<tag>.sql.gz. deploy.sh deletes it only after the whole deploy is
@@ -22,6 +25,7 @@ BACKUP_DIR=/root/tawsela-backups
 BACKUP="$BACKUP_DIR/pre-deploy-$TAG.sql.gz"
 PREVIOUS_API="$(docker inspect --format '{{.Config.Image}}' tawsela-api 2>/dev/null || true)"
 PREVIOUS_WEB="$(docker inspect --format '{{.Config.Image}}' tawsela-web 2>/dev/null || true)"
+PREVIOUS_WORKER="$(docker inspect --format '{{.Config.Image}}' tawsela-worker 2>/dev/null || true)"
 STEP=start
 
 # Whatever goes wrong, say where, so the person (or agent) reading the log knows what to look at.
@@ -32,9 +36,10 @@ report() {
   echo "SERVER STEP FAILED: $STEP (exit $code)" >&2
   case "$STEP" in
     env) echo "Nothing changed on the server." >&2 ;;
-    build) echo "Nothing changed on the server: the old API and dashboard are still running." >&2 ;;
-    backup) echo "No migration ran; the old API and dashboard are still running." >&2 ;;
+    build) echo "Nothing changed on the server: the old worker, API and dashboard are still running." >&2 ;;
+    backup) echo "No migration ran; the old worker, API and dashboard are still running." >&2 ;;
     migrate) echo "The old API is still running. The database may be half-migrated; the next deploy retries it." >&2 ;;
+    worker) echo "The new worker never became healthy; it was rolled back to ${PREVIOUS_WORKER:-nothing (no previous image)}. The old API is still running." >&2 ;;
     api) echo "The new API never became healthy; it was rolled back to ${PREVIOUS_API:-nothing (no previous image)}." >&2 ;;
     web) echo "The new API is live; the new dashboard never became healthy and was rolled back to ${PREVIOUS_WEB:-nothing (no previous image)}." >&2 ;;
   esac
@@ -57,17 +62,18 @@ done
 STEP=build
 # Docker's own builder: the images land in Docker directly (no export and import), and the package
 # and Next.js caches stay between deploys. The dashboard reuses the API build's install.
-echo "== Building tawsela-api:$TAG and tawsela-web:$TAG"
+echo "== Building tawsela-api:$TAG, tawsela-worker:$TAG and tawsela-web:$TAG"
 started=$(date +%s)
 docker build --target api -t "tawsela-api:$TAG" "$SRC"
+docker build --target worker -t "tawsela-worker:$TAG" "$SRC"
 # The dashboard map's Google key is public by nature (Google restricts it to the dashboard's site); it
 # lives in .env.production with the rest of the server's settings.
 MAPS_KEY="$(sed -n 's/^NEXT_PUBLIC_GOOGLE_MAPS_KEY=//p' "$SRC/.env.production" | tail -n 1)"
 [ -n "$MAPS_KEY" ] || echo "Warning: NEXT_PUBLIC_GOOGLE_MAPS_KEY is empty in $SRC/.env.production: the dashboard's map will say so" >&2
 docker build --target web -t "tawsela-web:$TAG" --build-arg "NEXT_PUBLIC_API_URL=https://api.$DOMAIN/v1" --build-arg "NEXT_PUBLIC_GOOGLE_MAPS_KEY=$MAPS_KEY" "$SRC"
-echo "Built both images in $(( $(date +%s) - started ))s"
+echo "Built the three images in $(( $(date +%s) - started ))s"
 
-export TAWSELA_API_TAG="$TAG" TAWSELA_WEB_TAG="$TAG"
+export TAWSELA_API_TAG="$TAG" TAWSELA_WEB_TAG="$TAG" TAWSELA_WORKER_TAG="$TAG"
 STEP=database
 echo "== Starting the database"
 $COMPOSE up -d --wait mysql
@@ -118,6 +124,10 @@ start() {
   fi
 }
 
+STEP=worker
+echo "== Starting the new worker"
+start worker TAWSELA_WORKER_TAG "$PREVIOUS_WORKER"
+
 STEP=api
 echo "== Starting the new API"
 start api TAWSELA_API_TAG "$PREVIOUS_API"
@@ -127,4 +137,4 @@ echo "== Starting the new dashboard"
 start web TAWSELA_WEB_TAG "$PREVIOUS_WEB"
 
 STEP=done
-echo "Deployed tawsela-api:$TAG and tawsela-web:$TAG"
+echo "Deployed tawsela-worker:$TAG, tawsela-api:$TAG and tawsela-web:$TAG"

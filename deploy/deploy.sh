@@ -1,5 +1,5 @@
 #!/bin/sh
-# Deploys the API and the dashboard from this PC: `sh deploy/deploy.sh` (add `--setup` the first time).
+# Deploys the API, the background worker and the dashboard from this PC: `sh deploy/deploy.sh` (add `--setup` the first time).
 # The server keeps a Git clone of this repo and builds exactly the commit that is on origin/main,
 # so what runs can always be traced to a commit. The repo is public, so no key is left there.
 #

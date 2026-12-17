@@ -61,6 +61,36 @@ services:
       retries: 6
       start_period: 20s
 
+  # Campaigns and outreach, sent in the background in chunks (load test v5, problem 2). No ports: it
+  # only talks to MySQL and Expo. Its own limits, so a big send never takes the API's memory or CPU.
+  worker:
+    image: tawsela-worker:${TAWSELA_WORKER_TAG:-latest}
+    container_name: tawsela-worker
+    restart: unless-stopped
+    env_file: /root/tawsela/.env.production
+    environment:
+      NODE_ENV: production
+      DB_POOL_SIZE: 4
+    depends_on:
+      mysql:
+        condition: service_healthy
+    mem_limit: 384m
+    cpus: '1.0'
+    # A stop lets the chunk in hand finish (its transaction and pushes), then hands the job back.
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck:
+      # The runner writes the time to this file every loop turn and every 10 s during a long chunk.
+      test: ['CMD', 'node', '-e', "const fs = require('node:fs'); try { process.exit(Date.now() - Number(fs.readFileSync('/tmp/worker-heartbeat', 'utf8')) < 30000 ? 0 : 1) } catch { process.exit(1) }"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   web:
     image: tawsela-web:${TAWSELA_WEB_TAG:-latest}
     container_name: tawsela-web

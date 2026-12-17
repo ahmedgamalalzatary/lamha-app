@@ -19,7 +19,7 @@ whatsapp-export
 .dev-logs
 docs
 deploy
-# Only the API and the dashboard are built here; the other apps give just their manifests.
+# Only the API, the worker and the dashboard are built here; the other apps give just their manifests.
 apps/mobile/*
 !apps/mobile/package.json
 apps/demo/*
@@ -28,3 +28,4 @@ apps/demo/*
 apps/api/seed
 apps/api/test
 apps/web/test
+apps/worker/test
