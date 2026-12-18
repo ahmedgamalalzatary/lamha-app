@@ -39,7 +39,7 @@ export const nextSort = (sort: Sort, key: string): Sort => {
 };
 
 /** A sortable header's button: the label, and ↑, ↓ or a faint ⇅ for no order. */
-export function SortButton({ label, dir, onClick }: { label: ReactNode; dir?: 'asc' | 'desc'; onClick: () => void }) {
+export function SortButton({ label, dir, quiet, onClick }: { label: ReactNode; dir?: 'asc' | 'desc'; /** No ⇅ until it sorts: a table of many columns has no room. */ quiet?: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="group inline-flex items-center gap-1.5">
       {label}
@@ -47,7 +47,7 @@ export function SortButton({ label, dir, onClick }: { label: ReactNode; dir?: 'a
         <ArrowUp className="size-3.5" aria-hidden />
       ) : dir === 'desc' ? (
         <ArrowDown className="size-3.5" aria-hidden />
-      ) : (
+      ) : quiet ? null : (
         <ChevronsUpDown className="size-3.5 opacity-50 group-hover:opacity-100" aria-hidden />
       )}
     </button>
@@ -81,6 +81,7 @@ export function DataTable<T>({
   selected,
   onSelectedChange,
   pageSize,
+  dense = false,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -95,7 +96,10 @@ export function DataTable<T>({
   onSelectedChange?: (keys: Key[]) => void;
   /** B2: this many rows a page, after sorting, with the pages under the table; all rows without it. */
   pageSize?: number;
+  /** Many columns: smaller text, tighter cells, everything centred. */
+  dense?: boolean;
 }) {
+  const pad = dense ? 'px-1.5 py-2.5 text-center align-middle' : 'px-4 py-3';
   const [sort, setSort] = useState<Sort>(null);
   const [page, setPage] = useState(1);
   const shown = useMemo(() => {
@@ -119,7 +123,7 @@ export function DataTable<T>({
   return (
     <>
       <div className="w-full overflow-x-auto rounded-xl border border-tw-line">
-        <table aria-label={label} aria-labelledby={labelledBy} className="w-full text-start text-sm">
+        <table aria-label={label} aria-labelledby={labelledBy} className={`w-full text-start ${dense ? 'text-xs' : 'text-sm'}`}>
           <thead className="bg-tw text-white">
             <tr>
               {picking ? (
@@ -130,8 +134,8 @@ export function DataTable<T>({
               {columns.map((c) => {
                 const dir = sort?.key === c.key ? sort.dir : undefined;
                 return (
-                  <th key={c.key} aria-sort={ariaSort(dir)} className="px-4 py-3 text-start font-semibold whitespace-nowrap">
-                    {c.value ? <SortButton label={c.label} dir={dir} onClick={() => setSort((s) => nextSort(s, c.key))} /> : c.label}
+                  <th key={c.key} aria-sort={ariaSort(dir)} className={`${dense ? 'px-1.5 py-2.5 text-center' : 'px-4 py-3 text-start'} font-semibold whitespace-nowrap`}>
+                    {c.value ? <SortButton label={c.label} dir={dir} quiet={dense} onClick={() => setSort((s) => nextSort(s, c.key))} /> : c.label}
                   </th>
                 );
               })}
@@ -154,7 +158,7 @@ export function DataTable<T>({
                     </td>
                   ) : null}
                   {columns.map((c) => (
-                    <td key={c.key} className={`px-4 py-3 ${c.wrap ? 'max-w-md min-w-48 whitespace-pre-wrap' : 'whitespace-nowrap'}`}>
+                    <td key={c.key} className={`${pad} ${c.wrap ? 'max-w-md min-w-48 whitespace-pre-wrap' : 'whitespace-nowrap'}`}>
                       {c.render ? c.render(row) : cellText(c, c.value?.(row) ?? null)}
                     </td>
                   ))}

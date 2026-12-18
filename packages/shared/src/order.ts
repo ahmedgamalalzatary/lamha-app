@@ -65,6 +65,12 @@ export const TIP_MAX = 500;
 /** A tip is 0 (none) or a whole amount up to TIP_MAX. */
 export const tipProblem = (tip: number) => !Number.isInteger(tip) || tip < 0 || tip > TIP_MAX;
 
+/**
+ * Who brings this order: the store's setting now, but an order one of the app's captains already took
+ * stays his until it ends, whatever the store is switched to [Owner, 2026-12-18].
+ */
+export const deliveredByOf = (order: { driverId: number | null }, store: { deliveredBy: DeliveredBy }): DeliveredBy => (order.driverId !== null ? 'platform' : store.deliveredBy);
+
 /** Only a delivery by the app's riders takes a tip; it goes to the rider in full, in cash. */
 export const tipAllowed = (mode: CartMode, deliveredBy: DeliveredBy) => mode === 'delivery' && deliveredBy === 'platform';
 
@@ -208,18 +214,27 @@ export interface PlacedOrder {
 
 /** A row of the dashboard's الطلبات table (contract §11). */
 export interface AdminOrder extends CustomerOrder {
-  customer: { id: number; name: string; phone: string };
+  /** chatId: their support chat, null before they ever wrote. address and location: where this order goes. */
+  customer: { id: number; name: string; phone: string; address: string | null; location: LatLng | null; chatId: number | null };
+  /** address and area: where the store is; phone and chatId: its first partner account's. */
+  store: CustomerOrder['store'] & { area: string | null; address: string | null; location: LatLng | null; phone: string | null; chatId: number | null };
+  /** المنطقة: the zone it is delivered in, or the store's for a pickup. */
+  area: string | null;
+  /** التسليم: when it was delivered; null until then. */
+  deliveredAt: string | null;
   note: string;
   /** "بدون كابتن" until a delivery man takes it (§10). */
   hasDriver: boolean;
   /** الكابتن: who took it, or whom the admin assigned. */
   driver: { id: number; name: string } | null;
-  /** A store delivering with its own people never needs a captain. */
+  /** A store delivering with its own people never needs a captain (deliveredByOf). */
   deliveredBy: DeliveredBy;
   /** C2 وقت الوصول (orderEta): null for a pickup or an order that is over. */
   eta: string | null;
   /** Past the store's promise (or its later slot). */
   late: boolean;
+  /** How far past it: 0 when not late. */
+  lateMinutes: number;
   paymentMethod: 'cash';
   payoutOption: PayoutOption;
   appShare: number;

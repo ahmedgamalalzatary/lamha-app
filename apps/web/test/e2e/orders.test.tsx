@@ -176,8 +176,9 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     await sql('UPDATE orders SET created_at = UTC_TIMESTAMP() - INTERVAL 2 HOUR WHERE id = ?', [late]);
     renderWith(<OrdersPage initialTab="preparing" />);
     const row = (await screen.findByText(`#${100000 + late}`)).closest('tr')!;
-    expect(within(row).getByText('متأخر')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'وقت الوصول' })).toBeInTheDocument();
+    expect(within(row).getByText(/^متأخر \d+ س/)).toBeInTheDocument();
+    expect(within(row).getByText('لم يتم التسليم')).toBeInTheDocument();
+    expect(within(row).getByText(/^متوقع /)).toBeInTheDocument();
   });
 
   it("reads the driver–customer chat of an order, with orders.chat.read only (B3)", async () => {

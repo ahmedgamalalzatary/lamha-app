@@ -1,0 +1,1 @@
+ALTER TABLE `stores` ADD `address_text` varchar(255);

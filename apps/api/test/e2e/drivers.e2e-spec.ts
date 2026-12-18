@@ -18,7 +18,7 @@ import type { App } from 'supertest/types.js';
 import { createTestApp } from '../utils/app.js';
 import { insertCategory, insertProduct, insertStore, linkPartner } from '../utils/catalog.js';
 import { createConnection } from 'mysql2/promise';
-import { insertUser, resetDb, sql } from '../utils/db.js';
+import { insertUser, resetDb, setPermissions, sql } from '../utils/db.js';
 
 const PASSWORD = 'secret123';
 const FAYOUM = [
@@ -532,5 +532,116 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect((await http().get(`/v1/partner/orders/${own}`).set(partner).expect(200)).body.deliveredBy).toBe('store');
     expect((await http().post(`/v1/partner/orders/${own}/out`).set(partner).expect(200)).body.status).toBe('out_for_delivery');
     expect((await http().post(`/v1/partner/orders/${own}/delivered`).set(partner).expect(200)).body.status).toBe('delivered');
+  });
+
+  it("the store's written address is on its offers and on the driver's order (عنوان البائع)", async () => {
+    await setWeek(everyDay(10));
+    const a = await newDriver('01011111111');
+    await startShift(a.auth).expect(200);
+    await http().patch(`/v1/admin/stores/${store}`).set(admin).send({ addressText: 'المسلة، ميدان المسلة' }).expect(200);
+    const id = await acceptedOrder();
+    expect((await offers(a.auth))[0]!.store).toEqual({ name: 'شاورما الساقية', area: 'الفيوم', address: 'المسلة، ميدان المسلة' });
+    const taken = await http().post(`/v1/driver/offers/${id}/accept`).set(a.auth).expect(200);
+    expect(taken.body.store).toEqual({ name: 'شاورما الساقية', area: 'الفيوم', address: 'المسلة، ميدان المسلة', location: { lat: 29.3, lng: 30.82 } });
+  });
+
+  it('switching a store to its own delivery takes its waiting orders off the open phones, and back offers them again', async () => {
+    await setWeek(everyDay(10));
+    const a = await newDriver('01011111111');
+    await startShift(a.auth).expect(200);
+    const waiting = await acceptedOrder();
+    const socket = await connect(a.auth);
+    const heard: string[] = [];
+    socket.on(DRIVER_SOCKET_EVENTS.offerGone, (e: { id: number }) => heard.push(`gone ${e.id}`));
+    socket.on(DRIVER_SOCKET_EVENTS.offer, (e: DriverOfferEvent) => heard.push(`offer ${e.id}`));
+
+    await http().patch(`/v1/admin/stores/${store}`).set(admin).send({ deliveredBy: 'store' }).expect(200);
+    await expect.poll(() => heard).toEqual([`gone ${waiting}`]);
+    expect(await offers(a.auth)).toEqual([]);
+    await http().post(`/v1/driver/offers/${waiting}/accept`).set(a.auth).expect(409, /OFFER_TAKEN/);
+
+    // Saving the store again without a change tells nobody; switching it back offers the order again.
+    await http().patch(`/v1/admin/stores/${store}`).set(admin).send({ deliveredBy: 'store' }).expect(200);
+    await http().patch(`/v1/admin/stores/${store}`).set(admin).send({ deliveredBy: 'platform' }).expect(200);
+    await expect.poll(() => heard).toEqual([`gone ${waiting}`, `offer ${waiting}`]);
+  });
+
+  it('the uploaded store file switches the delivery the same way', async () => {
+    await setWeek(everyDay(10));
+    const a = await newDriver('01011111111');
+    await startShift(a.auth).expect(200);
+    const waiting = await acceptedOrder();
+    const socket = await connect(a.auth);
+    const gone = new Promise((resolve) => socket.once(DRIVER_SOCKET_EVENTS.offerGone, resolve));
+    const snapshot = (await http().get(`/v1/admin/stores/${store}/snapshot`).set(admin).expect(200)).body;
+    snapshot.store.deliveredBy = 'store';
+    const { hash } = (await http().post(`/v1/admin/stores/${store}/import/preview`).set(admin).send({ snapshot }).expect(200)).body;
+    await http().post(`/v1/admin/stores/${store}/import`).set(admin).send({ snapshot, hash }).expect(200);
+    expect(await gone).toEqual({ id: waiting });
+  });
+
+  it('an order a captain already took stays his when the store is switched to its own delivery', async () => {
+    await setWeek(everyDay(10));
+    const a = await newDriver('01011111111');
+    const b = await newDriver('01022222222', 'سامح');
+    await startShift(a.auth).expect(200);
+    await startShift(b.auth).expect(200);
+    const id = await acceptedOrder();
+    await http().post(`/v1/driver/offers/${id}/accept`).set(a.auth).expect(200);
+    await http().patch(`/v1/admin/stores/${store}`).set(admin).send({ deliveredBy: 'store' }).expect(200);
+
+    expect((await http().get('/v1/driver/orders').set(a.auth).expect(200)).body.map((o: { id: number }) => o.id)).toEqual([id]);
+    await http().post(`/v1/partner/orders/${id}/ready`).set(partner).expect(200);
+    // The store sees it as the captain's, and cannot send it out itself.
+    expect((await http().get(`/v1/partner/orders/${id}`).set(partner).expect(200)).body.deliveredBy).toBe('platform');
+    await http().post(`/v1/partner/orders/${id}/out`).set(partner).expect(409, /ORDER_STATUS/);
+    expect((await http().get('/v1/admin/orders?status=ready').set(admin).expect(200)).body[0]).toMatchObject({ deliveredBy: 'platform', driver: { id: a.id } });
+    // The admin may still hand it to another captain, who finishes it.
+    await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: b.id }).expect(204);
+    await http().post(`/v1/driver/orders/${id}/arrived`).set(b.auth).expect(200);
+    await http().post(`/v1/driver/orders/${id}/out`).set(b.auth).expect(200);
+    expect((await http().post(`/v1/driver/orders/${id}/delivered`).set(b.auth).expect(200)).body.status).toBe('delivered');
+  });
+
+  it('the orders table gets where both sides are, how to reach them, the lateness and the delivery time', async () => {
+    await sql("UPDATE stores SET address_text = 'المسلة، ميدان المسلة' WHERE id = ?", [store]);
+    const id = await acceptedOrder();
+    const row = async () => (await http().get(`/v1/admin/orders?id=${id}`).set(admin).expect(200)).body[0];
+    expect(await row()).toMatchObject({
+      area: 'الفيوم',
+      store: { name: 'شاورما الساقية', area: 'الفيوم', address: 'المسلة، ميدان المسلة', location: { lat: 29.3, lng: 30.82 }, phone: '01000000002', chatId: null },
+      customer: { phone: '01554459196', location: { lat: ADDRESS.lat, lng: ADDRESS.lng }, chatId: null },
+      deliveredAt: null,
+      lateMinutes: 0,
+    });
+    expect((await row()).customer.address).toContain('شارع 2');
+
+    await sql("INSERT INTO support_chats (customer_id, last_message_at) SELECT id, UTC_TIMESTAMP() FROM users WHERE phone IN ('01554459196', '01000000002')");
+    await sql('UPDATE orders SET created_at = created_at - INTERVAL 3 HOUR WHERE id = ?', [id]);
+    const late = await row();
+    expect(late.late).toBe(true);
+    // 3 hours less the 25 minutes promised, plus the ride still to come.
+    expect(late.lateMinutes).toBeGreaterThanOrEqual(155);
+    expect(late.lateMinutes).toBeLessThan(200);
+    const chats = await sql<{ id: number; phone: string }[]>('SELECT c.id, u.phone FROM support_chats c JOIN users u ON u.id = c.customer_id');
+    expect(late.customer.chatId).toBe(chats.find((c) => c.phone === '01554459196')!.id);
+    expect(late.store.chatId).toBe(chats.find((c) => c.phone === '01000000002')!.id);
+
+    await http().post(`/v1/admin/orders/${id}/status`).set(admin).send({ status: 'delivered' }).expect(200);
+    expect(Date.now() - new Date((await row()).deliveredAt).getTime()).toBeLessThan(60_000);
+  });
+
+  it("the receipt reads an order's items, with orders.read only", async () => {
+    const id = await acceptedOrder();
+    await sql("UPDATE order_lines SET options = '[\"سوري\"]' WHERE order_id = ?", [id]);
+    const lines = (await http().get(`/v1/admin/orders/${id}/lines`).set(admin).expect(200)).body;
+    expect(lines).toEqual([expect.objectContaining({ name: 'شاورما فراخ', quantity: 2, unitPrice: 85, options: ['سوري'] })]);
+    await http().get('/v1/admin/orders/999999/lines').set(admin).expect(404);
+    await http().get(`/v1/admin/orders/${id}/lines`).set(partner).expect(403);
+    const staff = await insertUser('admin', '01000000009', PASSWORD);
+    await setPermissions(staff, ['stores.read']);
+    await http().get(`/v1/admin/orders/${id}/lines`).set(await signIn('01000000009')).expect(403);
+    await setPermissions(staff, ['orders.read']);
+    await http().get(`/v1/admin/orders/${id}/lines`).set(await signIn('01000000009')).expect(200);
   });
 });

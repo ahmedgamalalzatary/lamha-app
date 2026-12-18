@@ -50,13 +50,14 @@ export interface OrderStatusInput {
 export function orderEta(
   o: { status: OrderStatus; mode: CartMode; placedAt: Date; scheduledFor: Date | null; promisedMinutes: number; km: number | null; spotKm: number | null },
   now: Date,
-): { eta: string | null; late: boolean } {
-  if (o.mode === 'pickup' || FINISHED.includes(o.status)) return { eta: null, late: false };
+): { eta: string | null; late: boolean; lateMinutes: number } {
+  if (o.mode === 'pickup' || FINISHED.includes(o.status)) return { eta: null, late: false, lateMinutes: 0 };
   const promised = o.scheduledFor ?? new Date(o.placedAt.getTime() + o.promisedMinutes * 60_000);
   const ride = (km: number | null) => new Date(now.getTime() + (km === null ? 0 : etaMinutes(km)) * 60_000);
   const eta =
     o.status === 'out_for_delivery' ? ride(o.spotKm ?? o.km) : new Date(Math.max(promised.getTime(), ride(o.km).getTime()));
-  return { eta: eta.toISOString(), late: eta.getTime() > promised.getTime() };
+  const over = eta.getTime() - promised.getTime();
+  return { eta: eta.toISOString(), late: over > 0, lateMinutes: over > 0 ? Math.ceil(over / 60_000) : 0 };
 }
 
 /** GET /v1/admin/orders/:id/drivers: the working captains, nearest to the store first. */

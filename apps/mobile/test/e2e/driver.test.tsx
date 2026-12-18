@@ -364,6 +364,30 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     await waitFor(() => expect(mockTracking.stop).toHaveBeenCalledWith('wassal-delivery-tracking'));
   });
 
+  it("the store's written address shows on the offer and on his order; its zone until there is one (عنوان البائع)", async () => {
+    await sql("INSERT INTO zones (name, polygon) VALUES ('الفيوم', '[]')");
+    await sql("UPDATE stores SET zone_id = (SELECT id FROM zones WHERE name = 'الفيوم'), address_text = 'المسلة، ميدان المسلة' WHERE id = ?", [store]);
+    await call('/driver/shift/start', driverToken);
+    const id = await insertOrder('preparing');
+    const offers = await renderApp(ROUTES, { initialUrl: '/driver' });
+    // On the popup and on the card under it.
+    expect((await screen.findAllByText('المسلة، ميدان المسلة')).length).toBeGreaterThan(0);
+    await offers.unmount();
+
+    // He takes it, so no popup is left over the order's own page.
+    await call(`/driver/offers/${id}/accept`, driverToken);
+    client.clear();
+    const first = await renderApp(ROUTES, { initialUrl: `/driver-order/${id}` });
+    expect(await screen.findByText('المسلة، ميدان المسلة')).toBeTruthy();
+    await first.unmount();
+
+    await sql('UPDATE stores SET address_text = NULL WHERE id = ?', [store]);
+    client.clear();
+    await renderApp(ROUTES, { initialUrl: `/driver-order/${id}` });
+    expect(await screen.findByText('الفيوم')).toBeTruthy();
+    expect(screen.queryByText('المسلة، ميدان المسلة')).toBeNull();
+  });
+
   it('الطلبات الحالية with none: "مفيش طلبات دلوقتي" and حدّث', async () => {
     await renderApp(ROUTES, { initialUrl: '/driver/current' });
     expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
@@ -384,7 +408,7 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     await fireEvent.press(await screen.findByRole('button', { name: 'نوبات عملي' }));
     expect(await screen.findByText('نوبات العمل المتوفرة')).toBeTruthy();
     expect(screen.getByRole('button', { name: today.label }).props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getAllByText(/^\d{1,2}:\d{2} (AM|PM) - \d{1,2}:\d{2} (AM|PM)$/)).toHaveLength(1);
+    expect(await screen.findAllByText(/^\d{1,2}:\d{2} (AM|PM) - \d{1,2}:\d{2} (AM|PM)$/)).toHaveLength(1);
 
     await press(other.label);
     expect(screen.getByText('لا توجد نوبات اليوم')).toBeTruthy();

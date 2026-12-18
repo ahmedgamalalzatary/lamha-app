@@ -9,16 +9,17 @@ import {
   canAdminCancel,
   cancelReasonLabel,
   cashDue,
+  formatMoney,
   type OrderStatus,
   orderStatusLabel,
   ORDER_STATUSES,
   type StatusStep,
   statusJump,
 } from '@tawsela/shared';
-import { Ban, Bike, ClipboardList, MessagesSquare, Pencil, Shuffle } from 'lucide-react';
+import { Ban, Bike, ClipboardList, MessagesSquare, Pencil, ReceiptText, Shuffle } from 'lucide-react';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import Link from 'next/link';
-import { useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
 import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, TextField } from '@/components/ui';
@@ -27,6 +28,9 @@ import { useCan } from '@/features/auth/permissions';
 import { useAdminOrders, useAssignableDrivers, useCancelOrder, useOrderStatus } from '../api/orders';
 import { OrderChatDialog } from './OrderChatDialog';
 import { OrderEditDialog } from './OrderEditDialog';
+import { PersonCell, PersonDialog, type Side } from './OrderPeople';
+import { OrderReceiptDialog } from './OrderReceipt';
+import { cairoDate, cairoTime, deliveryText, sinceText, spanText } from '../order-text';
 
 /**
  * The tabs in Tawsilty's order: its capture shows the first three; the rest follow the order flow.
@@ -34,11 +38,22 @@ import { OrderEditDialog } from './OrderEditDialog';
  */
 export const ORDER_TABS: OrderStatus[] = ['pending_review', 'awaiting_approval', 'preparing', 'out_for_delivery', 'ready', 'delivered', 'rejected', 'cancelled'];
 
+/** The time now, moving every half minute: منذ stays right while the page is open. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
 /**
- * الطلبات (contract §11, admin/admin-orders-list-sidebar-status-tabs-flags.png): status tabs with the
- * active one in orange, an orange header row, "#504578" codes with outlined flag pills and a red bar
- * beside a flagged row. [Open] The middle columns are hidden in the capture; these follow the demo.
- * 🛵 gives an accepted delivery to a delivery man (Phase 13); notifying waits for push (Phase 16).
+ * الطلبات (contract §11): status tabs, then Tawsilty's table as the owner sent it (2026-12-18): the code
+ * with its flags and a red bar, the actions, how long ago, when it is wanted, who delivers, the zone, the
+ * time, the customer and the store with their buttons, the captain, the handing over, the money and the
+ * status. What an order's notes, wallet, points or cancel add comes after, only when a row has it.
+ * 🛵 gives an accepted delivery to a delivery man (Phase 13); 🧾 opens the receipt of any order.
  */
 export function OrdersPage({ initialTab = 'pending_review', customerId, orderId }: { initialTab?: OrderStatus; customerId?: number; orderId?: number }) {
   const [tab, setTab] = useState<OrderStatus>(initialTab);
@@ -51,7 +66,10 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
   const [chatting, setChatting] = useState<AdminOrder | null>(null);
   const [moving, setMoving] = useState<AdminOrder | null>(null);
   const [editing, setEditing] = useState<AdminOrder | null>(null);
+  const [receipt, setReceipt] = useState<AdminOrder | null>(null);
+  const [person, setPerson] = useState<{ order: AdminOrder; side: Side } | null>(null);
   const can = useCan();
+  const now = useNow();
 
   return (
     <div className="flex flex-col gap-6">
@@ -97,7 +115,16 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       ) : (
         <DataTable
           label="الطلبات"
-          columns={orderColumns(orders.data, can('orders.assign') ? setAssigning : null, can('orders.cancel') ? setCancelling : null, can('orders.chat.read') ? setChatting : null, can('orders.status') ? setMoving : null, can('orders.update') ? setEditing : null)}
+          dense
+          columns={orderColumns(orders.data, now, {
+            assign: can('orders.assign') ? setAssigning : null,
+            cancel: can('orders.cancel') ? setCancelling : null,
+            chat: can('orders.chat.read') ? setChatting : null,
+            status: can('orders.status') ? setMoving : null,
+            edit: can('orders.update') ? setEditing : null,
+            receipt: setReceipt,
+            person: (order, side) => setPerson({ order, side }),
+          })}
           rows={orders.data}
           rowKey={(o) => o.id}
           rowClassName={(o) => (flagsOf(o).length ? FLAGGED_ROW : '')}
@@ -108,6 +135,8 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
       {chatting ? <OrderChatDialog order={chatting} onClose={() => setChatting(null)} /> : null}
       {moving ? <OrderStatusDialog order={moving} onClose={() => setMoving(null)} /> : null}
       {editing ? <OrderEditDialog order={editing} onClose={() => setEditing(null)} /> : null}
+      {receipt ? <OrderReceiptDialog order={receipt} onClose={() => setReceipt(null)} /> : null}
+      {person ? <PersonDialog order={person.order} side={person.side} onClose={() => setPerson(null)} /> : null}
     </div>
   );
 }
@@ -123,10 +152,7 @@ const isLive = (o: AdminOrder) => o.status !== 'delivered' && o.status !== 'canc
 /** The red bar beside a flagged row. */
 const FLAGGED_ROW = '[&>td:first-child]:border-s-4 [&>td:first-child]:border-s-tw-danger';
 
-const flagsOf = (o: AdminOrder) => [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : []), ...(o.late ? ['متأخر'] : [])];
-
-/** وقت الوصول (C2) in Cairo, "—" for a pickup or an order that is over. */
-const etaText = (o: AdminOrder) => (o.eta ? new Date(o.eta).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : null);
+const flagsOf = (o: AdminOrder) => [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : []), ...(o.late ? [`متأخر ${spanText(o.lateMinutes)}`] : [])];
 
 /** Why it stopped (D1): what "غير ذلك" was, or the reason. */
 const stoppedWhy = (o: AdminOrder) => (o.cancel ? (o.cancel.reason === 'other' && o.cancel.note ? o.cancel.note : cancelReasonLabel(o.cancel.reason)) : null);
@@ -134,19 +160,33 @@ const stoppedWhy = (o: AdminOrder) => (o.cancel ? (o.cancel.reason === 'other' &
 const stopNote = (o: AdminOrder) => (o.cancel && o.cancel.reason !== 'other' && o.cancel.note ? o.cancel.note : null);
 const captainOf = (o: AdminOrder) => (o.mode === 'pickup' ? 'استلام من المحل' : o.deliveredBy === 'store' ? 'توصيل المتجر' : (o.driver?.name ?? null));
 
-/**
- * One fact per column. The note, the wallet and points parts and the cancel columns show only when
- * a row on the tab has them.
- */
-/** onAssign / onCancel / onChat / onStatus / onEdit: null hides the action (A1: the admin lacks its permission). */
-function orderColumns(
-  rows: AdminOrder[],
-  onAssign: ((o: AdminOrder) => void) | null,
-  onCancel: ((o: AdminOrder) => void) | null,
-  onChat: ((o: AdminOrder) => void) | null,
-  onStatus: ((o: AdminOrder) => void) | null,
-  onEdit: ((o: AdminOrder) => void) | null,
-): Column<AdminOrder>[] {
+/** What a row's buttons open; null hides one (A1: the admin lacks its permission). */
+interface Actions {
+  assign: ((o: AdminOrder) => void) | null;
+  cancel: ((o: AdminOrder) => void) | null;
+  chat: ((o: AdminOrder) => void) | null;
+  status: ((o: AdminOrder) => void) | null;
+  edit: ((o: AdminOrder) => void) | null;
+  receipt: (o: AdminOrder) => void;
+  person: (o: AdminOrder, side: Side) => void;
+}
+
+/** A dot and a word on a light pill: الموعد and التوصيل. */
+function Dotted({ tone, children }: { tone: 'ok' | 'orange' | 'ink'; children: ReactNode }) {
+  const tones = { ok: 'bg-tw-ok-50 text-green-700', orange: 'bg-tw-50 text-tw', ink: 'bg-tw-input text-tw-ink' };
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${tones[tone]}`}>• {children}</span>;
+}
+
+/** Two short lines, the second in grey. */
+const Two = ({ first, second }: { first: ReactNode; second?: ReactNode }) => (
+  <span className="inline-flex flex-col items-center gap-0.5">
+    <span>{first}</span>
+    {second ? <span className="text-tw-ink-2">{second}</span> : null}
+  </span>
+);
+
+/** One fact per column; the last ones only when a row on the tab has them. */
+function orderColumns(rows: AdminOrder[], now: number, on: Actions): Column<AdminOrder>[] {
   const any = (has: (o: AdminOrder) => unknown) => rows.some(has);
   const optional: (Column<AdminOrder> | false)[] = [
     any((o) => o.note.trim()) && { key: 'note', label: 'ملاحظات العميل', wrap: true, value: (o) => o.note.trim() || null, render: (o) => (o.note.trim() ? <span className="text-tw-danger">{o.note.trim()}</span> : '—') },
@@ -162,69 +202,91 @@ function orderColumns(
       label: 'الكود',
       value: (o) => o.code,
       render: (o) => (
-        <div className="flex items-center gap-2">
-          <span className="font-semibold" dir="ltr">
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-sm font-semibold" dir="ltr">
             #{o.code}
           </span>
           {flagsOf(o).map((f) => (
-            <span key={f} className="rounded-full border border-tw-danger px-2 py-0.5 text-xs font-semibold text-tw-danger">
+            <span key={f} className="rounded-md bg-tw-danger/10 px-2 py-0.5 font-semibold text-tw-danger">
               {f}
             </span>
           ))}
         </div>
       ),
     },
-    { key: 'store', label: 'المتجر', value: (o) => o.store.name },
-    { key: 'customer', label: 'العميل', value: (o) => o.customer.name },
-    { key: 'phone', label: 'الموبايل', value: (o) => o.customer.phone, render: (o) => <span dir="ltr">{o.customer.phone}</span> },
-    { key: 'total', label: 'الإجمالي', kind: 'money', value: (o) => o.total },
-    ...optional.filter((c) => c !== false),
-    { key: 'pay', label: 'طريقة الدفع', value: (o) => (cashDue(o) === 0 ? 'مدفوع بالكامل' : 'الدفع عند الاستلام') },
+    { key: 'actions', label: 'العمليات', render: (o) => <RowActions order={o} on={on} /> },
+    { key: 'since', label: 'منذ', value: (o) => new Date(o.createdAt).getTime(), render: (o) => sinceText(o.createdAt, now) },
+    {
+      key: 'when',
+      label: 'الموعد',
+      value: (o) => o.scheduledFor ?? '',
+      render: (o) => (o.scheduledFor ? <Two first={<Dotted tone="orange">{cairoTime(o.scheduledFor)}</Dotted>} second={cairoDate(o.scheduledFor)} /> : <Dotted tone="ok">الآن</Dotted>),
+    },
+    { key: 'delivery', label: 'التوصيل', value: deliveryText, render: (o) => <Dotted tone={deliveryText(o) === 'التطبيق' ? 'orange' : 'ink'}>{deliveryText(o)}</Dotted> },
+    { key: 'area', label: 'المنطقة', value: (o) => o.area, render: (o) => (o.area ? <span className="rounded-md bg-fuchsia-700 px-2 py-1 font-semibold text-white">{o.area}</span> : '—') },
+    { key: 'placed', label: 'وقت الطلب', value: (o) => o.createdAt, render: (o) => <Two first={<span dir="ltr">{cairoDate(o.createdAt)}</span>} second={<span dir="ltr">{cairoTime(o.createdAt)}</span>} /> },
+    { key: 'customer', label: 'العميل', value: (o) => o.customer.name, render: (o) => <PersonCell order={o} side="customer" onMore={() => on.person(o, 'customer')} /> },
+    { key: 'store', label: 'المزود', value: (o) => o.store.name, render: (o) => <PersonCell order={o} side="store" onMore={() => on.person(o, 'store')} /> },
     { key: 'captain', label: 'الكابتن', value: captainOf },
     {
-      key: 'eta',
-      label: 'وقت الوصول',
-      value: etaText,
-      render: (o) => (
-        <span dir="ltr" className={o.late ? 'font-semibold text-tw-danger' : ''}>
-          {etaText(o) ?? '—'}
-        </span>
-      ),
+      key: 'handed',
+      label: 'التسليم',
+      value: (o) => o.deliveredAt ?? o.eta,
+      render: (o) =>
+        o.deliveredAt ? (
+          <Two first="تم التسليم" second={<span dir="ltr">{cairoTime(o.deliveredAt)}</span>} />
+        ) : (
+          <Two first="لم يتم التسليم" second={o.eta ? <span className={o.late ? 'font-semibold text-tw-danger' : ''}>{`متوقع ${cairoTime(o.eta)}`}</span> : null} />
+        ),
     },
+    { key: 'items', label: 'المنتجات', kind: 'money', value: (o) => o.itemsTotal },
+    { key: 'total', label: 'الإجمالي', kind: 'money', value: (o) => o.total, render: (o) => <span className="text-sm font-bold">{formatMoney(o.total)}</span> },
     {
-      key: 'actions',
-      label: 'العمليات',
-      render: (o) => (
-        <div className="-my-1 flex items-center gap-1">
-          {onAssign && canAssign(o) ? (
-            <IconButton label={`تعيين كابتن للطلب #${o.code}`} onClick={() => onAssign(o)}>
-              <Bike className="size-4" aria-hidden />
-            </IconButton>
-          ) : null}
-          {onEdit && isLive(o) ? (
-            <IconButton label={`تعديل الطلب #${o.code}`} onClick={() => onEdit(o)}>
-              <Pencil className="size-4" aria-hidden />
-            </IconButton>
-          ) : null}
-          {onStatus ? (
-            <IconButton label={`تغيير حالة الطلب #${o.code}`} onClick={() => onStatus(o)}>
-              <Shuffle className="size-4" aria-hidden />
-            </IconButton>
-          ) : null}
-          {onChat && needsCaptain(o) ? (
-            <IconButton label={`محادثة المندوب والعميل للطلب #${o.code}`} onClick={() => onChat(o)}>
-              <MessagesSquare className="size-4" aria-hidden />
-            </IconButton>
-          ) : null}
-          {onCancel && canAdminCancel(o.status) ? (
-            <IconButton label={`إلغاء الطلب #${o.code}`} onClick={() => onCancel(o)}>
-              <Ban className="size-4" aria-hidden />
-            </IconButton>
-          ) : null}
-        </div>
-      ),
+      key: 'pay',
+      label: 'الدفع',
+      value: payText,
+      render: (o) => (cashDue(o) === 0 ? <span className="rounded-full bg-green-700 px-2 py-1 font-semibold text-white">{payText(o)}</span> : payText(o)),
     },
+    { key: 'status', label: 'الحالة', value: (o) => orderStatusLabel(o.status), render: (o) => <span className="rounded-full bg-black px-2.5 py-1 font-semibold text-white">{orderStatusLabel(o.status)}</span> },
+    ...optional.filter((c) => c !== false),
   ];
+}
+
+const payText = (o: AdminOrder) => (cashDue(o) === 0 ? 'مدفوع بالكامل' : 'الدفع عند الاستلام');
+
+function RowActions({ order: o, on }: { order: AdminOrder; on: Actions }) {
+  return (
+    <div className="flex items-center justify-center">
+      {on.edit && isLive(o) ? (
+        <IconButton small label={`تعديل الطلب #${o.code}`} onClick={() => on.edit?.(o)}>
+          <Pencil className="size-4" aria-hidden />
+        </IconButton>
+      ) : null}
+      {on.assign && canAssign(o) ? (
+        <IconButton small label={`تعيين كابتن للطلب #${o.code}`} onClick={() => on.assign?.(o)}>
+          <Bike className="size-4" aria-hidden />
+        </IconButton>
+      ) : null}
+      {on.status ? (
+        <IconButton small label={`تغيير حالة الطلب #${o.code}`} onClick={() => on.status?.(o)}>
+          <Shuffle className="size-4" aria-hidden />
+        </IconButton>
+      ) : null}
+      {on.chat && needsCaptain(o) ? (
+        <IconButton small label={`محادثة المندوب والعميل للطلب #${o.code}`} onClick={() => on.chat?.(o)}>
+          <MessagesSquare className="size-4" aria-hidden />
+        </IconButton>
+      ) : null}
+      <IconButton small label={`فاتورة الطلب #${o.code}`} onClick={() => on.receipt(o)}>
+        <ReceiptText className="size-4" aria-hidden />
+      </IconButton>
+      {on.cancel && canAdminCancel(o.status) ? (
+        <IconButton small label={`إلغاء الطلب #${o.code}`} onClick={() => on.cancel?.(o)}>
+          <Ban className="size-4" aria-hidden />
+        </IconButton>
+      ) : null}
+    </div>
+  );
 }
 
 const PARTY_OPTIONS = [{ value: '' as const, label: 'اختار' }, ...CANCEL_PARTIES.map((p) => ({ value: p, label: CANCEL_PARTY_LABELS[p] }))];

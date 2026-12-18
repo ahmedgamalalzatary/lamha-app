@@ -47,6 +47,8 @@ export const stores = mysqlTable('stores', {
   zoneId: int('zone_id', { unsigned: true }).references(() => zones.id),
   lat: degrees('lat'),
   lng: degrees('lng'),
+  /** عنوان المتجر as people say it, for the delivery men and the orders table; admin only. */
+  addressText: varchar('address_text', { length: 255 }),
   /** Free delivery from this items total, 0 for every order; null for none (§8.4). Admin only. */
   freeDeliveryFrom: money('free_delivery_from'),
   freeDeliveryPaidBy: mysqlEnum('free_delivery_paid_by', PAID_BY).notNull().default('store'),

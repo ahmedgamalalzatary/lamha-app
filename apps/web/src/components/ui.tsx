@@ -166,7 +166,7 @@ export function EmptyState({ icon: Icon, title, message }: { icon: LucideIcon; t
 }
 
 /** A square icon button with its name for screen readers and as a tooltip. */
-export function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+export function IconButton({ label, onClick, disabled, small, children }: { label: string; onClick: () => void; disabled?: boolean; /** In a dense table. */ small?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -174,7 +174,7 @@ export function IconButton({ label, onClick, disabled, children }: { label: stri
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="grid size-9 place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-50 hover:text-tw disabled:opacity-30 disabled:hover:bg-transparent"
+      className={`grid ${small ? 'size-7' : 'size-9'} place-items-center rounded-lg text-tw-ink-2 hover:bg-tw-50 hover:text-tw disabled:opacity-30 disabled:hover:bg-transparent`}
     >
       {children}
     </button>

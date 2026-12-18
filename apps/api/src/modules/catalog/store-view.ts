@@ -53,6 +53,7 @@ export function toStoreInput(row: StoreRow, cuisineIds: number[]): StoreInput {
     cuisineIds,
     zoneId: row.zoneId,
     location: locationOf(row),
+    addressText: row.addressText,
     freeDeliveryFrom: row.freeDeliveryFrom,
     freeDeliveryPaidBy: row.freeDeliveryPaidBy,
     usesTiers: row.usesTiers,

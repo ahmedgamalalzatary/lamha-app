@@ -25,3 +25,17 @@ body {
   color: var(--color-tw-ink);
   font-family: var(--font-tw);
 }
+
+/* Printing a receipt (OrderReceipt.tsx): its sheet is a copy at the end of the body, shown on paper only and alone. */
+.print-sheet {
+  display: none;
+}
+@media print {
+  body:has(> .print-sheet) > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+    width: 100%;
+  }
+}

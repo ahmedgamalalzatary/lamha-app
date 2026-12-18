@@ -17,7 +17,7 @@ const base = (over: Partial<RecalcInput> = {}): RecalcInput => ({
   freeDelivery: { from: null, paidBy: 'store' },
   coupon: null,
   adminDiscount: 0,
-  payoutOption: 'commission_and_fee',
+  payoutOption: 'app_share',
   appPercent: 10,
   paid: { wallet: 0, pointsSpent: 0, pointsPaid: 0 },
   earnEvery: 10,

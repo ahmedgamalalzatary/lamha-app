@@ -1,4 +1,4 @@
-import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   type AdminCancelInput,
   ADMIN_CANCEL_REASONS,
@@ -34,6 +34,8 @@ import {
   recalculateOrder,
   unitPrice,
   driverEarning,
+  type DeliveredBy,
+  deliveredByOf,
   type DeliveryFeeRule,
   notice,
   type OrderLine,
@@ -56,6 +58,7 @@ import {
   type PartnerOrder,
   type PartnerOrderCounts,
   type PartnerOrderDetails,
+  type PartnerOrderStatusEvent,
   payout,
   type PlacedOrder,
   type PlaceOrderInput,
@@ -82,9 +85,10 @@ import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, ne, type 
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { type Tx, type AddressRow, carts, products, storeCategories, type StoreRow, stores, ratings, users, drivers, coupons, orderEvents, orderLines, type OrderLineRow, type OrderRow, orders  } from '@tawsela/db';
+import { type Tx, addresses, type AddressRow, carts, supportChats, products, storeCategories, type StoreRow, stores, ratings, users, drivers, coupons, orderEvents, orderLines, type OrderLineRow, type OrderRow, orders  } from '@tawsela/db';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CartService } from '../cart/cart.service.js';
+import { StoreDeliverySwitch } from '../catalog/store-delivery.js';
 import { cairoMinuteOfDay, locationOf, storeIsOpen } from '../catalog/store-view.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -94,7 +98,7 @@ import { InvitesService } from '../invites/invites.service.js';
 import { type AppliedCoupon, OffersService } from '../offers/offers.service.js';
 import { nameOf } from '../audit/audit.service.js';
 import { signedFile } from '../uploads/private-files.js';
-import { offerEvent, OFFER_STATUSES, sendOf } from './driver-offers.js';
+import { customerZones, offerEvent, OFFER_STATUSES, sendOf, storeZones } from './driver-offers.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { noSendPrice, sendOff, SendService } from './send.service.js';
 import { TrackingService } from './tracking.service.js';
@@ -138,7 +142,7 @@ interface Bill extends CheckoutQuote {
 
 /** Checkout and orders (contract §8.7, §11 الطلبات). Cash on delivery only (§15.1 #2). */
 @Injectable()
-export class OrdersService {
+export class OrdersService implements OnModuleInit {
   private readonly log = new Logger(OrdersService.name);
 
   constructor(
@@ -155,7 +159,30 @@ export class OrdersService {
     private readonly send: SendService,
     private readonly tracking: TrackingService,
     private readonly alerts: AdminAlertsService,
+    private readonly delivery: StoreDeliverySwitch,
   ) {}
+
+  onModuleInit(): void {
+    this.delivery.listen((storeId, now) => this.storeDeliverySwitched(storeId, now));
+  }
+
+  /**
+   * The admin switched who delivers for a store: its orders nobody took yet leave every delivery man's
+   * phone at once, or are offered to them. One already taken stays with its captain (deliveredByOf).
+   */
+  private async storeDeliverySwitched(storeId: number, now: DeliveredBy): Promise<void> {
+    const waiting = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(eq(orders.storeId, storeId), inArray(orders.status, OFFER_STATUSES), eq(orders.mode, 'delivery'), isNull(orders.driverId)))
+      .orderBy(asc(orders.id));
+    for (const { id } of waiting) {
+      if (now === 'platform') await this.offerToDrivers(id);
+      else this.live.toDrivers(DRIVER_SOCKET_EVENTS.offerGone, { id });
+      // The store's own screens change their buttons with it.
+      this.live.toStore(storeId, ORDER_SOCKET_EVENTS.status, { id } satisfies PartnerOrderStatusEvent);
+    }
+  }
 
   quote(userId: number, input: CheckoutQuoteInput): Promise<CheckoutQuote> {
     return this.db.transaction(async (tx) => {
@@ -719,7 +746,7 @@ export class OrdersService {
       payoutOption: order.payoutOption,
       storeFromDriver: order.storeFromDriver,
       driver: driver ? { name: nameOf(driver) } : null,
-      deliveredBy: row.deliveredBy,
+      deliveredBy: deliveredByOf(order, row),
     };
   }
 
@@ -745,7 +772,7 @@ export class OrdersService {
       const [found] = await tx.select().from(orders).where(and(eq(orders.id, id), eq(orders.storeId, store.id))).for('update');
       if (!found) throw orderNotFound();
       let row = found;
-      const moved = nextStatus(row.status, action, row.mode, store.deliveredBy);
+      const moved = nextStatus(row.status, action, row.mode, deliveredByOf(row, store));
       if (!moved) throw new ApiException(HttpStatus.CONFLICT, 'ORDER_STATUS', `The order is ${row.status}; it cannot be moved by "${action}"`);
       const pricing = moved === 'preparing' && row.requestKind !== null;
       // A priced request waits for the customer's OK before it is prepared (L7 #19).
@@ -905,11 +932,22 @@ export class OrdersService {
     );
   }
 
+  /** An order's items for its receipt. */
+  async adminLines(id: number): Promise<OrderLine[]> {
+    const [order] = await this.db.select({ id: orders.id }).from(orders).where(eq(orders.id, id));
+    if (!order) throw orderNotFound();
+    return (await this.db.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.id))).map(toOrderLine);
+  }
+
   private async adminRows(where: SQL | undefined): Promise<AdminOrder[]> {
     const rows = await this.db
       .select({
         order: orders,
         store: { id: stores.id, name: stores.name, logo: stores.logo },
+        storeSpot: { lat: stores.lat, lng: stores.lng, address: stores.addressText },
+        storeArea: storeZones.name,
+        area: customerZones.name,
+        customerChat: supportChats.id,
         deliveredBy: stores.deliveredBy,
         customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone },
         driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName },
@@ -919,10 +957,16 @@ export class OrdersService {
       .innerJoin(stores, eq(stores.id, orders.storeId))
       .innerJoin(users, eq(users.id, orders.customerId))
       .leftJoin(driverUsers, eq(driverUsers.id, orders.driverId))
+      .leftJoin(storeZones, eq(storeZones.id, stores.zoneId))
+      .leftJoin(addresses, eq(addresses.id, orders.addressId))
+      .leftJoin(customerZones, eq(customerZones.id, addresses.zoneId))
+      .leftJoin(supportChats, eq(supportChats.customerId, orders.customerId))
       .where(where)
       .orderBy(desc(orders.id))
       .limit(200);
     const counts = await this.counts(this.db, rows.map((r) => r.order.id));
+    const deliveredAt = await this.deliveredTimes(rows.filter((r) => r.order.status === 'delivered').map((r) => r.order.id));
+    const contacts = await this.storeContacts([...new Set(rows.map((r) => r.store.id))]);
     const now = new Date();
     // C2 وقت الوصول: on its way, from the captain's live spot when there is one.
     const etaOf = (order: OrderRow, promised: number) => {
@@ -941,13 +985,23 @@ export class OrdersService {
         now,
       );
     };
-    return rows.map(({ order, store, deliveredBy, customer, driver, promised }) => ({
+    return rows.map(({ order, store, storeSpot, storeArea, area, customerChat, deliveredBy, customer, driver, promised }) => ({
       ...toCustomerOrder(order, store, counts.get(order.id) ?? 0),
-      customer: { id: customer.id, name: `${customer.firstName} ${customer.lastName}`.trim(), phone: order.phone ?? customer.phone },
+      store: { ...store, area: storeArea, address: storeSpot.address, location: locationOf(storeSpot), phone: null, chatId: null, ...contacts.get(store.id) },
+      customer: {
+        id: customer.id,
+        name: `${customer.firstName} ${customer.lastName}`.trim(),
+        phone: order.phone ?? customer.phone,
+        address: order.addressText,
+        location: order.lat !== null && order.lng !== null ? { lat: order.lat, lng: order.lng } : null,
+        chatId: customerChat,
+      },
+      area: order.mode === 'pickup' ? storeArea : (order.sendToZone ?? area ?? storeArea),
+      deliveredAt: deliveredAt.get(order.id) ?? null,
       note: order.note,
       hasDriver: order.driverId !== null,
       driver: order.driverId !== null && driver ? { id: order.driverId, name: nameOf(driver) } : null,
-      deliveredBy,
+      deliveredBy: deliveredByOf(order, { deliveredBy }),
       paymentMethod: 'cash',
       payoutOption: order.payoutOption,
       appShare: order.appShare,
@@ -955,6 +1009,31 @@ export class OrdersService {
       cancel: cancelOf(order),
       ...etaOf(order, promised),
     }));
+  }
+
+  /** When each was delivered (the last time, if the admin moved it back and forth). */
+  private async deliveredTimes(ids: number[]): Promise<Map<number, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: orderEvents.orderId, at: orderEvents.at })
+      .from(orderEvents)
+      .where(and(inArray(orderEvents.orderId, ids), eq(orderEvents.status, 'delivered')))
+      .orderBy(asc(orderEvents.id));
+    return new Map(rows.map((r) => [r.id, r.at.toISOString()]));
+  }
+
+  /** How to reach each store: its first partner account's phone and support chat. */
+  private async storeContacts(ids: number[]): Promise<Map<number, { phone: string; chatId: number | null }>> {
+    const found = new Map<number, { phone: string; chatId: number | null }>();
+    if (!ids.length) return found;
+    const rows = await this.db
+      .select({ storeId: users.storeId, phone: users.phone, chatId: supportChats.id })
+      .from(users)
+      .leftJoin(supportChats, eq(supportChats.customerId, users.id))
+      .where(and(eq(users.role, 'partner'), inArray(users.storeId, ids), isNull(users.deletedAt), isNull(users.disabledAt)))
+      .orderBy(asc(users.id));
+    for (const { storeId, ...contact } of rows) if (storeId !== null && !found.has(storeId)) found.set(storeId, contact);
+    return found;
   }
 
   /**
@@ -1046,7 +1125,7 @@ export class OrdersService {
       deliveryFee: row.deliveryFee,
       adminDiscount: row.adminDiscount,
       tip: row.tip,
-      tipAllowed: tipAllowed(row.mode, store?.deliveredBy ?? 'platform'),
+      tipAllowed: tipAllowed(row.mode, store ? deliveredByOf(row, store) : 'platform'),
       note: row.note,
       scheduledFor: row.scheduledFor?.toISOString() ?? null,
       money: moneyOf(row),
@@ -1084,7 +1163,7 @@ export class OrdersService {
     if (input.address && row.mode !== 'delivery') throw editRefused(HttpStatus.UNPROCESSABLE_ENTITY, 'ORDER_EDIT_ADDRESS', 'A pickup has no address');
     const [store] = await tx.select().from(stores).where(eq(stores.id, row.storeId));
     if (!store) throw orderNotFound();
-    if ((input.tip ?? 0) > 0 && !tipAllowed(row.mode, store.deliveredBy)) {
+    if ((input.tip ?? 0) > 0 && !tipAllowed(row.mode, deliveredByOf(row, store))) {
       throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, 'CHECKOUT_TIP', "A tip goes only with a delivery by the app's riders");
     }
     const rule = await this.settings.delivery(tx);
@@ -1161,7 +1240,7 @@ export class OrdersService {
       lines: hasLines ? next.map((x) => x.line) : null,
       itemsTotal: row.itemsTotal,
       mode: row.mode,
-      deliveredBy: store.deliveredBy,
+      deliveredBy: deliveredByOf(row, store),
       fee,
       feeOverride: typeof input.deliveryFee === 'number' ? input.deliveryFee : null,
       serviceFee,

@@ -8,6 +8,7 @@ import { toStaffAccount } from '../users/staff-account.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { cuisines as cuisinesTable, type HomeSectionRow, homeSections as homeSectionsTable, type HomeTileRow, homeTiles as homeTilesTable, storeCategories as storeCategoriesTable, type StoreRow, type Tx } from '@tawsela/db';
 import { CatalogRepository } from './catalog.repository.js';
+import { StoreDeliverySwitch } from './store-delivery.js';
 import { toProduct } from './store-view.js';
 import type {
   CategoryDto,
@@ -41,6 +42,7 @@ export class AdminCatalogService {
     private readonly catalog: CatalogRepository,
     private readonly users: UsersRepository,
     private readonly addresses: AddressesService,
+    private readonly delivery: StoreDeliverySwitch,
   ) {}
 
   // Stores
@@ -74,11 +76,12 @@ export class AdminCatalogService {
   }
 
   async updateStore(meId: number, id: number, body: UpdateStoreDto): Promise<AdminStore> {
-    await this.storeOrThrow(id);
+    const was = await this.storeOrThrow(id);
     const { cuisineIds, location, ...fields } = body;
     if (cuisineIds) await this.assertCuisines(cuisineIds);
     if (fields.zoneId != null) await this.addresses.assertZone(fields.zoneId);
     await this.catalog.updateStore(id, { ...fields, ...spot(location) }, cuisineIds);
+    await this.delivery.changed(id, was.deliveredBy, fields.deliveredBy ?? was.deliveredBy);
     return this.getStore(meId, id);
   }
 

@@ -32,8 +32,8 @@ const stageOf = (o: DriverOrderDetails) => (o.status === 'delivered' ? 3 : o.sta
  * their address, المنتجات folded with the count and items total ([Client] the product photo),
  * "ادفع نقداً للبائع" in pen, "حصّل من العميل" with the cash, then the step button: وصلت المحل →
  * خارج للتوصيل (once the store marked it ready) → سلّمت الطلب. A finished order opened from سجل
- * الطلبات shows the same cards without the button. [Open] Stores have no written address yet: the
- * store card shows its zone.
+ * الطلبات shows the same cards without the button. The store card shows
+ * its written address, or its zone without one.
  */
 export function DriverOrderScreen() {
   const { colors } = useTheme();
@@ -136,8 +136,9 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
               <AppText weight="bold" size={fontSizes.sectionTitle}>
                 {o.store.name}
               </AppText>
+              {/* The address the admin wrote, or the store's zone until there is one. */}
               <AppText size={14} color={colors.ink2}>
-                {o.store.area ?? '—'}
+                {o.store.address || o.store.area || '—'}
               </AppText>
             </View>
           </View>

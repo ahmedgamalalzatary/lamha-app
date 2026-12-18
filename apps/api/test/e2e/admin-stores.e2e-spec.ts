@@ -82,6 +82,17 @@ describe('/v1/admin/stores (e2e, contract §11 الموردين, §2 partner acc
     expect(row!.store_id).toBe(res.body.store.id);
   });
 
+  it('keeps the written address, trimmed; empty or null clears it, left out leaves it', async () => {
+    const { store } = (await http().post('/v1/admin/stores').set(auth()).send({ ...NEW_STORE, addressText: '  المسلة، ميدان المسلة ' }).expect(201)).body;
+    expect(store.addressText).toBe('المسلة، ميدان المسلة');
+    const patch = async (body: object) => (await http().patch(`/v1/admin/stores/${store.id}`).set(auth()).send(body).expect(200)).body.addressText;
+    expect(await patch({ minimumOrder: 70 })).toBe('المسلة، ميدان المسلة');
+    expect(await patch({ addressText: '   ' })).toBeNull();
+    expect(await patch({ addressText: 'شارع الحرية' })).toBe('شارع الحرية');
+    expect(await patch({ addressText: null })).toBeNull();
+    await http().patch(`/v1/admin/stores/${store.id}`).set(auth()).send({ addressText: 'م'.repeat(256) }).expect(400);
+  });
+
   it('makes no store when the partner phone already has an account', async () => {
     await insertUser('customer', '01554459196', PASSWORD);
     const res = await http().post('/v1/admin/stores').set(auth()).send(NEW_STORE).expect(409);

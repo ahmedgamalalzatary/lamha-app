@@ -8,8 +8,8 @@ import { locationOf } from '../catalog/store-view.js';
 /** An order waiting for a delivery man: accepted by a store the app's captains deliver for, nobody on it yet. */
 export const OFFER_STATUSES: OrderStatus[] = ['preparing', 'ready'];
 
-const storeZones = alias(zones, 'store_zones');
-const customerZones = alias(zones, 'customer_zones');
+export const storeZones = alias(zones, 'store_zones');
+export const customerZones = alias(zones, 'customer_zones');
 
 /** SQL order for the offers nearest his spot: those with a store point first, then by distance. */
 function nearestOrder(spot: LatLng): SQL[] {
@@ -27,7 +27,7 @@ function nearestOrder(spot: LatLng): SQL[] {
  */
 async function openOffers(db: Db, only: SQL, spot: LatLng | null): Promise<{ offer: DriverOffer; pickup: LatLng | null }[]> {
   const rows = await db
-    .select({ order: orders, store: { name: stores.name, lat: stores.lat, lng: stores.lng }, storeArea: storeZones.name, area: customerZones.name })
+    .select({ order: orders, store: { name: stores.name, lat: stores.lat, lng: stores.lng, addressText: stores.addressText }, storeArea: storeZones.name, area: customerZones.name })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
     .leftJoin(storeZones, eq(storeZones.id, stores.zoneId))
@@ -57,7 +57,7 @@ async function openOffers(db: Db, only: SQL, spot: LatLng | null): Promise<{ off
         id: order.id,
         code: String(100000 + order.id),
         // "ابعت أي حاجة" (L7 #18): picked up in its from-zone, dropped in its to-zone.
-        store: { name: store.name, area: order.sendFromZone ?? storeArea },
+        store: { name: store.name, area: order.sendFromZone ?? storeArea, address: order.sendWhat ? null : store.addressText },
         area: order.sendToZone ?? area,
         send: sendOf(order),
         count: counts.get(order.id) ?? 0,

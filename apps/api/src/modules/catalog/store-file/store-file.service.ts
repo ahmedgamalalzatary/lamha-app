@@ -22,6 +22,7 @@ import { zones, carts, type Tx, cuisines, productIngredients, productOptionGroup
 import { AuditService } from '../../audit/audit.service.js';
 import { UploadsService } from '../../uploads/uploads.service.js';
 import { CatalogRepository } from '../catalog.repository.js';
+import { StoreDeliverySwitch } from '../store-delivery.js';
 import { ImageFetcher, ImageFetchError } from './image-fetcher.js';
 
 /** "09:00:00" → "09:00". */
@@ -53,6 +54,7 @@ export class StoreFileService {
     private readonly uploads: UploadsService,
     private readonly images: ImageFetcher,
     private readonly audit: AuditService,
+    private readonly delivery: StoreDeliverySwitch,
   ) {}
 
   async snapshot(storeId: number, db: Db | Tx = this.db): Promise<StoreSnapshot> {
@@ -101,6 +103,7 @@ export class StoreFileService {
         freeDeliveryFrom: s.freeDeliveryFrom,
         freeDeliveryPaidBy: s.freeDeliveryPaidBy,
         usesTiers: s.usesTiers,
+        addressText: s.addressText,
       },
       cuisines: cuisineRows.map((c) => c.name),
       categories: categories.map(
@@ -173,6 +176,7 @@ export class StoreFileService {
       await Promise.all([...fetched.values()].map((path) => this.uploads.remove(path)));
       throw err;
     }
+    await this.delivery.changed(storeId, current.store.deliveredBy, next.store.deliveredBy);
     await this.audit.record(adminId, 'store.import', { type: 'store', id: storeId, name: next.store.name }, {
       adds: diff.adds,
       changes: diff.changes,
@@ -361,6 +365,8 @@ function storeColumns(st: StoreSnapshotStore) {
     freeDeliveryFrom: st.freeDeliveryFrom,
     freeDeliveryPaidBy: st.freeDeliveryPaidBy,
     usesTiers: st.usesTiers,
+    // Undefined (a file from before the field) leaves the column as it is.
+    addressText: st.addressText,
   };
 }
 

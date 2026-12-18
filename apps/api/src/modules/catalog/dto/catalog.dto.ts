@@ -160,6 +160,13 @@ export class StoreFieldsDto {
   @Type(() => LatLngDto)
   location?: LatLngDto | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: CATALOG.addressMaxLength, description: 'عنوان المتجر as written, for the delivery men; empty or null clears it' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG.addressMaxLength)
+  addressText?: string | null;
+
   @ApiPropertyOptional({ type: Number, nullable: true, description: 'Free delivery from this items total (§8.4), 0 for every order; null for none' })
   @IsOptional()
   @IsNumber(MONEY)

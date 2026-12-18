@@ -57,6 +57,7 @@ export function isOpenAt(hours: StoreHours, minute: number): boolean {
 /** Limits for catalog text and images. */
 export const CATALOG = {
   nameMaxLength: 120,
+  addressMaxLength: 255,
   descriptionMaxLength: 1000,
   unitMaxLength: 40,
   badgeMaxLength: 30,
@@ -102,6 +103,8 @@ export interface StoreInput extends StoreHours {
   usesTiers: boolean;
   /** Where the store is: "الأقرب إليك" and the delivery distance. Required for delivery orders. */
   location: LatLng | null;
+  /** عنوان المتجر as people say it ("المسلة، ميدان المسلة"): on every order's driver card; null without one. */
+  addressText: string | null;
 }
 
 /** "زحمة" (L10 #21): the extra minutes a partner may add, whole minutes from 5 to 120 [Derived]. */

@@ -65,6 +65,7 @@ const EMPTY: Draft = {
   cuisineIds: [],
   zoneId: null,
   location: null,
+  addressText: null,
   freeDeliveryFrom: '',
   freeDeliveryPaidBy: 'store',
   usesTiers: false,
@@ -86,6 +87,7 @@ const toDraft = (s: AdminStore): Draft => ({
   cuisineIds: s.cuisineIds,
   zoneId: s.zoneId,
   location: s.location,
+  addressText: s.addressText,
   deliveryMinutes: String(s.deliveryMinutes),
   minimumOrder: String(s.minimumOrder),
   payoutOption: s.payoutOption,
@@ -147,6 +149,7 @@ function StoreForm({ store }: { store?: AdminStore }) {
   const input = (): StoreInput => ({
     ...draft,
     name: draft.name.trim(),
+    addressText: draft.addressText?.trim() || null,
     deliveryMinutes: minutes,
     minimumOrder: Number(draft.minimumOrder),
     appPercent: draft.appPercent.trim() === '' ? null : Number(draft.appPercent),
@@ -311,6 +314,14 @@ function StoreForm({ store }: { store?: AdminStore }) {
           ]}
           onChange={(v) => set('zoneId', v === '' ? null : Number(v))}
         />
+        <TextField
+          label="عنوان المتجر"
+          placeholder="المسلة، ميدان المسلة"
+          maxLength={255}
+          value={draft.addressText ?? ''}
+          onChange={(e) => set('addressText', e.target.value)}
+        />
+        <p className="-mt-2 text-xs text-tw-ink-2">يظهر للمندوب في كل طلب من المتجر ده، ومعاه زر «عرض الموقع» من الخريطة.</p>
         <MapView label="موقع المتجر" pin={draft.location} onPin={(p) => set('location', p)} />
         <div className="flex items-center gap-3 text-sm">
           <span dir="ltr" className="font-semibold">

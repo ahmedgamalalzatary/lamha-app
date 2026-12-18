@@ -25,7 +25,7 @@ const SNAPSHOT: StoreSnapshot = {
     lng: 31.25,
     freeDeliveryFrom: 200,
     freeDeliveryPaidBy: 'app',
-    usesTiers: true,
+    usesTiers: true, addressText: 'المسلة، ميدان المسلة',
   },
   cuisines: ['شاورما'],
   categories: [

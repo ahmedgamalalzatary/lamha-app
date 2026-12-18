@@ -15,13 +15,14 @@ import { HomeLayoutService } from './home-layout.service.js';
 import { AdminCommissionController, CommissionService } from './commission.controller.js';
 import { AdminStoreFileController } from './store-file/store-file.controller.js';
 import { StoreFileService } from './store-file/store-file.service.js';
+import { StoreDeliverySwitch } from './store-delivery.js';
 import { ImageFetcher } from './store-file/image-fetcher.js';
 import { StoreCopyService } from './store-file/store-copy.service.js';
 
 @Module({
   imports: [UsersModule, AddressesModule, SettingsModule, InvitesModule, OffersModule, UploadsModule],
   controllers: [CatalogController, AdminCatalogController, AdminCommissionController, AdminStoreFileController],
-  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer, StoreFileService, ImageFetcher, StoreCopyService],
-  exports: [CatalogRepository, CatalogService, AdminCatalogService],
+  providers: [CatalogRepository, CatalogService, AdminCatalogService, HomeLayoutService, CommissionService, SearchLogBuffer, StoreFileService, ImageFetcher, StoreCopyService, StoreDeliverySwitch],
+  exports: [CatalogRepository, CatalogService, AdminCatalogService, StoreDeliverySwitch],
 })
 export class CatalogModule {}

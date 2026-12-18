@@ -95,9 +95,9 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
                 <AppText weight="semibold" size={15}>
                   {offer.store.name}
                 </AppText>
-                {offer.store.area ? (
+                {offer.store.address || offer.store.area ? (
                   <AppText size={12.5} color={colors.ink3}>
-                    {offer.store.area}
+                    {offer.store.address || offer.store.area}
                   </AppText>
                 ) : null}
                 {/* From his location (owner, 2026-12-02): how far the store is from him now. */}

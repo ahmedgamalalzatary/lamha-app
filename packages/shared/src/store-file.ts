@@ -1,5 +1,5 @@
 // تحميل بيانات المتجر (item 16): a store's whole data as a file the admin can edit and upload again.
-import { DELIVERED_BY, type DeliveredBy, PRODUCT_IMAGES_MAX, STORE_LAYOUTS, type StoreLayout } from './catalog.js';
+import { CATALOG, DELIVERED_BY, type DeliveredBy, PRODUCT_IMAGES_MAX, STORE_LAYOUTS, type StoreLayout } from './catalog.js';
 import { type Vertical, VERTICALS } from './enums.js';
 import { PAID_BY, type PaidBy } from './offers.js';
 import { PAYOUT_OPTIONS, type PayoutOption } from './order.js';
@@ -29,6 +29,8 @@ export interface StoreSnapshotStore {
   freeDeliveryFrom: number | null;
   freeDeliveryPaidBy: PaidBy;
   usesTiers: boolean;
+  /** Left out by a file downloaded before the field existed: the store keeps its own. */
+  addressText?: string | null;
 }
 
 /**
@@ -91,7 +93,7 @@ const yesNo = (b: boolean) => (b ? YES : NO);
 type FieldKind = 'text' | 'number' | 'bool' | 'time' | 'image' | { codes: readonly string[] };
 
 /** The المتجر sheet's rows, in order. */
-export const STORE_FILE_FIELDS: { key: keyof StoreSnapshotStore; label: string; kind: FieldKind; optional?: boolean }[] = [
+export const STORE_FILE_FIELDS: { key: keyof StoreSnapshotStore; label: string; kind: FieldKind; optional?: boolean; /** A file without its row keeps the store's value. */ mayMiss?: boolean }[] = [
   { key: 'name', label: 'اسم المتجر', kind: 'text' },
   { key: 'vertical', label: 'النوع', kind: { codes: VERTICALS } },
   { key: 'layout', label: 'شكل الصفحة', kind: { codes: STORE_LAYOUTS } },
@@ -114,6 +116,7 @@ export const STORE_FILE_FIELDS: { key: keyof StoreSnapshotStore; label: string; 
   { key: 'freeDeliveryFrom', label: 'توصيل مجاني من (ج.م)', kind: 'number', optional: true },
   { key: 'freeDeliveryPaidBy', label: 'التوصيل المجاني على', kind: { codes: PAID_BY } },
   { key: 'usesTiers', label: 'جدول المسافات', kind: 'bool' },
+  { key: 'addressText', label: 'العنوان', kind: 'text', optional: true, mayMiss: true },
 ];
 
 const imageColumns = Array.from({ length: PRODUCT_IMAGES_MAX }, (_, i) => `صورة ${i + 1}`);
@@ -132,7 +135,7 @@ export const STORE_FILE_SHEETS = {
 } as const;
 
 function storeCell(kind: FieldKind, value: StoreSnapshotStore[keyof StoreSnapshotStore]): StoreFileCell {
-  if (value === null) return null;
+  if (value === null || value === undefined) return null;
   if (kind === 'bool') return yesNo(value as boolean);
   return value as string | number;
 }
@@ -329,6 +332,7 @@ export function readStoreFile(sheets: StoreFileSheet[]): { snapshot: StoreSnapsh
     for (const f of STORE_FILE_FIELDS) {
       const r = byLabel.get(f.label);
       if (!r) {
+        if (f.mayMiss) continue;
         problems.push({ sheet: S.store.name, row: null, message: `الحقل «${f.label}» مش موجود` });
         continue;
       }
@@ -550,6 +554,7 @@ export function storeSnapshotProblems(s: StoreSnapshot): StoreFileProblem[] {
   if (!st.zone) atStore('zone', 'المنطقة مطلوبة');
   if ((st.lat === null) !== (st.lng === null)) atStore('lat', 'خط العرض وخط الطول: الاتنين أو ولا واحد');
   else if (st.lat !== null && !(Math.abs(st.lat) <= 90 && Math.abs(st.lng!) <= 180)) atStore('lat', 'خط العرض وخط الطول: إحداثيات غير صحيحة');
+  if (st.addressText && st.addressText.length > CATALOG.addressMaxLength) atStore('addressText', `العنوان: ${CATALOG.addressMaxLength} حرف بالكتير`);
   if (st.freeDeliveryFrom !== null && !isMoney(st.freeDeliveryFrom)) atStore('freeDeliveryFrom', 'توصيل مجاني من (ج.م): رقم من 0 لـ 100000 أو فاضي');
   if (s.products.length > STORE_FILE_PRODUCTS_MAX) {
     problems.push({ sheet: S.products.name, row: null, message: `الملف فيه ${s.products.length} منتج، والحد ${STORE_FILE_PRODUCTS_MAX}` });
@@ -673,7 +678,7 @@ function changesOf<T extends { key: StoreFileKey; name: string }>(sheet: string,
 export function storeFileDiff(current: StoreSnapshot, next: StoreSnapshot): StoreFileDiff {
   const problems: StoreFileProblem[] = [];
   const ownNumbers = current.products.length === 0;
-  const store = STORE_FILE_FIELDS.filter((f) => !same(current.store[f.key], next.store[f.key])).map((f) => f.label);
+  const store = STORE_FILE_FIELDS.filter((f) => !(f.mayMiss && next.store[f.key] === undefined) && !same(current.store[f.key], next.store[f.key])).map((f) => f.label);
   const cuisines = !same([...current.cuisines].sort(), [...next.cuisines].sort());
   const categories = changesOf(STORE_FILE_SHEETS.categories.name, current.categories, next.categories, problems, ownNumbers);
   const products = changesOf(STORE_FILE_SHEETS.products.name, current.products, next.products, problems, ownNumbers);
@@ -697,7 +702,7 @@ type Shape = 'string' | 'string?' | 'number' | 'number?' | 'boolean' | { list: S
 const GROUP_SHAPE: Shape = { title: 'string', required: 'boolean', maxChoices: 'number', options: { list: { name: 'string', priceDelta: 'number' } } };
 const SNAPSHOT_SHAPE: Shape = {
   store: Object.fromEntries(
-    STORE_FILE_FIELDS.map((f) => [f.key, f.kind === 'bool' ? 'boolean' : f.kind === 'number' ? (f.optional ? 'number?' : 'number') : f.optional ? 'string?' : 'string']),
+    STORE_FILE_FIELDS.filter((f) => !f.mayMiss).map((f) => [f.key, f.kind === 'bool' ? 'boolean' : f.kind === 'number' ? (f.optional ? 'number?' : 'number') : f.optional ? 'string?' : 'string']),
   ),
   cuisines: { list: 'string' },
   categories: { list: { key: 'string?', parent: 'string?', name: 'string', image: 'string?', sortOrder: 'number', appPercent: 'number?' } },
@@ -748,7 +753,13 @@ function shapeProblem(value: unknown, shape: Shape, path: string): string | null
 }
 
 /** The first field of an uploaded snapshot with the wrong type (a malformed request), or null. */
-export const storeSnapshotShapeProblem = (value: unknown): string | null => shapeProblem(value, SNAPSHOT_SHAPE, '');
+export const storeSnapshotShapeProblem = (value: unknown): string | null => {
+  const problem = shapeProblem(value, SNAPSHOT_SHAPE, '');
+  if (problem) return problem;
+  const { store } = value as { store: Record<string, unknown> };
+  const wrong = STORE_FILE_FIELDS.find((f) => f.mayMiss && store[f.key] !== undefined && shapeProblem(store[f.key], 'string?', f.key));
+  return wrong ? `store.${wrong.key}` : null;
+};
 
 /** POST /v1/admin/stores/:id/import/preview: what the file changes, its problems, and the hash the save sends back. */
 export interface StoreFilePreview {

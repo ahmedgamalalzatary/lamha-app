@@ -7,6 +7,7 @@ import {
   canStartShift,
   cashDue,
   type CreatedAccount,
+  deliveredByOf,
   type DeliveryFeeRule,
   driverEarning,
   minutesPerKm,
@@ -278,7 +279,7 @@ export class DriversService {
     const [row] = await this.db
       .select({
         order: orders,
-        store: { name: stores.name, lat: stores.lat, lng: stores.lng },
+        store: { name: stores.name, lat: stores.lat, lng: stores.lng, addressText: stores.addressText },
         storeArea: storeZones.name,
         area: customerZones.name,
         customer: { firstName: users.firstName, lastName: users.lastName, phone: users.phone },
@@ -302,7 +303,7 @@ export class DriversService {
       note: order.note,
       send: sendOf(order),
       // A send order's pickup is the place the customer wrote, not the store's spot (L7 #18).
-      store: { name: store.name, area: order.sendFromZone ?? storeArea, location: order.sendWhat ? null : locationOf(store) },
+      store: { name: store.name, area: order.sendFromZone ?? storeArea, address: order.sendWhat ? null : store.addressText, location: order.sendWhat ? null : locationOf(store) },
       customer: {
         name: nameOf(customer),
         phone: order.phone ?? customer.phone,
@@ -510,7 +511,7 @@ export class DriversService {
         .for('update');
       if (!row) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order has this id');
       const { order, deliveredBy } = row;
-      if (!CURRENT_STATUSES.includes(order.status) || order.mode !== 'delivery' || deliveredBy !== 'platform') {
+      if (!CURRENT_STATUSES.includes(order.status) || order.mode !== 'delivery' || deliveredByOf(order, { deliveredBy }) !== 'platform') {
         throw conflict('ORDER_STATUS', `The order is ${order.status}; it cannot be given to a delivery man now`);
       }
       if (order.driverId === driverId) return order;

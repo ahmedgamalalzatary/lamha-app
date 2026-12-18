@@ -49,24 +49,24 @@ describe('orderEta: when it should reach the customer, and whether that is late'
   const at = (minutes: number) => new Date(placedAt.getTime() + minutes * 60_000);
 
   it('before it leaves: the promise, unless the ride from now ends later', () => {
-    expect(orderEta({ ...base, status: 'preparing' }, at(5))).toEqual({ eta: at(40).toISOString(), late: false });
+    expect(orderEta({ ...base, status: 'preparing' }, at(5))).toEqual({ eta: at(40).toISOString(), late: false, lateMinutes: 0 });
     // 3 km at 20 km/h is 9 minutes: from minute 35 it ends after the promise.
-    expect(orderEta({ ...base, status: 'ready' }, at(35))).toEqual({ eta: at(44).toISOString(), late: true });
+    expect(orderEta({ ...base, status: 'ready' }, at(35))).toEqual({ eta: at(44).toISOString(), late: true, lateMinutes: 4 });
   });
 
   it('on its way: from the captain\'s live spot when known, else the whole ride from now', () => {
-    expect(orderEta({ ...base, status: 'out_for_delivery', spotKm: 1 }, at(20))).toEqual({ eta: at(23).toISOString(), late: false });
-    expect(orderEta({ ...base, status: 'out_for_delivery' }, at(20))).toEqual({ eta: at(29).toISOString(), late: false });
+    expect(orderEta({ ...base, status: 'out_for_delivery', spotKm: 1 }, at(20))).toEqual({ eta: at(23).toISOString(), late: false, lateMinutes: 0 });
+    expect(orderEta({ ...base, status: 'out_for_delivery' }, at(20))).toEqual({ eta: at(29).toISOString(), late: false, lateMinutes: 0 });
   });
 
   it('a later delivery is promised at its time', () => {
     const scheduledFor = at(120);
-    expect(orderEta({ ...base, scheduledFor, status: 'preparing' }, at(10))).toEqual({ eta: scheduledFor.toISOString(), late: false });
+    expect(orderEta({ ...base, scheduledFor, status: 'preparing' }, at(10))).toEqual({ eta: scheduledFor.toISOString(), late: false, lateMinutes: 0 });
   });
 
   it('none for a pickup or an order that is over', () => {
-    expect(orderEta({ ...base, mode: 'pickup', status: 'preparing' }, at(5))).toEqual({ eta: null, late: false });
-    for (const status of ['delivered', 'cancelled', 'rejected'] as const) expect(orderEta({ ...base, status }, at(5))).toEqual({ eta: null, late: false });
+    expect(orderEta({ ...base, mode: 'pickup', status: 'preparing' }, at(5))).toEqual({ eta: null, late: false, lateMinutes: 0 });
+    for (const status of ['delivered', 'cancelled', 'rejected'] as const) expect(orderEta({ ...base, status }, at(5))).toEqual({ eta: null, late: false, lateMinutes: 0 });
   });
 });
 

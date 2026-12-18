@@ -210,7 +210,8 @@ export interface DriverShiftState {
 export interface DriverOffer {
   id: number;
   code: string;
-  store: { name: string; area: string | null };
+  /** address: عنوان البائع as the admin wrote it; null without one, and for "ابعت أي حاجة". */
+  store: { name: string; area: string | null; address: string | null };
   /** The customer's area, from the address. */
   area: string | null;
   count: number;
@@ -274,7 +275,8 @@ export interface DriverOrderDetails extends DriverOrder {
   note: string;
   /** "ابعت أي حاجة" (L7 #18): where to pick up and drop off; he collects the cash at pickup. */
   send: SendDetails | null;
-  store: { name: string; area: string | null; location: { lat: number; lng: number } | null };
+  /** address: عنوان البائع as the admin wrote it; null without one, and for "ابعت أي حاجة". */
+  store: { name: string; area: string | null; address: string | null; location: { lat: number; lng: number } | null };
   customer: { name: string; phone: string; address: string | null; location: { lat: number; lng: number } | null };
   lines: OrderLine[];
   count: number;

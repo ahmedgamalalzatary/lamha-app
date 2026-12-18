@@ -39,6 +39,7 @@ const BASE: StoreSnapshot = {
     freeDeliveryFrom: null,
     freeDeliveryPaidBy: 'store',
     usesTiers: false,
+    addressText: 'المسلة، ميدان المسلة',
   },
   cuisines: ['شاورما'],
   categories: [
@@ -86,7 +87,7 @@ const BASE: StoreSnapshot = {
   ],
 };
 
-const copy = (): StoreSnapshot => structuredClone(BASE);
+const copy = (): StoreSnapshot => JSON.parse(JSON.stringify(BASE)) as StoreSnapshot;
 /** The sheets with one cell changed: the row (from 0 after the header) and the column by name. */
 function withCell(sheetName: string, row: number, column: string, value: string | number | null): StoreFileSheet[] {
   const sheets = storeFileSheets(BASE);
@@ -313,5 +314,34 @@ describe('how big a store file may be (item 16)', () => {
     expect(storeFileBodyBytes(s)).toBe(text.length + twoByte + 2 * threeByte);
     s.store.name = '🍔';
     expect(storeFileBodyBytes(s) - storeFileBodyBytes({ ...s, store: { ...s.store, name: 'a' } })).toBe(3);
+  });
+});
+
+describe('the store address in the file (العنوان)', () => {
+  const withAddress = (addressText: string | null): StoreSnapshot => ({ ...BASE, store: { ...BASE.store, addressText } });
+
+  it('goes out to the file and comes back the same', () => {
+    const { snapshot, problems } = readStoreFile(storeFileSheets(withAddress('المسلة، ميدان المسلة')));
+    expect(problems).toEqual([]);
+    expect(snapshot!.store.addressText).toBe('المسلة، ميدان المسلة');
+  });
+
+  it('a file downloaded before the field is still read, and leaves the address as it is', () => {
+    const sheets = storeFileSheets(withAddress('المسلة، ميدان المسلة')).map((s) => ({ ...s, rows: s.rows.filter((r) => r[0] !== 'العنوان') }));
+    const { snapshot, problems } = readStoreFile(sheets);
+    expect(problems).toEqual([]);
+    expect(storeSnapshotShapeProblem(snapshot)).toBeNull();
+    expect(storeFileDiff(withAddress('المسلة، ميدان المسلة'), snapshot!).store).toEqual([]);
+  });
+
+  it('an emptied cell clears it, and the change is listed', () => {
+    const { snapshot } = readStoreFile(storeFileSheets(withAddress(null)));
+    expect(storeFileDiff(withAddress('المسلة'), snapshot!).store).toEqual(['العنوان']);
+  });
+
+  it('refuses one over 255 letters, or of the wrong type', () => {
+    expect(storeSnapshotProblems(withAddress('م'.repeat(256))).map((p) => p.message)).toEqual(['العنوان: 255 حرف بالكتير']);
+    expect(storeSnapshotProblems(withAddress('م'.repeat(255)))).toEqual([]);
+    expect(storeSnapshotShapeProblem({ ...BASE, store: { ...BASE.store, addressText: 5 } })).toBe('store.addressText');
   });
 });
