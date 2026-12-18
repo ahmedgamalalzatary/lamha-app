@@ -24,9 +24,7 @@ import {
   notice,
   type GeneratedPassword,
   type LatLng,
-  nearestFirst,
   type OrderStatus,
-  pickupKm,
   shiftAt,
   type ShiftTime,
   type SkipResult,
@@ -43,7 +41,7 @@ import { nameOf } from '../audit/audit.service.js';
 import { hashPassword } from '../auth/password.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
 import { locationOf } from '../catalog/store-view.js';
-import { sendOf } from '../orders/orders.service.js';
+import { listOffers, OFFER_STATUSES, sendOf } from '../orders/driver-offers.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
@@ -56,8 +54,6 @@ import type { CreateAdminDto } from '../admins/dto/admins.dto.js';
 // Last: it reaches the orders schema through its own, which must not load before the catalog's.
 import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 
-/** An order waiting for a delivery man: accepted by a store the app's captains deliver for, nobody on it yet. */
-const OFFER_STATUSES: OrderStatus[] = ['preparing', 'ready'];
 /** His orders on الطلبات الحالية: taken and not yet delivered. */
 const CURRENT_STATUSES: OrderStatus[] = ['preparing', 'ready', 'out_for_delivery'];
 
@@ -71,16 +67,6 @@ const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRI
   new ApiException(HttpStatus.CONFLICT, code, message);
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order of yours has this id');
 const driverNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', 'No delivery man has this id');
-
-/** SQL order for the offers nearest his spot: those with a store point first, then by distance. */
-function nearestOrder(spot: LatLng): SQL[] {
-  const shrink = Math.cos((spot.lat * Math.PI) / 180);
-  return [
-    sql`(${orders.sendWhat} is not null or ${stores.lat} is null or ${stores.lng} is null)`,
-    // "ابعت أي حاجة" has no store distance (its courier store is only a record): none, so oldest first.
-    sql`case when ${orders.sendWhat} is null then pow(${stores.lat} - ${spot.lat}, 2) + pow((${stores.lng} - ${spot.lng}) * ${shrink}, 2) end`,
-  ];
-}
 
 const isOffer = (order: Pick<OrderRow, 'status' | 'mode' | 'driverId'>, deliveredBy: string) =>
   OFFER_STATUSES.includes(order.status) && order.mode === 'delivery' && order.driverId === null && deliveredBy === 'platform';
@@ -206,55 +192,7 @@ export class DriversService {
     const me = await this.driverRow(this.db, driverId);
     if (me.blockedUntil && me.blockedUntil > now) return [];
     if (!(await this.activeShift(this.db, driverId, now))) return [];
-    const rows = await this.db
-      .select({ order: orders, store: { name: stores.name, lat: stores.lat, lng: stores.lng }, storeArea: storeZones.name, area: customerZones.name })
-      .from(orders)
-      .innerJoin(stores, eq(stores.id, orders.storeId))
-      .leftJoin(storeZones, eq(storeZones.id, stores.zoneId))
-      .leftJoin(addresses, eq(addresses.id, orders.addressId))
-      .leftJoin(customerZones, eq(customerZones.id, addresses.zoneId))
-      .where(
-        and(
-          inArray(orders.status, OFFER_STATUSES),
-          eq(orders.mode, 'delivery'),
-          isNull(orders.driverId),
-          eq(stores.deliveredBy, 'platform'),
-          sql`not exists (select 1 from ${orderSkips} where ${orderSkips.orderId} = ${orders.id} and ${orderSkips.driverId} = ${driverId})`,
-        ),
-      )
-      // With his spot the nearest are picked before the limit (a flat-earth distance is enough to rank
-      // them in a city); "ابعت أي حاجة" and stores with no point come after, oldest first.
-      .orderBy(...(spot ? nearestOrder(spot) : []), asc(orders.id))
-      .limit(50);
-    const ids = rows.map((r) => r.order.id);
-    const counts = await this.counts(this.db, ids);
-    const accepted = new Map<number, Date>();
-    if (ids.length) {
-      const events = await this.db
-        .select({ orderId: orderEvents.orderId, at: orderEvents.at })
-        .from(orderEvents)
-        .where(and(inArray(orderEvents.orderId, ids), eq(orderEvents.status, 'preparing')));
-      for (const e of events) accepted.set(e.orderId, e.at);
-    }
-    const offers = rows.map(({ order, store, storeArea, area }) => ({
-      id: order.id,
-      code: codeOf(order.id),
-      // "ابعت أي حاجة" (L7 #18): picked up in its from-zone, dropped in its to-zone.
-      store: { name: store.name, area: order.sendFromZone ?? storeArea },
-      area: order.sendToZone ?? area,
-      send: sendOf(order),
-      count: counts.get(order.id) ?? 0,
-      itemsTotal: order.itemsTotal,
-      storeFromDriver: order.storeFromDriver,
-      total: cashDue(order),
-      deliveryFee: order.deliveryFee,
-      distanceKm: order.distanceKm,
-      // "ابعت أي حاجة" is picked up from a zone and a description, not the store's point.
-      pickupKm: order.sendWhat ? null : pickupKm(spot, locationOf(store)),
-      note: order.note,
-      offeredAt: (accepted.get(order.id) ?? order.createdAt).toISOString(),
-    }));
-    return spot ? nearestFirst(offers) : offers;
+    return listOffers(this.db, sql`not exists (select 1 from ${orderSkips} where ${orderSkips.orderId} = ${orders.id} and ${orderSkips.driverId} = ${driverId})`, spot);
   }
 
   /**
@@ -725,14 +663,6 @@ export class DriversService {
       .for('update');
     if (!row || !isOffer(row.order, row.deliveredBy)) throw conflict('OFFER_TAKEN', 'This offer is no longer open');
     return row.order;
-  }
-
-  private async counts(tx: Db | Tx, ids: number[]): Promise<Map<number, number>> {
-    const counts = new Map<number, number>();
-    if (!ids.length) return counts;
-    const lines = await tx.select({ orderId: orderLines.orderId, quantity: orderLines.quantity }).from(orderLines).where(inArray(orderLines.orderId, ids));
-    for (const { orderId, quantity } of lines) counts.set(orderId, (counts.get(orderId) ?? 0) + quantity);
-    return counts;
   }
 }
 

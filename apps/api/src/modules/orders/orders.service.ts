@@ -74,7 +74,6 @@ import {
   APPROVAL_MINUTES,
   approvalExpired,
   approveBy,
-  type SendDetails,
   type SendInput,
   sendSizeExtra,
 } from '@tawsela/shared';
@@ -95,6 +94,7 @@ import { InvitesService } from '../invites/invites.service.js';
 import { type AppliedCoupon, OffersService } from '../offers/offers.service.js';
 import { nameOf } from '../audit/audit.service.js';
 import { signedFile } from '../uploads/private-files.js';
+import { offerEvent, OFFER_STATUSES, sendOf } from './driver-offers.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { noSendPrice, sendOff, SendService } from './send.service.js';
 import { TrackingService } from './tracking.service.js';
@@ -338,7 +338,7 @@ export class OrdersService {
     if (newId !== undefined) {
       const id = newId;
       this.alerts.orderPlaced(id);
-      const told = placed.order.status === 'ready' ? this.offerToDrivers(id, placed.order.store.id) : this.announce(placed.order, id);
+      const told = placed.order.status === 'ready' ? this.offerToDrivers(id) : this.announce(placed.order, id);
       await told.catch((err: unknown) => this.log.warn(`New order ${id} not announced: ${String(err)}`));
     }
     return placed;
@@ -403,7 +403,7 @@ export class OrdersService {
     if (newId !== undefined) {
       const id = newId;
       this.alerts.orderPlaced(id);
-      await this.offerToDrivers(id, placed.order.store.id).catch((err: unknown) => this.log.warn(`Send order ${id} not announced: ${String(err)}`));
+      await this.offerToDrivers(id).catch((err: unknown) => this.log.warn(`Send order ${id} not announced: ${String(err)}`));
     }
     return placed;
   }
@@ -437,7 +437,7 @@ export class OrdersService {
       .catch((err: unknown) => this.log.warn(`Approved order ${id}: pharmacy not told: ${String(err)}`));
     await (async () => {
       const [store] = await this.db.select({ deliveredBy: stores.deliveredBy }).from(stores).where(eq(stores.id, row.storeId));
-      if (row.mode === 'delivery' && store?.deliveredBy === 'platform') await this.offerToDrivers(id, row.storeId);
+      if (row.mode === 'delivery' && store?.deliveredBy === 'platform') await this.offerToDrivers(id);
     })().catch((err: unknown) => this.log.warn(`Approved order ${id} not offered to riders: ${String(err)}`));
     return this.details(userId, id);
   }
@@ -627,6 +627,9 @@ export class OrdersService {
       void this.tracking.ended(driverId).catch((err: unknown) => this.log.warn(`Driver ${driverId} last spot not saved: ${String(err)}`));
       this.live.toDriver(row.driverId, DRIVER_SOCKET_EVENTS.order, { id });
       this.notices.tell([row.driverId], (locale) => notice('order_cancelled_driver', locale, { code }), { path: `/driver-order/${id}`, keep: true });
+    } else if (row.mode === 'delivery' && OFFER_STATUSES.includes(row.status)) {
+      // Nobody took it yet: the offer leaves the men's lists.
+      this.live.toDrivers(DRIVER_SOCKET_EVENTS.offerGone, { id });
     }
   }
 
@@ -652,12 +655,17 @@ export class OrdersService {
     await this.invites.onDelivered(tx, row.customerId, row.itemsTotal);
   }
 
-  /** Every working delivery man is offered the order at once (§10). */
-  private async offerToDrivers(id: number, storeId: number): Promise<void> {
-    this.live.toDrivers(DRIVER_SOCKET_EVENTS.offer, { id });
-    const [named] = await this.db.select({ name: stores.name }).from(stores).where(eq(stores.id, storeId));
-    const code = codeOf(id);
-    this.notices.tell(await this.notices.workingDrivers(), (locale) => notice('offer', locale, { code, store: named?.name ?? '' }), { path: '/driver', keep: false });
+  /**
+   * Every working delivery man is offered the order at once (§10). The live event carries the offer,
+   * and only to them, so no phone has to ask for it (load test 11).
+   */
+  private async offerToDrivers(id: number): Promise<void> {
+    const event = await offerEvent(this.db, id);
+    // Taken or cancelled meanwhile: nothing to offer.
+    if (!event) return;
+    const working = await this.notices.workingDrivers();
+    this.live.toEachDriver(working, DRIVER_SOCKET_EVENTS.offer, event);
+    this.notices.tell(working, (locale) => notice('offer', locale, { code: event.offer.code, store: event.offer.store.name }), { path: '/driver', keep: false });
   }
 
   private async announce(order: CustomerOrder, id: number): Promise<void> {
@@ -774,7 +782,7 @@ export class OrdersService {
       (locale) => (pricedNow ? requestPricedNotice(code, row.itemsTotal, row.total, locale) : customerStatusNotice(status, row.mode, code, locale)),
       { path: `/order/${id}`, keep: true },
     );
-    if (status === 'preparing' && row.mode === 'delivery' && store.deliveredBy === 'platform') await this.offerToDrivers(id, store.id);
+    if (status === 'preparing' && row.mode === 'delivery' && store.deliveredBy === 'platform') await this.offerToDrivers(id);
     if (row.driverId !== null) {
       this.live.toDriver(row.driverId, DRIVER_SOCKET_EVENTS.order, { id });
       if (status === 'ready') this.notices.tell([row.driverId], (locale) => notice('order_ready', locale, { code }), { path: `/driver-order/${id}`, keep: true });
@@ -1400,17 +1408,6 @@ function requestOf(row: OrderRow): OrderRequest | null {
     text: row.requestText ?? '',
     priced: row.pricedAt !== null,
     approveBy: waiting ? approveBy(row.pricedAt!).toISOString() : null,
-  };
-}
-
-/** "ابعت أي حاجة" (L7 #18): the places and the item, as they read when placed. */
-export function sendOf(row: OrderRow): SendDetails | null {
-  if (row.sendWhat === null || row.sendSize === null) return null;
-  return {
-    from: { zone: row.sendFromZone ?? '', text: row.sendFromText ?? '' },
-    to: { zone: row.sendToZone ?? '', text: row.sendToText ?? '' },
-    what: row.sendWhat,
-    size: row.sendSize,
   };
 }
 

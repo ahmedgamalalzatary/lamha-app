@@ -1,4 +1,5 @@
 // The delivery man's shifts, offers and steps (contract §10, §15.1 #5).
+import type { LatLng } from './address.js';
 import type { StaffAccount } from './auth.js';
 import { isTimeOfDay, minuteOfDay } from './catalog.js';
 import type { CartMode } from './cart.js';
@@ -234,6 +235,16 @@ export interface DriverOffer {
   offeredAt: string;
 }
 
+/**
+ * The offer.new event: the offer itself, so no phone has to ask for it (load test 11). pickupKm is null;
+ * the phone works it out from the pickup point, null where an offer has none.
+ */
+export interface DriverOfferEvent {
+  id: number;
+  offer: DriverOffer;
+  pickup: LatLng | null;
+}
+
 /** What a skip brought. */
 export interface SkipResult {
   outcome: 'warn' | 'block' | null;
@@ -298,9 +309,9 @@ export interface DriverAccount extends StaffAccount {
 
 /** Socket events to delivery men (§12 S3). */
 export const DRIVER_SOCKET_EVENTS = {
-  /** A store accepted a delivery order: there is a new offer. */
+  /** There is a new offer, told to the men on shift and not blocked: DriverOfferEvent. */
   offer: 'offer.new',
-  /** An offer was taken or withdrawn. */
+  /** An offer was taken or withdrawn: { id }. */
   offerGone: 'offer.gone',
   /** One of his orders changed (the store marked it ready, the admin moved it): { id }. */
   order: 'driver.order',

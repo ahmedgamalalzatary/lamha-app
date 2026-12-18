@@ -8,6 +8,7 @@ import {
   driverSpotHeader,
   ORDER_SOCKET_EVENTS,
   type DriverOffer,
+  type DriverOfferEvent,
   pickupKm,
   type WeekSchedule,
 } from '@tawsela/shared';
@@ -268,7 +269,12 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     const heardB = new Promise((resolve) => sb.once(DRIVER_SOCKET_EVENTS.offer, resolve));
 
     const id = await acceptedOrder();
-    expect(await heardA).toEqual({ id });
+    // The event carries the offer itself, as the list answers it, so no phone asks for it (load test 11).
+    const told = (await heardA) as DriverOfferEvent;
+    expect(told).toMatchObject({ id, offer: { id, pickupKm: null } });
+    expect([told.offer]).toEqual(await offers(a.auth));
+    expect(told).toHaveProperty('pickup');
+    expect(JSON.stringify(told)).not.toContain('01554459196');
     await heardB;
     // The customer's tip (L3 #8) is in the cash he collects.
     await sql('UPDATE orders SET tip = 15 WHERE id = ?', [id]);
@@ -293,6 +299,38 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect((await http().get(`/v1/partner/orders/${id}`).set(partner).expect(200)).body.driver).toEqual({ name: winner === a ? 'كريم سعيد' : 'سامح سعيد' });
     const [row] = (await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body;
     expect(row).toMatchObject({ hasDriver: true, driver: { id: winner.id }, deliveredBy: 'platform' });
+  });
+
+  it('a new offer is told only to the men who may take it: not off shift, not blocked (load test 11)', async () => {
+    await setWeek(everyDay(10));
+    const on = await newDriver('01011111111');
+    const blocked = await newDriver('01022222222', 'سامح');
+    const off = await newDriver('01033333333', 'هاني');
+    await startShift(on.auth).expect(200);
+    await startShift(blocked.auth).expect(200);
+    await sql('UPDATE drivers SET blocked_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 MINUTE) WHERE user_id = ?', [blocked.id]);
+    const heard: string[] = [];
+    for (const [name, who] of Object.entries({ on, blocked, off })) {
+      const socket = await connect(who.auth);
+      socket.on(DRIVER_SOCKET_EVENTS.offer, () => heard.push(name));
+      // Told to every man: once it is here, an offer sent before it would be too.
+      socket.on(DRIVER_SOCKET_EVENTS.offerGone, () => heard.push(`${name} gone`));
+    }
+    const id = await acceptedOrder();
+    await http().post(`/v1/driver/offers/${id}/accept`).set(on.auth).expect(200);
+    await expect.poll(() => heard.filter((h) => h.endsWith('gone')).sort()).toEqual(['blocked gone', 'off gone', 'on gone']);
+    expect(heard.filter((h) => !h.endsWith('gone'))).toEqual(['on']);
+  });
+
+  it('an offer cancelled before anyone took it leaves the phones at once (load test 11)', async () => {
+    await setWeek(everyDay(10));
+    const a = await newDriver('01011111111');
+    await startShift(a.auth).expect(200);
+    const socket = await connect(a.auth);
+    const gone = new Promise((resolve) => socket.once(DRIVER_SOCKET_EVENTS.offerGone, resolve));
+    const id = await acceptedOrder();
+    await http().post(`/v1/admin/orders/${id}/cancel`).set(admin).send({ party: 'courier', reason: 'no_courier' }).expect(200);
+    expect(await gone).toEqual({ id });
   });
 
   it('an accept waiting for the order does not give it to a man disabled meanwhile (review: accept vs delete)', async () => {

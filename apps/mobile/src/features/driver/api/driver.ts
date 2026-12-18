@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DriverAction, DriverEarnings, DriverHistory, DriverMoney, DriverOffer, DriverOrder, DriverOrderDetails, DriverPoints, DriverShiftState, SkipResult } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
+import { offersPollMs, offersRead } from './offers-poll';
 import { spotHeaders } from './spot';
 
 /** The signed-in delivery man, so one never sees the previous one's cached shift or orders. */
@@ -33,9 +34,10 @@ export function useShiftAction() {
 }
 
 /**
- * The offers he may take now (none off shift or while blocked). The socket refreshes them; this is the
- * fallback. With his location each says how far its store is, the nearest first (spot.ts). The phone's
- * position is read only while his shift runs and he is not blocked (store review S8 d).
+ * The offers he may take now (none off shift or while blocked). The socket changes the list itself
+ * (offers-live.ts); reading it is the fallback. With his location each says how far its store is, the
+ * nearest first (spot.ts). The phone's position is read only while his shift runs and he is not blocked
+ * (store review S8 d).
  */
 export function useDriverOffers() {
   const id = useDriverId();
@@ -45,6 +47,7 @@ export function useDriverOffers() {
   return useQuery({
     queryKey: [...driverKey, id, 'offers'],
     queryFn: async () => {
+      offersRead();
       const working = () => {
         const shift = queries.getQueryData<DriverShiftState>([...driverKey, id, 'shift']);
         return shift?.status === 'on' && !shift.blockedUntil;
@@ -54,7 +57,7 @@ export function useDriverOffers() {
       return api<DriverOffer[]>('/driver/offers', { headers: working() ? headers : undefined });
     },
     enabled: id !== undefined && shiftKnown,
-    refetchInterval: 30_000,
+    refetchInterval: offersPollMs,
   });
 }
 

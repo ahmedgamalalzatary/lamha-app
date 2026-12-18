@@ -8,7 +8,7 @@ import { type UserRow } from '@tawsela/db';
 import { UsersRepository } from '../users/users.repository.js';
 
 const storeRoom = (storeId: number) => `store:${storeId}`;
-/** Every delivery man: new offers and offers gone. Whether he may take one is checked when he lists them. */
+/** Every delivery man: offers gone. A new offer goes to the rooms of those working (toEachDriver). */
 const DRIVERS_ROOM = 'drivers';
 const driverRoom = (userId: number) => `driver:${userId}`;
 const customerRoom = (userId: number) => `customer:${userId}`;
@@ -28,8 +28,8 @@ interface Admitted {
 
 /**
  * Live orders (contract §12 S3). A partner's phone or /partner tab joins its own store's room, so a
- * store hears only its own orders, and its own room (its support chat, L12). A delivery man joins the drivers' room (offers) and his own (his
- * orders). A customer joins their own (their orders' status, §8.8, and their support chat, L12). An admin
+ * store hears only its own orders, and its own room (its support chat, L12). A delivery man joins the drivers' room (offers gone) and his own (new
+ * offers, his orders). A customer joins their own (their orders' status, §8.8, and their support chat, L12). An admin
  * joins the admins' room (the support inbox). Anyone else is disconnected.
  * "ready" tells the client it is listening. The client sends a fresh token when it reconnects.
  * Every minute each open connection's account is checked again: disabled, signed out everywhere,
@@ -109,6 +109,11 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
   /** Sends an event to every delivery man connected now. */
   toDrivers(event: string, payload: unknown): void {
     this.server?.to(DRIVERS_ROOM).emit(event, payload);
+  }
+
+  /** Sends an event to these delivery men. No one: nothing is sent (an empty room list means everyone). */
+  toEachDriver(userIds: number[], event: string, payload: unknown): void {
+    if (userIds.length) this.server?.to(userIds.map(driverRoom)).emit(event, payload);
   }
 
   toDriver(userId: number, event: string, payload: unknown): void {
