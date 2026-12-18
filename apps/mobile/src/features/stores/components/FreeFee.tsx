@@ -11,7 +11,7 @@ export function FreeFee({ size = 14 }: { size?: number }) {
   const t = useT();
   return (
     <View style={styles.pill}>
-      <AppText weight="bold" size={size} color={colors.success}>
+      <AppText weight="bold" size={size} color={colors.successText}>
         {t('stores.free')}
       </AppText>
     </View>

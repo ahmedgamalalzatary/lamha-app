@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { colors, fontSizes, spacing, tones } from '@/core/theme';
 import { AppText } from './AppText';
 import { BackButton } from './BackButton';
 
 type Tone = 'paper' | 'pen' | 'clear';
-const BG: Record<Tone, string> = { paper: colors.paper, pen: colors.primary, clear: 'transparent' };
 
 interface Props {
   title?: string;
@@ -23,11 +22,11 @@ interface Props {
 export function TopBar({ title, subtitle, back = true, onBack, actions, tone = 'paper', style }: Props) {
   const onPen = tone === 'pen';
   return (
-    <View style={[styles.bar, { backgroundColor: BG[tone] }, !back && styles.noBack, style]}>
+    <View style={[styles.bar, { backgroundColor: tones.topBar[tone] }, !back && styles.noBack, style]}>
       {back ? <BackButton onPress={onBack} onDark={onPen} /> : null}
       <View style={styles.titles}>
         {title ? (
-          <AppText accessibilityRole="header" weight="semibold" size={fontSizes.topBar} color={onPen ? colors.sheet : colors.ink} numberOfLines={1}>
+          <AppText accessibilityRole="header" weight="semibold" size={fontSizes.topBar} color={onPen ? colors.onColor : colors.ink} numberOfLines={1}>
             {title}
           </AppText>
         ) : null}

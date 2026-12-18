@@ -10,12 +10,12 @@ import { PressableScale } from '@/components/PressableScale';
 import { Section } from '@/components/Section';
 import { SideScroll } from '@/components/SideScroll';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { colors, spacing, tones } from '@/core/theme';
 
-const TILES: { kind: OfferKind; icon: LucideIcon; from: string; to: string }[] = [
-  { kind: 'discounts', icon: Sparkles, from: colors.primary, to: colors.primary700 },
-  { kind: 'coupons', icon: Ticket, from: colors.cocoa, to: colors.cocoa700 },
-  { kind: 'delivery', icon: Truck, from: colors.success, to: colors.success700 },
+const TILES: { kind: OfferKind; icon: LucideIcon }[] = [
+  { kind: 'discounts', icon: Sparkles },
+  { kind: 'coupons', icon: Ticket },
+  { kind: 'delivery', icon: Truck },
 ];
 
 /**
@@ -28,7 +28,7 @@ export function OfferTiles({ texts }: { texts: HomeTexts }) {
   return (
     <Section title={texts.offersTitle ?? t('offers.section')} style={styles.section}>
       <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {TILES.map(({ kind, icon: Icon, from, to }) => {
+        {TILES.map(({ kind, icon: Icon }) => {
           const { title, image } = texts.offerTiles[kind];
           const label = title ?? t(`offers.tile.${kind}`);
           return (
@@ -37,17 +37,17 @@ export function OfferTiles({ texts }: { texts: HomeTexts }) {
                 <View style={styles.tile}>
                   <Photo uri={mediaUrl(image)} style={StyleSheet.absoluteFill} />
                   <LinearGradient colors={[colors.pillDark, colors.bgClear]} style={styles.scrim} />
-                  <AppText weight="bold" size={16} color={colors.sheet}>
+                  <AppText weight="bold" size={16} color={colors.onColor}>
                     {label}
                   </AppText>
                 </View>
               ) : (
-                <LinearGradient colors={[from, to]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.tile}>
-                  <AppText weight="bold" size={16} color={colors.sheet}>
+                <LinearGradient colors={tones.offerTile[kind]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.tile}>
+                  <AppText weight="bold" size={16} color={colors.onColor}>
                     {label}
                   </AppText>
-                  <Icon size={48} color={colors.sheet} strokeWidth={1.5} style={styles.icon} />
-                  <Percent size={64} color={colors.sheet} style={styles.percent} />
+                  <Icon size={48} color={colors.onColor} strokeWidth={1.5} style={styles.icon} />
+                  <Percent size={64} color={colors.onColor} style={styles.percent} />
                 </LinearGradient>
               )}
             </PressableScale>

@@ -7,7 +7,7 @@ import { AppText } from '@/components/AppText';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing, tones } from '@/core/theme';
 import { inviteActions, useInvite } from '../api/invite';
 
 
@@ -23,32 +23,32 @@ export function AccountInviteCard() {
   if (!invite.data) return null;
   const { code, settings } = invite.data;
   return (
-    <LinearGradient colors={[colors.primary, colors.primary900]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.card}>
+    <LinearGradient colors={tones.inviteCard} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.card}>
       <View style={[styles.circle, styles.circleTop]} />
       <View style={[styles.circle, styles.circleBottom]} />
       <PressableScale accessibilityRole="button" accessibilityLabel={t('invite.title')} onPress={() => router.push('/invite')} scaleTo={0.98} style={styles.top}>
         <View style={styles.gift}>
-          <Gift size={24} color={colors.bg} />
+          <Gift size={24} color={colors.onColor} />
         </View>
         <View style={styles.grow}>
-          <AppText weight="bold" size={fontSizes.listTitle + 2} color={colors.bg}>
+          <AppText weight="bold" size={fontSizes.listTitle + 2} color={colors.onColor}>
             {t('home.inviteTitle', { amount: formatAmount(settings.reward, locale) })}
           </AppText>
-          <AppText size={13} color={colors.bg}>
+          <AppText size={13} color={colors.onColor}>
             {t('home.inviteText', { amount: formatAmount(settings.friendReward, locale) })}
           </AppText>
         </View>
-        <DirectionalIcon icon={ChevronLeft} size={22} color={colors.bg} />
+        <DirectionalIcon icon={ChevronLeft} size={22} color={colors.onColor} />
       </PressableScale>
       <View style={styles.bottom}>
         <PressableScale accessibilityRole="button" accessibilityLabel={t('invite.copy')} onPress={() => void inviteActions.copy(t, code)} style={styles.codeBox}>
-          <AppText size={13} color={colors.bg}>
+          <AppText size={13} color={colors.onColor}>
             {t('invite.yourCode')}
           </AppText>
-          <AppText weight="bold" size={fontSizes.listTitle + 2} color={colors.bg} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.code}>
+          <AppText weight="bold" size={fontSizes.listTitle + 2} color={colors.onColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.code}>
             {code}
           </AppText>
-          <Copy size={18} color={colors.bg} />
+          <Copy size={18} color={colors.onColor} />
         </PressableScale>
         <PressableScale
           accessibilityRole="button"
@@ -56,8 +56,8 @@ export function AccountInviteCard() {
           onPress={() => void inviteActions.share(t, code, settings.friendReward, locale)}
           style={styles.share}
         >
-          <Share2 size={18} color={colors.primary} />
-          <AppText weight="bold" color={colors.primary}>
+          <Share2 size={18} color={colors.primaryIcon} />
+          <AppText weight="bold" color={colors.primaryText}>
             {t('invite.share')}
           </AppText>
         </PressableScale>
@@ -77,5 +77,5 @@ const styles = StyleSheet.create({
   bottom: { flexDirection: 'row', gap: spacing.md },
   codeBox: { flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glass, backgroundColor: colors.glass, paddingHorizontal: spacing.md, minHeight: 52 },
   code: { flex: 1, textAlign: 'center', letterSpacing: 2 },
-  share: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.bg, minHeight: 52 },
+  share: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.sheet, minHeight: 52 },
 });

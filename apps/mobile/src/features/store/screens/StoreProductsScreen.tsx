@@ -44,7 +44,7 @@ export function StoreProductsScreen() {
         <View style={styles.errorBox}>
           {page.isError ? (
             <>
-              <AppText color={colors.danger}>{errorMessage(page.error)}</AppText>
+              <AppText color={colors.dangerText}>{errorMessage(page.error)}</AppText>
               <Button label={t('common.retry')} variant="soft" onPress={() => void page.refetch()} />
             </>
           ) : (

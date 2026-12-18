@@ -61,7 +61,7 @@ export function ProfileScreen() {
           <View>
             <Avatar size={104} photo={user.avatar} />
             <Pressable accessibilityRole="button" accessibilityLabel={t('profile.changePhoto')} hitSlop={8} onPress={() => setSheet('photo')} style={styles.camera}>
-              <Camera size={22} color={colors.bg} />
+              <Camera size={22} color={colors.onColor} />
             </Pressable>
           </View>
         </View>
@@ -76,7 +76,7 @@ export function ProfileScreen() {
               <View style={styles.phoneRow}>
                 <AppText size={16}>{user.phone}</AppText>
                 <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setSheet('phone')} style={styles.change}>
-                  <AppText weight="semibold" color={colors.primary}>
+                  <AppText weight="semibold" color={colors.primaryText}>
                     {t('profile.change')}
                   </AppText>
                 </Pressable>
@@ -97,7 +97,7 @@ export function ProfileScreen() {
               />
             </Box>
             {emailError ? (
-              <AppText size={12} color={colors.danger}>
+              <AppText size={12} color={colors.dangerText}>
                 {emailError}
               </AppText>
             ) : null}
@@ -116,7 +116,7 @@ export function ProfileScreen() {
                     onPress={() => setGender(g)}
                     style={[styles.gender, on && styles.genderOn]}
                   >
-                    <AppText weight="medium" color={on ? colors.sheet : colors.ink}>
+                    <AppText weight="medium" color={on ? colors.onColor : colors.ink}>
                       {label}
                     </AppText>
                   </Pressable>
@@ -205,6 +205,6 @@ const styles = StyleSheet.create({
   input: { fontFamily: fonts.regular, fontSize: 15, color: colors.ink, paddingVertical: spacing.sm },
   genders: { flexDirection: 'row', gap: spacing.sm },
   gender: { flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center' },
-  genderOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  genderOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary },
   footer: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
 });

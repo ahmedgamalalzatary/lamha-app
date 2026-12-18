@@ -53,7 +53,7 @@ export function SupportChatScreen() {
           </View>
         ) : chat.isError ? (
           <View style={styles.center}>
-            <AppText color={colors.danger}>{errorMessage(chat.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(chat.error)}</AppText>
             <Button label={t('common.retry')} variant="secondary" onPress={() => void chat.refetch()} />
           </View>
         ) : (

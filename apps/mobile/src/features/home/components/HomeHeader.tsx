@@ -9,7 +9,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { useSession } from '@/core/auth/session';
 import { useDeliverTo } from '@/features/addresses/hooks/useDeliverTo';
 import { useT } from '@/core/i18n';
-import { colors, sizes, spacing } from '@/core/theme';
+import { colors, sizes, spacing, tones } from '@/core/theme';
 import { RotatingSearch } from './RotatingSearch';
 
 /**
@@ -25,7 +25,7 @@ export function HomeHeader() {
   const words = useMemo(() => t('home.searchWords').split('|'), [t]);
   return (
     <LinearGradient
-      colors={[colors.headerFrom, colors.headerTo]}
+      colors={tones.homeHeader}
       start={{ x: 0, y: 0 }}
       end={{ x: 0, y: 1 }}
       style={[styles.wrap, { paddingTop: insets.top + spacing.md }]}
@@ -39,25 +39,25 @@ export function HomeHeader() {
           style={styles.addressRow}
         >
           <View style={styles.pin}>
-            <MapPin size={20} color={colors.sheet} />
+            <MapPin size={20} color={colors.onColor} />
           </View>
-          <AppText color={colors.sheet} size={14.5}>
+          <AppText color={colors.onColor} size={14.5}>
             {t('home.deliverTo')}
           </AppText>
-          <AppText weight="bold" color={colors.sheet} size={14.5} numberOfLines={1} style={styles.address}>
+          <AppText weight="bold" color={colors.onColor} size={14.5} numberOfLines={1} style={styles.address}>
             {deliverTo.label}
           </AppText>
-          <ChevronDown size={16} color={colors.sheet} />
+          <ChevronDown size={16} color={colors.onColor} />
         </PressableScale>
         <PressableScale accessibilityRole="button" accessibilityLabel={t('favorites.title')} onPress={() => router.push('/favorites')} scaleTo={0.9} hitSlop={6} style={styles.heart}>
-          <Heart size={22} color={colors.sheet} />
+          <Heart size={22} color={colors.onColor} />
         </PressableScale>
       </View>
       <View style={styles.hello}>
-        <AppText weight="bold" color={colors.sheet} size={26} numberOfLines={1}>
+        <AppText weight="bold" color={colors.onColor} size={26} numberOfLines={1}>
           {firstName ? t('home.helloName', { name: firstName }) : t('home.hello')}
         </AppText>
-        <AppText color={colors.sheet} size={15} style={styles.helloText}>
+        <AppText color={colors.onColor} size={15} style={styles.helloText}>
           {t('home.helloText')}
         </AppText>
       </View>

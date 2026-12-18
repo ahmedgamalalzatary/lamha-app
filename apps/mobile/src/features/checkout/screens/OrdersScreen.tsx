@@ -44,7 +44,7 @@ export function OrdersScreen() {
         </View>
       ) : orders.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{t('orders.loadFailed')}</AppText>
+          <AppText color={colors.dangerText}>{t('orders.loadFailed')}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void orders.refetch()} />
         </View>
       ) : orders.data.length === 0 ? (
@@ -138,7 +138,7 @@ function PastRow({ order: o, first }: { order: MyOrder; first: boolean }) {
             </AppText>
             {over ? (
               <View style={styles.badge}>
-                <AppText size={11.5} weight="medium" color={colors.danger}>
+                <AppText size={11.5} weight="medium" color={colors.dangerText}>
                   {customerStatusLabel(o.status, o.mode, locale)}
                 </AppText>
               </View>
@@ -171,7 +171,7 @@ function ReorderButton({ order }: { order: MyOrder }) {
       hitSlop={6}
       style={styles.reorder}
     >
-      <RotateCcw size={18} color={colors.primary} />
+      <RotateCcw size={18} color={colors.primaryIcon} />
     </PressableScale>
   );
 }

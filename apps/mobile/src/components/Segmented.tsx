@@ -25,7 +25,7 @@ export function Segmented<T extends string>({ value, onChange, options, style }:
             onPress={() => onChange(o.value)}
             style={[styles.tab, on && styles.on]}
           >
-            <AppText weight="medium" color={on ? colors.primary : colors.ink2}>
+            <AppText weight="medium" color={on ? colors.primaryText : colors.ink2}>
               {o.label}
             </AppText>
           </PressableScale>

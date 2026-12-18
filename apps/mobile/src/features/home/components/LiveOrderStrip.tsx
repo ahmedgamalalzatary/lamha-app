@@ -69,10 +69,10 @@ export function LiveOrderStrip() {
           <Stamp key={order.status} label={t(stamp)} tone={order.status === 'pending_review' || order.status === 'awaiting_approval' ? 'primary' : 'success'} size="sm" animate />
         </View>
         <View style={styles.footer}>
-          <AppText weight="medium" size={13} color={colors.primary}>
+          <AppText weight="medium" size={13} color={colors.primaryText}>
             {t('live.track')}
           </AppText>
-          <DirectionalIcon icon={ChevronLeft} size={16} color={colors.primary} />
+          <DirectionalIcon icon={ChevronLeft} size={16} color={colors.primaryIcon} />
         </View>
         <View
           accessibilityRole="progressbar"

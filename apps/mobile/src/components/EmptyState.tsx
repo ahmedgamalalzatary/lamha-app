@@ -17,7 +17,7 @@ export function EmptyState({ icon: Icon, title, message, action }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.tile}>
-        <Icon size={32} color={colors.primary} strokeWidth={1.8} />
+        <Icon size={32} color={colors.primaryIcon} strokeWidth={1.8} />
       </View>
       <AppText accessibilityRole="header" weight="semibold" size={fontSizes.sectionTitle} style={styles.center}>
         {title}

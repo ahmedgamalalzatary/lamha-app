@@ -65,7 +65,7 @@ export function CustomerOrderScreen() {
               </View>
             ) : order.isError ? (
               <View style={styles.content}>
-                <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
+                <AppText color={colors.dangerText}>{errorMessage(order.error)}</AppText>
                 <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
               </View>
             ) : order.data.status === 'delivered' ? (
@@ -171,8 +171,8 @@ function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: Reac
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.okPill}>
-        <CircleCheck size={18} color={colors.success} />
-        <AppText weight="semibold" color={colors.success}>
+        <CircleCheck size={18} color={colors.successText} />
+        <AppText weight="semibold" color={colors.successText}>
           {customerStatusLabel(o.status, o.mode, locale)}
         </AppText>
       </View>
@@ -190,7 +190,7 @@ function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: Reac
         </View>
       </View>
 
-      <Block title={o.mode === 'delivery' ? t('orders.address') : t('cart.pickup')} icon={<MapPin size={20} color={colors.primary} />}>
+      <Block title={o.mode === 'delivery' ? t('orders.address') : t('cart.pickup')} icon={<MapPin size={20} color={colors.primaryIcon} />}>
         {o.send ? (
           <SendPlaces send={o.send} />
         ) : (
@@ -201,7 +201,7 @@ function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: Reac
       </Block>
 
       {o.driver ? (
-        <Block title={t('orders.driverInfo')} icon={<IdCard size={20} color={colors.primary} />}>
+        <Block title={t('orders.driverInfo')} icon={<IdCard size={20} color={colors.primaryIcon} />}>
           <View>
             <AppText size={12.5} color={colors.ink3}>
               {t('orders.driverName')}
@@ -302,7 +302,7 @@ function RunningParts({ order: o, help, tracked }: { order: CustomerOrderDetails
             {steps.map((s) => (
               <View key={s.status} accessibilityLabel={customerStatusLabel(s.status, o.mode, locale)} accessibilityState={{ selected: s.state === 'current' }} style={styles.row}>
                 <View style={[styles.dot, s.state === 'done' ? styles.dotDone : s.state === 'current' ? styles.dotCurrent : null]}>
-                  {s.state === 'done' ? <Check size={14} color={colors.sheet} strokeWidth={3} /> : s.state === 'current' ? <View style={styles.dotCore} /> : null}
+                  {s.state === 'done' ? <Check size={14} color={colors.onColor} strokeWidth={3} /> : s.state === 'current' ? <View style={styles.dotCore} /> : null}
                 </View>
                 <AppText size={14.5} weight={s.state === 'current' ? 'semibold' : 'regular'} color={s.state === 'next' ? colors.ink3 : colors.ink}>
                   {customerStatusLabel(s.status, o.mode, locale)}
@@ -323,7 +323,7 @@ function RunningParts({ order: o, help, tracked }: { order: CustomerOrderDetails
 
       {o.driver ? (
         <View style={styles.card}>
-          <IdCard size={22} color={colors.primary} />
+          <IdCard size={22} color={colors.primaryIcon} />
           <View style={styles.grow}>
             <AppText size={12.5} color={colors.ink3}>
               {t('orders.driverInfo')}
@@ -349,7 +349,7 @@ function RunningParts({ order: o, help, tracked }: { order: CustomerOrderDetails
         </View>
         <Perforation />
         {o.request ? <RequestDetails request={o.request} /> : null}
-        {o.request && !o.request.priced ? <AppText color={colors.danger}>{t('pharmacy.priceLater')}</AppText> : null}
+        {o.request && !o.request.priced ? <AppText color={colors.dangerText}>{t('pharmacy.priceLater')}</AppText> : null}
         {o.lines.map((line) => (
           <View key={line.id} style={styles.billLine}>
             <View style={styles.leaderRow}>
@@ -421,7 +421,7 @@ function Reorder({ order }: { order: CustomerOrderDetails }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  white: { backgroundColor: colors.sheet },
+  white: { backgroundColor: colors.bg },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   page: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.lg },
   skeleton: { height: 400, borderRadius: radius.md },
@@ -446,9 +446,9 @@ const styles = StyleSheet.create({
   statusHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   steps: { gap: 10, marginTop: spacing.lg },
   dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderStyle: 'dotted', borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
-  dotDone: { backgroundColor: colors.success, borderColor: colors.success, borderStyle: 'solid' },
-  dotCurrent: { backgroundColor: colors.primary, borderColor: colors.primary, borderStyle: 'solid' },
-  dotCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.sheet },
+  dotDone: { backgroundColor: colors.success, borderColor: colors.successText, borderStyle: 'solid' },
+  dotCurrent: { backgroundColor: colors.primary, borderColor: colors.primaryIcon, borderStyle: 'solid' },
+  dotCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.onColor },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
   billLine: { gap: 2, marginBottom: 6 },
   leaderRow: { flexDirection: 'row', alignItems: 'baseline' },

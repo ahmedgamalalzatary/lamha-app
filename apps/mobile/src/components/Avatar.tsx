@@ -16,7 +16,7 @@ export function Avatar({ size = 84, photo = null }: { size?: number; photo?: str
         {uri ? (
           <Image source={{ uri }} contentFit="cover" style={StyleSheet.absoluteFill} transition={150} />
         ) : (
-          <UserRound size={size * 0.78} color={colors.bg} fill={colors.bg} strokeWidth={1} style={{ marginTop: size * 0.22 }} />
+          <UserRound size={size * 0.78} color={colors.onColor} fill={colors.onColor} strokeWidth={1} style={{ marginTop: size * 0.22 }} />
         )}
       </View>
     </View>

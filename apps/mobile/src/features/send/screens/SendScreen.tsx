@@ -50,7 +50,7 @@ export function SendScreen() {
         <SendForm options={options.data} address={address} />
       ) : options.isError ? (
         <View style={styles.body}>
-          <AppText color={colors.danger}>{errorMessage(options.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(options.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void options.refetch()} />
         </View>
       ) : (
@@ -101,13 +101,13 @@ function SendForm({ options, address }: { options: NonNullable<ReturnType<typeof
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {options.open ? null : (
             <View style={styles.closed}>
-              <AppText color={colors.danger}>{t('send.closed')}</AppText>
+              <AppText color={colors.dangerText}>{t('send.closed')}</AppText>
             </View>
           )}
           <View style={styles.card}>
             <Place
               label={t('send.from')}
-              dot={colors.primary}
+              dot={colors.primaryIcon}
               zone={zoneName(from.zoneId)}
               text={from.text}
               placeholder={t('send.fromHint')}
@@ -122,7 +122,7 @@ function SendForm({ options, address }: { options: NonNullable<ReturnType<typeof
             </View>
             <Place
               label={t('send.to')}
-              dot={colors.success}
+              dot={colors.successText}
               zone={zoneName(to.zoneId)}
               text={to.text}
               placeholder={t('send.toHint')}
@@ -147,8 +147,8 @@ function SendForm({ options, address }: { options: NonNullable<ReturnType<typeof
                   onPress={() => setWhat(w)}
                   style={[styles.chip, on && styles.chipOn]}
                 >
-                  <Icon size={20} color={on ? colors.primary : colors.ink2} />
-                  <AppText size={12} color={on ? colors.primary : colors.ink2} numberOfLines={1}>
+                  <Icon size={20} color={on ? colors.primaryIcon : colors.ink2} />
+                  <AppText size={12} color={on ? colors.primaryText : colors.ink2} numberOfLines={1}>
                     {t(`send.whats.${w}`)}
                   </AppText>
                 </Pressable>
@@ -171,7 +171,7 @@ function SendForm({ options, address }: { options: NonNullable<ReturnType<typeof
                   onPress={() => setSize(s)}
                   style={[styles.size, on && styles.chipOn]}
                 >
-                  <Box size={20} color={on ? colors.primary : colors.ink3} />
+                  <Box size={20} color={on ? colors.primaryIcon : colors.ink3} />
                   <AppText weight="medium">{t(`send.sizes.${s}`)}</AppText>
                   <AppText size={11.5} color={colors.ink3}>
                     {t(`send.sizeHints.${s}`)}
@@ -186,7 +186,7 @@ function SendForm({ options, address }: { options: NonNullable<ReturnType<typeof
               {t('send.price')}
             </AppText>
             {pair === null ? (
-              <AppText color={colors.danger}>{t('send.noPrice')}</AppText>
+              <AppText color={colors.dangerText}>{t('send.noPrice')}</AppText>
             ) : (
               <>
                 <ReceiptRow label={`${zoneName(from.zoneId)} ← ${zoneName(to.zoneId)}`} amount={pair} />
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingStart: spacing.xs },
   whats: { flexDirection: 'row', gap: spacing.sm },
   chip: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: spacing.md, borderRadius: radius.lg, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.primary50, borderColor: colors.primary },
+  chipOn: { backgroundColor: colors.primary50, borderColor: colors.primaryIcon },
   sizes: { flexDirection: 'row', gap: spacing.sm },
   size: { flex: 1, gap: spacing.xs, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
   receipt: { gap: spacing.sm },

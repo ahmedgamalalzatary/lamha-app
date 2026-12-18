@@ -37,7 +37,7 @@ export function Stepper({ qty, onChange, min = 0, max = Infinity, size = 'md', l
         scaleTo={0.9}
         style={[styles.btn, { width: box, height: box, opacity: canUp ? 1 : 0.4 }]}
       >
-        <Plus size={16} color={colors.primary} />
+        <Plus size={16} color={colors.primaryIcon} />
       </PressableScale>
       <AppText weight="semibold" size={15} style={styles.qty} accessibilityLiveRegion="polite">
         {String(qty)}
@@ -50,7 +50,7 @@ export function Stepper({ qty, onChange, min = 0, max = Infinity, size = 'md', l
         scaleTo={0.9}
         style={[styles.btn, { width: box, height: box, opacity: canDown ? 1 : 0.4 }]}
       >
-        {removes ? <Trash2 size={16} color={colors.danger} /> : <Minus size={16} color={colors.primary} />}
+        {removes ? <Trash2 size={16} color={colors.dangerText} /> : <Minus size={16} color={colors.primaryIcon} />}
       </PressableScale>
     </View>
   );

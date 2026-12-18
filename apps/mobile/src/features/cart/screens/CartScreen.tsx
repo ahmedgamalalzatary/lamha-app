@@ -57,7 +57,7 @@ export function CartScreen() {
         </View>
       ) : query.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{errorMessage(query.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(query.error)}</AppText>
           <Button label={t('common.retry')} variant="soft" onPress={() => void query.refetch()} />
         </View>
       ) : (
@@ -116,8 +116,8 @@ function CartContents({ cart, run, refresh, refreshing }: {
                 <AppText size={fontSizes.caption} color={colors.ink3}>{t('cart.draft', { count: cart.count })}</AppText>
               </View>
               <PressableScale accessibilityRole="button" accessibilityLabel={t('cart.addMore')} onPress={() => router.navigate(`/store/${cart.store.id}`)} scaleTo={0.95} style={styles.more}>
-                <Plus size={16} color={colors.primary} />
-                <AppText weight="medium" size={13.5} color={colors.primary}>{t('cart.addMore')}</AppText>
+                <Plus size={16} color={colors.primaryIcon} />
+                <AppText weight="medium" size={13.5} color={colors.primaryText}>{t('cart.addMore')}</AppText>
               </PressableScale>
             </View>
             <Perforation />
@@ -139,8 +139,8 @@ function CartContents({ cart, run, refresh, refreshing }: {
             ) : null}
             {freeLeft === 0 ? (
               <View style={styles.freeDone}>
-                <Check size={16} color={colors.success} />
-                <AppText weight="medium" size={13} color={colors.success}>
+                <Check size={16} color={colors.successText} />
+                <AppText weight="medium" size={13} color={colors.successText}>
                   {from > 0 ? t('cart.freeReached', { amount: money(from) }) : t('store.freeAlways')}
                 </AppText>
               </View>
@@ -176,7 +176,7 @@ function CartContents({ cart, run, refresh, refreshing }: {
             style={styles.noteRow}
           >
             <View style={styles.tile}>
-              <MessageSquare size={20} color={colors.primary} />
+              <MessageSquare size={20} color={colors.primaryIcon} />
             </View>
             <View style={styles.grow}>
               <AppText weight="medium" size={15}>{t('cart.note')}</AppText>
@@ -209,7 +209,7 @@ function CartContents({ cart, run, refresh, refreshing }: {
             </View>
             {cart.mode === 'delivery' ? (
               <View style={styles.hint}>
-                <Bike size={16} color={colors.primary} />
+                <Bike size={16} color={colors.primaryIcon} />
                 <AppText size={12.5} color={colors.ink2} style={styles.grow}>{t('cart.deliveryHint')}</AppText>
               </View>
             ) : null}
@@ -242,7 +242,7 @@ function CartContents({ cart, run, refresh, refreshing }: {
           autoFocus
           style={[styles.noteInput, { textAlign }]}
         />
-        {noteError ? <AppText accessibilityRole="alert" color={colors.danger}>{noteError}</AppText> : null}
+        {noteError ? <AppText accessibilityRole="alert" color={colors.dangerText}>{noteError}</AppText> : null}
         <AppText size={12} color={colors.ink3} style={styles.counter}>{`${note?.length ?? 0}/${CART_NOTE_LIMIT}`}</AppText>
         <Button label={t('cart.done')} loading={saveNote.busy} onPress={() => void saveNote.run(note ?? '')} />
       </BottomSheet>
@@ -264,11 +264,11 @@ export function Block({ title, hint, children }: { title: string; hint?: string;
 }
 
 function Progress({ label, value, tone }: { label: string; value: number; tone: 'success' | 'danger' }) {
-  const color = tone === 'success' ? colors.success : colors.danger;
+  const color = tone === 'success' ? colors.successText : colors.dangerText;
   return (
     <View style={styles.progress}>
       <View style={styles.progressLabel}>
-        {tone === 'success' ? <Bike size={16} color={colors.success} /> : null}
+        {tone === 'success' ? <Bike size={16} color={colors.successText} /> : null}
         <AppText weight="medium" size={13.5} style={styles.grow}>{label}</AppText>
       </View>
       <View style={styles.track}>

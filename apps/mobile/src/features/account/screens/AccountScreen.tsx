@@ -64,7 +64,7 @@ function MoneyTiles() {
   return (
     <View style={styles.tiles}>
       <Tile label={t('wallet.tile')} value={wallet.data ? formatMoney(wallet.data.balance, locale) : ''} onPress={() => router.push('/wallet')}>
-        <Wallet size={20} color={colors.primary} />
+        <Wallet size={20} color={colors.primaryIcon} />
       </Tile>
       <Tile label={t('points.title')} value={points.data ? String(points.data.balance) : ''} onPress={() => router.push('/points')}>
         <Star size={20} color={colors.star} fill={colors.star} />
@@ -87,10 +87,10 @@ function DriverTiles() {
       <Tile
         label={t('driver.money')}
         value={money.data ? `${money.data.balance.payer === 'driver' ? '- ' : ''}${formatMoney(money.data.balance.difference, locale)}` : ''}
-        valueColor={money.data?.balance.payer === 'driver' ? colors.danger : colors.success}
+        valueColor={money.data?.balance.payer === 'driver' ? colors.dangerText : colors.successText}
         onPress={() => router.push('/driver-money')}
       >
-        <Wallet size={20} color={colors.primary} />
+        <Wallet size={20} color={colors.primaryIcon} />
       </Tile>
       <Tile label={t('points.title')} value={points.data ? String(points.data.balance) : ''} onPress={() => router.push('/driver-points')}>
         <Star size={20} color={colors.star} fill={colors.star} />
@@ -221,7 +221,7 @@ export function AccountScreen() {
             <Bell size={24} color={colors.ink} />
             {unread ? (
               <View style={styles.bellCount}>
-                <AppText weight="bold" size={11.5} color={colors.sheet}>
+                <AppText weight="bold" size={11.5} color={colors.onColor}>
                   {String(unread)}
                 </AppText>
               </View>
@@ -313,8 +313,8 @@ export function AccountScreen() {
           onPress={() => setConfirmOut(true)}
           style={styles.signOut}
         >
-          <DirectionalIcon icon={LogOut} size={24} color={colors.danger} />
-          <AppText weight="medium" size={16} color={colors.danger}>
+          <DirectionalIcon icon={LogOut} size={24} color={colors.dangerText} />
+          <AppText weight="medium" size={16} color={colors.dangerText}>
             {t('account.signOut')}
           </AppText>
         </PressableScale>
@@ -344,7 +344,7 @@ export function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.sheet },
+  screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg },
   bell: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },

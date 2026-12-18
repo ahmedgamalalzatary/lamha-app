@@ -26,8 +26,8 @@ export function VouchersSheet({ visible, vouchers, onClose }: { visible: boolean
         {vouchers.map((v) => (
           <View key={v.id} style={styles.card}>
             <View style={styles.head}>
-              <Tag size={18} color={colors.danger} fill={colors.danger} />
-              <AppText weight="bold" size={fontSizes.listTitle} color={colors.danger}>
+              <Tag size={18} color={colors.dangerText} fill={colors.dangerText} />
+              <AppText weight="bold" size={fontSizes.listTitle} color={colors.dangerText}>
                 {v.title}
               </AppText>
             </View>
@@ -59,7 +59,7 @@ export function VouchersSheet({ visible, vouchers, onClose }: { visible: boolean
 
 const styles = StyleSheet.create({
   list: { gap: spacing.md },
-  card: { gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, padding: spacing.lg },
+  card: { gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line, padding: spacing.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   foot: {
     flexDirection: 'row',

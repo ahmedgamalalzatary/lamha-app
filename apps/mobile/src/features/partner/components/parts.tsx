@@ -47,7 +47,7 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
     <View accessibilityLabel={t('orders.code', { code: order.code })} style={styles.card}>
       <View style={styles.cardHead}>
         <View style={styles.badge}>
-          <AppText weight="semibold" size={14} color={colors.primary700}>
+          <AppText weight="semibold" size={14} color={colors.primaryTextStrong}>
             {t('partner.cardTitle', { code: order.code, status: orderStatusLabel(order.status, locale) })}
           </AppText>
         </View>
@@ -66,7 +66,7 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
           onPress={() => router.push({ pathname: '/support-chat', params: { orderId: String(order.id), code: order.code } })}
           style={styles.help}
         >
-          <Headset size={18} color={colors.primary} />
+          <Headset size={18} color={colors.primaryIcon} />
           <AppText weight="medium" size={14}>
             {t('partner.help')}
           </AppText>
@@ -77,7 +77,7 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
           onPress={() => router.push(`/partner-order/${order.id}`)}
           style={styles.details}
         >
-          <AppText weight="semibold" size={14} color={colors.sheet}>
+          <AppText weight="semibold" size={14} color={colors.onColor}>
             {t('partner.details')}
           </AppText>
         </PressableScale>
@@ -105,7 +105,7 @@ export function LineChoices({ line }: { line: OrderLine }) {
         </AppText>
       ) : null}
       {line.note ? (
-        <AppText size={fontSizes.caption} weight="semibold" color={colors.primary700}>
+        <AppText size={fontSizes.caption} weight="semibold" color={colors.primaryTextStrong}>
           {t('cart.lineNote', { note: line.note })}
         </AppText>
       ) : null}
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderRadius: radius.pill,
   },
-  details: { height: 44, justifyContent: 'center', backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: spacing.xl },
+  details: { height: 44, justifyContent: 'center', backgroundColor: colors.inkFill, borderRadius: radius.pill, paddingHorizontal: spacing.xl },
   photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.paper, overflow: 'hidden' },
   photoImage: { width: '100%', height: '100%' },
 });

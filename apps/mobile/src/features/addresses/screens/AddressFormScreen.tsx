@@ -44,11 +44,11 @@ export function AddressFormScreen() {
       <View style={styles.content}>
         {addresses.isError ? (
           <>
-            <AppText color={colors.danger}>{t('address.loadFailed')}</AppText>
+            <AppText color={colors.dangerText}>{t('address.loadFailed')}</AppText>
             <Button label={t('common.retry')} variant="soft" onPress={() => void addresses.refetch()} />
           </>
         ) : addresses.isPending ? (
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryIcon} />
         ) : (
           <AppText color={colors.ink2}>{t('address.notFound')}</AppText>
         )}
@@ -133,7 +133,7 @@ function AddressForm({ editId }: { editId: number | undefined }) {
               <Marker coordinate={{ latitude: spot.lat, longitude: spot.lng }} />
             </MapView>
           ) : (
-            <MapPin size={40} color={colors.danger} fill={colors.danger} />
+            <MapPin size={40} color={colors.dangerText} fill={colors.dangerText} />
           )}
         </View>
 
@@ -149,12 +149,12 @@ function AddressForm({ editId }: { editId: number | undefined }) {
             {zone.isError ? (
               // [Open] Not captured: the check failed (review F27).
               <View style={styles.zoneRow}>
-                <CircleX size={16} color={colors.danger} />
-                <AppText weight="semibold" size={fontSizes.body} color={colors.danger}>
+                <CircleX size={16} color={colors.dangerText} />
+                <AppText weight="semibold" size={fontSizes.body} color={colors.dangerText}>
                   {t('address.checkFailed')}
                 </AppText>
                 <PressableScale accessibilityRole="button" accessibilityLabel={t('common.retry')} onPress={() => void zone.refetch()} hitSlop={8}>
-                  <AppText weight="semibold" color={colors.primary}>
+                  <AppText weight="semibold" color={colors.primaryText}>
                     {t('common.retry')}
                   </AppText>
                 </PressableScale>
@@ -165,15 +165,15 @@ function AddressForm({ editId }: { editId: number | undefined }) {
               </AppText>
             ) : deliverable === undefined ? null : (
               <View style={styles.zoneRow}>
-                {deliverable ? <CircleCheck size={16} color={colors.success} /> : <CircleX size={16} color={colors.danger} />}
-                <AppText weight="semibold" size={fontSizes.body} color={deliverable ? colors.success : colors.danger}>
+                {deliverable ? <CircleCheck size={16} color={colors.successText} /> : <CircleX size={16} color={colors.dangerText} />}
+                <AppText weight="semibold" size={fontSizes.body} color={deliverable ? colors.successText : colors.dangerText}>
                   {deliverable ? t('address.available') : t('address.unavailable')}
                 </AppText>
               </View>
             )}
           </View>
           <PressableScale accessibilityRole="button" accessibilityLabel={t('address.editSpot')} onPress={() => router.push('/address/map?from=form')} hitSlop={8}>
-            <AppText weight="semibold" color={colors.primary}>
+            <AppText weight="semibold" color={colors.primaryText}>
               {t('address.edit')}
             </AppText>
           </PressableScale>
@@ -192,8 +192,8 @@ function AddressForm({ editId }: { editId: number | undefined }) {
                 onPress={() => setType(v)}
                 style={[styles.chip, on && styles.chipOn]}
               >
-                <Icon size={18} color={on ? colors.sheet : colors.ink} />
-                <AppText weight="medium" color={on ? colors.sheet : colors.ink}>
+                <Icon size={18} color={on ? colors.onColor : colors.ink} />
+                <AppText weight="medium" color={on ? colors.onColor : colors.ink}>
                   {t(`address.type.${v}`)}
                 </AppText>
               </PressableScale>
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.sheet,
   },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primaryIcon },
   pair: { flexDirection: 'row', gap: spacing.md },
   country: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'center' },
   defaultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 18, backgroundColor: colors.sheet },

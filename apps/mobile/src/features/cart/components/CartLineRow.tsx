@@ -40,9 +40,9 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
           <AppText weight="semibold" size={15}>{formatMoney(line.unitPrice * quantity, locale)}</AppText>
         </View>
         {names.length ? <AppText size={fontSizes.caption} color={colors.ink3}>{names.join(separator)}</AppText> : null}
-        {removed.length ? <AppText size={fontSizes.caption} color={colors.danger}>{t('cart.without', { ingredients: removed.join(separator) })}</AppText> : null}
+        {removed.length ? <AppText size={fontSizes.caption} color={colors.dangerText}>{t('cart.without', { ingredients: removed.join(separator) })}</AppText> : null}
         {line.note ? <AppText size={fontSizes.caption} color={colors.ink2}>{t('cart.lineNote', { note: line.note })}</AppText> : null}
-        {line.available ? null : <AppText size={fontSizes.caption} color={colors.danger}>{t('errors.CART_ITEM_UNAVAILABLE')}</AppText>}
+        {line.available ? null : <AppText size={fontSizes.caption} color={colors.dangerText}>{t('errors.CART_ITEM_UNAVAILABLE')}</AppText>}
         <View style={styles.stepper}>
           <PressableScale
             accessibilityRole="button"
@@ -52,7 +52,7 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
             scaleTo={0.9}
             style={[styles.step, { opacity: canAdd ? 1 : 0.4 }]}
           >
-            <Plus size={16} color={colors.primary} />
+            <Plus size={16} color={colors.primaryIcon} />
           </PressableScale>
           <AppText weight="semibold" style={styles.qty}>{quantity}</AppText>
           <PressableScale
@@ -63,7 +63,7 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
             scaleTo={0.9}
             style={styles.step}
           >
-            {quantity === 1 ? <Trash2 size={15} color={colors.danger} /> : <Minus size={16} color={colors.primary} />}
+            {quantity === 1 ? <Trash2 size={15} color={colors.dangerText} /> : <Minus size={16} color={colors.primaryIcon} />}
           </PressableScale>
         </View>
       </View>

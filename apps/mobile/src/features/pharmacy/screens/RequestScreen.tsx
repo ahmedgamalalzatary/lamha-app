@@ -90,12 +90,12 @@ export function RequestScreen() {
               <View style={styles.photoWrap}>
                 <Image source={{ uri: photo.uri }} contentFit="cover" style={styles.photo} accessibilityIgnoresInvertColors />
                 <PressableScale accessibilityRole="button" accessibilityLabel={t('pharmacy.removePhoto')} onPress={() => setPhoto(null)} style={styles.remove}>
-                  <X size={16} color={colors.sheet} />
+                  <X size={16} color={colors.onColor} />
                 </PressableScale>
               </View>
             ) : (
               <PressableScale accessibilityRole="button" accessibilityLabel={t('pharmacy.choosePhoto')} onPress={() => setChoosing(true)} style={styles.camera}>
-                <Camera size={30} color={colors.primary} strokeWidth={1.6} />
+                <Camera size={30} color={colors.primaryIcon} strokeWidth={1.6} />
               </PressableScale>
             )}
           </View>
@@ -108,7 +108,7 @@ export function RequestScreen() {
 
           <View style={styles.card}>
             <View style={styles.writeHead}>
-              <Pencil size={20} color={colors.primary} />
+              <Pencil size={20} color={colors.primaryIcon} />
               <AppText weight="semibold" size={15.5}>
                 {t('pharmacy.writeTitle')}
               </AppText>
@@ -149,8 +149,8 @@ export function RequestScreen() {
 function Choice({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.choice}>
-      <Icon size={30} color={colors.primary} />
-      <AppText weight="semibold" color={colors.primary}>
+      <Icon size={30} color={colors.primaryIcon} />
+      <AppText weight="semibold" color={colors.primaryText}>
         {label}
       </AppText>
     </PressableScale>

@@ -48,10 +48,10 @@ export function RadioSheet<T>({
               style={styles.row}
             >
               {Icon ? <Icon size={18} color={colors.star} fill={colors.star} /> : null}
-              <AppText weight={on ? 'bold' : 'regular'} color={on ? colors.primary : colors.ink} size={fontSizes.listTitle} style={styles.label}>
+              <AppText weight={on ? 'bold' : 'regular'} color={on ? colors.primaryText : colors.ink} size={fontSizes.listTitle} style={styles.label}>
                 {label}
               </AppText>
-              <View style={[styles.radio, on && styles.radioOn]}>{on ? <Check size={16} color={colors.bg} strokeWidth={3} /> : null}</View>
+              <View style={[styles.radio, on && styles.radioOn]}>{on ? <Check size={16} color={colors.onColor} strokeWidth={3} /> : null}</View>
             </Pressable>
           );
         })}
@@ -64,5 +64,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
   label: { flex: 1 },
   radio: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.ink2, alignItems: 'center', justifyContent: 'center' },
-  radioOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  radioOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary },
 });

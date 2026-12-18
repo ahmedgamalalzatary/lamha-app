@@ -70,7 +70,7 @@ export function PhoneChangeSheet({ visible, onClose }: { visible: boolean; onClo
                 style={[styles.input, { textAlign }, !!error && styles.invalid]}
               />
               {error ? (
-                <AppText size={12} color={colors.danger} style={styles.error}>
+                <AppText size={12} color={colors.dangerText} style={styles.error}>
                   {error}
                 </AppText>
               ) : null}
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  invalid: { borderColor: colors.danger },
+  invalid: { borderColor: colors.dangerText },
   error: { marginTop: spacing.xs },
   button: { minHeight: 58, marginTop: spacing.md },
   sentTo: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

@@ -62,8 +62,8 @@ export function DriverHistoryScreen() {
         <DateBox label={t('driver.historyTo')} day={draft.to} onPress={() => setEditing('to')} />
       </View>
       <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.historySearch')} onPress={search} style={styles.search}>
-        <Search size={20} color={colors.primary} />
-        <AppText weight="semibold" size={fontSizes.listTitle} color={colors.primary}>
+        <Search size={20} color={colors.primaryIcon} />
+        <AppText weight="semibold" size={fontSizes.listTitle} color={colors.primaryText}>
           {t('driver.historySearch')}
         </AppText>
       </PressableScale>
@@ -76,7 +76,7 @@ export function DriverHistoryScreen() {
         </View>
       ) : history.isError ? (
         <View style={styles.list}>
-          <AppText color={colors.danger}>{errorMessage(history.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(history.error)}</AppText>
           <Button label={t('common.retry')} variant="soft" onPress={() => void history.refetch()} />
         </View>
       ) : history.data.orders.length === 0 ? (
@@ -141,7 +141,7 @@ function Card({ order: o }: { order: DriverHistoryOrder }) {
   const t = useT();
   const locale = useLocale();
   const delivered = o.status === 'delivered';
-  const tone = delivered ? colors.success : colors.danger;
+  const tone = delivered ? colors.successText : colors.dangerText;
   // Opening the order and تقديم شكوى are side by side, never one inside the other: a screen
   // reader can't reach a button inside another. The status pill sits above تقديم شكوى, as in the photo.
   return (
@@ -174,7 +174,7 @@ function Card({ order: o }: { order: DriverHistoryOrder }) {
           onPress={() => router.push({ pathname: '/driver-support/[type]', params: { type: 'complaint', orderId: String(o.id), code: o.code } })}
           style={styles.complain}
         >
-            <AppText weight="semibold" size={13} color={colors.danger}>
+            <AppText weight="semibold" size={13} color={colors.dangerText}>
               {t('support.complain')}
             </AppText>
           </PressableScale>
@@ -185,7 +185,7 @@ function Card({ order: o }: { order: DriverHistoryOrder }) {
           {cardDate(o.createdAt)}
         </AppText>
         {o.earning !== null ? (
-          <AppText weight="bold" color={colors.success}>
+          <AppText weight="bold" color={colors.successText}>
             {`+ ${formatMoney(o.earning, locale)}`}
           </AppText>
         ) : null}
@@ -200,7 +200,7 @@ function Totals({ earnings, delivered }: { earnings: number; delivered: number }
   return (
     <SafeAreaView edges={['bottom']} style={styles.totals}>
       <View accessible style={styles.totalRow}>
-        <AppText weight="bold" size={fontSizes.listTitle} color={colors.primary}>
+        <AppText weight="bold" size={fontSizes.listTitle} color={colors.primaryText}>
           {t('driver.historyEarnings')}
         </AppText>
         <AppText weight="bold" size={fontSizes.listTitle}>
@@ -208,7 +208,7 @@ function Totals({ earnings, delivered }: { earnings: number; delivered: number }
         </AppText>
       </View>
       <View accessible style={styles.totalRow}>
-        <AppText weight="bold" size={fontSizes.listTitle} color={colors.primary}>
+        <AppText weight="bold" size={fontSizes.listTitle} color={colors.primaryText}>
           {t('driver.historyDelivered')}
         </AppText>
         <AppText weight="bold" size={fontSizes.listTitle}>
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     height: 46,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.primaryIcon,
     borderRadius: radius.pill,
   },
   list: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },

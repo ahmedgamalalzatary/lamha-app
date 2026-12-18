@@ -17,7 +17,7 @@ export function RequestDetails({ request }: { request: OrderRequest }) {
   const uri = mediaUrl(request.image);
   return (
     <View style={styles.wrap}>
-      <AppText weight="bold" size={fontSizes.sectionTitle} color={colors.primary}>
+      <AppText weight="bold" size={fontSizes.sectionTitle} color={colors.primaryText}>
         {t(`pharmacy.kind.${request.kind}`)}
       </AppText>
       {uri ? (
@@ -67,7 +67,7 @@ export function PriceField({
       {/* S8 f: a prescription is priced only once the pharmacy confirms it checked it. */}
       {kind === 'prescription' ? (
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={t('pharmacy.checked')} onPress={() => onChecked(!checked)} style={styles.check}>
-          <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Check size={14} color={colors.sheet} /> : null}</View>
+          <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Check size={14} color={colors.onColor} /> : null}</View>
           <AppText size={fontSizes.caption + 1} style={styles.grow}>
             {t('pharmacy.checked')}
           </AppText>
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   price: { gap: spacing.xs },
   check: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.ink3, alignItems: 'center', justifyContent: 'center' },
-  boxOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  boxOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary },
   grow: { flex: 1 },
   input: { minHeight: 52, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.paper, paddingHorizontal: spacing.md,
     fontFamily: fonts.regular, fontSize: fontSizes.listTitle, color: colors.ink },

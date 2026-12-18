@@ -16,7 +16,7 @@ export function BackButton({ variant = 'plain', onPress, onDark }: { variant?: '
   const back = onPress ?? (() => router.back());
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={back} hitSlop={8} scaleTo={0.9} style={styles[variant]}>
-      <DirectionalIcon icon={ChevronRight} size={24} color={onDark && variant === 'plain' ? colors.sheet : colors.ink} />
+      <DirectionalIcon icon={ChevronRight} size={24} color={onDark && variant === 'plain' ? colors.onColor : colors.ink} />
     </PressableScale>
   );
 }

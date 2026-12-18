@@ -28,29 +28,29 @@ export function CartBar({ store, count, total, minimumOrder = store.minimumOrder
       {count ? (
         <PressableScale accessibilityRole="button" onPress={() => router.navigate(`/cart/${store.id}`)} scaleTo={0.98} style={styles.cart}>
           <View style={styles.bag}>
-            <ShoppingBag size={20} color={colors.sheet} />
+            <ShoppingBag size={20} color={colors.onColor} />
             <View style={styles.count}>
-              <AppText weight="bold" size={11}>
+              <AppText color={colors.onMarker} weight="bold" size={11}>
                 {count}
               </AppText>
             </View>
           </View>
           <View style={styles.texts}>
-            <AppText weight="semibold" size={15} color={colors.sheet}>
+            <AppText weight="semibold" size={15} color={colors.onColor}>
               {t('store.viewCart')}
             </AppText>
             <AppText size={12} color={colors.glassRing} numberOfLines={1}>
               {left ? t('store.cartBelowMinimum', { amount: formatMoney(left, locale) }) : t('store.cartFrom', { name: store.name, fee })}
             </AppText>
           </View>
-          <AppText weight="bold" size={16} color={colors.sheet}>
+          <AppText weight="bold" size={16} color={colors.onColor}>
             {formatMoney(total, locale)}
           </AppText>
         </PressableScale>
       ) : (
         <View style={styles.minimum}>
           <View style={styles.minimumRow}>
-            <Lock size={16} color={colors.primary} />
+            <Lock size={16} color={colors.primaryIcon} />
             <AppText weight="semibold" size={fontSizes.body}>
               {t('store.minimumOrder', { amount: formatMoney(left, locale) })}
             </AppText>

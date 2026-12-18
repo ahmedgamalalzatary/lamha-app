@@ -19,14 +19,14 @@ export function OfferBadges({ offers }: { offers: StoreOffers }) {
     <View style={styles.list}>
       {offers.discount ? (
         <View style={[styles.badge, styles.lime]}>
-          <AppText weight="bold" size={fontSizes.caption}>
+          <AppText color={colors.onMarker} weight="bold" size={fontSizes.caption}>
             {discountText(t, offers.discount, locale)}
           </AppText>
         </View>
       ) : null}
       {free ? (
         <View style={[styles.badge, styles.green]}>
-          <AppText weight="semibold" size={fontSizes.caption} color={colors.success}>
+          <AppText weight="semibold" size={fontSizes.caption} color={colors.successText}>
             {t('offers.freeFrom', { amount: formatAmount(free, locale) })}
           </AppText>
         </View>
@@ -42,11 +42,11 @@ export function VoucherBadge({ text }: { text: string }) {
   return (
     <View style={[styles.badge, styles.voucher]}>
       <View style={styles.pill}>
-        <AppText weight="bold" size={10} color={colors.bg}>
+        <AppText weight="bold" size={10} color={colors.onColor}>
           {t('offers.voucher')}
         </AppText>
       </View>
-      <AppText weight="bold" size={fontSizes.caption} color={colors.danger}>
+      <AppText weight="bold" size={fontSizes.caption} color={colors.dangerText}>
         {text}
       </AppText>
     </View>
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   list: { gap: spacing.xs, alignItems: 'flex-start' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
   lime: { backgroundColor: colors.lime },
-  green: { backgroundColor: colors.success50, borderWidth: 1, borderColor: colors.success },
+  green: { backgroundColor: colors.success50, borderWidth: 1, borderColor: colors.successText },
   voucher: { backgroundColor: colors.voucher50, borderWidth: 1, borderColor: colors.voucherLine },
   pill: { backgroundColor: colors.voucherPill, borderRadius: radius.sm, paddingHorizontal: spacing.xs, paddingVertical: 1 },
 });

@@ -136,7 +136,7 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
                       onPress={() => toggleIngredient(i)}
                       style={[styles.chip, kept ? styles.chipKept : styles.chipRemoved]}
                     >
-                      {kept ? <Check size={16} color={colors.primary} /> : <X size={16} color={colors.ink3} />}
+                      {kept ? <Check size={16} color={colors.primaryIcon} /> : <X size={16} color={colors.ink3} />}
                       <AppText weight="medium" color={kept ? colors.ink : colors.ink3} style={kept ? null : styles.struck}>
                         {i.name}
                       </AppText>
@@ -204,7 +204,7 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
           {addError ? (
-            <AppText accessibilityRole="alert" color={colors.danger}>
+            <AppText accessibilityRole="alert" color={colors.dangerText}>
               {addError}
             </AppText>
           ) : null}
@@ -233,12 +233,12 @@ function Group({ group, chosen, tried, onPick }: { group: OptionGroup; chosen: n
           <AppText weight="semibold" size={fontSizes.listTitle}>
             {group.title}
           </AppText>
-          <AppText size={fontSizes.caption} weight={flagged ? 'medium' : 'regular'} color={flagged ? colors.danger : colors.ink3}>
+          <AppText size={fontSizes.caption} weight={flagged ? 'medium' : 'regular'} color={flagged ? colors.dangerText : colors.ink3}>
             {flagged ? t('product.incomplete') : single ? t('product.chooseOne') : t('product.chooseUpTo', { n: group.maxChoices })}
           </AppText>
         </View>
         <View style={[styles.tag, group.required ? (missing ? (flagged ? styles.tagVoid : styles.tagInk) : styles.tagDone) : styles.tagOptional]}>
-          <AppText weight="medium" size={11.5} color={group.required ? (missing ? colors.sheet : colors.success) : colors.ink3}>
+          <AppText weight="medium" size={11.5} color={group.required ? (missing ? colors.onColor : colors.successText) : colors.ink3}>
             {group.required ? (missing ? t('product.required') : t('product.done')) : t('product.optional')}
           </AppText>
         </View>
@@ -258,7 +258,7 @@ function Group({ group, chosen, tried, onPick }: { group: OptionGroup; chosen: n
               style={[styles.option, i === group.options.length - 1 ? styles.optionLast : null]}
             >
               <View style={[single ? styles.radio : styles.box, on ? styles.markOn : null]}>
-                {on ? single ? <View style={styles.dot} /> : <Check size={15} color={colors.sheet} strokeWidth={3} /> : null}
+                {on ? single ? <View style={styles.dot} /> : <Check size={15} color={colors.onColor} strokeWidth={3} /> : null}
               </View>
               <AppText size={15} style={styles.optionName}>
                 {o.name}
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   groupTitles: { flex: 1, alignItems: 'flex-start' },
   tag: { borderRadius: 6, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  tagInk: { backgroundColor: colors.ink },
+  tagInk: { backgroundColor: colors.inkFill },
   tagVoid: { backgroundColor: colors.danger },
   tagDone: { backgroundColor: colors.success50 },
   tagOptional: { backgroundColor: colors.paper },
@@ -306,8 +306,8 @@ const styles = StyleSheet.create({
   optionName: { flex: 1 },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
-  markOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.sheet },
+  markOn: { backgroundColor: colors.primary, borderColor: colors.primaryIcon },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.onColor },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1.5 },
   chipKept: { borderColor: colors.primary100, backgroundColor: colors.primary50 },

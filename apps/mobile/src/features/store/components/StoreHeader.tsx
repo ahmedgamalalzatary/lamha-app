@@ -10,7 +10,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { StoreLogo } from '@/components/StoreLogo';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing, tones } from '@/core/theme';
 import { closedLook, GREYSCALE } from '@/features/stores/components/closed-look';
 import { BusyTag } from '@/features/stores/components/BusyTag';
 
@@ -34,23 +34,23 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
             <Image source={{ uri: cover }} contentFit="cover" style={StyleSheet.absoluteFill} />
           </View>
         ) : null}
-        <LinearGradient colors={[colors.coverFade, colors.coverShade, colors.pillDark]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={tones.coverShade} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
         <View style={styles.identity}>
           <View style={styles.logoRing}>
             <StoreLogo name={store.name} logo={store.logo} size={64} />
           </View>
           <View style={styles.names}>
-            <AppText accessibilityRole="header" weight="bold" size={23} color={colors.sheet} numberOfLines={2}>
+            <AppText accessibilityRole="header" weight="bold" size={23} color={colors.onColor} numberOfLines={2}>
               {store.name}
             </AppText>
             {store.rating === null ? (
-              <AppText weight="semibold" color={colors.sheet}>
+              <AppText weight="semibold" color={colors.onColor}>
                 {t('stores.new')}
               </AppText>
             ) : (
               <PressableScale accessibilityRole="button" accessibilityLabel={t('reviews.open')} onPress={onReviews} hitSlop={8} style={styles.rating}>
                 <Star size={16} color={colors.star} fill={colors.star} />
-                <AppText weight="bold" color={colors.sheet}>
+                <AppText weight="bold" color={colors.onColor}>
                   {store.rating.toFixed(1)}
                 </AppText>
                 <AppText color={colors.glassRing}>{`(${store.ratingCount})`}</AppText>
@@ -58,7 +58,7 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
             )}
           </View>
           <PressableScale accessibilityRole="button" accessibilityLabel={t('store.info')} onPress={onInfo} hitSlop={6} scaleTo={0.9} style={styles.infoButton}>
-            <InfoIcon size={18} color={colors.sheet} />
+            <InfoIcon size={18} color={colors.onColor} />
           </PressableScale>
         </View>
       </View>
@@ -71,7 +71,7 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
             value={
               store.busy ? (
                 <View style={styles.busyRow}>
-                  <AppText weight="bold" size={15} color={colors.primary}>
+                  <AppText weight="bold" size={15} color={colors.primaryText}>
                     {formatMinutes(store.deliveryMinutes, locale)}
                   </AppText>
                   <BusyTag />
@@ -80,7 +80,7 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
                 formatMinutes(store.deliveryMinutes, locale)
               )
             }
-            color={colors.primary}
+            color={colors.primaryIcon}
           />
           <View style={styles.divider} />
           <Info
@@ -94,7 +94,7 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
                   <AppText color={colors.ink3} style={styles.struck} accessibilityLabel={t('stores.usualFee', { amount: formatAmount(store.deliveryFee, locale) })}>
                     {formatAmount(store.deliveryFee, locale)}
                   </AppText>
-                  <AppText weight="bold" color={colors.success}>
+                  <AppText weight="bold" color={colors.successText}>
                     {t('store.free')}
                   </AppText>
                 </View>
@@ -102,10 +102,10 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
                 formatAmount(store.deliveryFee, locale)
               )
             }
-            color={store.deliveryFee === 0 ? colors.success : colors.ink}
+            color={store.deliveryFee === 0 ? colors.successText : colors.ink}
           />
           <View style={styles.divider} />
-          <Info icon={StoreIcon} label={t('store.deliveredBy')} value={t(`store.deliveredBy.${store.deliveredBy}`)} color={colors.primary} />
+          <Info icon={StoreIcon} label={t('store.deliveredBy')} value={t(`store.deliveredBy.${store.deliveredBy}`)} color={colors.primaryIcon} />
         </View>
         <View style={styles.chips}>
           {free !== null && free > 0 ? <Chip label={t('store.freeOver', { amount: formatMoney(free, locale) })} tone="free" /> : null}
@@ -113,7 +113,7 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
         </View>
         {store.isOpen ? null : (
           <View style={styles.closed}>
-            <Clock size={20} color={colors.danger} />
+            <Clock size={20} color={colors.dangerText} />
             <AppText style={styles.flex}>
               {store.opensAt ? t('store.closedUntil', { time: formatClock(store.opensAt, locale) }) : t('store.closedNow')}
             </AppText>
@@ -147,7 +147,7 @@ function Info({ icon: Icon, label, value, color }: { icon: LucideIcon; label: st
 function Chip({ label, tone }: { label: string; tone?: 'free' }) {
   return (
     <View style={[styles.chip, tone === 'free' ? styles.chipFree : null]}>
-      <AppText weight={tone ? 'medium' : 'regular'} size={fontSizes.caption} color={tone ? colors.success : colors.ink2}>
+      <AppText weight={tone ? 'medium' : 'regular'} size={fontSizes.caption} color={tone ? colors.successText : colors.ink2}>
         {label}
       </AppText>
     </View>
@@ -155,7 +155,7 @@ function Chip({ label, tone }: { label: string; tone?: 'free' }) {
 }
 
 const styles = StyleSheet.create({
-  cover: { height: COVER_HEIGHT, backgroundColor: colors.ink, justifyContent: 'flex-end' },
+  cover: { height: COVER_HEIGHT, backgroundColor: colors.inkFill, justifyContent: 'flex-end' },
   identity: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: 48 },
   logoRing: { borderRadius: 18, ...shadows.lift },
   names: { flex: 1, gap: 2, alignItems: 'flex-start', paddingBottom: spacing.xs },

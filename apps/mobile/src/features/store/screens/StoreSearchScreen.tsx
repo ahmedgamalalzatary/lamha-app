@@ -9,7 +9,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useStorePage } from '../api/store';
 import { CartBar } from '../components/CartBar';
 import { ProductGrid } from '../components/ProductItems';
@@ -37,7 +37,7 @@ export function StoreSearchScreen() {
     <SafeAreaView edges={['top']} style={styles.screen}>
       <View style={styles.bar}>
         <BackButton />
-        <AppText accessibilityRole="header" weight="bold" size={22} color={colors.primary} style={styles.title}>
+        <AppText accessibilityRole="header" weight="bold" size={22} color={colors.primaryText} style={styles.title}>
           {t('store.searchTitle')}
         </AppText>
         <View style={styles.side} />
@@ -60,7 +60,7 @@ export function StoreSearchScreen() {
         </View>
         {page.isError ? (
           <View style={styles.error}>
-            <AppText color={colors.danger}>{errorMessage(page.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(page.error)}</AppText>
             <Button label={t('common.retry')} variant="soft" onPress={() => void page.refetch()} />
           </View>
         ) : found.length ? (
@@ -100,12 +100,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     minHeight: 64,
     borderRadius: radius.lg,
-    backgroundColor: colors.bg,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    backgroundColor: colors.sheet,
+    ...shadows.searchBox,
   },
   input: { flex: 1, fontFamily: fonts.medium, fontSize: fontSizes.listTitle, color: colors.ink },
   error: { padding: spacing.xl, gap: spacing.md, alignItems: 'center' },

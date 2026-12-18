@@ -62,7 +62,7 @@ export function ReasonForm({ reasons, value, onChange }: { reasons: readonly Can
         style={[styles.note, { textAlign }]}
       />
       {value.reason === 'other' && !value.note.trim() ? (
-        <AppText size={12.5} color={colors.danger}>
+        <AppText size={12.5} color={colors.dangerText}>
           {t('cancel.noteNeeded')}
         </AppText>
       ) : null}
@@ -73,9 +73,9 @@ export function ReasonForm({ reasons, value, onChange }: { reasons: readonly Can
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
-  itemOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
+  itemOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary50 },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.ink3, alignItems: 'center', justifyContent: 'center' },
-  dotOn: { borderColor: colors.primary },
+  dotOn: { borderColor: colors.primaryIcon },
   core: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   grow: { flex: 1 },
   note: {

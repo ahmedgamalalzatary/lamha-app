@@ -33,17 +33,17 @@ export function WalletScreen() {
       <TopBar title={t('wallet.title')} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={wallet.isRefetching} onRefresh={() => void wallet.refetch()} />}>
         <View style={styles.card}>
-          <AppText size={13.5} color={colors.sheet}>
+          <AppText size={13.5} color={colors.onColor}>
             {t('wallet.yourBalance')}
           </AppText>
           {wallet.data ? (
-            <AppText weight="bold" size={40} color={colors.sheet}>
+            <AppText weight="bold" size={40} color={colors.onColor}>
               {formatMoney(wallet.data.balance, locale)}
             </AppText>
           ) : (
             <Skeleton style={styles.balanceSkeleton} />
           )}
-          <AppText size={12.5} color={colors.markerSoft}>
+          <AppText size={12.5} color={colors.onColorSoft}>
             {t('wallet.how')}
           </AppText>
         </View>
@@ -64,7 +64,7 @@ export function WalletScreen() {
           [0, 1, 2].map((i) => <Skeleton key={i} style={styles.skeleton} />)
         ) : wallet.isError ? (
           <>
-            <AppText color={colors.danger}>{errorMessage(wallet.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(wallet.error)}</AppText>
             <Button label={t('common.retry')} variant="secondary" onPress={() => void wallet.refetch()} />
           </>
         ) : entries.length === 0 ? (
@@ -106,7 +106,7 @@ function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
   return (
     <View accessible accessibilityLabel={`${title}${t('common.comma')}${amount}`} style={[styles.row, !first && styles.rule]}>
       <View style={[styles.rowIcon, { backgroundColor: add ? colors.success50 : colors.paper }]}>
-        <Icon size={18} color={add ? colors.success : colors.ink2} />
+        <Icon size={18} color={add ? colors.successText : colors.ink2} />
       </View>
       <View style={styles.grow}>
         <AppText size={15}>{title}</AppText>
@@ -114,7 +114,7 @@ function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
           {orderDate(e.createdAt)}
         </AppText>
       </View>
-      <AppText weight="bold" size={15} color={add ? colors.success : colors.ink}>
+      <AppText weight="bold" size={15} color={add ? colors.successText : colors.ink}>
         {amount}
       </AppText>
     </View>

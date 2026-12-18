@@ -54,10 +54,10 @@ export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePag
         {t('reviews.note')}
       </AppText>
       {reviews.isPending ? (
-        <ActivityIndicator color={colors.primary} style={styles.loading} />
+        <ActivityIndicator color={colors.primaryIcon} style={styles.loading} />
       ) : reviews.isError ? (
         <View style={styles.error}>
-          <AppText color={colors.danger}>{errorMessage(reviews.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(reviews.error)}</AppText>
           <Button label={t('common.retry')} variant="soft" size="sm" onPress={() => void reviews.refetch()} />
         </View>
       ) : list.length === 0 ? (
@@ -132,5 +132,5 @@ const styles = StyleSheet.create({
   review: { gap: spacing.xs, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   reviewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stars: { flexDirection: 'row', gap: 1 },
-  reply: { marginTop: spacing.xs, gap: 2, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.paper, borderStartWidth: 3, borderStartColor: colors.primary },
+  reply: { marginTop: spacing.xs, gap: 2, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.paper, borderStartWidth: 3, borderStartColor: colors.primaryIcon },
 });

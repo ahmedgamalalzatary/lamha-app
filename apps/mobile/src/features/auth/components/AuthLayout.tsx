@@ -39,7 +39,7 @@ export function AuthLayout({ title, subtitle, back = true, icon: Icon, children,
         <KeyboardAvoidingView behavior="padding" style={styles.fill}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View style={styles.titleRow}>
-              {Icon ? <Icon size={24} color={colors.primary} /> : null}
+              {Icon ? <Icon size={24} color={colors.primaryIcon} /> : null}
               <AppText accessibilityRole="header" weight="bold" size={24}>
                 {title}
               </AppText>
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.primary },
   band: { backgroundColor: colors.primary, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl + spacing.md },
   backRow: { minHeight: 44, alignItems: 'flex-start', justifyContent: 'center' },
-  logo: { alignSelf: 'flex-end', marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.md, backgroundColor: colors.sheet },
+  logo: { alignSelf: 'flex-end', marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.md, backgroundColor: colors.logoTile },
   logoImage: { width: 96, height: 52 },
   sheet: { flex: 1, marginTop: -spacing.xl, borderTopStartRadius: 28, borderTopEndRadius: 28, backgroundColor: colors.paper, overflow: 'hidden' },
   fill: { flex: 1 },

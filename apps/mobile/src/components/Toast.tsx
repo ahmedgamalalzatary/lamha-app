@@ -61,7 +61,7 @@ export function ToastHost() {
       >
         {current.kind === 'success' ? <CircleCheck size={18} color={colors.marker} /> : null}
         {current.kind === 'error' ? <CircleAlert size={18} color={colors.primary100} /> : null}
-        <AppText weight="medium" color={colors.sheet} style={styles.text}>
+        <AppText weight="medium" color={colors.onColor} style={styles.text}>
           {current.message}
         </AppText>
       </Animated.View>
@@ -71,6 +71,6 @@ export function ToastHost() {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', start: spacing.lg, end: spacing.lg, alignItems: 'center', zIndex: 100 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: 400, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, backgroundColor: colors.ink, ...shadows.lift },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: 400, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, backgroundColor: colors.inkFill, ...shadows.lift },
   text: { flexShrink: 1, textAlign: 'center' },
 });

@@ -32,7 +32,7 @@ export function PartnerReviewsScreen() {
         </View>
       ) : reviews.isError ? (
         <View style={styles.list}>
-          <AppText color={colors.danger}>{errorMessage(reviews.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(reviews.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void reviews.refetch()} />
         </View>
       ) : reviews.data.reviews.length === 0 ? (

@@ -5,7 +5,7 @@ import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
-import { colors } from '@/core/theme';
+import { colors, shadows } from '@/core/theme';
 
 const SIZE = 40;
 const ignore = () => undefined;
@@ -21,7 +21,7 @@ export function AddButton({ product, count, onPress }: { product: Product | Rail
   if (count) {
     return (
       <Pressable accessible accessibilityLabel={t('store.inCart', { name: product.name, count })} onPress={ignore} hitSlop={6} style={[styles.button, styles.filled]}>
-        <AppText weight="bold" color={colors.bg}>
+        <AppText weight="bold" color={colors.onColor}>
           {count}
         </AppText>
       </Pressable>
@@ -36,7 +36,7 @@ export function AddButton({ product, count, onPress }: { product: Product | Rail
       scaleTo={0.9}
       style={styles.button}
     >
-      {custom ? <DirectionalIcon icon={ChevronLeft} size={22} color={colors.primary} /> : <Plus size={22} color={colors.primary} />}
+      {custom ? <DirectionalIcon icon={ChevronLeft} size={22} color={colors.primaryIcon} /> : <Plus size={22} color={colors.primaryIcon} />}
     </PressableScale>
   );
 }
@@ -46,14 +46,10 @@ const styles = StyleSheet.create({
     width: SIZE,
     height: SIZE,
     borderRadius: SIZE / 2,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.sheet,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    ...shadows.addButton,
   },
   filled: { backgroundColor: colors.primary },
 });

@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl + spacing.md,
     paddingVertical: spacing.xxl,
     borderRadius: radius.lg + 12,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.sheet,
     ...shadows.soft,
   },
   center: { textAlign: 'center' },

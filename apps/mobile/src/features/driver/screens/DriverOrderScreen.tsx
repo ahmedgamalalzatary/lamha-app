@@ -48,7 +48,7 @@ export function DriverOrderScreen() {
         </View>
       ) : order.isError ? (
         <View style={styles.content}>
-          <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(order.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
         </View>
       ) : (
@@ -81,8 +81,8 @@ function ShowLocation({ at }: { at: { lat: number; lng: number } | null }) {
   if (!at) return null;
   return (
     <PressableScale accessibilityRole="link" accessibilityLabel={t('driver.showLocation')} onPress={() => void Linking.openURL(mapLink(at))} style={styles.row}>
-      <MapPin size={16} color={colors.primary} />
-      <AppText weight="medium" size={13.5} color={colors.primary}>
+      <MapPin size={16} color={colors.primaryIcon} />
+      <AppText weight="medium" size={13.5} color={colors.primaryText}>
         {t('driver.showLocation')}
       </AppText>
     </PressableScale>
@@ -144,20 +144,20 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
               {o.customer.name}
             </AppText>
             <RoundButton label={t('driver.call')} onPress={() => void Linking.openURL(`tel:${o.customer.phone}`)}>
-              <Phone size={20} color={colors.primary} />
+              <Phone size={20} color={colors.primaryIcon} />
             </RoundButton>
             <RoundButton label={t('driver.sms')} onPress={() => void Linking.openURL(`sms:${o.customer.phone}`)}>
-              <MessageSquareText size={20} color={colors.primary} />
+              <MessageSquareText size={20} color={colors.primaryIcon} />
             </RoundButton>
             <RoundButton label={t('driver.whatsapp')} onPress={() => void Linking.openURL(whatsapp(o.customer.phone))}>
-              <MessageCircle size={20} color={colors.success} />
+              <MessageCircle size={20} color={colors.successText} />
             </RoundButton>
           </View>
           <AppText size={14} color={colors.ink2}>
             {o.customer.address ?? o.area ?? '—'}
           </AppText>
           <ShowLocation at={o.customer.location} />
-          {o.note.trim() ? <AppText color={colors.danger}>{o.note}</AppText> : null}
+          {o.note.trim() ? <AppText color={colors.dangerText}>{o.note}</AppText> : null}
           {o.send ? <SendPlaces send={o.send} /> : null}
         </Card>
 
@@ -196,10 +196,10 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
 
         {o.storeFromDriver > 0 ? (
           <View style={styles.payStore}>
-            <AppText weight="semibold" color={colors.primary} style={styles.grow}>
+            <AppText weight="semibold" color={colors.primaryText} style={styles.grow}>
               {t('driver.payStore')}
             </AppText>
-            <AppText weight="bold" color={colors.primary}>
+            <AppText weight="bold" color={colors.primaryText}>
               {money(o.storeFromDriver)}
             </AppText>
           </View>
@@ -217,7 +217,7 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
           {o.walletPaid > 0 ? <Line label={t('wallet.paid')} amount={money(o.walletPaid)} /> : null}
           {o.pointsPaid > 0 ? <Line label={t('points.paid')} amount={money(o.pointsPaid)} /> : null}
           {/* The customer's tip (L3 #8): inside the cash above, and all his. */}
-          {o.tip > 0 ? <Line label={t('driver.tip')} amount={money(o.tip)} color={colors.success} /> : null}
+          {o.tip > 0 ? <Line label={t('driver.tip')} amount={money(o.tip)} color={colors.successText} /> : null}
         </Card>
 
         {/* B1: the live chat with the team, this order attached to the next message. */}

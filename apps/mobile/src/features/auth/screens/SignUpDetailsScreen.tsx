@@ -88,14 +88,14 @@ export function SignUpDetailsScreen() {
       </View>
       <TextField label={t('auth.password')} value={password} onChangeText={setPassword} secure autoComplete="new-password" />
       <View style={[styles.hint, passwordBad && styles.hintBad]}>
-        <ShieldCheck size={18} color={passwordBad ? colors.danger : colors.primary} />
-        <AppText size={14} color={passwordBad ? colors.danger : colors.ink2}>
+        <ShieldCheck size={18} color={passwordBad ? colors.dangerText : colors.primaryIcon} />
+        <AppText size={14} color={passwordBad ? colors.dangerText : colors.ink2}>
           {t('auth.passwordHint')}
         </AppText>
       </View>
       <View style={styles.invite}>
         <View style={styles.inviteHead}>
-          <Gift size={22} color={colors.primary} />
+          <Gift size={22} color={colors.primaryIcon} />
           <AppText weight="bold" size={17}>
             {t('auth.details.inviteTitle')}
           </AppText>
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginTop: -spacing.sm,
   },
-  hintBad: { borderColor: colors.danger },
+  hintBad: { borderColor: colors.dangerText },
   invite: {
     borderWidth: 1,
     borderColor: colors.primary100,

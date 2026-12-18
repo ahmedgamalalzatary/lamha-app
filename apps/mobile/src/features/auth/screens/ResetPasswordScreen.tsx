@@ -52,8 +52,8 @@ export function ResetPasswordScreen() {
           autoComplete="new-password"
         />
         <View style={[styles.hint, bad && styles.hintBad]}>
-          <Shield size={18} color={bad ? colors.danger : colors.primary} />
-          <AppText size={14} color={bad ? colors.danger : colors.ink2}>
+          <Shield size={18} color={bad ? colors.dangerText : colors.primaryIcon} />
+          <AppText size={14} color={bad ? colors.dangerText : colors.ink2}>
             {t('auth.passwordHint')}
           </AppText>
         </View>
@@ -85,6 +85,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     padding: spacing.md,
   },
-  hintBad: { borderColor: colors.danger },
+  hintBad: { borderColor: colors.dangerText },
   save: { minHeight: 58 },
 });

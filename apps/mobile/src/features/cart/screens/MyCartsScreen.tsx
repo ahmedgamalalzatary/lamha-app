@@ -68,8 +68,8 @@ export function MyCartsScreen() {
               onPress={() => setConfirming(true)}
               style={styles.trash}
             >
-              <Trash2 size={16} color={colors.danger} />
-              <AppText size={13.5} color={colors.danger}>{t('cart.deleteAllShort')}</AppText>
+              <Trash2 size={16} color={colors.dangerText} />
+              <AppText size={13.5} color={colors.dangerText}>{t('cart.deleteAllShort')}</AppText>
             </PressableScale>
           ) : null
         }
@@ -88,7 +88,7 @@ export function MyCartsScreen() {
         </View>
       ) : query.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{errorMessage(query.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(query.error)}</AppText>
           <Button label={t('common.retry')} variant="soft" onPress={() => void query.refetch()} />
         </View>
       ) : (
@@ -147,7 +147,7 @@ function CartCard({ cart, busy, onDelete }: { cart: CartSummary; busy: boolean; 
         scaleTo={0.9}
         style={styles.remove}
       >
-        <Trash2 size={18} color={colors.danger} />
+        <Trash2 size={18} color={colors.dangerText} />
       </PressableScale>
       <DirectionalIcon icon={ChevronLeft} size={20} color={colors.ink3} />
     </PressableScale>

@@ -37,7 +37,7 @@ export function ProductPicture({ product, size, pill = true }: { product: Produc
       )}
       {product.active && saving > 0 ? (
         <View style={styles.saveTag}>
-          <AppText weight="bold" size={fontSizes.caption}>
+          <AppText color={colors.onMarker} weight="bold" size={fontSizes.caption}>
             {t('offers.save', { amount: formatMoney(saving, locale) })}
           </AppText>
         </View>
@@ -85,7 +85,7 @@ export function ProductRow({ product, actions }: { product: Product; actions: Pr
             </AppText>
           ) : null}
           <View style={styles.priceRow}>
-            {product.active ? <ProductPrice product={product} /> : <AppText weight="medium" color={colors.danger}>{t('store.unavailable')}</AppText>}
+            {product.active ? <ProductPrice product={product} /> : <AppText weight="medium" color={colors.dangerText}>{t('store.unavailable')}</AppText>}
             {product.active && isCustomizable(product) ? (
               <AppText color={colors.ink3} size={12}>
                 {t('store.customizable')}
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   offPill: {
-    backgroundColor: colors.bg,
+    backgroundColor: colors.sheet,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,

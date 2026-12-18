@@ -47,7 +47,7 @@ export function OffersScreen() {
 
       {stores.isError ? (
         <View style={styles.errorBox}>
-          <AppText color={colors.danger}>{errorMessage(stores.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(stores.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void stores.refetch()} />
         </View>
       ) : !stores.data ? (

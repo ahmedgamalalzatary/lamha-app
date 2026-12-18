@@ -103,7 +103,7 @@ function AllArt() {
     <View style={styles.grid}>
       {tiles.map(([Icon, label]) => (
         <View key={label} style={styles.tile}>
-          <Icon size={30} color={colors.primary} strokeWidth={1.6} />
+          <Icon size={30} color={colors.primaryIcon} strokeWidth={1.6} />
           <AppText size={14} color={colors.ink2}>
             {t(label)}
           </AppText>

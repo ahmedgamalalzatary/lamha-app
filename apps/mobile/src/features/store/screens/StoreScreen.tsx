@@ -74,7 +74,7 @@ export function StoreScreen() {
       <View style={styles.screen}>
         {page.isError ? (
           <View style={[styles.errorBox, { paddingTop: insets.top + BAR_HEIGHT + spacing.lg }]}>
-            <AppText color={colors.danger}>{errorMessage(page.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(page.error)}</AppText>
             <Button label={t('common.retry')} variant="soft" onPress={() => void page.refetch()} />
           </View>
         ) : (

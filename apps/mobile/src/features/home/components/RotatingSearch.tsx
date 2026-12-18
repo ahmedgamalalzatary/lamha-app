@@ -29,7 +29,7 @@ export function RotatingSearch({ words, onPress }: { words: string[]; onPress?: 
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={t('search.label')} onPress={onPress} style={styles.box}>
       <View style={styles.icon}>
-        <Search size={20} color={colors.primary} />
+        <Search size={20} color={colors.primaryIcon} />
       </View>
       <View style={styles.text}>
         <AppText color={colors.ink3} size={15}>

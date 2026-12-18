@@ -51,7 +51,7 @@ export function StoreTopBar({ title, solid, favorite, onSearch, onShare, childre
         ) : null}
         {favorite ? (
           <Round label={t(favorite.on ? 'store.unfavorite' : 'store.favorite')} onPress={favorite.onPress} disabled={favorite.busy}>
-            <Heart size={22} color={favorite.on ? colors.danger : colors.ink} fill={favorite.on ? colors.danger : 'transparent'} />
+            <Heart size={22} color={favorite.on ? colors.dangerText : colors.ink} fill={favorite.on ? colors.dangerText : 'transparent'} />
           </Round>
         ) : null}
       </View>

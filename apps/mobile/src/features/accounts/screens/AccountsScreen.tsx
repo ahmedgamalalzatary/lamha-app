@@ -104,7 +104,7 @@ export function AccountsScreen() {
         </View>
       ) : accounts.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{errorMessage(accounts.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(accounts.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void accounts.refetch()} />
         </View>
       ) : (
@@ -159,7 +159,7 @@ export function AccountsScreen() {
 function Tag({ label, tone }: { label: string; tone: 'danger' | 'success' }) {
   return (
     <View style={[styles.tag, tone === 'danger' ? styles.tagDanger : styles.tagOk]}>
-      <AppText size={12} weight="semibold" color={tone === 'danger' ? colors.danger : colors.success}>
+      <AppText size={12} weight="semibold" color={tone === 'danger' ? colors.dangerText : colors.successText}>
         {label}
       </AppText>
     </View>
@@ -190,10 +190,10 @@ function AccountCard({ account, onReset, onToggle }: { account: Account; onReset
         </AppText>
       </View>
       <IconAction label={t('accounts.reset')} onPress={onReset}>
-        <KeyRound size={20} color={colors.primary} />
+        <KeyRound size={20} color={colors.primaryIcon} />
       </IconAction>
       <IconAction label={t(account.disabled ? 'accounts.enable' : 'accounts.disable')} onPress={onToggle}>
-        {account.disabled ? <CircleCheck size={20} color={colors.success} /> : <Ban size={20} color={colors.danger} />}
+        {account.disabled ? <CircleCheck size={20} color={colors.successText} /> : <Ban size={20} color={colors.dangerText} />}
       </IconAction>
     </View>
   );
@@ -259,7 +259,7 @@ function NewAccountSheet({ kind, visible, onClose, onCreated }: { kind: Kind; vi
             <TextField icon={Search} value={storeQuery} onChangeText={setStoreQuery} accessibilityLabel={t('accounts.storeSearch')} placeholder={t('accounts.storeSearch')} clearable />
             {stores.isError ? (
               <View style={styles.storesError}>
-                <AppText color={colors.danger}>{errorMessage(stores.error)}</AppText>
+                <AppText color={colors.dangerText}>{errorMessage(stores.error)}</AppText>
                 <Button label={t('common.retry')} variant="secondary" onPress={() => void stores.refetch()} />
               </View>
             ) : null}
@@ -293,7 +293,7 @@ function NewAccountSheet({ kind, visible, onClose, onCreated }: { kind: Kind; vi
         <TextField label={t('auth.details.lastName')} value={lastName} onChangeText={setLastName} maxLength={100} />
         <TextField label={t('auth.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="01xxxxxxxxx" />
         {error ? (
-          <AppText accessibilityRole="alert" color={colors.danger}>
+          <AppText accessibilityRole="alert" color={colors.dangerText}>
             {error}
           </AppText>
         ) : null}
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   storeRowOn: { backgroundColor: colors.primary50 },
   fill: { flex: 1 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  radioOn: { borderColor: colors.primary },
+  radioOn: { borderColor: colors.primaryIcon },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   passwordBox: {
     alignItems: 'center',

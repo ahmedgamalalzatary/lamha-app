@@ -105,7 +105,7 @@ export function BannerRail({ banner }: { banner: HomeBanner }) {
             {banner.title}
           </AppText>
           {banner.subtitle ? (
-            <AppText size={fontSizes.caption} color={colors.primary}>
+            <AppText size={fontSizes.caption} color={colors.primaryText}>
               {banner.subtitle}
             </AppText>
           ) : null}
@@ -153,7 +153,7 @@ function RailCard({ item }: { item: RailItem }) {
       <ProductCard product={item.product} actions={actions} width={RAIL_CARD} />
       {item.sticker ? (
         <View pointerEvents="none" style={styles.sticker}>
-          <AppText weight="semibold" size={11} numberOfLines={1}>
+          <AppText color={colors.onMarker} weight="semibold" size={11} numberOfLines={1}>
             {item.sticker}
           </AppText>
         </View>

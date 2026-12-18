@@ -46,13 +46,13 @@ export function HomeScreen() {
       <ScrollView
         testID="home-scroll"
         contentContainerStyle={[styles.content, cartBar && styles.underBar]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primaryIcon} />}
       >
         {home.isPending ? (
           <HomeTilesSkeleton />
         ) : home.isError ? (
           <View style={styles.errorBox}>
-            <AppText color={colors.danger}>{errorMessage(home.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(home.error)}</AppText>
             <Button label={t('common.retry')} variant="secondary" onPress={() => void home.refetch()} />
           </View>
         ) : (

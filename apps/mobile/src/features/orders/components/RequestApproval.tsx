@@ -49,7 +49,7 @@ export function RequestApproval({ order: o }: { order: CustomerOrderDetails }) {
       <ReceiptRow label={t('approval.price')} amount={o.itemsTotal} />
       <ReceiptRow label={t('orders.deliveryFee')} amount={o.deliveryFee} />
       <ReceiptRow label={t('orders.grandTotal')} amount={o.total} bold />
-      <AppText size={13} color={colors.danger}>
+      <AppText size={13} color={colors.dangerText}>
         {t('approval.left', { count: left })}
       </AppText>
       <View style={styles.pair}>

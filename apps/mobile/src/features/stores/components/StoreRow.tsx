@@ -27,13 +27,13 @@ export function StorePicture({ store, size = SIZE }: { store: CatalogStore; size
   return (
     <View style={[styles.picture, { width: size, height: size }]}>
       <View style={[styles.images, !store.isOpen && GREYSCALE ? closedLook.greyscale : null]}>
-        {cover ? <Image source={{ uri: cover }} contentFit="cover" style={StyleSheet.absoluteFill} transition={150} /> : <Store size={size / 3} color={colors.primary} />}
+        {cover ? <Image source={{ uri: cover }} contentFit="cover" style={StyleSheet.absoluteFill} transition={150} /> : <Store size={size / 3} color={colors.primaryIcon} />}
       </View>
       {logo ? <Image source={{ uri: logo }} contentFit="cover" style={styles.logo} /> : null}
       {store.isOpen ? null : (
         <View style={[styles.closed, GREYSCALE ? null : closedLook.shade]}>
           <View style={GREYSCALE ? styles.closedPill : null}>
-            <AppText weight="semibold" size={fontSizes.caption} color={colors.sheet}>
+            <AppText weight="semibold" size={fontSizes.caption} color={colors.onColor}>
               {t('stores.closed')}
             </AppText>
           </View>
@@ -60,7 +60,7 @@ function FavoriteHeart({ store }: { store: CatalogStore }) {
       scaleTo={0.85}
       style={styles.heart}
     >
-      <Heart size={20} color={on ? colors.danger : colors.ink3} fill={on ? colors.danger : 'transparent'} />
+      <Heart size={20} color={on ? colors.dangerText : colors.ink3} fill={on ? colors.dangerText : 'transparent'} />
     </PressableScale>
   );
 }
@@ -89,7 +89,7 @@ export function StoreRow({ store, heart = true }: { store: CatalogStore; heart?:
           </AppText>
           <StoreMeta store={store} />
           {!store.isOpen ? (
-            <AppText weight="medium" size={fontSizes.caption} color={colors.danger}>
+            <AppText weight="medium" size={fontSizes.caption} color={colors.dangerText}>
               {store.opensAt ? t('stores.closedUntil', { time: formatClock(store.opensAt, locale) }) : t('stores.closedNow')}
             </AppText>
           ) : (

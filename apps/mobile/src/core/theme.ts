@@ -1,17 +1,30 @@
 // The lamha demo's design tokens (contract §6, `apps/demo/src/app/globals.css`), with the owner's
-// own orange (وصّل's logo, 2026-12-07) in the pen role.
+// own orange (وصّل's logo, 2026-12-07) in the pen role. Every colour in the app is here, and each has one
+// job: a fill (`primary`), text on a page or card (`primaryText`), or text on a strong fill (`onColor`).
 
 export const colors = {
-  /** lamha's "pen": buttons, active tab, links, prices to act on. */
+  /** lamha's "pen" as a fill: buttons, chosen chips, orange cards. */
   primary: '#D04702',
+  /** Pen on a page or card: icons, chosen borders, the active tab. */
+  primaryIcon: '#D04702',
+  /** Pen words: links, prices to act on. */
+  primaryText: '#D04702',
+  /** The stronger pen words: a store's order states, an admin chat's order. */
+  primaryTextStrong: '#A63902',
+  /** White words and icons on a strong fill (pen, red, green, a photo's shade); the knobs and dots on them. */
+  onColor: '#FFFFFF',
+  /** The soft note on the orange wallet card. */
+  onColorSoft: '#FEF2D7',
+  /** The tile behind the logo on the orange sign-in band. */
+  logoTile: '#FFFFFF',
   primary700: '#A63902',
   primary900: '#802C01',
   primary400: '#DE7440',
   primary100: '#FADCCB',
   primary50: '#FDF0E8',
-  /** Home header, top to bottom: pen fading lighter. */
-  headerFrom: '#D04702',
+  /** The lighter end of the home header. */
   headerTo: '#DB6226',
+  /** A white page (the account, a store's products). White cards on a page are `sheet`. */
   bg: '#FFFFFF',
   /** lamha's paper: the page behind white sheets and cards. */
   paper: '#F5F5F5',
@@ -19,10 +32,17 @@ export const colors = {
   desk: '#F4EDE3',
   /** lamha's sheet: white cards, receipts, sheets. */
   sheet: '#FFFFFF',
-  bgWarm: '#FBF7EE',
   surface: '#F9FAFB',
   input: '#F2F3F7',
+  /** Words and icons. */
   ink: '#262626',
+  /** Ink as a fill under white words: the toast, the points card, dark buttons, chips and tags. */
+  inkFill: '#262626',
+  /** Grey words and lines on the ink card. */
+  onInkSoft: '#BFBFBF',
+  onInkLine: '#6B6B6B',
+  /** A big button that can't be pressed yet, under white words. */
+  disabledFill: '#6B6B6B',
   ink2: '#6B6B6B',
   /** lamha's rule: hairlines, borders, perforations. */
   line: '#E5E5E5',
@@ -30,21 +50,21 @@ export const colors = {
   leader: '#BFBFBF',
   /** lamha's stamp green: done, free, delivered. */
   success: '#05A437',
+  successText: '#05A437',
+  successTextStrong: '#037A29',
   success50: '#EBF4E5',
   /** lamha's void red: errors, cancelled, delete. */
   danger: '#C01B21',
+  dangerText: '#C01B21',
   /** The store page's info row values: "30 دقيقة", "توصيلتي". */
   info: '#1E5BD8',
-  /** "مطلوب" tag and the selected sub-category ring. */
-  black: '#141414',
+  /** The selected sub-category's ring. */
+  chosenRing: '#141414',
   backdrop: 'rgba(0,0,0,0.45)',
   /** Over a closed store's picture where the greyscale filter is missing (iOS), and behind "مغلق". */
   closedShade: 'rgba(40,40,40,0.55)',
   /** The dark pills over a store cover: "يفتح الساعة 11:00 ص". */
   pillDark: 'rgba(0,0,0,0.75)',
-  toastDark: '#2B2B2B',
-  /** The pale grey page behind white cards (wallet, points' lists, invite, notifications, profile). */
-  page: '#F5F5F5',
   /** See-through white on orange cards and the home header: icon tiles, tracks, ghost buttons. */
   glass: 'rgba(255,255,255,0.22)',
   /** The see-through white ring round a home section's picture. */
@@ -53,24 +73,26 @@ export const colors = {
   danger50: '#FAEBE9',
   /** Rating stars in store lists and headers. */
   star: '#EAA407',
-  /** The highlighter stroke behind totals, and the star's fill. */
+  /** The lime of counts and stickers, and the star's fill. */
   marker: '#CFFF00',
+  /** The highlighter stroke behind totals. */
+  markerStroke: '#CFFF00',
+  /** Words on `marker` and `lime`. */
+  onMarker: '#262626',
   /** The soft promo tag on store rows. */
   markerSoft: '#FEF2D7',
-  /** The dark cocoa of the coupon tile and the mart banner title. */
+  onMarkerSoft: '#411517',
+  /** The dark cocoa of the coupon tile. */
   cocoa: '#411517',
   /** The lighter end of the coupon tile's cocoa gradient. */
   cocoa700: '#6B2A22',
   /** The darker end of the delivery tile's green gradient. */
   success700: '#037A29',
-  /** The wallet icon's blue (محفظتي) and its pale tile (تواصل معنا). */
-  blue: '#2F6FED',
+  /** The pale blue tile behind the phone (تواصل معنا). */
   blue50: '#E6EEFC',
   /** الإشعارات' empty state. */
   violet: '#4F46B8',
   violet50: '#EEEDFB',
-  /** Round grey icon buttons: back, the bell. */
-  iconCircle: '#F2F2F4',
   /** Input and locked-field borders. */
   fieldBorder: '#E9EAEE',
   /** Dark chips and the map tip. */
@@ -87,6 +109,8 @@ export const colors = {
   voucherPill: '#6B3FD8',
   /** Every drop shadow; see `shadows` for the shared presets. */
   shadow: '#000',
+  /** The softer ink shadow of lamha's sheets, bars and receipts. */
+  shadowInk: '#262626',
   /** Grey labels and icons on the profile page's sections and the unselected gender. */
   ink3: '#767675',
   /** The value inside a locked field. */
@@ -103,17 +127,8 @@ export const colors = {
   clearButton: '#B5B7BD',
   /** The phone-change sheet's input fill. */
   sheetInput: '#F4F6FA',
-  /** The sign-in pages' logo tile edge. */
-  logoBorder: '#ECECEE',
   /** The invite-code box on sign-up. */
   inviteTint: '#FFF9F3',
-  /** The welcome page's "continue with phone" button. */
-  softButton: '#F6F6FA',
-  softButtonBorder: '#DCDDE3',
-  /** The cart's "you may also like" strip. */
-  upsell: '#F6F3ED',
-  /** The map picker's pin. */
-  pin: '#A63902',
   /** The dark wash over a store's cover. */
   coverShade: 'rgba(0,0,0,0.25)',
   /** The top of the store cover's fade (lamha's from-black/10). */
@@ -125,9 +140,6 @@ export const colors = {
   /** White at zero opacity: the start of a fade to white (plain 'transparent' fades through grey). */
   bgClear: 'rgba(255,255,255,0)',
 } as const;
-
-/** The welcome page's pastel card tints, in order. */
-export const welcomeTints = ['#FFF1E0', '#F1E8F8', '#E6F6EC', '#E3F3FB', '#FDECEC', '#FFF7E0'] as const;
 
 /** Noto Sans Arabic weights (lamha's font; it covers Latin and digits too), loaded in the root layout. */
 export const fonts = {
@@ -155,16 +167,54 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as cons
 /** Square boxes for icons: header slots, round buttons, icon tiles. A circle's radius is `size / 2`. */
 export const sizes = { icon: 40, iconLg: 44, touch: 48 } as const;
 
-/** The two shadows that repeat across screens. Others are one-offs that use `colors.shadow`. */
+/** Every drop shadow. */
 export const shadows = {
   /** Lifted white cards: driver and partner order cards. */
   card: { shadowColor: colors.shadow, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   /** The wide soft glow under the welcome sheet and the empty store card. */
   soft: { shadowColor: colors.shadow, shadowOpacity: 0.06, shadowRadius: 24, elevation: 3 },
   /** lamha's sheet shadow: white cards on paper. */
-  sheet: { shadowColor: colors.ink, shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  sheet: { shadowColor: colors.shadowInk, shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   /** lamha's lift: floating bars and the cart button. */
-  lift: { shadowColor: colors.ink, shadowOpacity: 0.22, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  lift: { shadowColor: colors.shadowInk, shadowOpacity: 0.22, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
   /** Under a receipt (lamha's receipt-shadow). */
-  receipt: { shadowColor: colors.ink, shadowOpacity: 0.12, shadowRadius: 9, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  receipt: { shadowColor: colors.shadowInk, shadowOpacity: 0.12, shadowRadius: 9, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  /** The round buttons and the banner over the map. */
+  map: { shadowColor: colors.shadow, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 4 },
+  /** The round "+" on a product's picture. */
+  addButton: { shadowColor: colors.shadow, shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  /** The search box of a store's search page. */
+  searchBox: { shadowColor: colors.shadow, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  /** The small menu under تقديم شكوى. */
+  menu: { shadowColor: colors.shadow, shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 8 },
+} as const;
+
+/** The colours of the parts that come in several looks, by look. */
+export const tones = {
+  /** `soft` is the old name of `secondary`. */
+  button: {
+    primary: { bg: colors.primary, fg: colors.onColor },
+    secondary: { bg: colors.primary100, fg: colors.primaryText },
+    soft: { bg: colors.primary100, fg: colors.primaryText },
+    ghost: { bg: 'transparent', fg: colors.primaryText },
+    danger: { bg: colors.danger50, fg: colors.dangerText },
+    ink: { bg: colors.inkFill, fg: colors.onColor },
+    outline: { bg: colors.sheet, fg: colors.ink },
+  },
+  topBar: { paper: colors.paper, pen: colors.primary, clear: 'transparent' },
+  stamp: { success: colors.successText, danger: colors.dangerText, primary: colors.primaryIcon, ink: colors.ink },
+  receipt: { ink: colors.ink, success: colors.successText, danger: colors.dangerText, muted: colors.ink3 },
+  dialog: {
+    danger: { action: colors.danger, cancel: colors.primaryText },
+    primary: { action: colors.primary, cancel: colors.dangerText },
+  },
+  /** Gradients, from the start corner. */
+  offerTile: {
+    discounts: [colors.primary, colors.primary700],
+    coupons: [colors.cocoa, colors.cocoa700],
+    delivery: [colors.success, colors.success700],
+  },
+  inviteCard: [colors.primary, colors.primary900],
+  homeHeader: [colors.primary, colors.headerTo],
+  coverShade: [colors.coverFade, colors.coverShade, colors.pillDark],
 } as const;

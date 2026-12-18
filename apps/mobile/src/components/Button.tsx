@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { ActivityIndicator, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { colors, radius } from '@/core/theme';
+import { colors, radius, tones } from '@/core/theme';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
@@ -20,24 +20,6 @@ export interface ButtonProps {
   icon?: LucideIcon;
 }
 
-const BG: Record<Variant, string> = {
-  primary: colors.primary,
-  secondary: colors.primary100,
-  soft: colors.primary100,
-  ghost: 'transparent',
-  danger: colors.danger50,
-  ink: colors.ink,
-  outline: colors.sheet,
-};
-const FG: Record<Variant, string> = {
-  primary: colors.sheet,
-  secondary: colors.primary,
-  soft: colors.primary,
-  ghost: colors.primary,
-  danger: colors.danger,
-  ink: colors.sheet,
-  outline: colors.ink,
-};
 const SIZE: Record<Size, { height: number; font: number; pad: number; corner: number }> = {
   sm: { height: 36, font: 14, pad: 14, corner: radius.md },
   md: { height: 48, font: 15, pad: 20, corner: radius.lg },
@@ -57,19 +39,19 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', loadi
       onPress={onPress}
       style={[
         styles.base,
-        { minHeight: s.height, paddingHorizontal: s.pad, borderRadius: s.corner, backgroundColor: BG[variant], opacity: disabled ? 0.45 : 1 },
+        { minHeight: s.height, paddingHorizontal: s.pad, borderRadius: s.corner, backgroundColor: tones.button[variant].bg, opacity: disabled ? 0.45 : 1 },
         variant === 'outline' && styles.outline,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={FG[variant]} />
+        <ActivityIndicator color={tones.button[variant].fg} />
       ) : (
         <View style={styles.row}>
-          <AppText weight="medium" size={s.font} color={FG[variant]} style={styles.label}>
+          <AppText weight="medium" size={s.font} color={tones.button[variant].fg} style={styles.label}>
             {label}
           </AppText>
-          {Icon ? <Icon size={20} color={FG[variant]} /> : null}
+          {Icon ? <Icon size={20} color={tones.button[variant].fg} /> : null}
         </View>
       )}
     </PressableScale>

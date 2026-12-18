@@ -42,10 +42,10 @@ export function HelpScreen() {
           style={styles.chat}
         >
           <View style={styles.chatIcon}>
-            <MessageCircle size={26} color={colors.sheet} />
+            <MessageCircle size={26} color={colors.onColor} />
           </View>
           <View style={styles.grow}>
-            <AppText weight="semibold" size={16} color={colors.sheet}>
+            <AppText weight="semibold" size={16} color={colors.onColor}>
               {t('help.chat')}
             </AppText>
             <AppText size={13} color={colors.primary100}>
@@ -54,7 +54,7 @@ export function HelpScreen() {
           </View>
           {unread ? (
             <View style={styles.badge}>
-              <AppText size={12} weight="bold" color={colors.primary}>
+              <AppText size={12} weight="bold" color={colors.primaryText}>
                 {unread}
               </AppText>
             </View>
@@ -62,7 +62,7 @@ export function HelpScreen() {
         </PressableScale>
 
         <View style={styles.pair}>
-          <Card icon={<TriangleAlert size={24} color={colors.danger} />} title={t('support.complaintTitle')} note={t('help.complaintNote')} onPress={() => setMenu(true)} />
+          <Card icon={<TriangleAlert size={24} color={colors.dangerText} />} title={t('support.complaintTitle')} note={t('help.complaintNote')} onPress={() => setMenu(true)} />
           <Card
             icon={<Lightbulb size={24} color={colors.star} />}
             title={t('support.suggestionTitle')}
@@ -119,7 +119,7 @@ function Faqs() {
         <Skeleton style={styles.skeleton} />
       ) : faqs.isError ? (
         <View style={styles.error}>
-          <AppText color={colors.danger}>{errorMessage(faqs.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(faqs.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void faqs.refetch()} />
         </View>
       ) : (

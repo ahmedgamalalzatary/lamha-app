@@ -27,7 +27,7 @@ export function StoreLogo({ name, logo, size = 44 }: Props) {
       {uri ? (
         <Image testID="store-logo" source={{ uri }} contentFit="cover" style={[StyleSheet.absoluteFill, { borderRadius: corner }]} />
       ) : (
-        <AppText weight="bold" size={size * 0.5} color={colors.primary}>
+        <AppText weight="bold" size={size * 0.5} color={colors.primaryText}>
           {name.trim().charAt(0)}
         </AppText>
       )}

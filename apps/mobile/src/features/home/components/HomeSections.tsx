@@ -24,7 +24,7 @@ export function MiniStoreCard({ store, width }: { store: CatalogStore; width: nu
         {!store.isOpen ? (
           <View style={[StyleSheet.absoluteFill, styles.closed, closedLook.shade]}>
             <View style={styles.closedPill}>
-              <AppText weight="semibold" size={fontSizes.caption - 0.5} color={colors.sheet}>
+              <AppText weight="semibold" size={fontSizes.caption - 0.5} color={colors.onColor}>
                 {t('stores.closed')}
               </AppText>
             </View>

@@ -23,7 +23,7 @@ export function ProductPrice({ product }: { product: Product | RailProduct }) {
       // One line (phone check, 2026-11-29): the old price is smaller and drops its currency; it shrinks
       // before it wraps.
       <View style={styles.row}>
-        <AppText weight="bold" size={fontSizes.listTitle} color={colors.danger} numberOfLines={1}>
+        <AppText weight="bold" size={fontSizes.listTitle} color={colors.dangerText} numberOfLines={1}>
           {formatMoney(product.price, locale)}
         </AppText>
         <AppText

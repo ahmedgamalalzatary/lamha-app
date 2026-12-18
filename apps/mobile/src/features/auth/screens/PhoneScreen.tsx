@@ -56,7 +56,7 @@ export function PhoneScreen() {
           {social ? null : <SocialButtons />}
           {social ? null : (
             <Pressable accessibilityRole="button" onPress={browse} hitSlop={8} style={styles.browse}>
-              <AppText color={colors.primary}>{t('guest.browse')}</AppText>
+              <AppText color={colors.primaryText}>{t('guest.browse')}</AppText>
             </Pressable>
           )}
           {/* The terms and the privacy policy on wassal.team (store review S3). */}
@@ -81,7 +81,7 @@ export function PhoneScreen() {
 function TermsLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={8}>
-      <AppText size={12} color={colors.primary}>
+      <AppText size={12} color={colors.primaryText}>
         {label}
       </AppText>
     </Pressable>

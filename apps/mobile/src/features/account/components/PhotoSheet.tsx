@@ -47,7 +47,7 @@ function Choice({ icon: Icon, label, onPress }: { icon: LucideIcon; label: strin
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.choice}>
       <View style={styles.circle}>
-        <Icon size={34} color={colors.primary} />
+        <Icon size={34} color={colors.primaryIcon} />
       </View>
       <AppText size={17}>{label}</AppText>
     </PressableScale>

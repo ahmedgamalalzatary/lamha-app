@@ -50,7 +50,7 @@ export function TextField({
       ) : null}
       <View style={[styles.box, focused && styles.focused, !!error && styles.invalid]}>
         {label && !labelAbove ? (
-          <AppText size={12} color={focused ? colors.primary : colors.ink2} style={styles.label}>
+          <AppText size={12} color={focused ? colors.primaryText : colors.ink2} style={styles.label}>
             {label}
           </AppText>
         ) : null}
@@ -80,7 +80,7 @@ export function TextField({
             onPress={() => rest.onChangeText?.('')}
             style={styles.clear}
           >
-            <X size={14} color={colors.bg} strokeWidth={3} />
+            <X size={14} color={colors.onColor} strokeWidth={3} />
           </Pressable>
         ) : null}
         {secure ? (
@@ -97,7 +97,7 @@ export function TextField({
         ) : null}
       </View>
       {error ? (
-        <AppText size={12} color={colors.danger}>
+        <AppText size={12} color={colors.dangerText}>
           {error}
         </AppText>
       ) : null}
@@ -122,13 +122,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.lg,
   },
-  focused: { borderColor: colors.primary },
-  invalid: { borderColor: colors.danger },
+  focused: { borderColor: colors.primaryIcon },
+  invalid: { borderColor: colors.dangerText },
   label: {
     position: 'absolute',
     top: -9,
     start: spacing.lg,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.sheet,
     paddingHorizontal: spacing.xs,
   },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: colors.ink, paddingVertical: spacing.md },

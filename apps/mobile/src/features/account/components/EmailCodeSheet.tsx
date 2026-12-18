@@ -9,7 +9,7 @@ import { toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { spacing, colors } from '@/core/theme';
+import { colors, spacing } from '@/core/theme';
 import { meApi } from '../api/me';
 
 /**

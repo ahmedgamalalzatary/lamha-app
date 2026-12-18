@@ -30,7 +30,7 @@ export function DriverPointsScreen() {
         </View>
       ) : points.isError ? (
         <View style={styles.list}>
-          <AppText color={colors.danger}>{errorMessage(points.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(points.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void points.refetch()} />
         </View>
       ) : (
@@ -44,17 +44,17 @@ export function DriverPointsScreen() {
               <View style={styles.card}>
                 <View style={styles.cardTop}>
                   <View style={styles.starCircle}>
-                    <Star size={20} color={colors.bg} fill={colors.bg} />
+                    <Star size={20} color={colors.onColor} fill={colors.onColor} />
                   </View>
-                  <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.bg}>
+                  <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.onColor}>
                     {t('driver.speedBalance')}
                   </AppText>
                 </View>
-                <AppText accessibilityLabel={t('points.count', { count: points.data.balance })} weight="bold" size={44} color={colors.bg}>
+                <AppText accessibilityLabel={t('points.count', { count: points.data.balance })} weight="bold" size={44} color={colors.onColor}>
                   {points.data.balance}
                 </AppText>
-                <AppText color={colors.bg}>{t('driver.speedWorth', { amount: formatMoney(points.data.value, locale) })}</AppText>
-                <AppText size={fontSizes.caption} color={colors.bg}>
+                <AppText color={colors.onColor}>{t('driver.speedWorth', { amount: formatMoney(points.data.value, locale) })}</AppText>
+                <AppText size={fontSizes.caption} color={colors.onColor}>
                   {t('driver.speedPaidInCash')}
                 </AppText>
               </View>
@@ -67,7 +67,7 @@ export function DriverPointsScreen() {
                     .sort((a, b) => a.maxMinutesPerKm - b.maxMinutesPerKm)
                     .map((l) => (
                       <View key={l.maxMinutesPerKm} accessible style={styles.level}>
-                        <Gauge size={18} color={colors.primary} />
+                        <Gauge size={18} color={colors.primaryIcon} />
                         <AppText style={styles.grow}>{t('driver.speedLevel', { minutes: String(l.maxMinutesPerKm) })}</AppText>
                         <AppText weight="semibold">{t('points.count', { count: l.points })}</AppText>
                       </View>
@@ -94,7 +94,7 @@ function Row({ entry: e }: { entry: DriverPointsEntry }) {
   return (
     <View accessible accessibilityLabel={`${title}${t('common.comma')}${amount}`} style={styles.row}>
       <View style={[styles.rowIcon, { backgroundColor: earned ? colors.success50 : colors.primary50 }]}>
-        {earned ? <Gauge size={20} color={colors.success} /> : <Banknote size={20} color={colors.primary} />}
+        {earned ? <Gauge size={20} color={colors.successText} /> : <Banknote size={20} color={colors.primaryIcon} />}
       </View>
       <View style={styles.grow}>
         <AppText weight="semibold">{title}</AppText>
@@ -102,7 +102,7 @@ function Row({ entry: e }: { entry: DriverPointsEntry }) {
           {e.minutesPerKm !== null ? `${t('driver.speedOf', { minutes: String(e.minutesPerKm) })} · ${ago(e.createdAt)}` : ago(e.createdAt)}
         </AppText>
       </View>
-      <AppText weight="bold" color={earned ? colors.success : colors.primary}>
+      <AppText weight="bold" color={earned ? colors.successText : colors.primaryText}>
         {amount}
       </AppText>
     </View>

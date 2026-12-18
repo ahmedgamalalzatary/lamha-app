@@ -40,7 +40,7 @@ export function PartnerHomeScreen() {
         </View>
       ) : orders.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{t('orders.loadFailed')}</AppText>
+          <AppText color={colors.dangerText}>{t('orders.loadFailed')}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void orders.refetch()} />
         </View>
       ) : orders.data.length === 0 ? (

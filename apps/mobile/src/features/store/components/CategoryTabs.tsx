@@ -41,7 +41,7 @@ export function CategoryTabs({
               scaleTo={0.97}
               style={[styles.tab, on ? styles.tabOn : null]}
             >
-              <AppText weight={on ? 'semibold' : 'regular'} size={14.5} color={on ? colors.primary : colors.ink2}>
+              <AppText weight={on ? 'semibold' : 'regular'} size={14.5} color={on ? colors.primaryText : colors.ink2}>
                 {c.name}
               </AppText>
             </PressableScale>
@@ -65,5 +65,5 @@ const styles = StyleSheet.create({
   divider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.line },
   tabs: { paddingHorizontal: spacing.sm },
   tab: { height: TABS_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: colors.primary },
+  tabOn: { borderBottomColor: colors.primaryIcon },
 });

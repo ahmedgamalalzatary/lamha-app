@@ -27,9 +27,9 @@ export function CuisineCircles({ cuisines, selected, onSelect }: { cuisines: Cui
             style={styles.item}
           >
             <View style={[styles.circle, on && styles.circleOn]}>
-              {uri ? <Image source={{ uri }} contentFit="cover" style={styles.image} /> : <UtensilsCrossed size={24} color={colors.primary} />}
+              {uri ? <Image source={{ uri }} contentFit="cover" style={styles.image} /> : <UtensilsCrossed size={24} color={colors.primaryIcon} />}
             </View>
-            <AppText weight={on ? 'semibold' : 'regular'} color={on ? colors.primary : colors.ink} size={fontSizes.caption} numberOfLines={1}>
+            <AppText weight={on ? 'semibold' : 'regular'} color={on ? colors.primaryText : colors.ink} size={fontSizes.caption} numberOfLines={1}>
               {c.name}
             </AppText>
           </PressableScale>
@@ -53,6 +53,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  circleOn: { borderColor: colors.primary },
+  circleOn: { borderColor: colors.primaryIcon },
   image: { width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
 });

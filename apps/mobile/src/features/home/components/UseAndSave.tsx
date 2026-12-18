@@ -55,7 +55,7 @@ function Shortcut({ icon: Icon, label, value, onPress }: { icon: LucideIcon; lab
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={value ? `${label}${t('common.comma')}${value}` : label} onPress={onPress} style={styles.card}>
       <View style={styles.icon}>
-        <Icon size={20} color={colors.primary} />
+        <Icon size={20} color={colors.primaryIcon} />
       </View>
       <View style={styles.grow}>
         <AppText weight="semibold" size={14.5} numberOfLines={1}>

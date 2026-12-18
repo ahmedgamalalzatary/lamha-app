@@ -11,7 +11,7 @@ import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
 import { type LocationMissing, locationMissing, turnOnLocation } from '@/core/location/turn-on-location';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
 import { useAddresses } from '../api/addresses';
 import { mapAvailable, mapProvider } from '../map-available';
 import { PIN_ZOOM, usePickedSpot, zoomOf } from '../picked-spot';
@@ -158,7 +158,7 @@ export function MapPickerScreen() {
       <View pointerEvents="none" style={styles.pinWrap}>
         {zoomedIn ? null : (
           <View style={styles.tip}>
-            <AppText color={colors.bg} size={fontSizes.body}>
+            <AppText color={colors.onColor} size={fontSizes.body}>
               {t('map.zoomTip')}
             </AppText>
           </View>
@@ -188,7 +188,7 @@ export function MapPickerScreen() {
         </View>
         {locationOn ? null : (
           <View style={styles.banner}>
-            <LocateOff size={26} color={colors.primary} />
+            <LocateOff size={26} color={colors.primaryIcon} />
             <AppText style={styles.bannerText}>{t(missing === 'permission' ? 'map.permissionOff' : 'map.locationOff')}</AppText>
             <PressableScale
               accessibilityRole="button"
@@ -196,7 +196,7 @@ export function MapPickerScreen() {
               onPress={() => void enable()}
               hitSlop={8}
             >
-              <AppText weight="bold" color={colors.primary}>
+              <AppText weight="bold" color={colors.primaryText}>
                 {t(missing === 'permission' ? 'map.allow' : 'map.enable')}
               </AppText>
             </PressableScale>
@@ -207,14 +207,14 @@ export function MapPickerScreen() {
       <View style={styles.bottom}>
         <View style={styles.locateRow}>
           <Round label={t('map.locate')} onPress={() => void (locationOn ? locate() : enable())}>
-            <LocateFixed size={26} color={colors.primary} />
+            <LocateFixed size={26} color={colors.primaryIcon} />
           </Round>
         </View>
         <View style={[styles.card, { paddingBottom: insets.bottom + spacing.lg }]}>
           <AppText color={colors.ink2}>{t('map.deliverySpot')}</AppText>
           <View style={styles.spotRow}>
             <View style={styles.spotIcon}>
-              <MapPin size={22} color={colors.primary} fill={colors.primary} />
+              <MapPin size={22} color={colors.primaryIcon} fill={colors.primaryIcon} />
             </View>
             <AppText weight="bold" size={fontSizes.listTitle} style={styles.flex}>
               {label}
@@ -244,7 +244,6 @@ function Round({ label, onPress, children }: { label: string; onPress: () => voi
   );
 }
 
-const shadow = { shadowColor: colors.shadow, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 4 };
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
@@ -253,18 +252,18 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   top: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: spacing.lg, gap: spacing.md },
   topRow: { flexDirection: 'row-reverse', justifyContent: 'space-between' },
-  round: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', ...shadow },
-  skip: { height: 56, paddingHorizontal: spacing.xl, borderRadius: 28, backgroundColor: colors.bg, justifyContent: 'center', ...shadow },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.bg, borderRadius: radius.lg, padding: spacing.lg, ...shadow },
+  round: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', ...shadows.map },
+  skip: { height: 56, paddingHorizontal: spacing.xl, borderRadius: 28, backgroundColor: colors.sheet, justifyContent: 'center', ...shadows.map },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheet, borderRadius: radius.lg, padding: spacing.lg, ...shadows.map },
   bannerText: { flex: 1 },
   pinWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
   tip: { backgroundColor: colors.navy, borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, marginBottom: spacing.md },
-  pinHead: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.pin, alignItems: 'center', justifyContent: 'center' },
-  pinDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.bg },
-  pinStem: { width: 3, height: 18, backgroundColor: colors.pin },
+  pinHead: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary700, alignItems: 'center', justifyContent: 'center' },
+  pinDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.onColor },
+  pinStem: { width: 3, height: 18, backgroundColor: colors.primary700 },
   bottom: { position: 'absolute', bottom: 0, start: 0, end: 0 },
   locateRow: { flexDirection: 'row', justifyContent: 'flex-end', padding: spacing.lg },
-  card: { backgroundColor: colors.bg, borderTopLeftRadius: radius.lg + 8, borderTopRightRadius: radius.lg + 8, padding: spacing.xl, gap: spacing.lg },
+  card: { backgroundColor: colors.sheet, borderTopLeftRadius: radius.lg + 8, borderTopRightRadius: radius.lg + 8, padding: spacing.xl, gap: spacing.lg },
   spotRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   spotIcon: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
   hint: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

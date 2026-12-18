@@ -72,7 +72,7 @@ function NewOrderPopup() {
                 <AppText weight="bold" size={fontSizes.sectionTitle}>
                   {t('partner.customerNote')}
                 </AppText>
-                <AppText weight="semibold" size={fontSizes.sectionTitle - 1} color={colors.danger}>
+                <AppText weight="semibold" size={fontSizes.sectionTitle - 1} color={colors.dangerText}>
                   {o.note}
                 </AppText>
               </View>
@@ -91,7 +91,7 @@ function NewOrderPopup() {
                 ) : null}
               </>
             ) : (
-              <AppText weight="bold" size={fontSizes.sectionTitle} color={colors.primary}>
+              <AppText weight="bold" size={fontSizes.sectionTitle} color={colors.primaryText}>
                 {t('partner.productsCount', { count: o.lines.length })}
               </AppText>
             )}
@@ -101,12 +101,12 @@ function NewOrderPopup() {
                 <View style={styles.grow}>
                   <AppText size={fontSizes.listTitle + 1}>{line.name}</AppText>
                   <LineChoices line={line} />
-                  <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primary}>
+                  <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primaryText}>
                     {formatMoney(line.unitPrice, locale)}
                   </AppText>
                 </View>
                 <View style={styles.pieces}>
-                  <AppText weight="semibold" color={colors.primary}>
+                  <AppText weight="semibold" color={colors.primaryText}>
                     {t('partner.pieces', { count: line.quantity })}
                   </AppText>
                 </View>
@@ -128,7 +128,7 @@ function NewOrderPopup() {
               </>
             ) : null}
             {step.error ? (
-              <AppText accessibilityRole="alert" color={colors.danger}>
+              <AppText accessibilityRole="alert" color={colors.dangerText}>
                 {errorMessage(step.error)}
               </AppText>
             ) : null}
@@ -141,9 +141,9 @@ function NewOrderPopup() {
                 accessibilityState={{ disabled: step.isPending || !reasonReady(STORE_REJECT_REASONS, why) }}
                 disabled={step.isPending || !reasonReady(STORE_REJECT_REASONS, why)}
                 onPress={() => answer('reject', reasonBody<NonNullable<PartnerRejectWhy['reason']>>(why))}
-                style={[styles.button, { backgroundColor: reasonReady(STORE_REJECT_REASONS, why) ? colors.danger : colors.ink2 }]}
+                style={[styles.button, { backgroundColor: reasonReady(STORE_REJECT_REASONS, why) ? colors.danger : colors.disabledFill }]}
               >
-                <AppText weight="semibold" size={17} color={colors.bg}>
+                <AppText weight="semibold" size={17} color={colors.onColor}>
                   {t('cancel.rejectConfirm')}
                 </AppText>
               </PressableScale>
@@ -161,9 +161,9 @@ function NewOrderPopup() {
               accessibilityState={{ disabled: step.isPending || blocked }}
               disabled={step.isPending || blocked}
               onPress={() => answer('accept')}
-              style={[styles.button, { backgroundColor: blocked ? colors.ink2 : colors.success }]}
+              style={[styles.button, { backgroundColor: blocked ? colors.disabledFill : colors.success }]}
             >
-              <AppText weight="semibold" size={17} color={colors.bg}>
+              <AppText weight="semibold" size={17} color={colors.onColor}>
                 {t('partner.accept')}
               </AppText>
             </PressableScale>
@@ -174,7 +174,7 @@ function NewOrderPopup() {
               onPress={() => setRejecting({ id: o.id, why: NO_REASON })}
               style={[styles.button, { backgroundColor: colors.danger }]}
             >
-              <AppText weight="semibold" size={17} color={colors.bg}>
+              <AppText weight="semibold" size={17} color={colors.onColor}>
                 {t('partner.reject')}
               </AppText>
             </PressableScale>

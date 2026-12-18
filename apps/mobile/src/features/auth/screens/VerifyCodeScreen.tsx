@@ -60,7 +60,7 @@ export function VerifyCodeScreen() {
             </AppText>
           </View>
           <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={styles.change}>
-            <AppText weight="bold" color={colors.primary} style={styles.underline}>
+            <AppText weight="bold" color={colors.primaryText} style={styles.underline}>
               {t('auth.verify.change')}
             </AppText>
           </Pressable>
@@ -75,13 +75,13 @@ export function VerifyCodeScreen() {
         {wait > 0 ? (
           <>
             <AppText color={colors.ink2}>{t('auth.verify.resendIn')}</AppText>
-            <AppText weight="bold" color={colors.primary}>
+            <AppText weight="bold" color={colors.primaryText}>
               {mmss(wait)}
             </AppText>
           </>
         ) : (
           <Pressable accessibilityRole="button" disabled={resend.busy} hitSlop={8} onPress={() => resend.run()}>
-            <AppText weight="bold" color={colors.primary} style={styles.underline}>
+            <AppText weight="bold" color={colors.primaryText} style={styles.underline}>
               {t('auth.verify.resend')}
             </AppText>
           </Pressable>

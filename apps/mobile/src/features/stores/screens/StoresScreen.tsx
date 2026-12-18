@@ -95,12 +95,12 @@ export function StoresScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={stores.isRefetching && !stores.isPlaceholderData} onRefresh={() => void stores.refetch()} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={stores.isRefetching && !stores.isPlaceholderData} onRefresh={() => void stores.refetch()} tintColor={colors.primaryIcon} />}
         ListEmptyComponent={
           scope.failed ? (
             // Without the addresses the zone is unknown: never list every store (review F78).
             <View style={styles.errorBox}>
-              <AppText color={colors.danger}>{t('address.loadFailed')}</AppText>
+              <AppText color={colors.dangerText}>{t('address.loadFailed')}</AppText>
               <Button label={t('common.retry')} variant="secondary" onPress={scope.retry} />
             </View>
           ) : stores.isPending ? (
@@ -111,7 +111,7 @@ export function StoresScreen() {
             </View>
           ) : stores.isError ? (
             <View style={styles.errorBox}>
-              <AppText color={colors.danger}>{errorMessage(stores.error)}</AppText>
+              <AppText color={colors.dangerText}>{errorMessage(stores.error)}</AppText>
               <Button label={t('common.retry')} variant="secondary" onPress={() => void stores.refetch()} />
             </View>
           ) : filtered ? (

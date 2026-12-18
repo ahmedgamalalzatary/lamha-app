@@ -61,7 +61,7 @@ export function OfferCards({
       node: (
         <Card
           icon={Bike}
-          tint={colors.success}
+          tint={colors.successText}
           tile={colors.success50}
           title={
             free > 0 ? t("offers.freeFrom", { amount }) : t("offers.freeAlways")
@@ -80,7 +80,7 @@ export function OfferCards({
       node: (
         <Card
           icon={Tag}
-          tint={colors.danger}
+          tint={colors.dangerText}
           tile={colors.danger50}
           title={discountText(t, store.offers.discount, locale)}
           action={t("offers.viewProducts")}
@@ -140,7 +140,7 @@ function Card({
                 <AppText
                   weight="bold"
                   size={fontSizes.caption}
-                  color={colors.bg}
+                  color={colors.onColor}
                 >
                   {pill}
                 </AppText>
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: radius.lg,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.sheet,
     overflow: "hidden",
   },
   top: {

@@ -35,7 +35,7 @@ export function ForceUpdateScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.tile}>
-        <Download size={36} color={colors.primary} strokeWidth={1.8} />
+        <Download size={36} color={colors.primaryIcon} strokeWidth={1.8} />
       </View>
       <AppText accessibilityRole="header" weight="bold" size={22} style={styles.center}>
         {t('update.title')}

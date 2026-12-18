@@ -8,7 +8,7 @@ import { useT } from '@/core/i18n';
 import { colors, radius, spacing } from '@/core/theme';
 
 function Chip({ icon: Icon, label, on, menu, onPress }: { icon: LucideIcon; label: string; on: boolean; menu?: boolean; onPress: () => void }) {
-  const tint = on ? colors.primary : colors.ink;
+  const tint = on ? colors.primaryIcon : colors.ink;
   return (
     <PressableScale
       accessibilityRole="button"
@@ -66,5 +66,5 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.sheet,
   },
-  chipOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
+  chipOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary50 },
 });

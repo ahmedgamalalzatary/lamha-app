@@ -49,7 +49,7 @@ export function AreaScreen() {
         <Skeleton style={styles.skeleton} />
       ) : zones.isError ? (
         <View style={styles.error}>
-          <AppText color={colors.danger}>{errorMessage(zones.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(zones.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void zones.refetch()} />
         </View>
       ) : (
@@ -65,8 +65,8 @@ export function AreaScreen() {
                 onPress={() => setPicked(z)}
                 style={[styles.chip, on && styles.chipOn]}
               >
-                <MapPin size={16} color={on ? colors.sheet : colors.ink2} />
-                <AppText color={on ? colors.sheet : colors.ink}>{z.name}</AppText>
+                <MapPin size={16} color={on ? colors.onColor : colors.ink2} />
+                <AppText color={on ? colors.onColor : colors.ink}>{z.name}</AppText>
               </Pressable>
             );
           })}
@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, height: 44, borderRadius: radius.pill,
     backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primaryIcon },
 });

@@ -48,7 +48,7 @@ export function PointsScreen() {
           [0, 1, 2].map((i) => <Skeleton key={i} style={styles.skeleton} />)
         ) : points.isError ? (
           <>
-            <AppText color={colors.danger}>{errorMessage(points.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(points.error)}</AppText>
             <Button label={t('common.retry')} variant="secondary" onPress={() => void points.refetch()} />
           </>
         ) : entries.length === 0 ? (
@@ -78,39 +78,39 @@ function Card({ data }: { data: MyPoints }) {
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <Sparkles size={20} color={colors.marker} />
-        <AppText weight="medium" size={14} color={colors.sheet}>
+        <AppText weight="medium" size={14} color={colors.onColor}>
           {t('points.balance')}
         </AppText>
       </View>
       <View accessible accessibilityLabel={t('points.count', { count: data.balance })} style={styles.balance}>
-        <AppText weight="bold" size={40} color={colors.sheet}>
+        <AppText weight="bold" size={40} color={colors.onColor}>
           {data.balance}
         </AppText>
-        <AppText size={15} color={colors.sheet}>
+        <AppText size={15} color={colors.onColor}>
           {t('points.unit')}
         </AppText>
       </View>
       <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: data.minimum, now: Math.min(data.balance, data.minimum) }} style={styles.track}>
         <View style={[styles.fill, { width: `${filled * 100}%` }]} />
       </View>
-      <AppText size={13} color={colors.sheet}>
+      <AppText size={13} color={colors.onColor}>
         {toGo > 0 ? t('points.toGo', { count: toGo }) : t('points.ready')}
       </AppText>
       <View style={styles.inner}>
         <View style={styles.half}>
-          <AppText size={12.5} color={colors.leader}>
+          <AppText size={12.5} color={colors.onInkSoft}>
             {t('points.worth')}
           </AppText>
-          <AppText weight="bold" size={17} color={colors.sheet}>
+          <AppText weight="bold" size={17} color={colors.onColor}>
             {formatMoney(data.worth, locale)}
           </AppText>
         </View>
         <View style={styles.divider} />
         <View style={styles.half}>
-          <AppText size={12.5} color={colors.leader}>
+          <AppText size={12.5} color={colors.onInkSoft}>
             {t('points.minimum')}
           </AppText>
-          <AppText weight="bold" size={17} color={colors.sheet}>
+          <AppText weight="bold" size={17} color={colors.onColor}>
             {t('points.count', { count: data.minimum })}
           </AppText>
         </View>
@@ -150,7 +150,7 @@ function Row({ entry: e, first }: { entry: PointsEntry; first: boolean }) {
   return (
     <View accessible accessibilityLabel={`${title}${t('common.comma')}${amount}`} style={[styles.row, !first && styles.rule]}>
       <View style={[styles.rowIcon, { backgroundColor: add ? colors.success50 : colors.paper }]}>
-        <Icon size={18} color={add ? colors.success : colors.ink2} />
+        <Icon size={18} color={add ? colors.successText : colors.ink2} />
       </View>
       <View style={styles.grow}>
         <AppText size={15}>{title}</AppText>
@@ -158,7 +158,7 @@ function Row({ entry: e, first }: { entry: PointsEntry; first: boolean }) {
           {orderDate(e.createdAt)}
         </AppText>
       </View>
-      <AppText weight="bold" size={15} color={add ? colors.success : colors.ink}>
+      <AppText weight="bold" size={15} color={add ? colors.successText : colors.ink}>
         {amount}
       </AppText>
     </View>
@@ -170,14 +170,14 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   grow: { flex: 1 },
   cardSkeleton: { height: 260, borderRadius: 22 },
-  card: { borderRadius: 22, backgroundColor: colors.ink, padding: spacing.xl, gap: spacing.md, ...shadows.lift },
+  card: { borderRadius: 22, backgroundColor: colors.inkFill, padding: spacing.xl, gap: spacing.md, ...shadows.lift },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   balance: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.ink2, overflow: 'hidden' },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.onInkLine, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4, backgroundColor: colors.marker },
   inner: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.ink2, paddingTop: spacing.md },
   half: { flex: 1, alignItems: 'center', gap: 2 },
-  divider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.ink2 },
+  divider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.onInkLine },
   skeleton: { height: 64, borderRadius: radius.lg },
   list: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.sheet, ...shadows.sheet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 14 },

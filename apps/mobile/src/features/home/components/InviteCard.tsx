@@ -18,7 +18,7 @@ export function InviteCard({ rewards, onClose }: { rewards: InviteRewards; onClo
     <View style={styles.card}>
       <PressableScale accessibilityRole="button" accessibilityLabel={t('invite.title')} onPress={() => router.push('/invite')} scaleTo={0.98} style={styles.open}>
         <View style={styles.icon}>
-          <UserPlus size={24} color={colors.sheet} />
+          <UserPlus size={24} color={colors.onColor} />
         </View>
         <View style={styles.text}>
           <AppText weight="bold" size={15.5}>

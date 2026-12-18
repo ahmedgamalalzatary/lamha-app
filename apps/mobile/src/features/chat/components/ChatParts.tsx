@@ -41,7 +41,7 @@ export function MessageList({ messages, me, onOlder, loadingOlder, footer, empty
       onEndReached={onOlder}
       onEndReachedThreshold={0.3}
       ListHeaderComponent={messages.length && footer ? footer : undefined}
-      ListFooterComponent={loadingOlder ? <ActivityIndicator color={colors.primary} style={styles.older} /> : undefined}
+      ListFooterComponent={loadingOlder ? <ActivityIndicator color={colors.primaryIcon} style={styles.older} /> : undefined}
       ListEmptyComponent={empty ?? undefined}
       keyboardShouldPersistTaps="handled"
     />
@@ -50,7 +50,7 @@ export function MessageList({ messages, me, onOlder, loadingOlder, footer, empty
 
 function Bubble({ message: m, mine }: { message: ChatMessage; mine: boolean }) {
   const t = useT();
-  const ink = mine ? colors.sheet : colors.ink;
+  const ink = mine ? colors.onColor : colors.ink;
   return (
     <View testID={`message-${m.id}`} style={[styles.bubbleRow, mine ? styles.start : styles.end]}>
       <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
@@ -133,7 +133,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
         <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick} keyboardShouldPersistTaps="handled">
           {quick.map((q) => (
             <PressableScale key={q} accessibilityRole="button" accessibilityLabel={q} disabled={sending} onPress={() => void send(q, [])} style={styles.chip}>
-              <AppText size={14} color={colors.primary}>
+              <AppText size={14} color={colors.primaryText}>
                 {q}
               </AppText>
             </PressableScale>
@@ -142,7 +142,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
       ) : null}
       {attached ? (
         <View style={styles.attached}>
-          <ReceiptText size={16} color={colors.primary} />
+          <ReceiptText size={16} color={colors.primaryIcon} />
           <AppText size={14} weight="medium" style={styles.grow}>
             {t('chat.aboutOrder', { code: attached.code })}
           </AppText>
@@ -162,7 +162,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
                 onPress={() => setPhotos((list) => list.filter((_, j) => j !== i))}
                 style={styles.pickedRemove}
               >
-                <X size={14} color={colors.sheet} />
+                <X size={14} color={colors.onColor} />
               </PressableScale>
             </View>
           ))}
@@ -177,7 +177,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
             onPress={() => void pick()}
             style={[styles.round, styles.roundSoft]}
           >
-            <ImagePlus size={22} color={photos.length >= CHAT.photosMax ? colors.ink3 : colors.primary} />
+            <ImagePlus size={22} color={photos.length >= CHAT.photosMax ? colors.ink3 : colors.primaryIcon} />
           </PressableScale>
         ) : null}
         <TextInput
@@ -198,7 +198,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
           onPress={() => void send(text)}
           style={[styles.round, ready ? styles.roundOn : styles.roundOff]}
         >
-          {sending ? <ActivityIndicator color={colors.sheet} /> : <SendHorizontal size={20} color={colors.sheet} style={styles.flip} />}
+          {sending ? <ActivityIndicator color={colors.onColor} /> : <SendHorizontal size={20} color={colors.onColor} style={styles.flip} />}
         </PressableScale>
       </View>
     </View>
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   picked: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   pickedItem: { position: 'relative' },
   pickedPhoto: { width: 64, height: 64, borderRadius: radius.md },
-  pickedRemove: { position: 'absolute', top: 4, end: 4, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink },
+  pickedRemove: { position: 'absolute', top: 4, end: 4, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.inkFill },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   input: {
     flex: 1,

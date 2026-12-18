@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useLabelStart } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, spacing, tones } from '@/core/theme';
 import { inviteActions, useInvite } from '../api/invite';
 
 
@@ -38,7 +38,7 @@ export function InviteScreen() {
         </ScrollView>
       ) : invite.isError ? (
         <View style={styles.content}>
-          <AppText color={colors.danger}>{errorMessage(invite.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(invite.error)}</AppText>
           <Button label={t('common.retry')} variant="soft" onPress={() => void invite.refetch()} />
         </View>
       ) : (
@@ -59,19 +59,19 @@ function Body({ data }: { data: InviteOverview }) {
   const money = (n: number) => formatAmount(n, locale);
   return (
     <>
-      <LinearGradient colors={[colors.primary, colors.primary900]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.card}>
+      <LinearGradient colors={tones.inviteCard} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.card}>
         <View style={styles.cardTop}>
           <View style={styles.giftTile}>
-            <Gift size={28} color={colors.bg} />
+            <Gift size={28} color={colors.onColor} />
           </View>
           <View style={styles.grow}>
-            <AppText weight="bold" size={fontSizes.sectionTitle + 2} color={colors.bg}>
+            <AppText weight="bold" size={fontSizes.sectionTitle + 2} color={colors.onColor}>
               {t('invite.headline', { amount: money(s.reward) })}
             </AppText>
-            <AppText color={colors.bg}>{t('invite.friendGets', { amount: money(s.friendReward) })}</AppText>
+            <AppText color={colors.onColor}>{t('invite.friendGets', { amount: money(s.friendReward) })}</AppText>
           </View>
         </View>
-        <AppText color={colors.bg} style={{ textAlign: textStart }}>
+        <AppText color={colors.onColor} style={{ textAlign: textStart }}>
           {t('invite.codeLabel')}
         </AppText>
         <View style={styles.codeBox}>
@@ -79,8 +79,8 @@ function Body({ data }: { data: InviteOverview }) {
             {data.code}
           </AppText>
           <PressableScale accessibilityRole="button" accessibilityLabel={t('invite.copy')} onPress={() => void inviteActions.copy(t, data.code)} hitSlop={8} style={styles.copy}>
-            <Copy size={18} color={colors.primary} />
-            <AppText weight="semibold" color={colors.primary}>
+            <Copy size={18} color={colors.primaryIcon} />
+            <AppText weight="semibold" color={colors.primaryText}>
               {t('invite.copy')}
             </AppText>
           </PressableScale>
@@ -92,8 +92,8 @@ function Body({ data }: { data: InviteOverview }) {
             onPress={() => void inviteActions.whatsapp(t, data.code, s.friendReward, locale)}
             style={[styles.action, styles.actionWhite]}
           >
-            <MessageSquareText size={20} color={colors.primary} />
-            <AppText weight="bold" color={colors.primary}>
+            <MessageSquareText size={20} color={colors.primaryIcon} />
+            <AppText weight="bold" color={colors.primaryText}>
               {t('invite.whatsapp')}
             </AppText>
           </PressableScale>
@@ -103,8 +103,8 @@ function Body({ data }: { data: InviteOverview }) {
             onPress={() => void inviteActions.share(t, data.code, s.friendReward, locale)}
             style={[styles.action, styles.actionGlass]}
           >
-            <Share2 size={20} color={colors.bg} />
-            <AppText weight="bold" color={colors.bg}>
+            <Share2 size={20} color={colors.onColor} />
+            <AppText weight="bold" color={colors.onColor}>
               {t('invite.share')}
             </AppText>
           </PressableScale>
@@ -113,7 +113,7 @@ function Body({ data }: { data: InviteOverview }) {
 
       <View style={[styles.panel, styles.stats]}>
         <View accessible accessibilityLabel={`${t('invite.earned')} ${money(data.earned)}`} style={styles.stat}>
-          <AppText weight="bold" size={fontSizes.sectionTitle + 2} color={colors.success}>
+          <AppText weight="bold" size={fontSizes.sectionTitle + 2} color={colors.successText}>
             {money(data.earned)}
           </AppText>
           <AppText color={colors.ink2}>{t('invite.earned')}</AppText>
@@ -163,7 +163,7 @@ function Body({ data }: { data: InviteOverview }) {
         {data.friends.length === 0 ? (
           <View style={styles.empty}>
             <View style={styles.emptyCircle}>
-              <UserPlus size={28} color={colors.primary} />
+              <UserPlus size={28} color={colors.primaryIcon} />
             </View>
             <AppText accessibilityRole="header" weight="bold" size={fontSizes.listTitle + 2}>
               {t('invite.noFriends')}
@@ -184,7 +184,7 @@ function Step({ n, title, body }: { n: number; title: string; body: string[] }) 
   return (
     <View style={styles.step}>
       <View style={styles.stepNumber}>
-        <AppText weight="semibold" color={colors.primary}>
+        <AppText weight="semibold" color={colors.primaryText}>
           {n}
         </AppText>
       </View>
@@ -215,12 +215,12 @@ function Friend({ friend: f }: { friend: InvitedFriend }) {
   return (
     <View accessible accessibilityLabel={`${f.name}${t('common.comma')}${status}`} style={styles.friend}>
       <View style={styles.friendIcon}>
-        <UserPlus size={18} color={colors.primary} />
+        <UserPlus size={18} color={colors.primaryIcon} />
       </View>
       <AppText weight="semibold" style={styles.grow}>
         {f.name}
       </AppText>
-      <AppText color={f.status === 'rewarded' && f.reward > 0 ? colors.success : colors.ink2}>{status}</AppText>
+      <AppText color={f.status === 'rewarded' && f.reward > 0 ? colors.successText : colors.ink2}>{status}</AppText>
     </View>
   );
 }
@@ -235,12 +235,12 @@ const styles = StyleSheet.create({
   card: { borderRadius: 22, padding: spacing.xl, gap: spacing.lg, overflow: 'hidden', ...shadows.lift },
   cardTop: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   giftTile: { width: 64, height: 64, borderRadius: radius.lg, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
-  codeBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: radius.lg, paddingHorizontal: spacing.lg, minHeight: 64 },
+  codeBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sheet, borderRadius: radius.lg, paddingHorizontal: spacing.lg, minHeight: 64 },
   code: { flex: 1, letterSpacing: 4 },
   copy: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.md },
   action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, borderRadius: radius.lg },
-  actionWhite: { backgroundColor: colors.bg },
+  actionWhite: { backgroundColor: colors.sheet },
   actionGlass: { backgroundColor: colors.glass },
   panel: { backgroundColor: colors.sheet, borderRadius: 18, padding: spacing.xl, gap: spacing.lg, ...shadows.sheet },
   stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.lg },

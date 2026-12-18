@@ -12,11 +12,11 @@ export function SendPlaces({ send, cash = true }: { send: SendDetails; cash?: bo
   const t = useT();
   return (
     <View style={styles.wrap}>
-      <Place dot={colors.primary} label={t('send.from')} text={`${send.from.zone}${t('common.comma')}${send.from.text}`} />
-      <Place dot={colors.success} label={t('send.to')} text={`${send.to.zone}${t('common.comma')}${send.to.text}`} />
+      <Place dot={colors.primaryIcon} label={t('send.from')} text={`${send.from.zone}${t('common.comma')}${send.from.text}`} />
+      <Place dot={colors.successText} label={t('send.to')} text={`${send.to.zone}${t('common.comma')}${send.to.text}`} />
       <AppText weight="medium">{`${t(`send.whats.${send.what}`)} • ${t(`send.sizes.${send.size}`)}`}</AppText>
       {cash ? (
-        <AppText size={13} color={colors.primary}>
+        <AppText size={13} color={colors.primaryText}>
           {t('send.cashAtPickup')}
         </AppText>
       ) : null}

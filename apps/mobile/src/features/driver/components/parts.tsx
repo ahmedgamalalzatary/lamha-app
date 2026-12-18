@@ -99,7 +99,7 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
                 ) : null}
                 {/* From his location (owner, 2026-12-02): how far the store is from him now. */}
                 {offer.pickupKm !== null && offer.pickupKm !== undefined ? (
-                  <AppText size={12.5} weight="semibold" color={colors.primary}>
+                  <AppText size={12.5} weight="semibold" color={colors.primaryText}>
                     {t('driver.fromYou', { km: offer.pickupKm.toFixed(1) })}
                   </AppText>
                 ) : null}
@@ -107,7 +107,7 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
             </View>
             <View style={styles.row}>
               <View style={styles.pin}>
-                <MapPin size={18} color={colors.sheet} />
+                <MapPin size={18} color={colors.onColor} />
               </View>
               <View style={styles.grow}>
                 <AppText size={12.5} color={colors.ink3}>
@@ -123,10 +123,10 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
       </View>
       {offer.storeFromDriver > 0 ? (
         <View style={[styles.box, styles.payStore]}>
-          <AppText weight="semibold" size={14} color={colors.primary} style={styles.grow}>
+          <AppText weight="semibold" size={14} color={colors.primaryText} style={styles.grow}>
             {t('driver.payStore')}
           </AppText>
-          <AppText weight="semibold" size={14} color={colors.primary}>
+          <AppText weight="semibold" size={14} color={colors.primaryText}>
             {money(offer.storeFromDriver)}
           </AppText>
         </View>
@@ -140,7 +140,7 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
         </View>
       ) : (
         <View style={[styles.box, styles.paid]}>
-          <AppText size={13.5} color={colors.success}>
+          <AppText size={13.5} color={colors.successText}>
             {t('driver.paidNoCollect')}
           </AppText>
         </View>
@@ -149,7 +149,7 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
       {offer.note.trim() ? (
         <View>
           <AppText weight="semibold">{t('partner.customerNote')}</AppText>
-          <AppText color={colors.danger}>{offer.note}</AppText>
+          <AppText color={colors.dangerText}>{offer.note}</AppText>
         </View>
       ) : null}
     </View>
@@ -179,7 +179,7 @@ export function OfferButtons({ offer, busy, onAccept, onSkip }: { offer: DriverO
         onPress={onAccept}
         style={[styles.button, styles.accept]}
       >
-        <AppText weight="medium" size={16} color={colors.sheet}>
+        <AppText weight="medium" size={16} color={colors.onColor}>
           {t('driver.accept')}
         </AppText>
       </PressableScale>

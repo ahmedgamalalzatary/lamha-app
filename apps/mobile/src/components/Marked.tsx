@@ -14,5 +14,5 @@ export function Marked({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'flex-start' },
-  stroke: { position: 'absolute', start: -4, end: -4, top: '52%', bottom: '8%', backgroundColor: colors.marker },
+  stroke: { position: 'absolute', start: -4, end: -4, top: '52%', bottom: '8%', backgroundColor: colors.markerStroke },
 });

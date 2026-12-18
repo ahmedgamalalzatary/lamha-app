@@ -66,7 +66,7 @@ function Suggestions({ text, scope, onSearch, onFill }: { text: string; scope: S
     <ScrollView keyboardShouldPersistTaps="handled">
       <PressableScale accessibilityRole="button" accessibilityLabel={t('search.for', { q: text.trim() })} onPress={() => onSearch(text)} style={styles.line}>
         <View style={[styles.lineIcon, styles.lineIconOrange]}>
-          <Search size={20} color={colors.primary} />
+          <Search size={20} color={colors.primaryIcon} />
         </View>
         <AppText weight="bold" size={fontSizes.listTitle} numberOfLines={1} style={styles.flex}>
           {t('search.for', { q: text.trim() })}
@@ -103,7 +103,7 @@ function ProductCard({ product }: { product: Product }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={product.name} onPress={() => openProduct(product)} style={styles.product}>
       <View style={styles.productImage}>
-        {uri ? <Image source={{ uri }} contentFit="cover" style={StyleSheet.absoluteFill} transition={150} /> : <UtensilsCrossed size={32} color={colors.primary} />}
+        {uri ? <Image source={{ uri }} contentFit="cover" style={StyleSheet.absoluteFill} transition={150} /> : <UtensilsCrossed size={32} color={colors.primaryIcon} />}
       </View>
       <AppText weight="bold" numberOfLines={1}>
         {product.name}
@@ -120,7 +120,7 @@ function Result({ result }: { result: SearchResult }) {
   return (
     <View style={styles.result}>
       <PressableScale accessibilityRole="button" accessibilityLabel={store.name} onPress={() => openStore(store.id)} style={styles.resultStore}>
-        <View style={styles.logo}>{logo ? <Image source={{ uri: logo }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <Store size={26} color={colors.primary} />}</View>
+        <View style={styles.logo}>{logo ? <Image source={{ uri: logo }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <Store size={26} color={colors.primaryIcon} />}</View>
         <View style={styles.resultText}>
           <AppText weight="bold" size={fontSizes.listTitle} numberOfLines={1}>
             {store.name}
@@ -154,7 +154,7 @@ function Start({ recent, onSearch, onClear }: { recent: string[]; onSearch: (q: 
               {t('search.recent')}
             </AppText>
             <PressableScale accessibilityRole="button" accessibilityLabel={t('search.clearRecent')} onPress={onClear} hitSlop={8}>
-              <AppText size={fontSizes.caption} color={colors.primary}>
+              <AppText size={fontSizes.caption} color={colors.primaryText}>
                 {t('search.clear')}
               </AppText>
             </PressableScale>
@@ -175,7 +175,7 @@ function Start({ recent, onSearch, onClear }: { recent: string[]; onSearch: (q: 
           <View style={styles.chips}>
             {words.map((w) => (
               <PressableScale key={w} accessibilityRole="button" accessibilityLabel={w} onPress={() => onSearch(w)} style={styles.chip}>
-                <TrendingUp size={16} color={colors.success} />
+                <TrendingUp size={16} color={colors.successText} />
                 <AppText size={14}>{w}</AppText>
               </PressableScale>
             ))}
@@ -194,7 +194,7 @@ function Results({ q, scope }: { q: string; scope: SearchScope }) {
   if (delivery.failed)
     return (
       <View style={styles.result}>
-        <AppText color={colors.danger}>{t('address.loadFailed')}</AppText>
+        <AppText color={colors.dangerText}>{t('address.loadFailed')}</AppText>
         <Button label={t('common.retry')} variant="secondary" onPress={delivery.retry} />
       </View>
     );
@@ -208,7 +208,7 @@ function Results({ q, scope }: { q: string; scope: SearchScope }) {
   if (results.isError)
     return (
       <View style={styles.result}>
-        <AppText color={colors.danger}>{errorMessage(results.error)}</AppText>
+        <AppText color={colors.dangerText}>{errorMessage(results.error)}</AppText>
         <Button label={t('common.retry')} variant="secondary" onPress={() => void results.refetch()} />
       </View>
     );
@@ -253,7 +253,7 @@ export function SearchScreen() {
     <SafeAreaView edges={['top']} style={styles.screen}>
       <View style={styles.top}>
         <View style={styles.box}>
-          <Search size={20} color={colors.primary} />
+          <Search size={20} color={colors.primaryIcon} />
           <TextInput
             accessibilityLabel={t('search.label')}
             value={text}
@@ -268,7 +268,7 @@ export function SearchScreen() {
           />
           {text ? (
             <PressableScale accessibilityRole="button" accessibilityLabel={t('search.clear')} onPress={() => search('')} hitSlop={10} scaleTo={0.85}>
-              <X size={22} color={showingResults ? colors.ink2 : colors.primary} />
+              <X size={22} color={showingResults ? colors.ink2 : colors.primaryIcon} />
             </PressableScale>
           ) : null}
         </View>
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.lg,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: colors.primaryIcon,
     backgroundColor: colors.sheet,
   },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },

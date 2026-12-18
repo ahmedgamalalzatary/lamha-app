@@ -113,8 +113,8 @@ export function LocationGate({ check, missing }: { check: () => Promise<boolean>
               <X size={26} color={colors.ink} />
             </Pressable>
             <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.locationService')} onPress={() => void enable()} style={styles.service}>
-              <LocateFixed size={24} color={colors.primary} />
-              <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primary}>
+              <LocateFixed size={24} color={colors.primaryIcon} />
+              <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primaryText}>
                 {t('driver.locationService')}
               </AppText>
             </PressableScale>
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   centred: { textAlign: 'center' },
   button: { alignSelf: 'stretch', marginTop: spacing.md },
   backdrop: { flex: 1, justifyContent: 'center', padding: spacing.xl, backgroundColor: colors.backdrop },
-  dialog: { backgroundColor: colors.bg, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.lg, ...shadows.card },
+  dialog: { backgroundColor: colors.sheet, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.lg, ...shadows.card },
   close: { alignSelf: 'flex-start' },
   service: {
     flexDirection: 'row',
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primaryIcon,
     borderRadius: radius.md,
     paddingVertical: spacing.lg,
   },

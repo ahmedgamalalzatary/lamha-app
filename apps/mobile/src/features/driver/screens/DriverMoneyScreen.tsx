@@ -32,7 +32,7 @@ export function DriverMoneyScreen() {
         </View>
       ) : money.isError ? (
         <View style={styles.list}>
-          <AppText color={colors.danger}>{errorMessage(money.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(money.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void money.refetch()} />
         </View>
       ) : (
@@ -107,7 +107,7 @@ function Settlement({ balance: b }: { balance: SettlementBalance }) {
       <Perforation />
       <View accessible accessibilityLabel={result} style={styles.net}>
         <Marked>
-          <AppText weight="bold" size={fontSizes.listTitle} color={b.payer === 'driver' ? colors.danger : colors.success}>
+          <AppText weight="bold" size={fontSizes.listTitle} color={b.payer === 'driver' ? colors.dangerText : colors.successText}>
             {result}
           </AppText>
         </Marked>
@@ -148,7 +148,7 @@ function RecordRow({ record: r }: { record: OwnRecord }) {
   const amount = `${reward ? '+' : '-'} ${formatMoney(r.amount, locale)}`;
   const kind = `${t(reward ? 'record.reward' : 'record.penalty')}: ${r.regulation}`;
   const when = r.order ? `${t('driver.historyOrder', { code: r.order.code })} · ${ago(r.createdAt)}` : ago(r.createdAt);
-  const tone = reward ? colors.success : colors.danger;
+  const tone = reward ? colors.successText : colors.dangerText;
   const Icon = reward ? Award : TriangleAlert;
   return (
     <View accessible accessibilityLabel={[kind, r.reason, amount, when].join(t('common.comma'))} style={styles.row}>

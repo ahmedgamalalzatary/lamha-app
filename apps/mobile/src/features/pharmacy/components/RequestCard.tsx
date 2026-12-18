@@ -30,12 +30,12 @@ export function PharmacyRequestCard() {
       </AppText>
       <View style={styles.card}>
         <View style={styles.strip}>
-          <Zap size={17} color={colors.sheet} fill={colors.sheet} />
-          <AppText weight="semibold" size={15.5} color={colors.sheet} style={styles.grow}>
+          <Zap size={17} color={colors.onColor} fill={colors.onColor} />
+          <AppText weight="semibold" size={15.5} color={colors.onColor} style={styles.grow}>
             {t('pharmacy.instant')}
           </AppText>
           <View style={styles.eta}>
-            <AppText weight="semibold" size={13} color={colors.primary}>
+            <AppText weight="semibold" size={13} color={colors.primaryText}>
               {t('pharmacy.eta')}
             </AppText>
           </View>
@@ -53,7 +53,7 @@ export function PharmacyRequestCard() {
 function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.tile}>
-      <Icon size={32} color={colors.primary} strokeWidth={1.6} />
+      <Icon size={32} color={colors.primaryIcon} strokeWidth={1.6} />
       <AppText size={14.5} color={colors.ink2}>
         {label}
       </AppText>
@@ -94,10 +94,10 @@ export function ChoosePharmacy({ kind, onClose, prefill }: { kind: PharmacyReque
                 </View>
               </View>
               <PressableScale accessibilityRole="button" accessibilityLabel={`${t('pharmacy.next')} ${store.name}`} onPress={() => next(store)} style={styles.next}>
-                <AppText weight="semibold" color={colors.primary}>
+                <AppText weight="semibold" color={colors.primaryText}>
                   {t('pharmacy.next')}
                 </AppText>
-                <DirectionalIcon icon={ArrowLeft} size={18} color={colors.primary} />
+                <DirectionalIcon icon={ArrowLeft} size={18} color={colors.primaryIcon} />
               </PressableScale>
             </View>
           ))}

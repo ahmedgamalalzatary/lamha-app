@@ -44,7 +44,7 @@ export function SignInScreen() {
         onPress={() => router.push({ pathname: '/forgot-password', params: { phone } })}
         style={styles.forgot}
       >
-        <AppText weight="semibold" color={colors.primary}>
+        <AppText weight="semibold" color={colors.primaryText}>
           {t('auth.signIn.forgot')}
         </AppText>
       </Pressable>

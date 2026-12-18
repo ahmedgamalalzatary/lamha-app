@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import { useLocale } from '@/core/i18n';
-import { colors, fontSizes, shadows, spacing } from '@/core/theme';
+import { colors, fontSizes, shadows, spacing, tones } from '@/core/theme';
 import { AppText } from './AppText';
 
 /** Depth of one tooth of the torn edge (lamha's `--z`). */
@@ -69,7 +69,6 @@ export function Perforation({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 type Tone = 'ink' | 'success' | 'danger' | 'muted';
-const TONE: Record<Tone, string> = { ink: colors.ink, success: colors.success, danger: colors.danger, muted: colors.ink3 };
 
 interface RowProps {
   label: ReactNode;
@@ -87,7 +86,7 @@ interface RowProps {
 /** A receipt line: label, dotted leader, amount; an optional grey note under it. */
 export function ReceiptRow({ label, amount, struck, value, note, tone = 'ink', bold }: RowProps) {
   const locale = useLocale();
-  const color = TONE[tone];
+  const color = tones.receipt[tone];
   const weight = bold ? 'semibold' : 'regular';
   return (
     <View style={styles.row}>
@@ -138,5 +137,5 @@ const styles = StyleSheet.create({
   perf: { marginVertical: 14 },
   row: { paddingVertical: 6, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'baseline' },
-  struck: { textDecorationLine: 'line-through', textDecorationColor: colors.danger, marginEnd: spacing.sm },
+  struck: { textDecorationLine: 'line-through', textDecorationColor: colors.dangerText, marginEnd: spacing.sm },
 });

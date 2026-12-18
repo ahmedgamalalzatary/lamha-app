@@ -72,7 +72,7 @@ export function PartnerReportsScreen() {
         </View>
       ) : report.isError ? (
         <View style={styles.list}>
-          <AppText color={colors.danger}>{errorMessage(report.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(report.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void report.refetch()} />
         </View>
       ) : (
@@ -113,7 +113,7 @@ export function PartnerReportsScreen() {
                       {kind}
                     </AppText>
                   </View>
-                  <AppText weight="bold" color={reward ? colors.success : colors.danger}>
+                  <AppText weight="bold" color={reward ? colors.successText : colors.dangerText}>
                     {amount}
                   </AppText>
                 </View>

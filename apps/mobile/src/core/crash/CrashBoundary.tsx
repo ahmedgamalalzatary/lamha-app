@@ -35,7 +35,7 @@ export function CrashScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.tile}>
-        <RotateCcw size={36} color={colors.primary} strokeWidth={1.8} />
+        <RotateCcw size={36} color={colors.primaryIcon} strokeWidth={1.8} />
       </View>
       <AppText accessibilityRole="header" weight="bold" size={22} style={styles.center}>
         {t('crash.title')}
@@ -44,7 +44,7 @@ export function CrashScreen() {
         {t('crash.body')}
       </AppText>
       {failed ? (
-        <AppText color={colors.danger} style={[styles.center, styles.message]}>
+        <AppText color={colors.dangerText} style={[styles.center, styles.message]}>
           {t('crash.resetFailed')}
         </AppText>
       ) : null}

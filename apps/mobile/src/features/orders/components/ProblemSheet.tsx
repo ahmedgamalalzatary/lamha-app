@@ -67,7 +67,7 @@ export function ProblemSheet({ order, visible, onClose }: Props) {
       <BottomSheet visible={visible} onClose={onClose}>
         <View style={styles.done}>
           <View style={styles.doneIcon}>
-            <Headset size={32} color={colors.primary} />
+            <Headset size={32} color={colors.primaryIcon} />
           </View>
           <AppText accessibilityRole="header" weight="bold" size={19}>
             {t('problem.sent')}
@@ -100,7 +100,7 @@ export function ProblemSheet({ order, visible, onClose }: Props) {
                   scaleTo={0.98}
                   style={[styles.item, on && styles.itemOn]}
                 >
-                  <View style={[styles.box, on && styles.boxOn]}>{on ? <Check size={14} color={colors.sheet} strokeWidth={3} /> : null}</View>
+                  <View style={[styles.box, on && styles.boxOn]}>{on ? <Check size={14} color={colors.onColor} strokeWidth={3} /> : null}</View>
                   <AppText size={15} style={styles.grow}>
                     {label}
                   </AppText>
@@ -133,7 +133,7 @@ export function ProblemSheet({ order, visible, onClose }: Props) {
                 hitSlop={6}
                 style={styles.remove}
               >
-                <X size={14} color={colors.sheet} />
+                <X size={14} color={colors.onColor} />
               </PressableScale>
             </View>
           ))}
@@ -141,14 +141,14 @@ export function ProblemSheet({ order, visible, onClose }: Props) {
         {full ? null : (
           <View style={styles.pickRow}>
             <PressableScale accessibilityRole="button" accessibilityLabel={t('problem.camera')} disabled={pick.busy} onPress={() => void pick.run('camera')} style={styles.pick}>
-              <Camera size={18} color={colors.primary} />
-              <AppText weight="medium" color={colors.primary}>
+              <Camera size={18} color={colors.primaryIcon} />
+              <AppText weight="medium" color={colors.primaryText}>
                 {t('problem.camera')}
               </AppText>
             </PressableScale>
             <PressableScale accessibilityRole="button" accessibilityLabel={t('problem.gallery')} disabled={pick.busy} onPress={() => void pick.run('gallery')} style={styles.pick}>
-              <ImagePlus size={18} color={colors.primary} />
-              <AppText weight="medium" color={colors.primary}>
+              <ImagePlus size={18} color={colors.primaryIcon} />
+              <AppText weight="medium" color={colors.primaryText}>
                 {t('problem.gallery')}
               </AppText>
             </PressableScale>
@@ -165,9 +165,9 @@ const styles = StyleSheet.create({
   body: { gap: spacing.md, paddingBottom: spacing.md },
   grow: { flex: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: 16, borderWidth: 1, borderColor: colors.line },
-  itemOn: { backgroundColor: colors.danger50, borderColor: colors.danger },
+  itemOn: { backgroundColor: colors.danger50, borderColor: colors.dangerText },
   box: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
-  boxOn: { backgroundColor: colors.danger, borderColor: colors.danger },
+  boxOn: { backgroundColor: colors.danger, borderColor: colors.dangerText },
   input: {
     minHeight: 88,
     borderRadius: 16,

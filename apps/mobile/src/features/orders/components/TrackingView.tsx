@@ -87,14 +87,14 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
             ) : null}
             {home ? (
               <ViewMarker coordinate={toCoord(home)} anchor={{ x: 0.5, y: 1 }} accessibilityLabel={t('tracking.home')}>
-                <MapPin size={34} color={colors.sheet} fill={colors.danger} strokeWidth={1.5} />
+                <MapPin size={34} color={colors.onColor} fill={colors.dangerText} strokeWidth={1.5} />
               </ViewMarker>
             ) : null}
-            {spot && home ? <Polyline coordinates={[toCoord(spot), toCoord(home)]} strokeColor={colors.primary} strokeWidth={3} lineDashPattern={[8, 8]} /> : null}
+            {spot && home ? <Polyline coordinates={[toCoord(spot), toCoord(home)]} strokeColor={colors.primaryIcon} strokeWidth={3} lineDashPattern={[8, 8]} /> : null}
             {spot ? (
               <ViewMarker key={stale ? 'stale' : 'live'} coordinate={toCoord(spot)} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={name}>
                 <View style={[styles.rider, stale && styles.riderStale]}>
-                  <Motorbike size={22} color={colors.sheet} />
+                  <Motorbike size={22} color={colors.onColor} />
                 </View>
               </ViewMarker>
             ) : null}
@@ -126,7 +126,7 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
             <View style={styles.grow}>
               <View style={[styles.liveChip, stale && styles.liveChipStale]}>
                 <View style={[styles.liveDot, stale && styles.liveDotStale]} />
-                <AppText weight="semibold" size={12.5} color={stale ? colors.ink3 : colors.success700}>
+                <AppText weight="semibold" size={12.5} color={stale ? colors.ink3 : colors.successTextStrong}>
                   {t('tracking.live')}
                 </AppText>
               </View>
@@ -188,8 +188,8 @@ const styles = StyleSheet.create({
   },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', ...shadows.sheet },
   pill: { paddingHorizontal: spacing.lg, height: 40, borderRadius: radius.pill, backgroundColor: colors.sheet, justifyContent: 'center', ...shadows.sheet },
-  storePin: { padding: 3, borderRadius: 22, backgroundColor: colors.sheet, borderWidth: 2, borderColor: colors.primary },
-  rider: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primary, borderWidth: 3, borderColor: colors.sheet, alignItems: 'center', justifyContent: 'center' },
+  storePin: { padding: 3, borderRadius: 22, backgroundColor: colors.sheet, borderWidth: 2, borderColor: colors.primaryIcon },
+  rider: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primary, borderWidth: 3, borderColor: colors.onColor, alignItems: 'center', justifyContent: 'center' },
   riderStale: { backgroundColor: colors.lineStrong },
   sheet: {
     position: 'absolute',

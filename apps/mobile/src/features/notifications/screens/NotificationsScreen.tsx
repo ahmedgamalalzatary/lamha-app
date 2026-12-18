@@ -20,12 +20,12 @@ import { notificationsApi, notificationsKey, useNotifications } from '../api/not
 /** lamha's tile per kind: orders on pen, offers on the soft marker, a delivery man's warnings on void. */
 function look(kind: NoticeKind): { icon: LucideIcon; bg: string; fg: string } {
   if (kind === 'offer' || kind === 'campaign') return { icon: Megaphone, bg: colors.markerSoft, fg: colors.ink };
-  if (kind === 'skip_warning' || kind === 'skip_block' || kind === 'driver_fine' || kind === 'store_penalty') return { icon: TriangleAlert, bg: colors.danger50, fg: colors.danger };
+  if (kind === 'skip_warning' || kind === 'skip_block' || kind === 'driver_fine' || kind === 'store_penalty') return { icon: TriangleAlert, bg: colors.danger50, fg: colors.dangerText };
   // D5: a reward to a courier or a store.
-  if (kind === 'driver_reward' || kind === 'store_reward') return { icon: Award, bg: colors.success50, fg: colors.success };
-  if (kind === 'driver_settled') return { icon: Wallet, bg: colors.primary50, fg: colors.primary };
-  if (kind.startsWith('order_') || kind === 'new_order') return { icon: ReceiptText, bg: colors.primary50, fg: colors.primary };
-  return { icon: Bell, bg: colors.primary50, fg: colors.primary };
+  if (kind === 'driver_reward' || kind === 'store_reward') return { icon: Award, bg: colors.success50, fg: colors.successText };
+  if (kind === 'driver_settled') return { icon: Wallet, bg: colors.primary50, fg: colors.primaryIcon };
+  if (kind.startsWith('order_') || kind === 'new_order') return { icon: ReceiptText, bg: colors.primary50, fg: colors.primaryIcon };
+  return { icon: Bell, bg: colors.primary50, fg: colors.primaryIcon };
 }
 
 /**
@@ -62,7 +62,7 @@ export function NotificationsScreen() {
         </View>
       ) : list.isError ? (
         <View style={styles.content}>
-          <AppText color={colors.danger}>{errorMessage(list.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(list.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void list.refetch()} />
         </View>
       ) : list.data.items.length === 0 ? (

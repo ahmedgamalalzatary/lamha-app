@@ -72,10 +72,10 @@ export function DriverShiftsScreen() {
               onPress={() => setChosen(day.index)}
               style={[styles.chip, selected && styles.chipOn]}
             >
-              <AppText weight="semibold" size={fontSizes.listTitle + 2} color={selected ? colors.bg : colors.ink}>
+              <AppText weight="semibold" size={fontSizes.listTitle + 2} color={selected ? colors.onColor : colors.ink}>
                 {t(LETTERS[day.index]!)}
               </AppText>
-              <AppText size={fontSizes.listTitle + 1} color={selected ? colors.bg : colors.ink}>
+              <AppText size={fontSizes.listTitle + 1} color={selected ? colors.onColor : colors.ink}>
                 {String(day.date)}
               </AppText>
             </PressableScale>
@@ -88,14 +88,14 @@ export function DriverShiftsScreen() {
         </View>
       ) : shift.isError ? (
         <View style={styles.content}>
-          <AppText color={colors.danger}>{errorMessage(shift.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(shift.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void shift.refetch()} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           {range ? (
             <View accessible style={styles.card}>
-              <Clock size={22} color={colors.primary} />
+              <Clock size={22} color={colors.primaryIcon} />
               <AppText weight="semibold" size={fontSizes.listTitle + 1}>
                 {t('driver.range', { from: twelveHour(range.start), to: twelveHour(range.end) })}
               </AppText>

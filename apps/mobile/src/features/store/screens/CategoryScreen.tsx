@@ -74,7 +74,7 @@ export function CategoryScreen() {
       {!store ? (
         page.isError ? (
           <View style={styles.errorBox}>
-            <AppText color={colors.danger}>{errorMessage(page.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(page.error)}</AppText>
             <Button label={t('common.retry')} variant="soft" onPress={() => void page.refetch()} />
           </View>
         ) : (
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  circleOn: { borderColor: colors.black },
+  circleOn: { borderColor: colors.chosenRing },
   circleImage: { width: CIRCLE - 20, height: CIRCLE - 20, borderRadius: radius.sm },
   section: { gap: spacing.sm },
   errorBox: { padding: spacing.lg, gap: spacing.md },

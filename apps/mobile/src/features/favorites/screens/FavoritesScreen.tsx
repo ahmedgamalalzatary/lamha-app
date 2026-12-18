@@ -27,7 +27,7 @@ export function FavoritesScreen() {
         keyExtractor={(s) => String(s.id)}
         renderItem={({ item }) => <StoreRow store={item} />}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={favorites.isRefetching} onRefresh={() => void favorites.refetch()} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={favorites.isRefetching} onRefresh={() => void favorites.refetch()} tintColor={colors.primaryIcon} />}
         ListEmptyComponent={
           favorites.isPending ? (
             <View>
@@ -37,7 +37,7 @@ export function FavoritesScreen() {
             </View>
           ) : favorites.isError ? (
             <View style={styles.errorBox}>
-              <AppText color={colors.danger}>{errorMessage(favorites.error)}</AppText>
+              <AppText color={colors.dangerText}>{errorMessage(favorites.error)}</AppText>
               <Button label={t('common.retry')} variant="secondary" onPress={() => void favorites.refetch()} />
             </View>
           ) : (

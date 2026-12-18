@@ -1,6 +1,6 @@
 import { Modal, StyleSheet, View } from 'react-native';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, spacing, tones } from '@/core/theme';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
@@ -26,9 +26,9 @@ interface Props {
   onCancel: () => void;
 }
 
-const TONE = {
-  danger: { card: 20, action: colors.danger, actionRadius: 999, cancel: colors.primary },
-  primary: { card: 4, action: colors.primary, actionRadius: 8, cancel: colors.danger },
+const SHAPE = {
+  danger: { card: 20, actionRadius: 999 },
+  primary: { card: 4, actionRadius: 8 },
 } as const;
 
 export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'danger', inline, confirmDisabled, error, onConfirm, onCancel }: Props) {
@@ -44,12 +44,12 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'd
             <View style={styles.line} />
             <View style={styles.pills}>
               <PressableScale accessibilityRole="button" accessibilityLabel={confirmLabel} onPress={onConfirm} style={[styles.pill, styles.pillOn]}>
-                <AppText size={17} color={colors.bg}>
+                <AppText size={17} color={colors.onColor}>
                   {confirmLabel}
                 </AppText>
               </PressableScale>
               <PressableScale accessibilityRole="button" accessibilityLabel={t('common.cancel')} onPress={onCancel} style={[styles.pill, styles.pillOff]}>
-                <AppText size={17} color={colors.danger}>
+                <AppText size={17} color={colors.dangerText}>
                   {t('common.cancel')}
                 </AppText>
               </PressableScale>
@@ -59,7 +59,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'd
       </Modal>
     );
   }
-  const look = TONE[tone];
+  const look = { ...SHAPE[tone], ...tones.dialog[tone] };
   const content = (
       <View style={[styles.backdrop, inline && StyleSheet.absoluteFill]}>
         <View style={[styles.card, { borderRadius: look.card }]} accessibilityViewIsModal>
@@ -67,7 +67,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'd
             {title}
           </AppText>
           {message ? <AppText size={15}>{message}</AppText> : null}
-          {error ? <AppText accessibilityRole="alert" size={15} color={colors.danger}>{error}</AppText> : null}
+          {error ? <AppText accessibilityRole="alert" size={15} color={colors.dangerText}>{error}</AppText> : null}
           <View style={styles.actions}>
             <PressableScale
               accessibilityRole="button"
@@ -76,7 +76,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'd
               onPress={onConfirm}
               style={[styles.confirm, { backgroundColor: look.action, borderRadius: look.actionRadius }]}
             >
-              <AppText weight="bold" color={colors.bg}>
+              <AppText weight="bold" color={colors.onColor}>
                 {confirmLabel}
               </AppText>
             </PressableScale>
@@ -95,7 +95,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'd
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.backdrop, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl * 2 - 4 },
-  card: { width: '100%', backgroundColor: colors.bg, padding: spacing.xl, gap: spacing.xl },
+  card: { width: '100%', backgroundColor: colors.sheet, padding: spacing.xl, gap: spacing.xl },
   // Row-reverse puts the action at the far end (left in RTL), as in the screenshots.
   actions: { flexDirection: 'row-reverse', justifyContent: 'flex-end', alignItems: 'center', gap: spacing.lg, marginTop: spacing.md },
   cancel: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
@@ -106,5 +106,5 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', gap: spacing.lg },
   pill: { flex: 1, minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   pillOn: { backgroundColor: colors.primary },
-  pillOff: { borderWidth: 1.5, borderColor: colors.danger },
+  pillOff: { borderWidth: 1.5, borderColor: colors.dangerText },
 });

@@ -15,8 +15,8 @@ export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const color = danger ? colors.danger : colors.ink;
-  const iconColor = danger ? colors.danger : colors.ink2;
+  const color = danger ? colors.dangerText : colors.ink;
+  const iconColor = danger ? colors.dangerText : colors.ink2;
   return (
     <PressableScale
       accessibilityRole="button"
@@ -31,7 +31,7 @@ export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress
         {label}
       </AppText>
       {value === undefined ? null : (
-        <AppText weight="bold" size={16} color={colors.primary}>
+        <AppText weight="bold" size={16} color={colors.primaryText}>
           {value}
         </AppText>
       )}

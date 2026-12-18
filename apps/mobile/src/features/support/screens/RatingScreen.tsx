@@ -120,7 +120,7 @@ export function RatingScreen() {
                     onPress={() => setTags(on ? tags.filter((x) => x !== tag) : [...tags, tag])}
                     style={[styles.chip, on && (bad ? styles.chipBad : styles.chipGood)]}
                   >
-                    <AppText size={fontSizes.body} color={on ? (bad ? colors.danger : colors.success) : colors.ink}>
+                    <AppText size={fontSizes.body} color={on ? (bad ? colors.dangerText : colors.successText) : colors.ink}>
                       {ratingTagLabel(tag, locale)}
                     </AppText>
                   </PressableScale>
@@ -129,8 +129,8 @@ export function RatingScreen() {
             </View>
             {bad && tags.length === 0 ? (
               <View style={styles.hint}>
-                <Info size={16} color={colors.danger} />
-                <AppText size={13} color={colors.danger}>
+                <Info size={16} color={colors.dangerText} />
+                <AppText size={13} color={colors.dangerText}>
                   {t('rating.pickReason')}
                 </AppText>
               </View>
@@ -170,8 +170,8 @@ const styles = StyleSheet.create({
   body: { backgroundColor: colors.sheet, borderRadius: 18, padding: spacing.xl, gap: spacing.md, ...shadows.sheet },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  chipBad: { borderColor: colors.danger, backgroundColor: colors.danger50 },
-  chipGood: { borderColor: colors.success, backgroundColor: colors.success50 },
+  chipBad: { borderColor: colors.dangerText, backgroundColor: colors.danger50 },
+  chipGood: { borderColor: colors.successText, backgroundColor: colors.success50 },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   more: { marginTop: spacing.sm },
   input: {

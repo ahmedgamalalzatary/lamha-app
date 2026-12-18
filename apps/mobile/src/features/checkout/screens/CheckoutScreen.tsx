@@ -253,7 +253,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
               style={styles.optionRow}
             >
               <View style={styles.tile}>
-                <MapPin size={20} color={colors.primary} />
+                <MapPin size={20} color={colors.primaryIcon} />
               </View>
               <View style={styles.grow}>
                 <AppText weight="medium" size={15} numberOfLines={1}>
@@ -265,14 +265,14 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
                   </AppText>
                 ) : null}
               </View>
-              <AppText weight="medium" size={13.5} color={colors.primary}>
+              <AppText weight="medium" size={13.5} color={colors.primaryText}>
                 {t('checkout.change')}
               </AppText>
             </PressableScale>
           ) : (
             <View style={styles.optionRow}>
               <View style={styles.tile}>
-                <StoreIcon size={20} color={colors.primary} />
+                <StoreIcon size={20} color={colors.primaryIcon} />
               </View>
               <AppText weight="medium" size={15} style={styles.grow}>
                 {t('checkout.pickupFrom', { store: cart?.store.name ?? '' })}
@@ -281,13 +281,13 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
           )}
           <View accessibilityRole="radiogroup" style={styles.choices}>
             <Choice
-              icon={<CalendarClock size={20} color={slot === null ? colors.sheet : colors.ink2} />}
+              icon={<CalendarClock size={20} color={slot === null ? colors.onColor : colors.ink2} />}
               label={t(delivery ? 'checkout.now' : 'checkout.nowPickup', { minutes })}
               checked={slot === null}
               onPress={() => setSlot(null)}
             />
             <Choice
-              icon={<CalendarClock size={20} color={slot !== null ? colors.sheet : colors.ink2} />}
+              icon={<CalendarClock size={20} color={slot !== null ? colors.onColor : colors.ink2} />}
               label={slot === null ? t('checkout.later') : t('checkout.laterAt', { time: slotLabel(slot) })}
               checked={slot !== null}
               chevron
@@ -301,12 +301,12 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
 
         <Block title={t('checkout.payment')}>
           <View accessibilityRole="radiogroup">
-            <Choice icon={<Banknote size={20} color={colors.sheet} />} label={t('checkout.payCash')} sub={t('checkout.cashSub')} checked onPress={() => undefined} />
+            <Choice icon={<Banknote size={20} color={colors.onColor} />} label={t('checkout.payCash')} sub={t('checkout.cashSub')} checked onPress={() => undefined} />
           </View>
           <View style={styles.paper}>
             {/* customer/checkout/checkout-address-time-wallet-payment.png, without "شحن المحفظة" (top-up excluded). */}
             <View style={styles.switchRow}>
-              <Wallet size={20} color={colors.primary} />
+              <Wallet size={20} color={colors.primaryIcon} />
               <View style={styles.grow}>
                 <AppText size={14.5}>{t('wallet.balance')}</AppText>
                 {bill ? (
@@ -315,7 +315,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
                       {t('checkout.available', { amount: formatMoney(bill.walletBalance, locale) })}
                     </AppText>
                   ) : (
-                    <AppText color={colors.danger} size={fontSizes.caption}>
+                    <AppText color={colors.dangerText} size={fontSizes.caption}>
                       {t('checkout.noBalance')}
                     </AppText>
                   )
@@ -328,7 +328,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
                 value={payWallet && !!bill && bill.walletBalance > 0}
                 disabled={!bill || bill.walletBalance <= 0}
                 trackColor={{ true: colors.success, false: colors.line }}
-                thumbColor={colors.sheet}
+                thumbColor={colors.onColor}
                 onValueChange={setPayWallet}
               />
             </View>
@@ -344,7 +344,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
                         {t('points.available', { count: bill.pointsBalance, amount: formatMoney(pointsWorth(bill.pointsBalance, bill.points.pointValue), locale) })}
                       </AppText>
                     ) : (
-                      <AppText color={colors.danger} size={fontSizes.caption}>
+                      <AppText color={colors.dangerText} size={fontSizes.caption}>
                         {t('points.toGo', { count: pointsToGo(bill.pointsBalance, bill.points.minimum) })}
                       </AppText>
                     )
@@ -357,7 +357,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
                   value={payPoints && canSpendPoints}
                   disabled={!canSpendPoints}
                   trackColor={{ true: colors.success, false: colors.line }}
-                  thumbColor={colors.sheet}
+                  thumbColor={colors.onColor}
                   onValueChange={setPayPoints}
                 />
               </View>
@@ -365,7 +365,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
           </View>
           {request ? null : couponCode ? (
             <View style={styles.couponOn}>
-              <TicketPercent size={20} color={colors.success} />
+              <TicketPercent size={20} color={colors.successText} />
               <AppText style={styles.grow}>{t('checkout.couponApplied', { code: couponCode })}</AppText>
               <PressableScale
                 accessibilityRole="button"
@@ -376,7 +376,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
                 }}
                 hitSlop={8}
               >
-                <AppText size={13.5} color={colors.danger}>
+                <AppText size={13.5} color={colors.dangerText}>
                   {t('checkout.removeCoupon')}
                 </AppText>
               </PressableScale>
@@ -416,7 +416,7 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
                     scaleTo={0.96}
                     style={[styles.tip, on ? styles.tipOn : null]}
                   >
-                    <AppText weight="medium" size={13.5} color={on ? colors.sheet : colors.ink}>
+                    <AppText weight="medium" size={13.5} color={on ? colors.onColor : colors.ink}>
                       {label}
                     </AppText>
                   </PressableScale>
@@ -446,15 +446,15 @@ function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefin
             </AppText>
             {request ? (
               <View accessibilityRole="alert" style={styles.priceLater}>
-                <Info size={20} color={colors.danger} />
-                <AppText color={colors.danger} style={styles.grow}>{t('pharmacy.priceLater')}</AppText>
+                <Info size={20} color={colors.dangerText} />
+                <AppText color={colors.dangerText} style={styles.grow}>{t('pharmacy.priceLater')}</AppText>
               </View>
             ) : null}
             {bill ? (
               <Summary bill={bill} walletPaid={walletPaid} pointsPaid={pointsUsed.value} tip={tip} toPay={toPay} />
             ) : quote.isError ? (
               <View style={styles.failed}>
-                <AppText color={colors.danger}>{errorMessage(quote.error)}</AppText>
+                <AppText color={colors.dangerText}>{errorMessage(quote.error)}</AppText>
                 <Button label={t('common.retry')} variant="soft" onPress={() => void quote.refetch()} />
               </View>
             ) : delivery && addressId === undefined ? null : (
@@ -582,7 +582,7 @@ function Summary({ bill, walletPaid, pointsPaid, tip, toPay }: { bill: CheckoutQ
       {/* A pharmacy request (no cart) is priced later, so its bill is not the final amount. */}
       {bill.cartId === null ? null : (
         <View style={styles.final}>
-          <Check size={16} color={colors.primary} />
+          <Check size={16} color={colors.primaryIcon} />
           <AppText size={12.5} color={colors.ink2} style={styles.grow}>
             {t('checkout.final')}
           </AppText>
@@ -602,11 +602,11 @@ const styles = StyleSheet.create({
   tile: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
   choices: { gap: spacing.sm },
   choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
-  choiceOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
+  choiceOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary50 },
   choiceTile: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   choiceTileOn: { backgroundColor: colors.primary },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.leader, alignItems: 'center', justifyContent: 'center' },
-  radioOn: { borderColor: colors.primary },
+  radioOn: { borderColor: colors.primaryIcon },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   paper: { borderRadius: radius.lg, backgroundColor: colors.paper, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
@@ -615,7 +615,7 @@ const styles = StyleSheet.create({
   couponOn: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.success50 },
   tips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tip: { flexGrow: 1, minWidth: 64, height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
-  tipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tipOn: { backgroundColor: colors.primary, borderColor: colors.primaryIcon },
   tipInput: { flex: 0 },
   failed: { gap: spacing.md },
   priceLater: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.md, backgroundColor: colors.danger50, padding: spacing.md, marginTop: spacing.sm },

@@ -47,7 +47,7 @@ export function HomeStores() {
           <EmptyState icon={SearchX} title={t('stores.emptyTitle')} message={t('stores.emptyText')} />
         ) : stores.isError ? (
           <View style={styles.error}>
-            <AppText color={colors.danger}>{errorMessage(stores.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(stores.error)}</AppText>
             <Button label={t('common.retry')} variant="secondary" onPress={() => void stores.refetch()} />
           </View>
         ) : null}

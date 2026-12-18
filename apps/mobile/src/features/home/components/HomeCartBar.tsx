@@ -32,15 +32,15 @@ function Bar({ storeId, storeName, carts, count }: { storeId: number; storeName:
     <View testID="home-cart-bar" style={styles.wrap}>
       <PressableScale accessibilityRole="button" onPress={() => router.navigate((one ? `/cart/${storeId}` : '/customer/cart') as Href)} scaleTo={0.98} style={styles.bar}>
         <View style={styles.bag}>
-          <ShoppingBag size={20} color={colors.sheet} />
+          <ShoppingBag size={20} color={colors.onColor} />
           <View style={styles.count}>
-            <AppText weight="bold" size={11}>
+            <AppText color={colors.onMarker} weight="bold" size={11}>
               {shown}
             </AppText>
           </View>
         </View>
         <View style={styles.texts}>
-          <AppText weight="semibold" size={15} color={colors.sheet}>
+          <AppText weight="semibold" size={15} color={colors.onColor}>
             {t('store.viewCart')}
           </AppText>
           <AppText size={12} color={colors.glassRing} numberOfLines={1}>
@@ -48,7 +48,7 @@ function Bar({ storeId, storeName, carts, count }: { storeId: number; storeName:
           </AppText>
         </View>
         {total !== undefined ? (
-          <AppText weight="bold" size={16} color={colors.sheet}>
+          <AppText weight="bold" size={16} color={colors.onColor}>
             {formatMoney(total, locale)}
           </AppText>
         ) : null}

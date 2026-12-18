@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
 import { AccountRow } from '@/features/account/components/AccountRow';
 import { useSupportPhones } from '../api/support';
 
@@ -64,7 +64,7 @@ export function ContactList({ open }: { open: boolean }) {
   const t = useT();
   const phones = useSupportPhones(open);
   if (phones.isPending) return <Skeleton style={styles.skeleton} />;
-  if (phones.isError) return <AppText color={colors.danger}>{errorMessage(phones.error)}</AppText>;
+  if (phones.isError) return <AppText color={colors.dangerText}>{errorMessage(phones.error)}</AppText>;
   if (phones.data.length === 0) return <AppText color={colors.ink2}>{t('support.noPhones')}</AppText>;
   return (
     <View style={styles.phones}>
@@ -95,14 +95,10 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   menuBackdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xxl * 2 },
   menu: {
-    backgroundColor: colors.bg,
+    backgroundColor: colors.sheet,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
+    ...shadows.menu,
   },
   menuTitle: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.line },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.line },

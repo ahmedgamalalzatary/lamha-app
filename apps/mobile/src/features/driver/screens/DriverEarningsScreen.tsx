@@ -43,7 +43,7 @@ export function DriverEarningsScreen() {
         </View>
       ) : earnings.isError ? (
         <View style={styles.content}>
-          <AppText color={colors.danger}>{errorMessage(earnings.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(earnings.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void earnings.refetch()} />
         </View>
       ) : (
@@ -168,7 +168,7 @@ function TripRow({ trip, first }: { trip: EarningsTrip; first: boolean }) {
       <View style={styles.end}>
         <AppText weight="semibold">{fee}</AppText>
         {tip ? (
-          <AppText size={12} color={colors.success}>
+          <AppText size={12} color={colors.successText}>
             {tip}
           </AppText>
         ) : null}

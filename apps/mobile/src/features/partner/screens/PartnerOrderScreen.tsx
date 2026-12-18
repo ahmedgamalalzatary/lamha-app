@@ -41,7 +41,7 @@ export function PartnerOrderScreen() {
         </View>
       ) : order.isError ? (
         <View style={styles.content}>
-          <AppText color={colors.danger}>{errorMessage(order.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(order.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void order.refetch()} />
         </View>
       ) : (
@@ -122,8 +122,8 @@ function Details({
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={[styles.pill, delivered ? styles.pillOk : stopped ? styles.pillBad : null]}>
-        {delivered ? <Check size={16} color={colors.success} /> : null}
-        <AppText weight="semibold" color={delivered ? colors.success : stopped ? colors.danger : colors.primary700}>
+        {delivered ? <Check size={16} color={colors.successText} /> : null}
+        <AppText weight="semibold" color={delivered ? colors.successText : stopped ? colors.dangerText : colors.primaryTextStrong}>
           {orderStatusLabel(o.status, locale)}
         </AppText>
       </View>
@@ -142,8 +142,8 @@ function Details({
             onPress={() => void Linking.openURL(`tel:${o.customer.phone}`)}
             style={styles.call}
           >
-            <Phone size={17} color={colors.success} />
-            <AppText weight="semibold" size={15} color={colors.success}>
+            <Phone size={17} color={colors.successText} />
+            <AppText weight="semibold" size={15} color={colors.successText}>
               {t('partner.call')}
             </AppText>
           </PressableScale>
@@ -153,7 +153,7 @@ function Details({
       <Card>
         {o.mode === 'delivery' ? (
           <>
-            <CardHead title={t('partner.deliverTo')} icon={<MapPin size={22} color={colors.primary} />} />
+            <CardHead title={t('partner.deliverTo')} icon={<MapPin size={22} color={colors.primaryIcon} />} />
             <AppText color={colors.ink2}>{o.addressText}</AppText>
           </>
         ) : (
@@ -169,8 +169,8 @@ function Details({
 
       {o.note.trim() ? (
         <Card>
-          <CardHead title={t('partner.customerNote')} icon={<NotebookText size={22} color={colors.primary} />} />
-          <AppText weight="semibold" size={fontSizes.listTitle} color={colors.danger}>
+          <CardHead title={t('partner.customerNote')} icon={<NotebookText size={22} color={colors.primaryIcon} />} />
+          <AppText weight="semibold" size={fontSizes.listTitle} color={colors.dangerText}>
             {o.note}
           </AppText>
         </Card>
@@ -179,7 +179,7 @@ function Details({
       {o.request ? (
         <Card>
           <RequestDetails request={o.request} />
-          {o.request.priced ? null : <AppText color={colors.danger}>{t('pharmacy.priceLater')}</AppText>}
+          {o.request.priced ? null : <AppText color={colors.dangerText}>{t('pharmacy.priceLater')}</AppText>}
         </Card>
       ) : (
         <Card>
@@ -187,7 +187,7 @@ function Details({
             <AppText weight="semibold" size={fontSizes.listTitle + 1} style={styles.grow}>
               {t('partner.products')}
             </AppText>
-            <AppText color={colors.primary}>{t('orders.items', { count: o.lines.length })}</AppText>
+            <AppText color={colors.primaryText}>{t('orders.items', { count: o.lines.length })}</AppText>
           </View>
           {o.lines.map((line, i) => (
             <View key={i} style={styles.row}>
@@ -230,7 +230,7 @@ function Details({
 
       {o.driver ? (
         <Card>
-          <CardHead title={t('partner.driver')} icon={<IdCard size={22} color={colors.primary} />} />
+          <CardHead title={t('partner.driver')} icon={<IdCard size={22} color={colors.primaryIcon} />} />
           <AppText weight="medium" size={fontSizes.listTitle}>
             {o.driver.name}
           </AppText>
@@ -239,17 +239,17 @@ function Details({
 
       {collects ? (
         <View style={styles.collect}>
-          <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primary700} style={styles.grow}>
+          <AppText weight="semibold" size={fontSizes.listTitle + 1} color={colors.primaryTextStrong} style={styles.grow}>
             {t('partner.collect')}
           </AppText>
-          <AppText weight="bold" size={fontSizes.listTitle + 3} color={colors.primary700}>
+          <AppText weight="bold" size={fontSizes.listTitle + 3} color={colors.primaryTextStrong}>
             {money(o.storeFromDriver)}
           </AppText>
         </View>
       ) : null}
 
       {error ? (
-        <AppText accessibilityRole="alert" color={colors.danger}>
+        <AppText accessibilityRole="alert" color={colors.dangerText}>
           {error}
         </AppText>
       ) : null}
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1.5,
-    borderColor: colors.success,
+    borderColor: colors.successText,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     height: 40,

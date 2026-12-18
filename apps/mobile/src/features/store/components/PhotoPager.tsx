@@ -58,6 +58,6 @@ const styles = StyleSheet.create({
   frame: { marginHorizontal: spacing.lg, marginTop: spacing.sm, borderRadius: 18, overflow: 'hidden', aspectRatio: 16 / 10 },
   photo: { height: '100%' },
   dots: { position: 'absolute', bottom: spacing.sm, alignSelf: 'center', flexDirection: 'row', gap: 6 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.sheet, opacity: 0.6 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.onColor, opacity: 0.6 },
   dotOn: { width: 18, backgroundColor: colors.primary, opacity: 1 },
 });

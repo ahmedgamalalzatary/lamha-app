@@ -96,7 +96,7 @@ function Countdown({ left, of }: { left: number; of: number }) {
           cy={18}
           r={R}
           fill="none"
-          stroke={colors.primary}
+          stroke={colors.primaryIcon}
           strokeWidth={3}
           strokeLinecap="round"
           strokeDasharray={ROUND}

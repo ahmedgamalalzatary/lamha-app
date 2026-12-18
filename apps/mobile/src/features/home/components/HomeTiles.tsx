@@ -46,12 +46,12 @@ function Tile({ tile, size }: { tile: HomeTile; size: number }) {
         {uri ? (
           <Image source={{ uri }} contentFit="cover" style={StyleSheet.absoluteFill} transition={150} />
         ) : (
-          <Store size={size / 3} color={colors.primary} />
+          <Store size={size / 3} color={colors.primaryIcon} />
         )}
       </View>
       {tile.badge ? (
         <View style={styles.badge}>
-          <AppText weight="semibold" color={colors.sheet} size={10} numberOfLines={1}>
+          <AppText weight="semibold" color={colors.onColor} size={10} numberOfLines={1}>
             {tile.badge}
           </AppText>
         </View>
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     top: -8,
     alignSelf: 'center',
     maxWidth: '95%',
-    backgroundColor: colors.ink,
+    backgroundColor: colors.inkFill,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,

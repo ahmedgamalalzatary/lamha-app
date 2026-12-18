@@ -94,8 +94,8 @@ export function ReportReview({ reviewId, author }: { reviewId: number; author: s
         }
         style={styles.open}
       >
-        <Ban size={13} color={colors.danger} />
-        <AppText size={12.5} color={colors.danger}>
+        <Ban size={13} color={colors.dangerText} />
+        <AppText size={12.5} color={colors.dangerText}>
           {blockLabel}
         </AppText>
       </PressableScale>
@@ -108,9 +108,9 @@ const styles = StyleSheet.create({
   form: { gap: spacing.sm, marginTop: spacing.xs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.paper },
   list: { gap: spacing.xs },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet },
-  itemOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
+  itemOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary50 },
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.ink3, alignItems: 'center', justifyContent: 'center' },
-  dotOn: { borderColor: colors.primary },
+  dotOn: { borderColor: colors.primaryIcon },
   core: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
   grow: { flex: 1 },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

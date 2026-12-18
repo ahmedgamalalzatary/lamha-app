@@ -47,7 +47,7 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
           {addresses.isError ? (
             // [Open] Not captured: the failure and its retry (review F24).
             <View style={styles.failed}>
-              <AppText color={colors.danger}>{t('address.loadFailed')}</AppText>
+              <AppText color={colors.dangerText}>{t('address.loadFailed')}</AppText>
               <Button label={t('common.retry')} variant="soft" onPress={() => void addresses.refetch()} />
             </View>
           ) : addresses.isPending ? (
@@ -72,7 +72,7 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
                     style={styles.pick}
                   >
                     <View style={[styles.icon, on && styles.iconOn]}>
-                      <Icon size={20} color={on ? colors.sheet : colors.primary} />
+                      <Icon size={20} color={on ? colors.onColor : colors.primaryIcon} />
                     </View>
                     <View style={styles.text}>
                       <View style={styles.titleRow}>
@@ -81,7 +81,7 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
                         </AppText>
                         {on ? (
                           <View style={styles.current}>
-                            <AppText size={11.5} weight="medium" color={colors.primary}>
+                            <AppText size={11.5} weight="medium" color={colors.primaryText}>
                               {t('address.current')}
                             </AppText>
                           </View>
@@ -91,11 +91,11 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
                         {addressLine(a)}
                       </AppText>
                     </View>
-                    {on ? <Check size={20} color={colors.primary} strokeWidth={2.5} /> : null}
+                    {on ? <Check size={20} color={colors.primaryIcon} strokeWidth={2.5} /> : null}
                   </PressableScale>
                   <View style={styles.actions}>
-                    <Action icon={Pencil} label={t('address.edit')} color={colors.primary} onPress={() => go(`/address/${a.id}`)} />
-                    <Action icon={Trash2} label={t('address.delete')} color={colors.danger} onPress={() => setDeleting(a)} />
+                    <Action icon={Pencil} label={t('address.edit')} color={colors.primaryIcon} onPress={() => go(`/address/${a.id}`)} />
+                    <Action icon={Trash2} label={t('address.delete')} color={colors.dangerText} onPress={() => setDeleting(a)} />
                   </View>
                 </View>
               );
@@ -104,9 +104,9 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
         </ScrollView>
         <PressableScale accessibilityRole="button" accessibilityLabel={t('address.other')} onPress={() => go('/address/map')} style={styles.other}>
           <View style={styles.plus}>
-            <Plus size={20} color={colors.primary} />
+            <Plus size={20} color={colors.primaryIcon} />
           </View>
-          <AppText weight="medium" size={15} color={colors.primary}>
+          <AppText weight="medium" size={15} color={colors.primaryText}>
             {t('address.other')}
           </AppText>
         </PressableScale>
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   skeleton: { height: 72, borderRadius: radius.md },
   listContent: { gap: spacing.sm },
   card: { gap: spacing.sm, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet },
-  cardOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
+  cardOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary50 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   icon: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
   iconOn: { backgroundColor: colors.primary },

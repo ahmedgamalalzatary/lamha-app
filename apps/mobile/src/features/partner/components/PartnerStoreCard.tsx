@@ -102,7 +102,7 @@ function Row({ icon: Icon, label, value, badge, first, onPress }: { icon: Lucide
       ) : null}
       {badge !== undefined ? (
         <View style={styles.badge}>
-          <AppText weight="bold" size={12} color={colors.sheet}>
+          <AppText weight="bold" size={12} color={colors.onColor}>
             {badge}
           </AppText>
         </View>
@@ -142,7 +142,7 @@ function TakingRow({ store }: { store: PartnerStore }) {
       <View style={styles.grow}>
         <AppText size={15}>{t('partner.taking')}</AppText>
         {store.busyMinutes !== null && !store.closedNow ? (
-          <AppText size={12} color={colors.primary}>
+          <AppText size={12} color={colors.primaryText}>
             {t('partner.busyNow', { n: store.busyMinutes })}
           </AppText>
         ) : null}
@@ -208,7 +208,7 @@ function BusySheet({ visible, current, busy, onClose, onSave }: { visible: boole
             style={[styles.input, { textAlign }]}
           />
         </View>
-        <AppText size={13} color={ok || !text ? colors.ink3 : colors.danger}>
+        <AppText size={13} color={ok || !text ? colors.ink3 : colors.dangerText}>
           {t('partner.busyHint', { min: BUSY_MINUTES.min, max: BUSY_MINUTES.max })}
         </AppText>
         <Button
@@ -287,7 +287,7 @@ function HoursSheet({ store, visible, onClose }: { store: PartnerStore; visible:
           />
         ) : null}
         {update.error ? (
-          <AppText accessibilityRole="alert" color={colors.danger}>
+          <AppText accessibilityRole="alert" color={colors.dangerText}>
             {errorMessage(update.error)}
           </AppText>
         ) : null}
@@ -329,5 +329,5 @@ const styles = StyleSheet.create({
   input: { fontFamily: fonts.bold, fontSize: 22, color: colors.ink },
   times: { flexDirection: 'row', gap: spacing.md },
   timeBox: { flex: 1, gap: 2, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
-  timeBoxOn: { borderColor: colors.primary },
+  timeBoxOn: { borderColor: colors.primaryIcon },
 });

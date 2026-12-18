@@ -51,7 +51,7 @@ export function TicketScreen() {
       <KeyboardAvoidingView behavior="padding" style={styles.grow}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
-            <Icon size={26} color={complaint ? colors.danger : colors.gold} />
+            <Icon size={26} color={complaint ? colors.dangerText : colors.gold} />
             <AppText weight="semibold" size={17}>
               {orderId !== undefined && params.code
                 ? t('support.complaintQuestionOrder', { code: params.code })

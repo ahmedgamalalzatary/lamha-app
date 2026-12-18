@@ -50,7 +50,7 @@ export function AdminChatScreen() {
               onPress={() => status.mutate(closed ? 'open' : 'closed', { onError: (e) => toast.show(errorMessage(e), 'error') })}
               style={styles.action}
             >
-              <AppText size={14} weight="semibold" color={colors.primary700}>
+              <AppText size={14} weight="semibold" color={colors.primaryTextStrong}>
                 {t(closed ? 'inbox.reopen' : 'inbox.close')}
               </AppText>
             </PressableScale>
@@ -64,7 +64,7 @@ export function AdminChatScreen() {
           </View>
         ) : thread.isError ? (
           <View style={styles.center}>
-            <AppText color={colors.danger}>{errorMessage(thread.error)}</AppText>
+            <AppText color={colors.dangerText}>{errorMessage(thread.error)}</AppText>
             <Button label={t('common.retry')} variant="secondary" onPress={() => void thread.refetch()} />
           </View>
         ) : (

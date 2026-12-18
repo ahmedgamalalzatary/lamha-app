@@ -62,7 +62,7 @@ export function DriverHomeScreen() {
         </View>
       ) : shift.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{errorMessage(shift.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(shift.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void shift.refetch()} />
         </View>
       ) : (
@@ -76,8 +76,8 @@ export function DriverHomeScreen() {
               <StatusCard state={shift.data} offers={list.length} />
               {shift.data.blockedUntil ? (
                 <View accessibilityRole="alert" style={styles.blocked}>
-                  <Ban size={20} color={colors.sheet} />
-                  <AppText size={13.5} color={colors.sheet} style={styles.grow}>
+                  <Ban size={20} color={colors.onColor} />
+                  <AppText size={13.5} color={colors.onColor} style={styles.grow}>
                     {t('driver.blocked', { time: cairoTime(shift.data.blockedUntil) })}
                   </AppText>
                 </View>
@@ -164,8 +164,8 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
           </View>
         ) : null}
         <PressableScale accessibilityRole="button" accessibilityLabel={t('driver.end')} onPress={() => setEnding(true)} style={styles.endButton}>
-          <Power size={16} color={colors.danger} />
-          <AppText weight="semibold" size={13.5} color={colors.danger}>
+          <Power size={16} color={colors.dangerText} />
+          <AppText weight="semibold" size={13.5} color={colors.dangerText}>
             {t('driver.end')}
           </AppText>
         </PressableScale>
@@ -211,7 +211,7 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
         {t('driver.reservedShift')}
       </AppText>
       <View style={styles.inner}>
-        <AppText weight="semibold" color={colors.success}>
+        <AppText weight="semibold" color={colors.successText}>
           {when}
         </AppText>
         <View style={styles.row}>
@@ -229,7 +229,7 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
         onPress={() => run('start')}
       />
       {!state.canStart ? (
-        <AppText size={fontSizes.caption} color={late ? colors.danger : colors.ink3} style={styles.centred}>
+        <AppText size={fontSizes.caption} color={late ? colors.dangerText : colors.ink3} style={styles.centred}>
           {late ? t('driver.startLate') : state.startFrom ? t('driver.startOpens', { time: cairoTime(state.startFrom) }) : ''}
         </AppText>
       ) : null}

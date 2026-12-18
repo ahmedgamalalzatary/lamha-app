@@ -14,7 +14,7 @@ export function NoOrdersNow({ onReload, busy, note }: { onReload: () => void; bu
   return (
     <View style={styles.box}>
       <View style={styles.tile}>
-        <Bike size={28} color={colors.primary} />
+        <Bike size={28} color={colors.primaryIcon} />
       </View>
       <AppText weight="semibold" size={fontSizes.listTitle + 1} style={styles.centred}>
         {t('driver.noOffers')}

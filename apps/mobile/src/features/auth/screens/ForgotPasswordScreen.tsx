@@ -43,7 +43,7 @@ export function ForgotPasswordScreen() {
           <View style={styles.remembered}>
             <AppText color={colors.ink2}>{t('auth.forgot.remembered')}</AppText>
             <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.back()}>
-              <AppText weight="bold" color={colors.primary}>
+              <AppText weight="bold" color={colors.primaryText}>
                 {t('auth.forgot.signIn')}
               </AppText>
             </Pressable>

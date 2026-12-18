@@ -51,7 +51,7 @@ export function AdminInboxScreen() {
         </View>
       ) : inbox.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{errorMessage(inbox.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(inbox.error)}</AppText>
           <Button label={t('common.retry')} variant="secondary" onPress={() => void inbox.refetch()} />
         </View>
       ) : (
@@ -109,7 +109,7 @@ function ChatRow({ chat }: { chat: AdminChat }) {
           </AppText>
           {chat.unread ? (
             <View style={styles.badge}>
-              <AppText size={12} weight="bold" color={colors.sheet}>
+              <AppText size={12} weight="bold" color={colors.onColor}>
                 {chat.unread}
               </AppText>
             </View>

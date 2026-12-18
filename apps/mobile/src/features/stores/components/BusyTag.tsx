@@ -8,7 +8,7 @@ export function BusyTag() {
   const t = useT();
   return (
     <View style={styles.tag}>
-      <AppText weight="semibold" size={11.5} color={colors.cocoa}>
+      <AppText weight="semibold" size={11.5} color={colors.onMarkerSoft}>
         {t('stores.busy')}
       </AppText>
     </View>

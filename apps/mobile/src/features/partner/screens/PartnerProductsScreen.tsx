@@ -79,7 +79,7 @@ export function PartnerProductsScreen() {
                 onPress={() => setCategory(c.id)}
                 style={[styles.chip, on && styles.chipOn]}
               >
-                <AppText size={14} weight={on ? 'semibold' : 'regular'} color={on ? colors.sheet : colors.ink}>
+                <AppText size={14} weight={on ? 'semibold' : 'regular'} color={on ? colors.onColor : colors.ink}>
                   {c.name}
                 </AppText>
               </PressableScale>
@@ -95,7 +95,7 @@ export function PartnerProductsScreen() {
         </View>
       ) : products.isError || categories.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{errorMessage(products.error ?? categories.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(products.error ?? categories.error)}</AppText>
           <Button
             label={t('common.retry')}
             variant="secondary"
@@ -142,12 +142,12 @@ function ProductRow({ product: p, first, onPrice }: { product: Product; first: b
           {p.name}
         </AppText>
         <PressableScale accessibilityRole="button" accessibilityLabel={t('partner.editPrice', { name: p.name })} onPress={onPrice} scaleTo={0.95} style={styles.price}>
-          <AppText weight="semibold" size={14} color={colors.primary}>
+          <AppText weight="semibold" size={14} color={colors.primaryText}>
             {formatMoney(p.price, locale)}
           </AppText>
-          <Pencil size={14} color={colors.primary} />
+          <Pencil size={14} color={colors.primaryIcon} />
         </PressableScale>
-        <AppText weight={p.active ? 'regular' : 'medium'} size={12} color={p.active ? colors.success : colors.danger}>
+        <AppText weight={p.active ? 'regular' : 'medium'} size={12} color={p.active ? colors.successText : colors.dangerText}>
           {p.active ? t('partner.inStock') : t('partner.soldOut')}
         </AppText>
       </View>
@@ -209,7 +209,7 @@ function PriceSheet({ product, onClose }: { product: Product | null; onClose: ()
             keyboardType="number-pad"
           />
           {save.error ? (
-            <AppText accessibilityRole="alert" color={colors.danger}>
+            <AppText accessibilityRole="alert" color={colors.dangerText}>
               {errorMessage(save.error)}
             </AppText>
           ) : null}
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   note: { backgroundColor: colors.primary50, borderRadius: radius.lg, padding: spacing.md },
   chips: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
   chip: { height: 36, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipOn: { backgroundColor: colors.inkFill, borderColor: colors.inkFill },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   skeleton: { height: 80, borderRadius: radius.card },

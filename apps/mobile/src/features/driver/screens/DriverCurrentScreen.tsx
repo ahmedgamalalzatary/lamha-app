@@ -33,7 +33,7 @@ export function DriverCurrentScreen() {
         </View>
       ) : orders.isError ? (
         <View style={styles.center}>
-          <AppText color={colors.danger}>{errorMessage(orders.error)}</AppText>
+          <AppText color={colors.dangerText}>{errorMessage(orders.error)}</AppText>
           <Button label={t('common.retry')} variant="soft" onPress={() => void orders.refetch()} />
         </View>
       ) : (
@@ -67,7 +67,7 @@ function CurrentCard({ order }: { order: DriverOrder }) {
           #{order.code}
         </AppText>
         <View style={[styles.pill, delivering && styles.pillOn]}>
-          <AppText weight="semibold" size={12.5} color={delivering ? colors.success : colors.primary}>
+          <AppText weight="semibold" size={12.5} color={delivering ? colors.successText : colors.primaryText}>
             {orderStatusLabel(order.status, locale)}
           </AppText>
         </View>
@@ -79,7 +79,7 @@ function CurrentCard({ order }: { order: DriverOrder }) {
         </AppText>
       </View>
       <View style={[styles.box, order.total > 0 ? styles.collect : styles.paid]}>
-        <AppText size={13.5} color={order.total > 0 ? colors.ink : colors.success}>
+        <AppText size={13.5} color={order.total > 0 ? colors.ink : colors.successText}>
           {order.total > 0 ? t('driver.collect', { amount: formatMoney(order.total, locale) }) : t('driver.paidNoCollect')}
         </AppText>
       </View>
