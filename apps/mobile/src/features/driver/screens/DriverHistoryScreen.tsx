@@ -3,8 +3,9 @@ import { type DriverHistoryOrder, formatMoney, orderStatusLabel } from '@tawsela
 import { router } from 'expo-router';
 import { CalendarDays, ReceiptText, Search } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, Platform, RefreshControl, View } from 'react-native';
+import { FlatList, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -89,7 +90,7 @@ export function DriverHistoryScreen() {
           data={history.data.orders}
           keyExtractor={(o) => String(o.id)}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={history.isRefetching} onRefresh={() => void history.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={history.isRefetching} onRefresh={() => void history.refetch()} />}
           renderItem={({ item }) => <Card order={item} />}
         />
       )}

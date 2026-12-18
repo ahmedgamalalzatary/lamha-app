@@ -1,8 +1,9 @@
 import { formatAmount, formatMoney, type MyPoints, type PointsEntry, pointsToGo, type WalletKind } from '@tawsela/shared';
 import { ArrowDownLeft, ArrowUpRight, ShoppingBag, Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -34,7 +35,7 @@ export function PointsScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <TopBar title={t('points.title')} />
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={points.isRefetching} onRefresh={() => void points.refetch()} />}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<PullToRefresh refreshing={points.isRefetching} onRefresh={() => void points.refetch()} />}>
         {points.data ? <Card data={points.data} /> : <Skeleton style={styles.cardSkeleton} />}
         {points.data ? <HowToEarn data={points.data} /> : null}
 

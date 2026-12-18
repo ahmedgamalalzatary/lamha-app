@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { cairoDay, formatMoney, presetPeriod, REPORT_PRESET_LABELS, type StoreReport } from '@tawsela/shared';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Segmented } from '@/components/Segmented';
@@ -81,7 +82,7 @@ export function PartnerReportsScreen() {
           <Button label={t('common.retry')} variant="secondary" onPress={() => void report.refetch()} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={report.isRefetching} onRefresh={() => void report.refetch()} />}>
+        <ScrollView contentContainerStyle={styles.list} refreshControl={<PullToRefresh refreshing={report.isRefetching} onRefresh={() => void report.refetch()} />}>
           <View style={styles.card}>
             <AppText weight="semibold" size={15}>
               {t('reports.placed', { count: r!.counts.placed })}

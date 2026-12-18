@@ -1,7 +1,8 @@
 import { type DriverOrder, formatMoney, orderStatusLabel } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
@@ -44,7 +45,7 @@ export function DriverCurrentScreen() {
           data={orders.data}
           keyExtractor={(o) => String(o.id)}
           contentContainerStyle={[styles.list, orders.data.length === 0 && styles.grow]}
-          refreshControl={<RefreshControl refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} />}
           ListEmptyComponent={<NoOrdersNow busy={orders.isRefetching} onReload={() => void orders.refetch()} />}
           renderItem={({ item }) => <CurrentCard order={item} />}
         />

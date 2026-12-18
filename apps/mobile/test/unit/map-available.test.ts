@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
-import { mapAvailable, mapProvider } from '@/features/addresses/map-available';
+import { themes } from '@/core/theme';
+import { mapAvailable, mapLook, mapProvider } from '@/features/addresses/map-available';
 
 /** What app.config.ts put in the build's `extra`. */
 const config: { extra: { googleMaps?: boolean; googleMapsIos?: boolean } } = { extra: {} };
@@ -28,4 +29,11 @@ describe('the map picker on each phone (owner, 2026-12-05: Google Maps on iPhone
     expect(mapAvailable()).toBe(true);
     expect(mapProvider()).toBeUndefined();
   });
+});
+
+it('the map follows the mode: Google takes a dark style, Apple its own dark map; light is left as it was', () => {
+  expect(mapLook(themes.light)).toEqual({ customMapStyle: [], userInterfaceStyle: 'light' });
+  const dark = mapLook(themes.dark);
+  expect(dark.userInterfaceStyle).toBe('dark');
+  expect(dark.customMapStyle.length).toBeGreaterThan(5);
 });

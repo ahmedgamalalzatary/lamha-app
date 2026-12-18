@@ -81,6 +81,11 @@ export const en: Record<TranslationKey, string> = {
 
   'account.title': 'Account',
   'account.language': 'Language',
+  'account.theme': 'Appearance',
+  'account.theme.light': 'Light',
+  'account.theme.dark': 'Dark',
+  'account.theme.auto': 'Automatic',
+  'account.themeStorageFailed': "The appearance changed, but it couldn't be saved on this phone.",
   'account.languageStorageFailed': 'The language changed, but this device couldn’t save it.',
   'account.viewProfile': 'View profile',
   'account.notifications': 'Notifications',

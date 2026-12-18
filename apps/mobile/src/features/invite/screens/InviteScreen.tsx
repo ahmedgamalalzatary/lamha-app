@@ -2,8 +2,9 @@ import { formatAmount, type InvitedFriend, type InviteOverview } from '@tawsela/
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { ChevronLeft, Copy, Gift, MessageSquareText, Share2, UserPlus } from 'lucide-react-native';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
@@ -34,7 +35,7 @@ export function InviteScreen() {
       {invite.data ? (
         <ScrollView
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={invite.isRefetching} onRefresh={() => void invite.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={invite.isRefetching} onRefresh={() => void invite.refetch()} />}
         >
           <Body data={invite.data} />
         </ScrollView>

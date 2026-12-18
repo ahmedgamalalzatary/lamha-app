@@ -1,7 +1,8 @@
 import { type DriverSettlement, formatMoney, type OwnRecord, type SettlementBalance } from '@tawsela/shared';
 import { Award, TriangleAlert } from 'lucide-react-native';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Marked } from '@/components/Marked';
@@ -43,7 +44,7 @@ export function DriverMoneyScreen() {
           data={money.data.records}
           keyExtractor={(f) => String(f.id)}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={money.isRefetching} onRefresh={() => void money.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={money.isRefetching} onRefresh={() => void money.refetch()} />}
           ListHeaderComponent={
             <View style={styles.top}>
               <AppText accessibilityRole="header" weight="semibold" size={fontSizes.listTitle}>

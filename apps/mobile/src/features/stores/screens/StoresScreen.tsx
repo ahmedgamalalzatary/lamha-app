@@ -2,8 +2,9 @@ import { RATING_FLOORS, SEARCH_MAX_LENGTH, type StoreFilter, type StoreSort, STO
 import { useLocalSearchParams } from 'expo-router';
 import { Search, SearchX, Star } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { FlatList, RefreshControl, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -98,7 +99,7 @@ export function StoresScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={stores.isRefetching && !stores.isPlaceholderData} onRefresh={() => void stores.refetch()} tintColor={colors.primaryIcon} />}
+        refreshControl={<PullToRefresh refreshing={stores.isRefetching && !stores.isPlaceholderData} onRefresh={() => void stores.refetch()} tintColor={colors.primaryIcon} />}
         ListEmptyComponent={
           scope.failed ? (
             // Without the addresses the zone is unknown: never list every store (review F78).

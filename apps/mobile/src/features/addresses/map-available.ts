@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import type { Theme } from '@/core/theme';
 
 /**
  * Whether the app can draw the map. Android's Google map needs GOOGLE_MAPS_API_KEY at build time
@@ -19,3 +20,6 @@ export function mapProvider(): 'google' | undefined {
   if (Platform.OS === 'android') return 'google';
   return Constants.expoConfig?.extra?.googleMapsIos === true ? 'google' : undefined;
 }
+
+/** The map in the app's mode: Google takes its dark style from the theme, Apple's map has its own. */
+export const mapLook = ({ dark, mapStyle }: Theme) => ({ customMapStyle: mapStyle, userInterfaceStyle: dark ? ('dark' as const) : ('light' as const) });

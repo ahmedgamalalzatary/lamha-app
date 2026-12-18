@@ -79,6 +79,11 @@ export const ar = {
 
   'account.title': 'حسابي',
   'account.language': 'اللغة',
+  'account.theme': 'المظهر',
+  'account.theme.light': 'فاتح',
+  'account.theme.dark': 'غامق',
+  'account.theme.auto': 'تلقائي',
+  'account.themeStorageFailed': 'المظهر اتغيّر، بس ماقدرناش نحفظه على الموبايل.',
   'account.languageStorageFailed': 'تغيّرت اللغة، لكن تعذّر حفظها على هذا الجهاز.',
   'account.viewProfile': 'عرض الملف الشخصي',
   'account.notifications': 'الإشعارات',

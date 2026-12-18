@@ -2,8 +2,9 @@ import type { AdminChat, ChatStatus } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { MessagesSquare } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -64,7 +65,7 @@ export function AdminInboxScreen() {
           contentContainerStyle={[styles.list, rows.length === 0 && styles.grow]}
           onEndReached={() => inbox.hasNextPage && !inbox.isFetching && void inbox.fetchNextPage()}
           onEndReachedThreshold={0.4}
-          refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => void inbox.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={inbox.isRefetching} onRefresh={() => void inbox.refetch()} />}
           ListEmptyComponent={
             <View style={styles.center}>
               <EmptyState icon={MessagesSquare} title={t(status === 'open' ? 'inbox.emptyOpen' : 'inbox.emptyClosed')} />

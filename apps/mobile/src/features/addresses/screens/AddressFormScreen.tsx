@@ -18,7 +18,7 @@ import { fontSizes, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAddresses, useAddressActions, useZoneCheck } from '../api/addresses';
 import { chooseAddress } from '../hooks/chosen-address';
-import { mapAvailable, mapProvider } from '../map-available';
+import { mapAvailable, mapLook, mapProvider } from '../map-available';
 import { usePickedSpot } from '../picked-spot';
 
 const TYPE_ICONS: Record<AddressType, LucideIcon> = { apartment: Building2, office: Briefcase, villa: House };
@@ -61,7 +61,8 @@ export function AddressFormScreen() {
 }
 
 function AddressForm({ editId }: { editId: number | undefined }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -129,7 +130,7 @@ function AddressForm({ editId }: { editId: number | undefined }) {
           {spot && mapAvailable() ? (
             <MapView
               style={StyleSheet.absoluteFill}
-              provider={mapProvider()}
+              provider={mapProvider()} {...mapLook(theme)}
               liteMode
               scrollEnabled={false}
               zoomEnabled={false}

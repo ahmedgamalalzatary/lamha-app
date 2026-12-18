@@ -1,8 +1,9 @@
 import { canReorder, customerStatusLabel, formatMoney, type MyOrder } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { ReceiptText, RotateCcw } from 'lucide-react-native';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -62,7 +63,7 @@ export function OrdersScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} />}
         >
           {live.length ? (
             <View style={styles.section}>

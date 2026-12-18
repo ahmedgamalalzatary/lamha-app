@@ -1,8 +1,9 @@
 import { formatMoney, type WalletEntry, type WalletKind } from '@tawsela/shared';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -34,7 +35,7 @@ export function WalletScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <TopBar title={t('wallet.title')} />
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={wallet.isRefetching} onRefresh={() => void wallet.refetch()} />}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<PullToRefresh refreshing={wallet.isRefetching} onRefresh={() => void wallet.refetch()} />}>
         <View style={styles.card}>
           <AppText size={13.5} color={colors.onColor}>
             {t('wallet.yourBalance')}

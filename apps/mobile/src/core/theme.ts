@@ -296,11 +296,26 @@ const makeTones = (colors: Colors) => ({
   coverShade: [colors.coverFade, colors.coverShade, colors.pillDark] as const,
 });
 
+/** Google's map in dark mode: warm brown land, lighter roads, deep blue water. Light keeps Google's own look. */
+const makeMapStyle = (colors: Colors) => [
+  { elementType: 'geometry', stylers: [{ color: '#2A211C' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: colors.ink2 }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: colors.bg }] },
+  { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#6E5F56' }] },
+  { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#32281F' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#1F2B1E' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#4A3D35' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#6B5546' }] },
+  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#372E29' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#152430' }] },
+];
+
 export interface Theme {
   dark: boolean;
   colors: Colors;
   shadows: Record<keyof ReturnType<typeof makeShadows>, ViewStyle>;
   tones: ReturnType<typeof makeTones>;
+  mapStyle: ReturnType<typeof makeMapStyle>;
 }
 
 /** A shadow can't be seen on a dark page: cards get a thin edge there, drawn outside so nothing moves. */
@@ -308,6 +323,6 @@ const EDGE: ViewStyle = { boxShadow: '0 0 0 1px #342D27' };
 
 /** Both modes. Screens take the current one from `theme-mode.ts`, so it changes while the app is open. */
 export const themes: Record<'light' | 'dark', Theme> = {
-  light: { dark: false, colors: light, shadows: makeShadows(light), tones: makeTones(light) },
-  dark: { dark: true, colors: dark, shadows: { ...makeShadows(dark), sheet: EDGE, card: EDGE, soft: EDGE }, tones: makeTones(dark) },
+  light: { dark: false, colors: light, shadows: makeShadows(light), tones: makeTones(light), mapStyle: [] },
+  dark: { dark: true, colors: dark, shadows: { ...makeShadows(dark), sheet: EDGE, card: EDGE, soft: EDGE }, tones: makeTones(dark), mapStyle: makeMapStyle(dark) },
 };

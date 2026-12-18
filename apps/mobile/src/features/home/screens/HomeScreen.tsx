@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type HomeBlock, homeBlockKey, type HomeScreen as HomeData } from '@tawsela/shared';
 import { type ReactNode, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
@@ -49,7 +50,7 @@ export function HomeScreen() {
       <ScrollView
         testID="home-scroll"
         contentContainerStyle={[styles.content, cartBar && styles.underBar]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primaryIcon} />}
+        refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={refresh} tintColor={colors.primaryIcon} />}
       >
         {home.isPending ? (
           <HomeTilesSkeleton />

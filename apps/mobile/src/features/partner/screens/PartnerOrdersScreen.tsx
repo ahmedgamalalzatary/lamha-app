@@ -1,8 +1,9 @@
 import { type OrderStatus, orderStatusLabel } from '@tawsela/shared';
 import { ReceiptText } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -78,7 +79,7 @@ export function PartnerOrdersScreen() {
           data={orders.data}
           keyExtractor={(o) => String(o.id)}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} />}
           renderItem={({ item }) => <PartnerOrderCard order={item} />}
         />
       )}

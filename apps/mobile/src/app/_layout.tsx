@@ -9,6 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { LocaleProvider, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -53,7 +54,7 @@ export default function RootLayout() {
 }
 
 function App() {
-  const { colors } = useTheme();
+  const { dark, colors } = useTheme();
   const [fontsLoaded, fontError] = useFonts({
     NotoSansArabic_400Regular,
     NotoSansArabic_500Medium,
@@ -95,6 +96,11 @@ function App() {
     }
   }, [locale, persisted, restored, rtl]);
 
+  // The window behind the screens, seen for a moment when the keyboard moves or a page slides.
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.bg).catch(() => undefined);
+  }, [colors.bg]);
+
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
@@ -103,7 +109,7 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="dark" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <LocaleProvider direction={rtl ? 'rtl' : 'ltr'}>
         {blocked ? (
           <ForceUpdateScreen />

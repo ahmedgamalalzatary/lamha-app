@@ -45,7 +45,7 @@ jest.mock('expo-location', () => ({
   getCurrentPositionAsync: async () => ({ coords: { latitude: 29.3205, longitude: 30.8364 } }),
   reverseGeocodeAsync: async () => [{ district: 'Qesm Al Fayoum' }],
 }));
-jest.mock('@/features/addresses/map-available', () => ({ mapAvailable: () => true, mapProvider: () => 'google' }));
+jest.mock('@/features/addresses/map-available', () => ({ ...jest.requireActual('@/features/addresses/map-available'), mapAvailable: () => true, mapProvider: () => 'google' }));
 
 let client: QueryClient;
 function Root() {

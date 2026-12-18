@@ -73,7 +73,7 @@ jest.mock('expo-location', () => ({
   getCurrentPositionAsync: () => mockLocation.getCurrentPositionAsync(),
   reverseGeocodeAsync: () => mockLocation.reverseGeocodeAsync(),
 }));
-jest.mock('@/features/addresses/map-available', () => ({ mapAvailable: () => true, mapProvider: () => 'google' }));
+jest.mock('@/features/addresses/map-available', () => ({ ...jest.requireActual('@/features/addresses/map-available'), mapAvailable: () => true, mapProvider: () => 'google' }));
 
 let client: QueryClient;
 function Root() {

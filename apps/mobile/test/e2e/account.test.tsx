@@ -7,6 +7,8 @@ import { renderApp, testQueryClient } from '../utils/render';
 import { Share, Text } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
 import { session, useSession } from '@/core/auth/session';
+import { themes } from '@/core/theme';
+import { currentTheme, themePreference } from '@/core/theme-mode';
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
 import { ProfileScreen } from '@/features/account/screens/ProfileScreen';
 import { emailedCode, insertUser, PASSWORD, refreshWorks, resetDb, signInAs, sql } from '../utils/db';
@@ -54,6 +56,33 @@ describe('حسابي (contract §8.14; real API)', () => {
     expect(await screen.findByText('Language')).toBeTruthy();
     const [profile] = await sql<{ locale: string }[]>('SELECT locale FROM users WHERE id = ?', [user.id]);
     expect(profile?.locale).toBe('en');
+  });
+
+  it('المظهر is light, dark or automatic: a tap changes the app at once, on this phone only', async () => {
+    await themePreference.save('light');
+    await signedInCustomer();
+    await renderApp(ROUTES, { initialUrl: '/customer/account' });
+    expect(await screen.findByRole('tab', { name: 'فاتح', selected: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'غامق' }));
+    expect(await screen.findByRole('tab', { name: 'غامق', selected: true })).toBeTruthy();
+    expect(currentTheme()).toBe(themes.dark);
+    expect(await AsyncStorage.getItem('tawsela.theme')).toBe('dark');
+    await fireEvent.press(screen.getByRole('tab', { name: 'تلقائي' }));
+    expect(await screen.findByRole('tab', { name: 'تلقائي', selected: true })).toBeTruthy();
+    expect(themePreference.current()).toBe('auto');
+    await themePreference.save('light');
+  });
+
+  it('says so when the phone cannot keep the المظهر choice', async () => {
+    await themePreference.save('light');
+    await signedInCustomer();
+    await renderApp(ROUTES, { initialUrl: '/customer/account' });
+    const dark = await screen.findByRole('tab', { name: 'غامق' });
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('Device storage unavailable'));
+    await fireEvent.press(dark);
+    expect(await screen.findByText('المظهر اتغيّر، بس ماقدرناش نحفظه على الموبايل.')).toBeTruthy();
+    expect(currentTheme()).toBe(themes.dark);
+    await themePreference.save('light');
   });
 
   it('switches the app and signed-in profile to English and back to Arabic', async () => {

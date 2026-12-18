@@ -1,8 +1,9 @@
 import { type DriverShiftState, formatMoney } from '@tawsela/shared';
 import { Ban, CalendarClock, Power, TimerReset } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -73,7 +74,7 @@ export function DriverHomeScreen() {
           data={list}
           keyExtractor={(o) => String(o.id)}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={shift.isRefetching || offers.isRefetching} onRefresh={reload} />}
+          refreshControl={<PullToRefresh refreshing={shift.isRefetching || offers.isRefetching} onRefresh={reload} />}
           ListHeaderComponent={
             <View style={styles.top}>
               <StatusCard state={shift.data} offers={list.length} />

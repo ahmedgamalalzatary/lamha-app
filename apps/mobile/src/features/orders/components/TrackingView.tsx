@@ -12,7 +12,7 @@ import { mediaUrl } from '@/core/api/client';
 import { type TranslationKey, useT } from '@/core/i18n';
 import { radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
-import { mapAvailable, mapProvider } from '@/features/addresses/map-available';
+import { mapAvailable, mapLook, mapProvider } from '@/features/addresses/map-available';
 import { orderTime } from '@/features/partner/components/parts';
 import { useTick } from '../hooks/useTick';
 
@@ -45,7 +45,8 @@ function ViewMarker(props: MapMarkerProps) {
  * live over the socket (useCustomerLive); older than a minute it greys and says how old it is.
  */
 export function TrackingView({ order: o, children }: { order: CustomerOrderDetails; children: ReactNode }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -80,7 +81,7 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
     <View style={styles.screen}>
       <View style={[styles.map, { height: mapHeight + radius.sheet }]}>
         {mapAvailable() ? (
-          <MapView ref={map} provider={mapProvider()} style={StyleSheet.absoluteFill} onMapReady={() => fit(false)} toolbarEnabled={false} showsCompass={false}>
+          <MapView ref={map} provider={mapProvider()} {...mapLook(theme)} style={StyleSheet.absoluteFill} onMapReady={() => fit(false)} toolbarEnabled={false} showsCompass={false}>
             {store ? (
               <ViewMarker coordinate={toCoord(store)} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={o.store.name}>
                 <View style={styles.storePin}>

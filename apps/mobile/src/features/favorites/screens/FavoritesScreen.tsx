@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Heart } from 'lucide-react-native';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -30,7 +31,7 @@ export function FavoritesScreen() {
         keyExtractor={(s) => String(s.id)}
         renderItem={({ item }) => <StoreRow store={item} />}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={favorites.isRefetching} onRefresh={() => void favorites.refetch()} tintColor={colors.primaryIcon} />}
+        refreshControl={<PullToRefresh refreshing={favorites.isRefetching} onRefresh={() => void favorites.refetch()} tintColor={colors.primaryIcon} />}
         ListEmptyComponent={
           favorites.isPending ? (
             <View>

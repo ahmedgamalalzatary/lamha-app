@@ -14,7 +14,7 @@ import { type LocationMissing, locationMissing, turnOnLocation } from '@/core/lo
 import { fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAddresses } from '../api/addresses';
-import { mapAvailable, mapProvider } from '../map-available';
+import { mapAvailable, mapLook, mapProvider } from '../map-available';
 import { PIN_ZOOM, usePickedSpot, zoomOf } from '../picked-spot';
 
 /** Egypt, as Tawsilty opens before it knows where you are (map-picker-location-off-banner.png). */
@@ -43,7 +43,8 @@ const keyOf = (p: LatLng) => `${p.lat},${p.lng}`;
  * order's spot (§8.6 [Client]); otherwise it opens a new address form.
  */
 export function MapPickerScreen() {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -139,7 +140,7 @@ export function MapPickerScreen() {
         <MapView
           ref={map}
           style={StyleSheet.absoluteFill}
-          provider={mapProvider()}
+          provider={mapProvider()} {...mapLook(theme)}
           initialRegion={region}
           mapType={satellite ? 'hybrid' : 'standard'}
           onRegionChangeComplete={moveTo}

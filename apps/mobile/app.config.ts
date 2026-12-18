@@ -115,7 +115,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: VERSION,
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  userInterfaceStyle: 'light',
+  // Both, so المظهر can choose (owner, 2026-12-18); the app itself starts on light (core/theme-mode.ts).
+  userInterfaceStyle: 'automatic',
   // وصّل under the icon in every phone language (owner, 2026-12-03); Android's default label is set by with-display-name.
   locales: {
     ar: { ios: { CFBundleDisplayName: IDENTITY.nameAr, ...PERMISSION_TEXTS.ar }, android: { app_name: IDENTITY.nameAr } },

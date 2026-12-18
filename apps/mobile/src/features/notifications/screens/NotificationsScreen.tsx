@@ -3,8 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Award, Bell, type LucideIcon, Megaphone, ReceiptText, TriangleAlert, Wallet } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -73,7 +74,7 @@ export function NotificationsScreen() {
           <EmptyState icon={Bell} title={t('notifications.empty')} message={t('notifications.emptyMessage')} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}>
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<PullToRefresh refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}>
           <View style={styles.card}>
             {list.data.items.map((n, i) => (
               <Row key={n.id} item={n} first={i === 0} />

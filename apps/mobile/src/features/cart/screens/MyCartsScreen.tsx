@@ -3,8 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { ChevronLeft, ReceiptText, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -80,7 +81,7 @@ export function MyCartsScreen() {
       {carts.length ? (
         <ScrollView
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
         >
           {carts.map((cart) => <CartCard key={cart.id} cart={cart} busy={deletingAny} onDelete={() => setDeleting(cart)} />)}
         </ScrollView>

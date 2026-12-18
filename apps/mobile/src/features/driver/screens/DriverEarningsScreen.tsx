@@ -1,8 +1,9 @@
 import { type DriverEarnings, type EarningsTrip, formatMoney } from '@tawsela/shared';
 import { ReceiptText } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -52,7 +53,7 @@ export function DriverEarningsScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={earnings.isRefetching} onRefresh={() => void earnings.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={earnings.isRefetching} onRefresh={() => void earnings.refetch()} />}
         >
           <Statement data={earnings.data} />
           <Week data={earnings.data} />

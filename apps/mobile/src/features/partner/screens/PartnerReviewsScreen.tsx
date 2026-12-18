@@ -1,6 +1,7 @@
 import { MessageSquareText, Star } from 'lucide-react-native';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -43,7 +44,7 @@ export function PartnerReviewsScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={reviews.isRefetching} onRefresh={() => void reviews.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={reviews.isRefetching} onRefresh={() => void reviews.refetch()} />}
         >
           <View style={styles.card}>
             <View style={styles.head}>

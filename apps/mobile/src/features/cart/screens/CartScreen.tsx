@@ -2,8 +2,9 @@ import { CART_NOTE_LIMIT, type CartResponse, type CustomerCart, formatMoney, fre
 import { router, useLocalSearchParams } from 'expo-router';
 import { Bike, Check, ChevronLeft, MessageSquare, Plus, ReceiptText } from 'lucide-react-native';
 import { type ReactNode, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -111,7 +112,7 @@ function CartContents({ cart, run, refresh, refreshing }: {
 
   return (
     <>
-      <ScrollView style={styles.grow} contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
+      <ScrollView style={styles.grow} contentContainerStyle={styles.body} refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={refresh} />}>
         <View style={styles.padded}>
           <Receipt top>
             <View style={styles.storeRow}>

@@ -18,6 +18,7 @@ import {
   Share2,
   ShieldCheck,
   Star,
+  SunMoon,
   Ticket,
   TriangleAlert,
   Trash2,
@@ -35,13 +36,14 @@ import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { Segmented } from '@/components/Segmented';
 import { TextField } from '@/components/TextField';
+import { toast } from '@/components/Toast';
 import { session, useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT } from '@/core/i18n';
 import { localePreference } from '@/core/i18n/locale';
 import { openSitePage } from '@/core/site';
 import { spacing } from '@/core/theme';
-import { createStyles, useTheme } from '@/core/theme-mode';
+import { createStyles, themePreference, useTheme, useThemeMode } from '@/core/theme-mode';
 import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { meApi } from '../api/me';
 import { AccountRow } from '../components/AccountRow';
@@ -172,6 +174,31 @@ function Tile({ label, value, valueColor, onPress, children }: { label: string; 
   );
 }
 
+/** المظهر: light, dark, or the phone's own setting (owner, 2026-12-18). A tap changes the app at once. */
+function Appearance() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const t = useT();
+  const mode = useThemeMode();
+  return (
+    <View style={styles.language}>
+      <View style={styles.languageHead}>
+        <SunMoon size={18} color={colors.ink3} />
+        <AppText weight="semibold" size={14} color={colors.ink3}>
+          {t('account.theme')}
+        </AppText>
+      </View>
+      <Segmented
+        value={mode}
+        onChange={(next) => {
+          if (next !== mode) void themePreference.save(next).then((kept) => (kept ? undefined : toast.show(t('account.themeStorageFailed'), 'error')));
+        }}
+        options={(['light', 'dark', 'auto'] as const).map((value) => ({ value, label: t(`account.theme.${value}`) }))}
+      />
+    </View>
+  );
+}
+
 /**
  * "حسابي" (contract §8.14) in lamha's look (L5, c12): the title with the bell and its count, the profile
  * row, محفظتي and نقاطي, the invite card, اللغة as two tabs (a tap switches at once, no
@@ -280,6 +307,8 @@ export function AccountScreen() {
             ]}
           />
         </View>
+
+        <Appearance />
 
         {user.role === 'customer' ? <SupportRows /> : null}
 

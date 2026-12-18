@@ -104,6 +104,8 @@ Give each screen loading, empty, failure and retry states where applicable. Resp
 
 Use theme tokens. Primary orange `#D04702` marks actions, green `#05A437` marks completion or free delivery, red `#C01B21` marks errors or cancellation, and lime `#CFFF00` highlights totals. Use white sheets over `#F5F5F5` with dark text. Pair colour with a label, icon or status stamp.
 
+The app has light, dark and automatic modes, chosen in the account under المظهر and kept on the phone. Everyone starts on light; automatic follows the phone. Both colour sets live in the mobile theme, and a change applies at once with no restart. Dark uses a warm brown-black page (`#16110D`), brown cards (`#241B16`) with a thin edge, cream text and the same orange buttons. Screens take colours from `theme-mode.ts`, never a fixed value. The logo keeps its white tile and the opening screen stays white. The dashboard is light only.
+
 ### 6.2 Type
 
 Use Noto Sans Arabic for Arabic, Latin and digits, with weights 400–700. The mobile reference uses 14-point body text, 16-point card titles, 17-point top bars, 18-point section titles and 19-point sheet titles.
@@ -457,7 +459,7 @@ Check policy on launch and when returning to the foreground. A mandatory update 
 
 ## 15. Scope
 
-Wassal excludes SMS verification, card and external e-wallet payments, customer wallet top-ups, service fees, the lucky wheel, ride-hailing, dark mode and dedicated tablet or desktop mobile layouts. Tracking excludes paid road routing, whole-shift monitoring, customer-to-driver chat and customer-facing driver photos, plates or vehicle details.
+Wassal excludes SMS verification, card and external e-wallet payments, customer wallet top-ups, service fees, the lucky wheel, ride-hailing and dedicated tablet or desktop mobile layouts. Tracking excludes paid road routing, whole-shift monitoring, customer-to-driver chat and customer-facing driver photos, plates or vehicle details.
 
 Themed product rails inside market pages and extra home-rail navigation remain open decisions. Keep them separate from the configurable home rails already supported.
 

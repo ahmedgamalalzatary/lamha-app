@@ -1,7 +1,8 @@
 import { type DriverPointsEntry, formatMoney } from '@tawsela/shared';
 import { Banknote, Gauge, Star } from 'lucide-react-native';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Skeleton } from '@/components/Skeleton';
@@ -41,7 +42,7 @@ export function DriverPointsScreen() {
           data={points.data.entries}
           keyExtractor={(e, i) => `${e.kind}-${e.order?.id ?? i}-${e.createdAt}`}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={points.isRefetching} onRefresh={() => void points.refetch()} />}
+          refreshControl={<PullToRefresh refreshing={points.isRefetching} onRefresh={() => void points.refetch()} />}
           ListHeaderComponent={
             <View style={styles.top}>
               <View style={styles.card}>
