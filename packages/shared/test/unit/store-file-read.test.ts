@@ -254,6 +254,28 @@ describe('what an upload will change (item 16)', () => {
   });
 });
 
+describe('a file that numbers its own rows 1, 2, 3 … (a market\'s catalog, 2026-12-18)', () => {
+  const numbered = () => {
+    const next = copy();
+    next.categories = [{ key: '1', parent: null, name: 'بقالة', image: null, sortOrder: 0, appPercent: null }];
+    next.products = [1, 2, 3].map((n) => ({ ...BASE.products[1]!, key: String(n), name: `منتج ${n}`, category: '1' }));
+    return next;
+  };
+
+  it('a store without products takes them all as new', () => {
+    const diff = storeFileDiff({ ...copy(), products: [] }, numbered());
+    expect(diff.problems).toEqual([]);
+    expect(diff.products).toEqual({ adds: ['منتج 1', 'منتج 2', 'منتج 3'], changes: [], deletes: [] });
+    expect(diff.categories.adds).toContain('بقالة');
+  });
+
+  it('a store with products still refuses them: its own numbers may be other products', () => {
+    const next = numbered();
+    next.products.forEach((p) => (p.key = `90${p.key}`));
+    expect(storeFileDiff(BASE, next).problems.filter((p) => p.sheet === 'المنتجات')).toHaveLength(3);
+  });
+});
+
 describe('the shape the upload sends (item 16)', () => {
   it('passes a snapshot, and names the first field of the wrong type', () => {
     expect(storeSnapshotShapeProblem(BASE)).toBeNull();

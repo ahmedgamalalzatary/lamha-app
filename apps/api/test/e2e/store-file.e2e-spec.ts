@@ -267,6 +267,26 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       expect(body.diff.products.adds).toHaveLength(6000);
     });
 
+    it("fills a store without products from a market's own numbered file (1 to 8,200), whole", async () => {
+      const source = await snapshot();
+      const empty = await insertStore({ name: 'ماركت فاضي', vertical: 'market' });
+      const own = (await http().get(`/v1/admin/stores/${empty}/snapshot`).set(admin).expect(200)).body as StoreSnapshot;
+      const next: StoreSnapshot = {
+        ...own,
+        store: { ...source.store, name: 'ماركت' },
+        categories: [1, 2].map((n) => ({ key: String(n), parent: null, name: `قسم ${n}`, image: null, sortOrder: n, appPercent: null })),
+        products: Array.from({ length: 8200 }, (_, i) => ({ ...source.products[1]!, key: String(i + 1), name: `منتج ${i + 1}`, category: String((i % 2) + 1), sortOrder: i })),
+      };
+      const { body } = await http().post(`/v1/admin/stores/${empty}/import/preview`).set(admin).send({ snapshot: next }).expect(200);
+      expect(body.problems).toEqual([]);
+      await http().post(`/v1/admin/stores/${empty}/import`).set(admin).send({ snapshot: next, hash: body.hash }).expect(200);
+      const rows = await sql<{ name: string; category: string }[]>('SELECT p.name, c.name category FROM products p JOIN store_categories c ON c.id = p.category_id WHERE p.store_id = ? ORDER BY p.sort_order', [empty]);
+      expect(rows).toHaveLength(8200);
+      expect(rows[0]).toMatchObject({ name: 'منتج 1', category: 'قسم 1' });
+      expect(rows[8199]).toMatchObject({ name: 'منتج 8200', category: 'قسم 2' });
+      expect((await snapshot()).products.map((p) => p.name)).toEqual(['كفتة', 'كولا']);
+    }, 180_000);
+
     it('refuses a file over 4 MB (413)', async () => {
       const { big, bytes } = await bigFile(4500);
       expect(bytes).toBeGreaterThan(4 * 1024 * 1024);

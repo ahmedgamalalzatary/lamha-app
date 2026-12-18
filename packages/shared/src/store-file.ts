@@ -629,7 +629,7 @@ export interface StoreFileDiff {
   adds: number;
   changes: number;
   deletes: number;
-  /** A number the store does not have (a new row takes a name, not a number). */
+  /** A number the store does not have, once it has products (a new row takes a name, not a number). */
   problems: StoreFileProblem[];
 }
 
@@ -646,7 +646,8 @@ const canon = (v: unknown): string =>
 const same = (a: unknown, b: unknown) => canon(a) === canon(b);
 const NUMBER_KEY = /^\d+$/;
 
-function changesOf<T extends { key: StoreFileKey; name: string }>(sheet: string, current: T[], next: T[], problems: StoreFileProblem[]): StoreFileChanges {
+/** `ownNumbers`: a number the store does not have is the file's own, on a new row, not a mistake. */
+function changesOf<T extends { key: StoreFileKey; name: string }>(sheet: string, current: T[], next: T[], problems: StoreFileProblem[], ownNumbers: boolean): StoreFileChanges {
   const now = new Map(current.map((r) => [r.key, r]));
   const kept = new Set<StoreFileKey>();
   const out: StoreFileChanges = { adds: [], changes: [], deletes: [] };
@@ -655,7 +656,7 @@ function changesOf<T extends { key: StoreFileKey; name: string }>(sheet: string,
     if (before) {
       kept.add(row.key);
       if (!same({ ...before, key: null }, { ...row, key: null })) out.changes.push(row.name);
-    } else if (row.key !== null && NUMBER_KEY.test(row.key)) {
+    } else if (!ownNumbers && row.key !== null && NUMBER_KEY.test(row.key)) {
       problems.push({ sheet, row: i + 2, message: `الرقم «${row.key}» مش موجود في المتجر ده؛ للصف الجديد اكتب اسم مش رقم أو سيبه فاضي` });
     } else out.adds.push(row.name);
   });
@@ -663,13 +664,19 @@ function changesOf<T extends { key: StoreFileKey; name: string }>(sheet: string,
   return out;
 }
 
-/** The store as it is (its snapshot) against the uploaded file: what would be added, changed and deleted. */
+/**
+ * The store as it is (its snapshot) against the uploaded file: what would be added, changed and deleted.
+ * A store without products takes a file that numbers its own rows 1, 2, 3 … (a market's catalog from
+ * another system). One with products does not: such a number may be another product of this store, and
+ * carts would then hold the wrong one.
+ */
 export function storeFileDiff(current: StoreSnapshot, next: StoreSnapshot): StoreFileDiff {
   const problems: StoreFileProblem[] = [];
+  const ownNumbers = current.products.length === 0;
   const store = STORE_FILE_FIELDS.filter((f) => !same(current.store[f.key], next.store[f.key])).map((f) => f.label);
   const cuisines = !same([...current.cuisines].sort(), [...next.cuisines].sort());
-  const categories = changesOf(STORE_FILE_SHEETS.categories.name, current.categories, next.categories, problems);
-  const products = changesOf(STORE_FILE_SHEETS.products.name, current.products, next.products, problems);
+  const categories = changesOf(STORE_FILE_SHEETS.categories.name, current.categories, next.categories, problems, ownNumbers);
+  const products = changesOf(STORE_FILE_SHEETS.products.name, current.products, next.products, problems, ownNumbers);
   return {
     store,
     cuisines,
