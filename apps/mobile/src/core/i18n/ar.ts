@@ -743,7 +743,7 @@ export const ar = {
   'invite.friendWaiting': 'بانتظار أول طلب',
   'invite.friendRewarded': 'ربحت {amount}',
   'invite.friendMissed': 'لم تُحتسب المكافأة',
-  'invite.shareMessage': 'استخدم رمز دعوتي {code} عند التسجيل في وصّل واحصل على {amount} في محفظتك.',
+  'invite.shareMessage': 'يدعوك {name} إلى تطبيق وصّل. استخدم رمز الدعوة {code} عند التسجيل واحصل على {amount} في محفظتك. حمّل التطبيق من هنا:\nأندرويد: {android}\nآيفون: {ios}',
   'wallet.inviteReward': 'مكافأة دعوة صديق',
   'wallet.inviteWelcome': 'رصيد دعوة صديق',
   'wallet.inviteExpired': 'انتهت صلاحية رصيد الدعوة',

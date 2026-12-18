@@ -5,6 +5,7 @@ import { Linking, Share } from 'react-native';
 import { toast } from '@/components/Toast';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
+import { STORE_PAGES } from '@/core/store-pages';
 import type { TranslationKey } from '@/core/i18n';
 
 export const inviteKey = ['invite'] as const;
@@ -21,8 +22,9 @@ export function useInvite() {
 
 type T = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-/** The text a friend receives [Derived: Tawsilty's message is not captured]. */
-const messageFor = (t: T, code: string, friendReward: number, locale: Locale) => t('invite.shareMessage', { code, amount: formatAmount(friendReward, locale) });
+/** The text a friend receives: who invites them, the code, their welcome money and our two store pages [Owner]. */
+const messageFor = (t: T, code: string, friendReward: number, locale: Locale) =>
+  t('invite.shareMessage', { name: useSession.getState().user?.firstName ?? '', code, amount: formatAmount(friendReward, locale), ...STORE_PAGES });
 
 /** نسخ, مشاركة and واتساب for the code. */
 export const inviteActions = {

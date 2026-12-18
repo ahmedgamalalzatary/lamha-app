@@ -741,7 +741,7 @@ export const en: Record<TranslationKey, string> = {
   'invite.friendWaiting': 'Waiting for a first order',
   'invite.friendRewarded': 'You earned {amount}',
   'invite.friendMissed': 'Reward not counted',
-  'invite.shareMessage': 'Use my invite code {code} when you sign up for Wassal and get {amount} in your wallet.',
+  'invite.shareMessage': '{name} invites you to the Wassal app. Use the invite code {code} when you sign up and get {amount} in your wallet. Download the app here:\nAndroid: {android}\niPhone: {ios}',
   'wallet.inviteReward': 'Friend invite reward',
   'wallet.inviteWelcome': 'Invite credit',
   'wallet.inviteExpired': 'Invite credit expired',

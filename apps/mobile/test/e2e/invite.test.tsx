@@ -43,7 +43,7 @@ beforeEach(async () => {
   await session.signOutLocally();
   toast.clear();
   await resetDb();
-  customer = await insertUser('customer', '01554459196');
+  customer = await insertUser('customer', '01554459196', { firstName: 'محمد' });
   await sql("UPDATE users SET invite_code = '3JXDEB' WHERE id = ?", [customer]);
   await session.signIn(await signInAs('01554459196'));
 });
@@ -96,7 +96,11 @@ describe('ادعُ أصدقاءك (contract §8.17; real API)', () => {
     await waitFor(async () => expect(await Clipboard.getStringAsync()).toBe('3JXDEB'));
     expect(await screen.findByText('تم نسخ الرمز')).toBeTruthy();
 
-    const message = 'استخدم رمز دعوتي 3JXDEB عند التسجيل في وصّل واحصل على 25 ج.م في محفظتك.';
+    const message = [
+      'يدعوك محمد إلى تطبيق وصّل. استخدم رمز الدعوة 3JXDEB عند التسجيل واحصل على 25 ج.م في محفظتك. حمّل التطبيق من هنا:',
+      'أندرويد: https://play.google.com/store/apps/details?id=com.bittech.wassal',
+      'آيفون: https://apps.apple.com/app/id6844201522',
+    ].join('\n');
     await fireEvent.press(screen.getByRole('button', { name: 'مشاركة' }));
     expect(share).toHaveBeenCalledWith({ message });
     await fireEvent.press(screen.getByRole('button', { name: 'واتساب' }));
