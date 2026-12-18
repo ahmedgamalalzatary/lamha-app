@@ -63,7 +63,7 @@ export function ToastHost() {
         style={styles.card}
       >
         {current.kind === 'success' ? <CircleCheck size={18} color={colors.marker} /> : null}
-        {current.kind === 'error' ? <CircleAlert size={18} color={colors.primary100} /> : null}
+        {current.kind === 'error' ? <CircleAlert size={18} color={colors.onPrimarySoft} /> : null}
         <AppText weight="medium" color={colors.onColor} style={styles.text}>
           {current.message}
         </AppText>

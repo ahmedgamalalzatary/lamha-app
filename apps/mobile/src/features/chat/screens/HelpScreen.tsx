@@ -51,7 +51,7 @@ export function HelpScreen() {
             <AppText weight="semibold" size={16} color={colors.onColor}>
               {t('help.chat')}
             </AppText>
-            <AppText size={13} color={colors.primary100}>
+            <AppText size={13} color={colors.onPrimarySoft}>
               {t('help.chatNote')}
             </AppText>
           </View>

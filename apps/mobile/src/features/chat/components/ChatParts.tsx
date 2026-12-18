@@ -79,7 +79,7 @@ function Bubble({ message: m, mine }: { message: ChatMessage; mine: boolean }) {
             {m.text}
           </AppText>
         ) : null}
-        <AppText size={11} color={mine ? colors.primary100 : colors.ink3}>
+        <AppText size={11} color={mine ? colors.onPrimarySoft : colors.ink3}>
           {cairoTime(m.createdAt)}
         </AppText>
       </View>

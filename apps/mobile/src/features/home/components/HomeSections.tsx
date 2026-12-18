@@ -59,6 +59,7 @@ export function MiniStoreCard({ store, width }: { store: CatalogStore; width: nu
 
 /** One coloured band: its title and round picture, then its stores three to a column, scrolling sideways. */
 function Band({ section }: { section: HomeSection }) {
+  const { dark, colors } = useTheme();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const column = Math.round(width * 0.84);
@@ -66,8 +67,10 @@ function Band({ section }: { section: HomeSection }) {
   for (let i = 0; i < section.stores.length; i += PER_COLUMN) columns.push(section.stores.slice(i, i + PER_COLUMN));
   return (
     <View testID="home-section" style={[styles.band, { backgroundColor: section.background }]}>
+      {/* The admin picks the colour for a light page: in dark mode a shade leaves only a tint of it. */}
+      {dark ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bandShade }]} /> : null}
       <View style={styles.head}>
-        <AppText accessibilityRole="header" weight="bold" size={19} color={section.ink} style={styles.title}>
+        <AppText accessibilityRole="header" weight="bold" size={19} color={dark ? colors.ink : section.ink} style={styles.title}>
           {section.title}
         </AppText>
         {section.image ? <Photo uri={mediaUrl(section.image)} style={styles.round} /> : null}

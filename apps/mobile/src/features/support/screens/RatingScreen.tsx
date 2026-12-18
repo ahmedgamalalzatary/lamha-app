@@ -97,7 +97,7 @@ export function RatingScreen() {
                 onPress={() => pick(n)}
                 scaleTo={0.85}
               >
-                <Star size={42} color={n <= stars ? colors.star : colors.line} fill={n <= stars ? colors.star : 'transparent'} strokeWidth={1.6} />
+                <Star size={42} color={n <= stars ? colors.star : colors.starOff} fill={n <= stars ? colors.star : 'transparent'} strokeWidth={1.6} />
               </PressableScale>
             ))}
           </View>

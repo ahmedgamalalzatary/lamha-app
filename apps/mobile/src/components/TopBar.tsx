@@ -33,7 +33,7 @@ export function TopBar({ title, subtitle, back = true, onBack, actions, tone = '
           </AppText>
         ) : null}
         {subtitle ? (
-          <AppText size={fontSizes.caption} color={onPen ? colors.primary100 : colors.ink3} numberOfLines={1}>
+          <AppText size={fontSizes.caption} color={onPen ? colors.onPrimarySoft : colors.ink3} numberOfLines={1}>
             {subtitle}
           </AppText>
         ) : null}

@@ -28,7 +28,7 @@ export function LamhaTabBar({ state, emitter, navigateToTab, insets, tabs, label
         if (!spec) return null;
         const on = state.index === index;
         const Icon = spec.icon;
-        const color = on ? colors.primary : colors.ink3;
+        const color = on ? colors.primaryIcon : colors.ink3;
         const badge = badges?.[route.name];
         const label = labels[route.name] ?? route.name;
         return (
@@ -49,7 +49,7 @@ export function LamhaTabBar({ state, emitter, navigateToTab, insets, tabs, label
               <Icon size={22} color={color} strokeWidth={on ? 2.3 : 1.8} />
               {badge ? (
                 <View style={styles.badge}>
-                  <AppText weight="bold" size={10.5} color={colors.sheet} style={styles.badgeText}>
+                  <AppText weight="bold" size={10.5} color={colors.onColor} style={styles.badgeText}>
                     {String(badge)}
                   </AppText>
                 </View>

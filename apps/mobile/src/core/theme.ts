@@ -1,3 +1,5 @@
+import type { ViewStyle } from 'react-native';
+
 // The lamha demo's design tokens (contract §6, `apps/demo/src/app/globals.css`), with the owner's
 // own orange (وصّل's logo, 2026-12-07) in the pen role. Every colour in the app is here, and each has one
 // job: a fill (`primary`), text on a page or card (`primaryText`), or text on a strong fill (`onColor`).
@@ -16,6 +18,8 @@ const light = {
   onColor: '#FFFFFF',
   /** The soft note on the orange wallet card. */
   onColorSoft: '#FEF2D7',
+  /** Small words on pen (a message's time, the help card's note) and the error toast's icon. */
+  onPrimarySoft: '#FADCCB',
   /** The tile behind the logo on the orange sign-in band. */
   logoTile: '#FFFFFF',
   primary700: '#A63902',
@@ -132,10 +136,17 @@ const light = {
   inviteTint: '#FFF9F3',
   /** The dark wash over a store's cover. */
   coverShade: 'rgba(0,0,0,0.25)',
+  /** Dark mode's shade over a home section's own colour (light draws none). */
+  bandShade: 'rgba(22,17,13,0)',
   /** The top of the store cover's fade (lamha's from-black/10). */
   coverFade: 'rgba(0,0,0,0.1)',
-  /** An unselected rating star. */
+  /** An unselected rating star; `starOff` is the paler one of the rating page and the reviews. */
   starEmpty: '#D6D6D6',
+  starOff: '#E5E5E5',
+  /** The track of the two- and three-way tabs, and its chosen chip. */
+  segment: '#FDF0E8',
+  segmentOn: '#FFFFFF',
+  segmentGrey: '#F5F5F5',
   /** The skeleton's moving highlight. */
   shimmer: 'rgba(255,255,255,0.6)',
   /** White at zero opacity: the start of a fade to white (plain 'transparent' fades through grey). */
@@ -198,8 +209,13 @@ const dark: Colors = {
   clearButton: '#6E5F56',
   sheetInput: '#2E241E',
   inviteTint: '#2C1D15',
-  starEmpty: '#5E524B',
+  starEmpty: '#6E5F56',
+  starOff: '#6E5F56',
+  segment: '#2E241E',
+  segmentOn: '#522415',
+  segmentGrey: '#2E241E',
   shimmer: 'rgba(255,255,255,0.08)',
+  bandShade: 'rgba(22,17,13,0.68)',
 };
 
 /** Noto Sans Arabic weights (lamha's font; it covers Latin and digits too), loaded in the root layout. */
@@ -283,12 +299,15 @@ const makeTones = (colors: Colors) => ({
 export interface Theme {
   dark: boolean;
   colors: Colors;
-  shadows: ReturnType<typeof makeShadows>;
+  shadows: Record<keyof ReturnType<typeof makeShadows>, ViewStyle>;
   tones: ReturnType<typeof makeTones>;
 }
+
+/** A shadow can't be seen on a dark page: cards get a thin edge there, drawn outside so nothing moves. */
+const EDGE: ViewStyle = { boxShadow: '0 0 0 1px #342D27' };
 
 /** Both modes. Screens take the current one from `theme-mode.ts`, so it changes while the app is open. */
 export const themes: Record<'light' | 'dark', Theme> = {
   light: { dark: false, colors: light, shadows: makeShadows(light), tones: makeTones(light) },
-  dark: { dark: true, colors: dark, shadows: makeShadows(dark), tones: makeTones(dark) },
+  dark: { dark: true, colors: dark, shadows: { ...makeShadows(dark), sheet: EDGE, card: EDGE, soft: EDGE }, tones: makeTones(dark) },
 };

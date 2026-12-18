@@ -39,7 +39,7 @@ export function Segmented<T extends string>({ value, onChange, options, style }:
 }
 
 const useStyles = createStyles(({ colors, shadows }) => ({
-  track: { flexDirection: 'row', padding: 4, borderRadius: radius.lg, backgroundColor: colors.primary50 },
+  track: { flexDirection: 'row', padding: 4, borderRadius: radius.lg, backgroundColor: colors.segment },
   tab: { flex: 1, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  on: { backgroundColor: colors.sheet, ...shadows.sheet },
+  on: { backgroundColor: colors.segmentOn, ...shadows.sheet },
 }));

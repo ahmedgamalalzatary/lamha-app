@@ -98,7 +98,7 @@ export function Review({ review, children }: { review: StoreReview; children?: R
         <AppText weight="semibold">{review.name || t('reviews.customer')}</AppText>
         <View accessible accessibilityLabel={t('reviews.stars', { n: review.stars })} style={styles.stars}>
           {[0, 1, 2, 3, 4].map((k) => (
-            <Star key={k} size={14} color={k < review.stars ? colors.star : colors.line} fill={k < review.stars ? colors.marker : 'transparent'} />
+            <Star key={k} size={14} color={k < review.stars ? colors.star : colors.starOff} fill={k < review.stars ? colors.marker : 'transparent'} />
           ))}
         </View>
       </View>
