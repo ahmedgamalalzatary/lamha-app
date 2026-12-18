@@ -28,6 +28,7 @@ import { type Tx, stores, addresses, zones, orderEvents, orderLines, orders, use
 import { DriverSettingsService } from './driver-settings.service.js';
 import { ownRecords } from '../regulations/records.query.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { areaOf } from '../orders/driver-offers.js';
 
 /** طلباتى shows the orders he finished: delivered, or stopped after he had it. */
 const FINISHED: OrderStatus[] = ['delivered', 'cancelled', 'rejected'];
@@ -110,7 +111,7 @@ export class DriverMoneyService {
       id: order.id,
       code: codeOf(order.id),
       store,
-      area: order.sendToZone ?? area,
+      area: areaOf(order, area),
       km: order.distanceKm,
       fee: Number(earning),
       tip: order.tip,

@@ -11,6 +11,10 @@ export const OFFER_STATUSES: OrderStatus[] = ['preparing', 'ready'];
 export const storeZones = alias(zones, 'store_zones');
 export const customerZones = alias(zones, 'customer_zones');
 
+/** المنطقة an order goes to: where the admin moved it, a send's own zone, or its saved address's (`area`). */
+export const areaOf = (order: Pick<OrderRow, 'movedZone' | 'sendToZone'>, area: string | null): string | null =>
+  order.movedZone === null ? (order.sendToZone ?? area) : order.movedZone || null;
+
 /** SQL order for the offers nearest his spot: those with a store point first, then by distance. */
 function nearestOrder(spot: LatLng): SQL[] {
   const shrink = Math.cos((spot.lat * Math.PI) / 180);
@@ -58,7 +62,7 @@ async function openOffers(db: Db, only: SQL, spot: LatLng | null): Promise<{ off
         code: String(100000 + order.id),
         // "ابعت أي حاجة" (L7 #18): picked up in its from-zone, dropped in its to-zone.
         store: { name: store.name, area: order.sendFromZone ?? storeArea, address: order.sendWhat ? null : store.addressText },
-        area: order.sendToZone ?? area,
+        area: areaOf(order, area),
         send: sendOf(order),
         count: counts.get(order.id) ?? 0,
         itemsTotal: order.itemsTotal,

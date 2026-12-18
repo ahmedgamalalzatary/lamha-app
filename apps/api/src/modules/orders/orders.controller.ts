@@ -2,7 +2,6 @@ import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, 
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type OrderEditForm,
-  type OrderLine,
   type OrderEditInput,
   type OrderEditResult,
   type AdminSendPrices,
@@ -10,6 +9,7 @@ import {
   type SendOptions,
   type AdminCancelInput,
   type AdminOrder,
+  type AdminOrderReceipt,
   type CustomerCancelInput,
   type CheckoutQuote,
   type CustomerOrderDetails,
@@ -222,11 +222,11 @@ export class AdminOrdersController {
     return order;
   }
 
-  @Get(':id/lines')
-  @ApiOperation({ summary: "The order's items with their choices, for its receipt (الفاتورة); none for a pharmacy request or a send" })
+  @Get(':id/receipt')
+  @ApiOperation({ summary: 'الفاتورة: the order as it is now and its items with their choices; no items for a pharmacy request or a send' })
   @Permission('orders.read')
-  lines(@Param('id', ParseIntPipe) id: number): Promise<OrderLine[]> {
-    return this.orders.adminLines(id);
+  receipt(@Param('id', ParseIntPipe) id: number): Promise<AdminOrderReceipt> {
+    return this.orders.adminReceipt(id);
   }
 
   @Get(':id/edit')

@@ -7,27 +7,27 @@ import { createPortal } from 'react-dom';
 import { Button, Dialog, LoadState } from '@/components/ui';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
-import { useOrderLines } from '../api/orders';
+import { useOrderReceipt } from '../api/orders';
 import { cairoDate, cairoTime } from '../order-text';
 
 /**
  * الفاتورة: the order's receipt as Tawsilty prints it, both logos on top, the items with their choices,
- * the bill and how it is paid. طباعة prints the sheet alone (globals.css hides the page around it).
+ * the bill and how it is paid. Both are read when it opens: the table's order may be older. طباعة prints the sheet alone (globals.css hides the page around it).
  */
-export function OrderReceiptDialog({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
-  const lines = useOrderLines(order.id);
+export function OrderReceiptDialog({ order, onClose }: { order: Pick<AdminOrder, 'id' | 'code'>; onClose: () => void }) {
+  const receipt = useOrderReceipt(order.id);
   return (
     <Dialog title={`فاتورة الطلب #${order.code}`} onClose={onClose}>
-      {lines.isPending || lines.isError ? (
-        <LoadState error={lines.isError ? errorMessage(lines.error) : undefined} onRetry={() => void lines.refetch()} />
+      {receipt.isPending || receipt.isError ? (
+        <LoadState error={receipt.isError ? errorMessage(receipt.error) : undefined} onRetry={() => void receipt.refetch()} />
       ) : (
         <>
           <div className="border border-tw-line p-4">
-            <Receipt order={order} lines={lines.data} />
+            <Receipt {...receipt.data} />
           </div>
           {createPortal(
             <div className="print-sheet" aria-hidden>
-              <Receipt order={order} lines={lines.data} />
+              <Receipt {...receipt.data} />
             </div>,
             document.body,
           )}

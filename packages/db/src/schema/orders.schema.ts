@@ -44,6 +44,8 @@ export const orders = mysqlTable(
     phone: varchar('phone', { length: 20 }),
     lat: degrees('lat'),
     lng: degrees('lng'),
+    /** The zone the admin moved it to, as it read then; '' is outside every zone. Null: never moved. */
+    movedZone: varchar('moved_zone', { length: 120 }),
     distanceKm: decimal('distance_km', { precision: 7, scale: 3, mode: 'number' }),
     /** A later delivery today (§8.7); null is "سيصل خلال 30 دقيقة". */
     scheduledFor: datetime('scheduled_for'),

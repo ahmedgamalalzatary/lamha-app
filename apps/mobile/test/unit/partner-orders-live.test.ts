@@ -11,7 +11,7 @@ let asked: string[];
 let stops: (() => void)[];
 
 function show(key: readonly unknown[], data: unknown) {
-  queries.setQueryData(key, data);
+  queries.setQueryData(key, data, { updatedAt: Date.now() - 10_000 });
   const observer = new QueryObserver(queries, { queryKey: key, queryFn: async () => (asked.push(key.slice(BASE.length).join(' ')), data), staleTime: Infinity });
   stops.push(observer.subscribe(() => undefined));
 }
@@ -42,6 +42,31 @@ describe('the store\'s lists, live, without reading them again (load test 11)', 
     expect(queries.getQueryData<PartnerOrder[]>(list('preparing'))).toEqual([card(3, 'preparing'), card(2, 'preparing')]);
     expect(counts()).toMatchObject({ pending_review: 1, preparing: 2 });
     expect(asked).toEqual([]);
+  });
+
+  it('an old card left on a tab no longer open is not shown again: the new tab is read', () => {
+    // Opened earlier, then left: the admin's edit only marked it old.
+    queries.setQueryData(list('ready'), [{ ...card(7, 'ready'), total: 100 }]);
+    orderMoved(queries, BASE, { id: 7, from: 'ready', status: 'ready' });
+    show(list('out_for_delivery'), []);
+    orderMoved(queries, BASE, { id: 7, from: 'ready', status: 'out_for_delivery' });
+    expect(ids('out_for_delivery')).toEqual([]);
+    expect(asked).toEqual(['list out_for_delivery']);
+  });
+
+  it('the card comes from the list the order was on, not from an older one', () => {
+    queries.setQueryData(list('awaiting_approval'), [{ ...card(2, 'awaiting_approval'), total: 100 }]);
+    queries.setQueryData(list('preparing'), [{ ...card(2, 'preparing'), total: 150 }], { updatedAt: Date.now() - 10_000 });
+    show(list('ready'), []);
+    orderMoved(queries, BASE, { id: 2, from: 'preparing', status: 'ready' });
+    expect(queries.getQueryData<PartnerOrder[]>(list('ready'))).toEqual([{ ...card(2, 'ready'), total: 150 }]);
+  });
+
+  it('counts read a moment ago may have the event already: they are read again, not counted twice', () => {
+    queries.setQueryData([...BASE, 'counts'], { ...counts(), pending_review: 3 });
+    orderPlaced(queries, BASE, card(6));
+    expect(counts().pending_review).toBe(3);
+    expect(asked).toEqual(['counts']);
   });
 
   it('only the order on screen is read when its captain changes', () => {

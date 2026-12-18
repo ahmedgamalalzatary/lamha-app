@@ -243,6 +243,12 @@ export interface AdminOrder extends CustomerOrder {
   cancel: OrderCancel | null;
 }
 
+/** GET /v1/admin/orders/:id/receipt (الفاتورة): the bill and the items it is for, read together. */
+export interface AdminOrderReceipt {
+  order: AdminOrder;
+  lines: OrderLine[];
+}
+
 // The store's side of an order (contract §9, §11.1).
 
 /**

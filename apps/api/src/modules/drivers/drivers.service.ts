@@ -42,7 +42,7 @@ import { nameOf } from '../audit/audit.service.js';
 import { hashPassword } from '../auth/password.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
 import { locationOf } from '../catalog/store-view.js';
-import { listOffers, OFFER_STATUSES, sendOf } from '../orders/driver-offers.js';
+import { areaOf, listOffers, OFFER_STATUSES, sendOf } from '../orders/driver-offers.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
@@ -674,7 +674,7 @@ function toDriverOrder(order: OrderRow, store: { name: string }, area: string | 
     status: order.status,
     atStore: order.atStoreAt !== null,
     store: { name: store.name },
-    area: order.sendToZone ?? area,
+    area: areaOf(order, area),
     // تحصيل النقود: what the wallet did not pay.
     total: cashDue(order),
     createdAt: order.createdAt.toISOString(),

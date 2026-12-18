@@ -213,6 +213,24 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     expect(screen.queryByRole('button', { name: `محادثة المندوب والعميل للطلب #${100000 + id}` })).toBeNull();
   });
 
+  it('the receipt shows the bill of the items on it, though the table still has the old total', async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const id = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
+    await sql("INSERT INTO order_lines (order_id, name, options, removed_ingredients, unit_price, quantity) VALUES (?, 'شاورما', '[]', '[]', 85, 2)", [id]);
+    renderWith(<OrdersPage initialTab="preparing" />);
+    const open = await screen.findByRole('button', { name: `فاتورة الطلب #${100000 + id}` });
+
+    // Another admin edits the order after this table was read.
+    await sql('UPDATE order_lines SET quantity = 3 WHERE order_id = ?', [id]);
+    await sql('UPDATE orders SET items_total = 255, total = 285 WHERE id = ?', [id]);
+    await userEvent.setup().click(open);
+    const dialog = await screen.findByRole('dialog', { name: `فاتورة الطلب #${100000 + id}` });
+    expect(await within(dialog).findByText('285.00 ج.م')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('255.00 ج.م')).toHaveLength(2);
+    expect(within(dialog).queryByText('200.00 ج.م')).toBeNull();
+  });
+
   it("follows the bell's link to another order while the page stays open (A2 review fix)", async () => {
     const store = await insertStore({ name: 'شاورما الساقية' });
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');

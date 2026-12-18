@@ -631,17 +631,43 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect(Date.now() - new Date((await row()).deliveredAt).getTime()).toBeLessThan(60_000);
   });
 
-  it("the receipt reads an order's items, with orders.read only", async () => {
+  it('المنطقة follows the address the admin moved the order to, for him and for the captain', async () => {
+    await setWeek(everyDay(10));
+    const a = await newDriver('01011111111');
+    await startShift(a.auth).expect(200);
+    const square = [[29.4, 30.9], [29.4, 31.1], [29.6, 31.1], [29.6, 30.9]].map(([lat, lng]) => ({ lat, lng }));
+    await sql("INSERT INTO zones (name, polygon) VALUES ('سنورس', ?)", [JSON.stringify(square)]);
+    const id = await acceptedOrder();
+    const area = async () => (await http().get(`/v1/admin/orders?id=${id}`).set(admin).expect(200)).body[0].area;
+    const move = (lat: number, lng: number) =>
+      http().patch(`/v1/admin/orders/${id}`).set(admin).send({ address: { text: 'شارع جديد', phone: '01554459196', lat, lng } }).expect(200);
+
+    // Only the words changed: the same place, the same zone.
+    await move(ADDRESS.lat, ADDRESS.lng);
+    expect(await area()).toBe('الفيوم');
+    await move(29.5, 31);
+    expect(await area()).toBe('سنورس');
+    expect((await http().get('/v1/driver/offers').set(a.auth).expect(200)).body[0]).toMatchObject({ id, area: 'سنورس' });
+    await http().post(`/v1/driver/offers/${id}/accept`).set(a.auth).expect(200);
+    expect((await http().get('/v1/driver/orders').set(a.auth).expect(200)).body[0].area).toBe('سنورس');
+    expect((await http().get(`/v1/driver/orders/${id}`).set(a.auth).expect(200)).body.area).toBe('سنورس');
+    // Outside every zone: none, not the old one and not the store's.
+    await move(29.9, 31.5);
+    expect(await area()).toBeNull();
+  });
+
+  it("the receipt reads an order's items and its bill together, with orders.read only", async () => {
     const id = await acceptedOrder();
     await sql("UPDATE order_lines SET options = '[\"سوري\"]' WHERE order_id = ?", [id]);
-    const lines = (await http().get(`/v1/admin/orders/${id}/lines`).set(admin).expect(200)).body;
+    const { lines, order } = (await http().get(`/v1/admin/orders/${id}/receipt`).set(admin).expect(200)).body;
     expect(lines).toEqual([expect.objectContaining({ name: 'شاورما فراخ', quantity: 2, unitPrice: 85, options: ['سوري'] })]);
-    await http().get('/v1/admin/orders/999999/lines').set(admin).expect(404);
-    await http().get(`/v1/admin/orders/${id}/lines`).set(partner).expect(403);
+    expect(order).toEqual((await http().get(`/v1/admin/orders?id=${id}`).set(admin).expect(200)).body[0]);
+    await http().get('/v1/admin/orders/999999/receipt').set(admin).expect(404);
+    await http().get(`/v1/admin/orders/${id}/receipt`).set(partner).expect(403);
     const staff = await insertUser('admin', '01000000009', PASSWORD);
     await setPermissions(staff, ['stores.read']);
-    await http().get(`/v1/admin/orders/${id}/lines`).set(await signIn('01000000009')).expect(403);
+    await http().get(`/v1/admin/orders/${id}/receipt`).set(await signIn('01000000009')).expect(403);
     await setPermissions(staff, ['orders.read']);
-    await http().get(`/v1/admin/orders/${id}/lines`).set(await signIn('01000000009')).expect(200);
+    await http().get(`/v1/admin/orders/${id}/receipt`).set(await signIn('01000000009')).expect(200);
   });
 });

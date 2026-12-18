@@ -346,7 +346,7 @@ With `stores.import` (it also needs store edit, commissions and product add, edi
 
 **Audit.** Record the actor, time, action and target for sensitive changes. Preserve names as they were at the time. Include before and after values for permission and partner price changes. Never store generated passwords in the audit trail.
 
-**Order list.** Each row shows its code and flags, the actions, its age, the requested time, who delivers, the zone, when it was placed, the customer and the store (call, map, support chat, details), the captain, the handover, the money and the status. Notes, wallet, points and cancellation columns appear only when a row has them. Every order has a printable receipt (فاتورة), open to `orders.read`.
+**Order list.** Each row shows its code and flags, the actions, its age, the requested time, who delivers, the zone, when it was placed, the customer and the store (call, map, support chat, details), the captain, the handover, the money and the status. Notes, wallet, points and cancellation columns appear only when a row has them. The zone follows the address the admin moved the order to, for drivers too; outside every zone it is empty. Every order has a printable receipt (فاتورة), open to `orders.read`; its items and its bill are read together when it opens.
 
 **Arrival.** The order list shows the expected arrival and flags late orders. Before departure the estimate is the store's promise or later. On the way it uses the driver's live position when known.
 

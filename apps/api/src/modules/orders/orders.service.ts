@@ -15,6 +15,7 @@ import {
   linesPayout,
   resolvePercent,
   type AdminOrder,
+  type AdminOrderReceipt,
   canReorder,
   isTracked,
   type CustomerOrderDetails,
@@ -98,7 +99,7 @@ import { InvitesService } from '../invites/invites.service.js';
 import { type AppliedCoupon, OffersService } from '../offers/offers.service.js';
 import { nameOf } from '../audit/audit.service.js';
 import { signedFile } from '../uploads/private-files.js';
-import { customerZones, offerEvent, OFFER_STATUSES, sendOf, storeZones } from './driver-offers.js';
+import { areaOf, customerZones, offerEvent, OFFER_STATUSES, sendOf, storeZones } from './driver-offers.js';
 import { OrdersGateway } from './orders.gateway.js';
 import { noSendPrice, sendOff, SendService } from './send.service.js';
 import { TrackingService } from './tracking.service.js';
@@ -932,15 +933,18 @@ export class OrdersService implements OnModuleInit {
     );
   }
 
-  /** An order's items for its receipt. */
-  async adminLines(id: number): Promise<OrderLine[]> {
-    const [order] = await this.db.select({ id: orders.id }).from(orders).where(eq(orders.id, id));
-    if (!order) throw orderNotFound();
-    return (await this.db.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.id))).map(toOrderLine);
+  /** الفاتورة: the order and its items in one snapshot, so an edit meanwhile never mixes new items with an old bill. */
+  adminReceipt(id: number): Promise<AdminOrderReceipt> {
+    return this.db.transaction(async (tx) => {
+      const [order] = await this.adminRows(eq(orders.id, id), tx);
+      if (!order) throw orderNotFound();
+      const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.id));
+      return { order, lines: lines.map(toOrderLine) };
+    });
   }
 
-  private async adminRows(where: SQL | undefined): Promise<AdminOrder[]> {
-    const rows = await this.db
+  private async adminRows(where: SQL | undefined, db: Db | Tx = this.db): Promise<AdminOrder[]> {
+    const rows = await db
       .select({
         order: orders,
         store: { id: stores.id, name: stores.name, logo: stores.logo },
@@ -964,9 +968,9 @@ export class OrdersService implements OnModuleInit {
       .where(where)
       .orderBy(desc(orders.id))
       .limit(200);
-    const counts = await this.counts(this.db, rows.map((r) => r.order.id));
-    const deliveredAt = await this.deliveredTimes(rows.filter((r) => r.order.status === 'delivered').map((r) => r.order.id));
-    const contacts = await this.storeContacts([...new Set(rows.map((r) => r.store.id))]);
+    const counts = await this.counts(db, rows.map((r) => r.order.id));
+    const deliveredAt = await this.deliveredTimes(db, rows.filter((r) => r.order.status === 'delivered').map((r) => r.order.id));
+    const contacts = await this.storeContacts(db, [...new Set(rows.map((r) => r.store.id))]);
     const now = new Date();
     // C2 وقت الوصول: on its way, from the captain's live spot when there is one.
     const etaOf = (order: OrderRow, promised: number) => {
@@ -996,7 +1000,7 @@ export class OrdersService implements OnModuleInit {
         location: order.lat !== null && order.lng !== null ? { lat: order.lat, lng: order.lng } : null,
         chatId: customerChat,
       },
-      area: order.mode === 'pickup' ? storeArea : (order.sendToZone ?? area ?? storeArea),
+      area: order.mode === 'pickup' ? storeArea : (areaOf(order, area) ?? (order.movedZone === null ? storeArea : null)),
       deliveredAt: deliveredAt.get(order.id) ?? null,
       note: order.note,
       hasDriver: order.driverId !== null,
@@ -1012,9 +1016,9 @@ export class OrdersService implements OnModuleInit {
   }
 
   /** When each was delivered (the last time, if the admin moved it back and forth). */
-  private async deliveredTimes(ids: number[]): Promise<Map<number, string>> {
+  private async deliveredTimes(db: Db | Tx, ids: number[]): Promise<Map<number, string>> {
     if (!ids.length) return new Map();
-    const rows = await this.db
+    const rows = await db
       .select({ id: orderEvents.orderId, at: orderEvents.at })
       .from(orderEvents)
       .where(and(inArray(orderEvents.orderId, ids), eq(orderEvents.status, 'delivered')))
@@ -1023,10 +1027,10 @@ export class OrdersService implements OnModuleInit {
   }
 
   /** How to reach each store: its first partner account's phone and support chat. */
-  private async storeContacts(ids: number[]): Promise<Map<number, { phone: string; chatId: number | null }>> {
+  private async storeContacts(db: Db | Tx, ids: number[]): Promise<Map<number, { phone: string; chatId: number | null }>> {
     const found = new Map<number, { phone: string; chatId: number | null }>();
     if (!ids.length) return found;
-    const rows = await this.db
+    const rows = await db
       .select({ storeId: users.storeId, phone: users.phone, chatId: supportChats.id })
       .from(users)
       .leftJoin(supportChats, eq(supportChats.customerId, users.id))
@@ -1291,6 +1295,7 @@ export class OrdersService implements OnModuleInit {
       note: input.note?.trim() ?? row.note,
       scheduledFor: input.scheduledFor === undefined ? row.scheduledFor : input.scheduledFor === null ? null : new Date(input.scheduledFor),
       ...(input.address ? { addressText: input.address.text.trim(), phone: input.address.phone.trim(), lat: input.address.lat, lng: input.address.lng } : {}),
+      ...(moved ? { movedZone: (await this.addresses.check(input.address!, tx)).zone?.name ?? '' } : {}),
     };
     await tx.update(orders).set(values).where(eq(orders.id, id));
 

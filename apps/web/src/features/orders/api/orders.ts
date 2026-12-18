@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminCancelInput, AdminOrder, AdminOrderChat, AssignableDriver, OrderEditForm, OrderEditInput, OrderEditResult, OrderLine, OrderStatus, OrderStatusInput } from '@tawsela/shared';
+import type { AdminCancelInput, AdminOrder, AdminOrderChat, AdminOrderReceipt, AssignableDriver, OrderEditForm, OrderEditInput, OrderEditResult, OrderStatus, OrderStatusInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
 /** الطلبات: one status tab, or every order; D14: one customer's only; A2: one order (the bell's link). */
@@ -19,9 +19,9 @@ export const useAdminOrders = (status?: OrderStatus, customerId?: number, orderI
     refetchInterval: 30_000,
   });
 
-/** الفاتورة: the order's items; asked again each time it opens, as an edit may have changed them. */
-export const useOrderLines = (orderId: number) =>
-  useQuery({ queryKey: ['admin', 'orders', orderId, 'lines'], queryFn: () => api.request<OrderLine[]>(`/admin/orders/${orderId}/lines`), staleTime: 0, gcTime: 0 });
+/** الفاتورة: the order and its items; asked again each time it opens, as an edit may have changed them. */
+export const useOrderReceipt = (orderId: number) =>
+  useQuery({ queryKey: ['admin', 'orders', orderId, 'receipt'], queryFn: () => api.request<AdminOrderReceipt>(`/admin/orders/${orderId}/receipt`), staleTime: 0, gcTime: 0 });
 
 /** B3: an order's driver–customer chat, read-only (orders.chat.read); looks again while open. */
 export const useOrderChat = (orderId: number) =>
