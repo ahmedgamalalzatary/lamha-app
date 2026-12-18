@@ -6,7 +6,8 @@ import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AddButton } from './AddButton';
 import { ProductPrice } from './ProductPrice';
 
@@ -24,6 +25,8 @@ export interface ProductActions<P extends Product | RailProduct = Product> {
  * white "غير متوفر" pill on it, as in Tawsilty; a discounted one has the lime "وفر 5.00 ج.م" tag (§8.4).
  */
 export function ProductPicture({ product, size, pill = true }: { product: Product | RailProduct; size?: number; pill?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const uri = mediaUrl(product.image);
@@ -63,6 +66,8 @@ const ROW_IMAGE = 104;
  * its button on the other, "قابل للتخصيص" under items with choices.
  */
 export function ProductRow({ product, actions }: { product: Product; actions: ProductActions }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <View style={styles.rowWrap}>
@@ -106,6 +111,7 @@ export function ProductRow({ product, actions }: { product: Product; actions: Pr
 
 /** A product in a grid (contract §8.4 market and category pages): picture with "+", name, price. */
 export function ProductCard<P extends Product | RailProduct>({ product, actions, width }: { product: P; actions: ProductActions<P>; width?: number }) {
+  const styles = useStyles();
   return (
     <View style={width ? { width } : styles.cell}>
       <PressableScale
@@ -134,6 +140,7 @@ export function ProductCard<P extends Product | RailProduct>({ product, actions,
 
 /** Products three to a row (two on the store's "البحث" page). */
 export function ProductGrid({ products, actions, columns = 3 }: { products: Product[]; actions: ProductActions; columns?: number }) {
+  const styles = useStyles();
   const rows: Product[][] = [];
   for (let i = 0; i < products.length; i += columns) rows.push(products.slice(i, i + columns));
   return (
@@ -152,7 +159,7 @@ export function ProductGrid({ products, actions, columns = 3 }: { products: Prod
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   picture: {
     borderRadius: radius.card,
     backgroundColor: colors.primary50,
@@ -206,4 +213,4 @@ const styles = StyleSheet.create({
   },
   grid: { gap: spacing.xl, paddingHorizontal: spacing.lg },
   gridRow: { flexDirection: 'row', gap: spacing.md },
-});
+}));

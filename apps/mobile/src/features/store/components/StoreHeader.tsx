@@ -10,7 +10,8 @@ import { PressableScale } from '@/components/PressableScale';
 import { StoreLogo } from '@/components/StoreLogo';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing, tones } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { closedLook, GREYSCALE } from '@/features/stores/components/closed-look';
 import { BusyTag } from '@/features/stores/components/BusyTag';
 
@@ -22,6 +23,8 @@ export const COVER_HEIGHT = 270;
  * التوصيل بواسطة, the free-delivery and payment chips, and the closed notice. A closed store's cover is grey.
  */
 export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore; onReviews: () => void; onInfo: () => void }) {
+  const { colors, tones } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const t = useT();
   const cover = mediaUrl(store.cover);
@@ -125,6 +128,8 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
 }
 
 function Info({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: ReactNode; color: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.infoItem}>
       <View style={styles.infoLabel}>
@@ -145,6 +150,8 @@ function Info({ icon: Icon, label, value, color }: { icon: LucideIcon; label: st
 }
 
 function Chip({ label, tone }: { label: string; tone?: 'free' }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={[styles.chip, tone === 'free' ? styles.chipFree : null]}>
       <AppText weight={tone ? 'medium' : 'regular'} size={fontSizes.caption} color={tone ? colors.successText : colors.ink2}>
@@ -154,7 +161,7 @@ function Chip({ label, tone }: { label: string; tone?: 'free' }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   cover: { height: COVER_HEIGHT, backgroundColor: colors.inkFill, justifyContent: 'flex-end' },
   identity: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: 48 },
   logoRing: { borderRadius: 18, ...shadows.lift },
@@ -182,4 +189,4 @@ const styles = StyleSheet.create({
   chipFree: { backgroundColor: colors.success50, borderColor: colors.success50 },
   closed: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.danger50 },
   flex: { flex: 1 },
-});
+}));

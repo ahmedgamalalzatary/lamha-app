@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Bike, type LucideIcon, Pill, ShoppingBasket, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -10,7 +10,8 @@ import { Marked } from '@/components/Marked';
 import { Leader, Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
 import { type TranslationKey, useLocale, useT } from '@/core/i18n';
 import { useOnboarding } from '@/core/onboarding';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { formatMoney } from '@tawsela/shared';
 // The owner's logo (docs/brand/logo.png), on a transparent background.
 import LOGO from '../../../../assets/images/logo.png';
@@ -27,6 +28,8 @@ const SLIDES: { title: TranslationKey; body: TranslationKey; art: () => React.JS
  * or edit before the store confirms) is left out: Tawsela has no cancel.
  */
 export function WelcomeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const seeIntro = useOnboarding((s) => s.seeIntro);
   const [slide, setSlide] = useState(0);
@@ -70,6 +73,7 @@ export function WelcomeScreen() {
 
 /** "اللي تشوفه هو اللي تدفعه": a small receipt where every pound shows. */
 function BillArt() {
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   return (
@@ -92,6 +96,8 @@ function BillArt() {
 
 /** "كل الفيوم في مكان واحد": the four things the app brings. */
 function AllArt() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const tiles: [LucideIcon, TranslationKey][] = [
     [UtensilsCrossed, 'intro.restaurants'],
@@ -113,7 +119,7 @@ function AllArt() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper, paddingHorizontal: spacing.xl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md },
   logo: { width: 92, height: 50 },
@@ -129,4 +135,4 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.line },
   dotOn: { width: 32, backgroundColor: colors.primary },
   next: { minWidth: 120 },
-});
+}));

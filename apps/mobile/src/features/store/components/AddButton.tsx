@@ -1,11 +1,11 @@
 import { cardCustomizable, type Product, type RailProduct } from '@tawsela/shared';
 import { ChevronLeft, Plus } from 'lucide-react-native';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
-import { colors, shadows } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 const SIZE = 40;
 const ignore = () => undefined;
@@ -16,6 +16,8 @@ const ignore = () => undefined;
  * (customer/store/grid-count-badge.png); it still takes the tap so the item behind it does not open.
  */
 export function AddButton({ product, count, onPress }: { product: Product | RailProduct; count: number; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const custom = cardCustomizable(product);
   if (count) {
@@ -41,7 +43,7 @@ export function AddButton({ product, count, onPress }: { product: Product | Rail
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   button: {
     width: SIZE,
     height: SIZE,
@@ -52,4 +54,4 @@ const styles = StyleSheet.create({
     ...shadows.addButton,
   },
   filled: { backgroundColor: colors.primary },
-});
+}));

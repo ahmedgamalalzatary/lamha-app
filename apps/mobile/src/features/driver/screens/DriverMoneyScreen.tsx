@@ -1,6 +1,6 @@
 import { type DriverSettlement, formatMoney, type OwnRecord, type SettlementBalance } from '@tawsela/shared';
 import { Award, TriangleAlert } from 'lucide-react-native';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -10,7 +10,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
+import { fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAgo } from '@/features/partner/components/parts';
 import { useDriverMoney } from '../api/driver';
 
@@ -21,6 +22,8 @@ import { useDriverMoney } from '../api/driver';
  * regulation, amount, reason, date and order (§10, D5); then his past settlements.
  */
 export function DriverMoneyScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const money = useDriverMoney();
   return (
@@ -91,6 +94,8 @@ export function useBalanceText() {
 
 /** التصفير (D6) on lamha's receipt: what the app owes him, what he holds, and who pays whom. */
 function Settlement({ balance: b }: { balance: SettlementBalance }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const text = useBalanceText();
   const result = text(b);
@@ -121,6 +126,8 @@ function Settlement({ balance: b }: { balance: SettlementBalance }) {
 
 /** A past تصفير: who paid whom, for how many orders, and when. */
 function PastSettlement({ settlement: x }: { settlement: DriverSettlement }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const ago = useAgo();
@@ -141,6 +148,8 @@ function PastSettlement({ settlement: x }: { settlement: DriverSettlement }) {
 
 /** A reward (green, added) or a penalty (red, taken off), read out with its kind, regulation and reason. */
 function RecordRow({ record: r }: { record: OwnRecord }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const ago = useAgo();
@@ -168,7 +177,7 @@ function RecordRow({ record: r }: { record: OwnRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   past: { gap: spacing.md, marginTop: spacing.lg },
@@ -180,4 +189,4 @@ const styles = StyleSheet.create({
   rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   rewardIcon: { backgroundColor: colors.success50 },
   penaltyIcon: { backgroundColor: colors.danger50 },
-});
+}));

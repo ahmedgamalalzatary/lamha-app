@@ -1,5 +1,5 @@
 import { Clock } from 'lucide-react-native';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -7,7 +7,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { usePartnerOrders, usePartnerStore } from '../api/partner';
 import { useLiveConnected } from '../hooks/live';
 import { PartnerOrderCard } from '../components/parts';
@@ -18,6 +19,8 @@ import { PartnerOrderCard } from '../components/parts';
  * يوصل طلب هتسمع جرس", or "المحل مقفول" while the store is closed). [Open] The connection dot is ours.
  */
 export function PartnerHomeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const orders = usePartnerOrders('pending_review');
   const store = usePartnerStore();
@@ -64,10 +67,10 @@ export function PartnerHomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   dot: { width: 10, height: 10, borderRadius: 5, marginHorizontal: spacing.sm },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
   list: { padding: spacing.lg, gap: spacing.md },
   skeleton: { height: 130, borderRadius: radius.card },
-});
+}));

@@ -6,7 +6,8 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '@/core/hooks/useReduceMotion';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 import { useDragToClose } from './drag-to-close';
@@ -28,6 +29,8 @@ interface Props {
  * down; never grows under the status bar.
  */
 export function BottomSheet({ visible, title, description, onClose, scroll = false, children }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -78,7 +81,7 @@ export function BottomSheet({ visible, title, description, onClose, scroll = fal
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   fill: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.backdrop },
   sheet: {
@@ -94,4 +97,4 @@ const styles = StyleSheet.create({
   close: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   grabber: { alignSelf: 'center', width: 40, height: 6, borderRadius: 3, backgroundColor: colors.line },
   body: { flexShrink: 1 },
-});
+}));

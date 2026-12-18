@@ -13,12 +13,13 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { type Colors, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAgo } from '@/features/partner/components/parts';
 import { notificationsApi, notificationsKey, useNotifications } from '../api/notifications';
 
 /** lamha's tile per kind: orders on pen, offers on the soft marker, a delivery man's warnings on void. */
-function look(kind: NoticeKind): { icon: LucideIcon; bg: string; fg: string } {
+function look(kind: NoticeKind, colors: Colors): { icon: LucideIcon; bg: string; fg: string } {
   if (kind === 'offer' || kind === 'campaign') return { icon: Megaphone, bg: colors.markerSoft, fg: colors.ink };
   if (kind === 'skip_warning' || kind === 'skip_block' || kind === 'driver_fine' || kind === 'store_penalty') return { icon: TriangleAlert, bg: colors.danger50, fg: colors.dangerText };
   // D5: a reward to a courier or a store.
@@ -34,6 +35,8 @@ function look(kind: NoticeKind): { icon: LucideIcon; bg: string; fg: string } {
  * Empty: "مفيش إشعارات". Opening the screen marks them read [Derived].
  */
 export function NotificationsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const queries = useQueryClient();
   const list = useNotifications();
@@ -83,10 +86,12 @@ export function NotificationsScreen() {
 }
 
 function Row({ item: n, first }: { item: AppNotification; first: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const ago = useAgo();
   const path = n.path;
-  const { icon: Icon, bg, fg } = look(n.kind);
+  const { icon: Icon, bg, fg } = look(n.kind, colors);
   return (
     <PressableScale
       accessibilityRole={path ? 'button' : undefined}
@@ -117,7 +122,7 @@ function Row({ item: n, first }: { item: AppNotification; first: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.md },
   skeleton: { height: 84, borderRadius: radius.md },
@@ -131,4 +136,4 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   shrink: { flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
-});
+}));

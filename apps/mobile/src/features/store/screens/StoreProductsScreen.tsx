@@ -1,7 +1,7 @@
 import { productSaving } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { SearchX } from 'lucide-react-native';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
@@ -10,7 +10,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { Skeleton } from '@/components/Skeleton';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStorePage } from '../api/store';
 import { CartBar } from '../components/CartBar';
 import { ProductGrid } from '../components/ProductItems';
@@ -23,6 +24,8 @@ import { useProductTaps } from '../hooks/useProductTaps';
  * discounted ones ("عرض الكل" on "العروض", "عرض المنتجات" on the discount card).
  */
 export function StoreProductsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const params = useLocalSearchParams<{ id: string; offers?: string }>();
   const storeId = Number(params.id);
@@ -64,11 +67,11 @@ export function StoreProductsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   round: { width: sizes.touch, height: sizes.touch, borderRadius: sizes.touch / 2, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1 },
   content: { paddingTop: spacing.md, paddingBottom: 140 },
   errorBox: { padding: spacing.lg, gap: spacing.md },
-});
+}));

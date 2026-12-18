@@ -1,5 +1,5 @@
 import { MessageSquareText, Star } from 'lucide-react-native';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -8,7 +8,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { Review } from '@/features/store/components/ReviewsSheet';
 import { usePartnerReviews, usePartnerStore } from '../api/partner';
 
@@ -19,6 +20,8 @@ import { usePartnerReviews, usePartnerStore } from '../api/partner';
  * (reports) is التقارير (D4, PartnerReportsScreen).
  */
 export function PartnerReviewsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const store = usePartnerStore();
   const reviews = usePartnerReviews();
@@ -64,11 +67,11 @@ export function PartnerReviewsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   list: { padding: spacing.lg, gap: spacing.md },
   skeleton: { height: 240, borderRadius: radius.card },
   card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 4, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, ...shadows.sheet },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-});
+}));

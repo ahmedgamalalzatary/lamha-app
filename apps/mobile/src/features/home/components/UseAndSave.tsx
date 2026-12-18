@@ -1,13 +1,14 @@
 import { formatMoney } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { ChevronLeft, type LucideIcon, Sparkles, Wallet } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { Section } from '@/components/Section';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { usePoints } from '@/features/points/api/points';
 import { useWallet } from '@/features/wallet/api/wallet';
 
@@ -17,6 +18,7 @@ import { useWallet } from '@/features/wallet/api/wallet';
  * heading ("استخدم ووفر" in Tawsilty) they sit under it; without one, no heading (lamha).
  */
 export function UseAndSave({ title }: { title: string | null }) {
+  const styles = useStyles();
   const cards = <Cards />;
   return title ? (
     <Section title={title} style={styles.section}>
@@ -28,6 +30,7 @@ export function UseAndSave({ title }: { title: string | null }) {
 }
 
 function Cards() {
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const points = usePoints();
@@ -51,6 +54,8 @@ function Cards() {
 }
 
 function Shortcut({ icon: Icon, label, value, onPress }: { icon: LucideIcon; label: string; value: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={value ? `${label}${t('common.comma')}${value}` : label} onPress={onPress} style={styles.card}>
@@ -70,10 +75,10 @@ function Shortcut({ icon: Icon, label, value, onPress }: { icon: LucideIcon; lab
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   section: { marginTop: 0 },
   row: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg },
   grow: { flex: 1, minWidth: 0 },
   card: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.lg, backgroundColor: colors.sheet, padding: 10, ...shadows.sheet },
   icon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

@@ -2,7 +2,7 @@ import { type Address, type AddressType, addressLine } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { Briefcase, Building2, Check, House, type LucideIcon, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -12,7 +12,8 @@ import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAddresses, useAddressActions } from '../api/addresses';
 import { useChosenAddress } from '../hooks/chosen-address';
 
@@ -25,6 +26,8 @@ const TYPE_ICONS: Record<AddressType, LucideIcon> = { apartment: Building2, offi
  * closes. Tapping an address delivers there (Tawsilty's flow).
  */
 export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const addresses = useAddresses();
   const { address: chosen, choose } = useChosenAddress();
@@ -134,6 +137,7 @@ export function AddressesSheet({ visible, onClose }: { visible: boolean; onClose
 }
 
 function Action({ icon: Icon, label, color, onPress }: { icon: typeof Pencil; label: string; color: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} scaleTo={0.92} style={styles.action}>
       <Icon size={15} color={color} />
@@ -144,7 +148,7 @@ function Action({ icon: Icon, label, color, onPress }: { icon: typeof Pencil; la
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   body: { gap: spacing.md, minHeight: 420 },
   list: { flexGrow: 1 },
   failed: { gap: spacing.md, alignItems: 'flex-start' },
@@ -163,4 +167,4 @@ const styles = StyleSheet.create({
   action: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   other: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   plus: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

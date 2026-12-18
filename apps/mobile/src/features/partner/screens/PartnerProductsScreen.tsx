@@ -18,7 +18,8 @@ import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, shadows, spacing } from '@/core/theme';
+import { fonts, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { usePartnerMenu, useProductAvailability, useProductPrice } from '../api/partner';
 
 const ALL = 0;
@@ -36,6 +37,8 @@ const mainOf = (categories: Category[], categoryId: number) => {
  * "خلصان النهارده" and the switch. Adding and editing products stays on /partner (§11.1).
  */
 export function PartnerProductsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const { categories, products } = usePartnerMenu();
   const [query, setQuery] = useState('');
@@ -131,6 +134,8 @@ export function PartnerProductsScreen() {
 }
 
 function ProductRow({ product: p, first, onPrice }: { product: Product; first: boolean; onPrice: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const availability = useProductAvailability();
@@ -170,6 +175,8 @@ function ProductRow({ product: p, first, onPrice }: { product: Product; first: b
 
 /** "سعر <item>" (p03's sheet): the new price, live for customers at once (L10 #24), and its calories (D18). */
 function PriceSheet({ product, onClose }: { product: Product | null; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
   const save = useProductPrice();
@@ -238,7 +245,7 @@ function PriceSheet({ product, onClose }: { product: Product | null; onClose: ()
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1, gap: 2 },
   head: { paddingHorizontal: spacing.lg, gap: spacing.md },
@@ -258,4 +265,4 @@ const styles = StyleSheet.create({
   sheet: { gap: spacing.lg, paddingBottom: spacing.md },
   priceBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 64, paddingHorizontal: spacing.lg, borderRadius: radius.lg + 4, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
   priceInput: { flex: 1, height: '100%', fontFamily: fonts.bold, fontSize: 26, color: colors.ink },
-});
+}));

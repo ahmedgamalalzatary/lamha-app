@@ -3,7 +3,8 @@ import { StyleSheet } from 'react-native';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /** A row of "حسابي" (lamha, L5): grey icon, the label, a grey chevron, a hairline under it. Red for "حذف الحساب". */
 export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress }: {
@@ -15,6 +16,8 @@ export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const color = danger ? colors.dangerText : colors.ink;
   const iconColor = danger ? colors.dangerText : colors.ink2;
   return (
@@ -40,7 +43,7 @@ export function AccountRow({ icon: Icon, label, value, danger, disabled, onPress
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   label: { flex: 1 },
-});
+}));

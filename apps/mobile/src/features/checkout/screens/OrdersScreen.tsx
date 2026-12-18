@@ -14,7 +14,8 @@ import { StoreLogo } from '@/components/StoreLogo';
 import { TopBar } from '@/components/TopBar';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { isLive, liveProgress, liveWords } from '@/features/home/components/LiveOrderStrip';
 import { useReorder } from '@/features/orders/hooks/useReorder';
 import { orderDate, orderTime } from '@/features/partner/components/parts';
@@ -28,6 +29,8 @@ import { useMyOrders } from '../api/checkout';
  * the status changes live (CustomerLive).
  */
 export function OrdersScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const orders = useMyOrders();
   const live = orders.data?.filter((o) => isLive(o.status)) ?? [];
@@ -91,6 +94,8 @@ export function OrdersScreen() {
 
 /** An order on its way: the store, its status, the money, the stamp and the bar. */
 function LiveCard({ order: o }: { order: MyOrder }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const { stamp } = liveWords(o);
@@ -123,6 +128,8 @@ function LiveCard({ order: o }: { order: MyOrder }) {
 
 /** A finished order: the row opens it; ↻ puts it back in the store's cart. */
 function PastRow({ order: o, first }: { order: MyOrder; first: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const over = o.status === 'cancelled' || o.status === 'rejected';
@@ -159,6 +166,8 @@ function PastRow({ order: o, first }: { order: MyOrder; first: boolean }) {
 }
 
 function ReorderButton({ order }: { order: MyOrder }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const reorder = useReorder(order);
   return (
@@ -176,7 +185,7 @@ function ReorderButton({ order }: { order: MyOrder }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
@@ -195,4 +204,4 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   badge: { backgroundColor: colors.danger50, borderRadius: 4, paddingHorizontal: 6 },
   reorder: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

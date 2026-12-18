@@ -2,14 +2,15 @@ import { SEARCH_MAX_LENGTH } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Search } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStorePage } from '../api/store';
 import { CartBar } from '../components/CartBar';
 import { ProductGrid } from '../components/ProductItems';
@@ -22,6 +23,8 @@ import { useProductTaps } from '../hooks/useProductTaps';
  * typed, or nothing matching, leaves the page blank. The bar shows once something is in the cart [Open].
  */
 export function StoreSearchScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useTextStart();
   const t = useT();
   const storeId = Number(useLocalSearchParams<{ id: string }>().id);
@@ -78,7 +81,7 @@ export function StoreSearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   bar: {
     flexDirection: 'row',
@@ -105,4 +108,4 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontFamily: fonts.medium, fontSize: fontSizes.listTitle, color: colors.ink },
   error: { padding: spacing.xl, gap: spacing.md, alignItems: 'center' },
-});
+}));

@@ -1,7 +1,7 @@
 import { type DriverEarnings, type EarningsTrip, formatMoney } from '@tawsela/shared';
 import { ReceiptText } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -14,7 +14,8 @@ import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { type TranslationKey, useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDriverEarnings } from '../api/driver';
 import { cairoTime } from '../components/parts';
 
@@ -31,6 +32,8 @@ const weekdayOf = (day: string) => {
  * is left out (riders are not rated).
  */
 export function DriverEarningsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const user = useSession((s) => s.user);
   const earnings = useDriverEarnings();
@@ -99,6 +102,8 @@ function Statement({ data }: { data: DriverEarnings }) {
 }
 
 function Week({ data }: { data: DriverEarnings }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const last = data.week.length - 1;
@@ -151,6 +156,8 @@ function Week({ data }: { data: DriverEarnings }) {
 }
 
 function TripRow({ trip, first }: { trip: EarningsTrip; first: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const where = trip.area ? `${trip.store} ← ${trip.area}` : trip.store;
@@ -177,7 +184,7 @@ function TripRow({ trip, first }: { trip: EarningsTrip; first: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   skeleton: { height: 220, borderRadius: radius.card },
@@ -194,4 +201,4 @@ const styles = StyleSheet.create({
   tripRule: { borderTopWidth: 1, borderTopColor: colors.line },
   grow: { flex: 1, minWidth: 0 },
   end: { alignItems: 'flex-end' },
-});
+}));

@@ -8,7 +8,8 @@ import { OtpInput } from '@/components/OtpInput';
 import { toast } from '@/components/Toast';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { authApi } from '../api/auth';
 import { AuthLayout } from '../components/AuthLayout';
 
@@ -19,6 +20,7 @@ const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${St
  * email instead of an SMS (contract §8.1): 4 boxes, a 00:59 resend countdown, "تأكيد" once 4 digits are in.
  */
 export function VerifyCodeScreen() {
+  const { colors } = useTheme();
   const t = useT();
   const { purpose, phone, email } = useLocalSearchParams<{ purpose: OtpPurpose; phone: string; email: string }>();
   const [code, setCode] = useState('');

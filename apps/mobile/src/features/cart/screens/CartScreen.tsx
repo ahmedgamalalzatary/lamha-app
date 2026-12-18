@@ -23,7 +23,8 @@ import { useSession } from '@/core/auth/session';
 import { signInFor } from '@/features/auth/finish';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStorePage } from '@/features/store/api/store';
 import { AddButton } from '@/features/store/components/AddButton';
 import { ProductPicture } from '@/features/store/components/ProductItems';
@@ -39,6 +40,8 @@ import { CartLineRow } from '../components/CartLineRow';
  * block (delivery or pickup, the note); the bill so far; then "كمّل للدفع".
  */
 export function CartScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const storeId = Number(useLocalSearchParams<{ storeId: string }>().storeId);
   const { cart, query, run } = useCart(storeId);
@@ -73,6 +76,8 @@ function CartContents({ cart, run, refresh, refreshing }: {
   refresh: () => void;
   refreshing: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const textAlign = useTextStart();
@@ -252,6 +257,8 @@ function CartContents({ cart, run, refresh, refreshing }: {
 
 /** A white card with a title, as lamha's checkout blocks. */
 export function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.block}>
       <View style={styles.blockHead}>
@@ -264,6 +271,8 @@ export function Block({ title, hint, children }: { title: string; hint?: string;
 }
 
 function Progress({ label, value, tone }: { label: string; value: number; tone: 'success' | 'danger' }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const color = tone === 'success' ? colors.successText : colors.dangerText;
   return (
     <View style={styles.progress}>
@@ -279,6 +288,7 @@ function Progress({ label, value, tone }: { label: string; value: number; tone: 
 }
 
 function CartSuggestions({ cart }: { cart: CustomerCart }) {
+  const styles = useStyles();
   const t = useT();
   const page = useStorePage(cart.store.id);
   const { cart: actionsCart, actions, sheet, setSheet } = useProductTaps(cart.store.id);
@@ -313,7 +323,7 @@ function CartSuggestions({ cart }: { cart: CustomerCart }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   center: { flex: 1, padding: spacing.xl, justifyContent: 'center', gap: spacing.lg },
@@ -345,4 +355,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular, fontSize: 15, color: colors.ink, textAlignVertical: 'top' },
   counter: { alignSelf: 'flex-end' },
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet },
-});
+}));

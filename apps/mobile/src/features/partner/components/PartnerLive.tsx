@@ -1,13 +1,14 @@
 import { formatMoney, type PartnerAction, parseRequestPrice, STORE_REJECT_REASONS } from '@tawsela/shared';
 import { useState } from 'react';
 import { X } from 'lucide-react-native';
-import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { NO_REASON, ReasonForm, reasonBody, reasonReady, type ReasonValue } from '@/components/ReasonForm';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
+import { fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
 import { usePartnerLive } from '../hooks/live';
 import { LineChoices, LineImage } from './parts';
@@ -29,6 +30,8 @@ export function PartnerLive() {
  * photo and text instead of products, and قبول waits for its price (§8.11).
  */
 function NewOrderPopup() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const pending = usePartnerOrders('pending_review');
@@ -186,7 +189,7 @@ function NewOrderPopup() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: spacing.lg },
   // lamha's sheet card (L10); the content stays Tawsilty's popup.
   card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, maxHeight: '85%', paddingBottom: spacing.xl, ...shadows.lift },
@@ -199,4 +202,4 @@ const styles = StyleSheet.create({
   pay: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.paper, borderRadius: radius.md, padding: spacing.md },
   buttons: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.xl },
   button: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: radius.pill },
-});
+}));

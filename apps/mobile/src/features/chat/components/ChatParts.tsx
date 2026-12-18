@@ -10,7 +10,8 @@ import { toast } from '@/components/Toast';
 import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, shadows, sizes, spacing } from '@/core/theme';
+import { fonts, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { cairoTime } from '@/features/driver/components/parts';
 
 const PICK: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, base64: true };
@@ -31,6 +32,8 @@ interface ListProps {
  * in pen, the other side's on the end side in white, each with its time; newest at the bottom.
  */
 export function MessageList({ messages, me, onOlder, loadingOlder, footer, empty }: ListProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <FlatList
       inverted={messages.length > 0}
@@ -49,6 +52,8 @@ export function MessageList({ messages, me, onOlder, loadingOlder, footer, empty
 }
 
 function Bubble({ message: m, mine }: { message: ChatMessage; mine: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const ink = mine ? colors.onColor : colors.ink;
   return (
@@ -95,6 +100,8 @@ interface ComposerProps {
 
 /** The box at the bottom: ready messages, the attached order, picked photos, the text and "ابعت". */
 export function Composer({ onSend, sending, quick, photos: withPhotos, attached }: ComposerProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
   const [text, setText] = useState('');
@@ -205,7 +212,7 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   grow: { flex: 1 },
   list: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
   older: { paddingVertical: spacing.md },
@@ -260,4 +267,4 @@ const styles = StyleSheet.create({
   roundOn: { backgroundColor: colors.primary },
   roundOff: { backgroundColor: colors.primary100 },
   flip: { transform: [{ scaleX: -1 }] },
-});
+}));

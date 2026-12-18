@@ -16,7 +16,8 @@ import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { type TranslationKey, useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
 import { useSearch, useSuggestions, useTrending } from '@/features/stores/api/stores';
 import { useRecentSearches } from '../hooks/recent-searches';
@@ -40,6 +41,8 @@ function useSettled(value: string) {
 }
 
 function Tabs({ scope, onChange }: { scope: SearchScope; onChange: (s: SearchScope) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <View accessibilityRole="tablist" style={styles.tabs}>
@@ -60,6 +63,8 @@ function Tabs({ scope, onChange }: { scope: SearchScope; onChange: (s: SearchSco
 
 /** While typing (§8.13): "ابحث عن «…»", then product names "في المطاعم" with ↖ to put the name in the box. */
 function Suggestions({ text, scope, onSearch, onFill }: { text: string; scope: SearchScope; onSearch: (q: string) => void; onFill: (q: string) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const suggestions = useSuggestions(useSettled(text), scope);
   return (
@@ -98,6 +103,8 @@ function Suggestions({ text, scope, onSearch, onFill }: { text: string; scope: S
 }
 
 function ProductCard({ product }: { product: Product }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const uri = mediaUrl(product.image);
   return (
@@ -115,6 +122,8 @@ function ProductCard({ product }: { product: Product }) {
 
 /** A result (§8.13): the store (logo, name, rating, fee), then its matching products. */
 function Result({ result }: { result: SearchResult }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { store, products } = result;
   const logo = mediaUrl(store.logo ?? store.cover);
   return (
@@ -141,6 +150,8 @@ function Result({ result }: { result: SearchResult }) {
 
 /** Before typing (L1 #4, lamha's): "بحثت قبل كده" with the last searches, then "الفيوم بتطلب إيه النهارده" as chips. */
 function Start({ recent, onSearch, onClear }: { recent: string[]; onSearch: (q: string) => void; onClear: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const trending = useTrending();
   const words = trending.data ?? [];
@@ -187,6 +198,8 @@ function Start({ recent, onSearch, onClear }: { recent: string[]; onSearch: (q: 
 }
 
 function Results({ q, scope }: { q: string; scope: SearchScope }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const results = useSearch(q, scope);
   const delivery = useDeliveryScope();
@@ -236,6 +249,8 @@ function Results({ q, scope }: { q: string; scope: SearchScope }) {
  * typing, then each matching store with its matching products.
  */
 export function SearchScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useTextStart();
   const t = useT();
   const [text, setText] = useState('');
@@ -287,7 +302,7 @@ export function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
@@ -333,4 +348,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

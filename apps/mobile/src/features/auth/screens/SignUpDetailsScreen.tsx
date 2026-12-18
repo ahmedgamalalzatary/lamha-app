@@ -2,7 +2,7 @@ import { AUTH, isValidPassword } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Gift, Mail, Phone, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { LockedField } from '@/components/LockedField';
@@ -10,7 +10,8 @@ import { TextField } from '@/components/TextField';
 
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { authApi } from '../api/auth';
 import { finishSignIn } from '../finish';
 import { useSocialSignUp } from '../social';
@@ -21,6 +22,8 @@ import { AuthLayout } from '../components/AuthLayout';
  * is locked like the phone, since the code was sent to it (contract §8.1).
  */
 export function SignUpDetailsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const { ticket, phone, email } = useLocalSearchParams<{ ticket: string; phone: string; email: string }>();
   // Started from Google or Apple (L8 #17): their name, and the token that links the account.
@@ -118,7 +121,7 @@ export function SignUpDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   names: { flexDirection: 'row', gap: spacing.lg },
   name: { flex: 1 },
   hint: {
@@ -142,4 +145,4 @@ const styles = StyleSheet.create({
   },
   inviteHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   inviteBox: { marginTop: spacing.sm },
-});
+}));

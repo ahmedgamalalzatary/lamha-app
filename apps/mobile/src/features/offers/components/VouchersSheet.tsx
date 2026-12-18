@@ -7,13 +7,16 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /**
  * قسائمي (contract §8.4, store-my-vouchers-sheet): each code with its name in red, its minimum order,
  * "صالح حتى …" and the code on a gold button that copies it, for "وفر على طلبك" at checkout.
  */
 export function VouchersSheet({ visible, vouchers, onClose }: { visible: boolean; vouchers: Voucher[]; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const copy = async (code: string) => {
@@ -57,7 +60,7 @@ export function VouchersSheet({ visible, vouchers, onClose }: { visible: boolean
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   list: { gap: spacing.md },
   card: { gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line, padding: spacing.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -82,4 +85,4 @@ const styles = StyleSheet.create({
     borderColor: colors.voucherLine,
     backgroundColor: colors.voucher50,
   },
-});
+}));

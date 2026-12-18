@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
+import { } from 'react-native';
 import { useT } from '@/core/i18n';
-import { colors, shadows, sizes } from '@/core/theme';
+import { sizes } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { DirectionalIcon } from './DirectionalIcon';
 import { PressableScale } from './PressableScale';
 
@@ -12,6 +13,8 @@ import { PressableScale } from './PressableScale';
  * bar); `onDark` draws it white on the pen header.
  */
 export function BackButton({ variant = 'plain', onPress, onDark }: { variant?: 'plain' | 'round'; onPress?: () => void; onDark?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const back = onPress ?? (() => router.back());
   return (
@@ -21,7 +24,7 @@ export function BackButton({ variant = 'plain', onPress, onDark }: { variant?: '
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   plain: { width: sizes.icon, height: sizes.icon, borderRadius: sizes.icon / 2, alignItems: 'center', justifyContent: 'center' },
   round: {
     width: sizes.icon,
@@ -32,4 +35,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadows.sheet,
   },
-});
+}));

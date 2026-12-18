@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { cairoDay, formatMoney, presetPeriod, REPORT_PRESET_LABELS, type StoreReport } from '@tawsela/shared';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -12,7 +12,8 @@ import { api } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /** The periods the phone offers; the dashboard has the full picker with two dates (D0). */
 const PERIODS = ['today', 'yesterday', 'last7', 'last30', 'thisMonth'] as const;
@@ -33,6 +34,8 @@ function useStoreReport(period: Period) {
 
 /** A figure: its name and its value, read out together. */
 function Figure({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.figure}>
       <AppText size={12.5} color={colors.ink3}>
@@ -52,6 +55,8 @@ function Figure({ label, value }: { label: string; value: string }) {
  * busy hours. [Open] Tawsilty's partner reports are not captured: the layout is ours.
  */
 export function PartnerReportsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const [period, setPeriod] = useState<Period>('last30');
@@ -155,7 +160,7 @@ export function PartnerReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   periods: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   list: { padding: spacing.lg, gap: spacing.md },
@@ -165,4 +170,4 @@ const styles = StyleSheet.create({
   figure: { minWidth: '45%', flexGrow: 1, gap: 2, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.paper },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   grow: { flex: 1 },
-});
+}));

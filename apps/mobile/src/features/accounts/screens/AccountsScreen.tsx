@@ -21,7 +21,8 @@ import { ApiRequestError } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, sizes, spacing } from '@/core/theme';
+import { radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { apiOf, type Account, type Kind, useAccounts } from '../api/accounts';
 import { driversApi } from '../api/drivers';
 import { partnersApi, useAccountStores } from '../api/partners';
@@ -39,6 +40,8 @@ const fullName = (a: Account) => `${a.firstName} ${a.lastName}`.trim();
  * paper with a letter logo, and p05's white list for the store pick. The words stay Tawsilty's.
  */
 export function AccountsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const client = useQueryClient();
   const [kind, setKind] = useState<Kind>('partner');
@@ -157,6 +160,8 @@ export function AccountsScreen() {
 
 /** A small status pill on the card: موقوف in the void colour, في الشفت in the stamp colour. */
 function Tag({ label, tone }: { label: string; tone: 'danger' | 'success' }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={[styles.tag, tone === 'danger' ? styles.tagDanger : styles.tagOk]}>
       <AppText size={12} weight="semibold" color={tone === 'danger' ? colors.dangerText : colors.successText}>
@@ -167,6 +172,8 @@ function Tag({ label, tone }: { label: string; tone: 'danger' | 'success' }) {
 }
 
 function AccountCard({ account, onReset, onToggle }: { account: Account; onReset: () => void; onToggle: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const name = fullName(account);
   return (
@@ -200,6 +207,7 @@ function AccountCard({ account, onReset, onToggle }: { account: Account; onReset
 }
 
 function IconAction({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} scaleTo={0.92} style={styles.iconAction}>
       {children}
@@ -208,6 +216,8 @@ function IconAction({ label, onPress, children }: { label: string; onPress: () =
 }
 
 function NewAccountSheet({ kind, visible, onClose, onCreated }: { kind: Kind; visible: boolean; onClose: () => void; onCreated: (s: Shown) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const forStore = kind === 'partner';
   const stores = useAccountStores(visible && forStore);
@@ -305,6 +315,8 @@ function NewAccountSheet({ kind, visible, onClose, onCreated }: { kind: Kind; vi
 
 /** The generated password, once (contract §2, §11.2): copy or share it, then it is gone. */
 function PasswordSheet({ shown, onClose }: { shown: Shown | null; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const [copied, setCopied] = useState(false);
   const close = () => {
@@ -349,7 +361,7 @@ function PasswordSheet({ shown, onClose }: { shown: Shown | null; onClose: () =>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   head: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.md },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
@@ -398,4 +410,4 @@ const styles = StyleSheet.create({
   },
   password: { letterSpacing: 2, writingDirection: 'ltr' },
   flex: { flex: 1 },
-});
+}));

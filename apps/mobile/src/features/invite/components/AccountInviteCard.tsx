@@ -2,14 +2,14 @@ import { formatAmount } from '@tawsela/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { ChevronLeft, Copy, Gift, Share2 } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing, tones } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { inviteActions, useInvite } from '../api/invite';
-
 
 /**
  * حسابي's invite card (customer/account/account-top-wallet-points-invite-50.jpg) in lamha's look (L6):
@@ -17,6 +17,8 @@ import { inviteActions, useInvite } from '../api/invite';
  * a white مشاركة; the top opens ادعُ أصدقاءك.
  */
 export function AccountInviteCard() {
+  const { colors, tones } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const invite = useInvite();
@@ -66,7 +68,7 @@ export function AccountInviteCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   grow: { flex: 1 },
   card: { borderRadius: 22, padding: spacing.lg, gap: spacing.lg, marginTop: spacing.md, overflow: 'hidden', ...shadows.lift },
   circle: { position: 'absolute', borderRadius: 999, backgroundColor: colors.glass, opacity: 0.4 },
@@ -78,4 +80,4 @@ const styles = StyleSheet.create({
   codeBox: { flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glass, backgroundColor: colors.glass, paddingHorizontal: spacing.md, minHeight: 52 },
   code: { flex: 1, textAlign: 'center', letterSpacing: 2 },
   share: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.sheet, minHeight: 52 },
-});
+}));

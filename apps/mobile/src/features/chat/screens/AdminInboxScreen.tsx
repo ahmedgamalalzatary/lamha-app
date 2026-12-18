@@ -2,7 +2,7 @@ import type { AdminChat, ChatStatus } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { MessagesSquare } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -14,7 +14,8 @@ import { StoreLogo } from '@/components/StoreLogo';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { cairoTime } from '@/features/driver/components/parts';
 import { useInbox } from '../api/chat';
 
@@ -24,6 +25,8 @@ import { useInbox } from '../api/chat';
  * Built from lamha's parts, like الحسابات (L11).
  */
 export function AdminInboxScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const [status, setStatus] = useState<ChatStatus>('open');
   const inbox = useInbox(status);
@@ -75,6 +78,8 @@ export function AdminInboxScreen() {
 }
 
 function ChatRow({ chat }: { chat: AdminChat }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const last = chat.last.text || (chat.last.photos ? t('inbox.photo') : '');
   const preview = chat.last.from === 'admin' ? t('inbox.you', { text: last }) : last;
@@ -120,7 +125,7 @@ function ChatRow({ chat }: { chat: AdminChat }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   head: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
@@ -133,4 +138,4 @@ const styles = StyleSheet.create({
   shrink: { flex: 1 },
   time: { flexShrink: 0 },
   badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-});
+}));

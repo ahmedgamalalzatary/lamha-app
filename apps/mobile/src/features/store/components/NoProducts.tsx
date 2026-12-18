@@ -1,11 +1,14 @@
 import { Archive } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /** Tawsilty's store with nothing on its menu: a white card with a box icon and "لا توجد منتجات حاليا". */
 export function NoProducts() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <View style={styles.wrap}>
@@ -19,7 +22,7 @@ export function NoProducts() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   wrap: { alignItems: 'center', paddingVertical: 120 },
   card: {
     alignItems: 'center',
@@ -31,4 +34,4 @@ const styles = StyleSheet.create({
     ...shadows.soft,
   },
   center: { textAlign: 'center' },
-});
+}));

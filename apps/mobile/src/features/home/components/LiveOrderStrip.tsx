@@ -1,7 +1,7 @@
 import { awayKm, type CustomerOrder, etaMinutes, type OrderStatus, spotStale } from '@tawsela/shared';
 import { type Href, router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
@@ -10,7 +10,8 @@ import { Stamp } from '@/components/Stamp';
 import { StoreLogo } from '@/components/StoreLogo';
 import { mediaUrl } from '@/core/api/client';
 import { type TranslationKey, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useMyOrders } from '@/features/checkout/api/checkout';
 import { useMyOrder } from '@/features/orders/api/orders';
 import { useTick } from '@/features/orders/hooks/useTick';
@@ -41,6 +42,8 @@ export function liveWords(o: Pick<CustomerOrder, 'status' | 'mode'>): { title: T
  * is now with its stamp, and a bar that fills as it moves. Tapping it opens the order.
  */
 export function LiveOrderStrip() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const orders = useMyOrders();
   const order = liveOrder(orders.data);
@@ -87,7 +90,7 @@ export function LiveOrderStrip() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   wrap: { marginHorizontal: spacing.lg },
   body: { paddingTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -95,7 +98,7 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: spacing.md },
   track: { height: 6, marginTop: spacing.md, borderRadius: radius.pill, backgroundColor: colors.primary50, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.primary },
-});
+}));
 
 /**
  * Live tracking (§8.8): while it is out for delivery, "<name> في الطريق • حوالي 11 دقيقة" from his latest

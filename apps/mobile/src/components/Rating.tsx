@@ -1,7 +1,8 @@
 import { Star } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes } from '@/core/theme';
+import { fontSizes } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 
 /** 960 → "960", 2140 → "2.1k". */
@@ -11,6 +12,7 @@ export function formatCount(count: number): string {
 
 /** lamha's rating: a lime-filled gold star, the value, and the count in brackets. */
 export function Rating({ value, count, size = fontSizes.caption }: { value: number; count?: number; size?: number }) {
+  const { colors } = useTheme();
   const t = useT();
   const shown = value.toFixed(1);
   return (

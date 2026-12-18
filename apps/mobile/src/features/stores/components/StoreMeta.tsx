@@ -1,17 +1,22 @@
 import { type CatalogStore, formatAmount, formatMinutes } from '@tawsela/shared';
 import { Bike, Clock, Star } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { BusyTag } from './BusyTag';
 import { FreeFee } from './FreeFee';
 
-
-const Dot = () => <View style={styles.dot} />;
+const Dot = () => {
+  const styles = useStyles();
+  return <View style={styles.dot} />;
+};
 
 /** "★ 4.5 (2390) • 🕒 50 دقيقة • 🛵 24 ج.م", or "جديد" before the first rating (contract §8.3, §8.13). */
 export function StoreMeta({ store, time = true }: { store: CatalogStore; time?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const t = useT();
   return (
@@ -54,8 +59,8 @@ export function StoreMeta({ store, time = true }: { store: CatalogStore; time?: 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
   struck: { textDecorationLine: 'line-through' },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.line, marginHorizontal: 2 },
-});
+}));

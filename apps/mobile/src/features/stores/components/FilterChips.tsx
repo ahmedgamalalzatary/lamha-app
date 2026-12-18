@@ -1,13 +1,16 @@
 import type { StoreFilter } from '@tawsela/shared';
 import { Bike, ChevronDown, Footprints, ListFilter, type LucideIcon, Star, Tag, Zap } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
+import { } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { SideScroll } from '@/components/SideScroll';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 function Chip({ icon: Icon, label, on, menu, onPress }: { icon: LucideIcon; label: string; on: boolean; menu?: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const tint = on ? colors.primaryIcon : colors.ink;
   return (
     <PressableScale
@@ -40,6 +43,7 @@ export function FilterChips({
   onSort: () => void;
   onRating: () => void;
 }) {
+  const styles = useStyles();
   const t = useT();
   return (
     <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
@@ -53,7 +57,7 @@ export function FilterChips({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   chip: {
     flexDirection: 'row',
@@ -67,4 +71,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sheet,
   },
   chipOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary50 },
-});
+}));

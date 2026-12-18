@@ -5,7 +5,8 @@ import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { SideScroll } from '@/components/SideScroll';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 export const TABS_HEIGHT = 48;
 
@@ -21,6 +22,8 @@ export function CategoryTabs({
   onSelect: (id: number) => void;
   onAll: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <View style={styles.row}>
@@ -52,7 +55,7 @@ export function CategoryTabs({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: {
     height: TABS_HEIGHT,
     flexDirection: 'row',
@@ -66,4 +69,4 @@ const styles = StyleSheet.create({
   tabs: { paddingHorizontal: spacing.sm },
   tab: { height: TABS_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.primaryIcon },
-});
+}));

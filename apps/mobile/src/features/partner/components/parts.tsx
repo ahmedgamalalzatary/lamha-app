@@ -1,12 +1,13 @@
 import { type OrderLine, orderStatusLabel, type PartnerOrder } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { Clock, Headset } from 'lucide-react-native';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 const CAIRO = 'Africa/Cairo';
 
@@ -40,6 +41,8 @@ export const orderTime = (iso: string) => new Date(iso).toLocaleTimeString('en-U
  * no twin for the store's orders.
  */
 export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const ago = useAgo();
@@ -88,12 +91,14 @@ export function PartnerOrderCard({ order }: { order: PartnerOrder }) {
 
 /** A product's round photo, as in the popup. */
 export function LineImage({ line }: { line: OrderLine }) {
+  const styles = useStyles();
   const uri = mediaUrl(line.image);
   return <View style={styles.photo}>{uri ? <Image source={{ uri }} style={styles.photoImage} accessibilityIgnoresInvertColors /> : null}</View>;
 }
 
 /** The chosen options and "بدون: بصل" under a line, then the customer's note for the store (L2 #6). */
 export function LineChoices({ line }: { line: OrderLine }) {
+  const { colors } = useTheme();
   const t = useT();
   const parts = [...line.options, ...(line.removedIngredients.length ? [t('cart.without', { ingredients: line.removedIngredients.join(t('common.comma')) })] : [])];
   if (!parts.length && !line.note) return null;
@@ -116,7 +121,7 @@ export function LineChoices({ line }: { line: OrderLine }) {
 /** The status tabs of طلباتى, in the admin orders page's order (§9); "بانتظار موافقة العميل" holds priced requests (L7 #19). */
 export const STATUS_TABS = ['pending_review', 'awaiting_approval', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'rejected', 'cancelled'] as const;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 4, padding: spacing.lg, gap: spacing.md, ...shadows.sheet },
   cardHead: { gap: spacing.sm },
   badge: { alignSelf: 'flex-start', backgroundColor: colors.primary50, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill },
@@ -136,4 +141,4 @@ const styles = StyleSheet.create({
   details: { height: 44, justifyContent: 'center', backgroundColor: colors.inkFill, borderRadius: radius.pill, paddingHorizontal: spacing.xl },
   photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.paper, overflow: 'hidden' },
   photoImage: { width: '100%', height: '100%' },
-});
+}));

@@ -14,7 +14,8 @@ import { TopBar } from '@/components/TopBar';
 import { session, useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { type TranslationKey, useT } from '@/core/i18n';
-import { colors, fontSizes, shadows, spacing } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAddresses, useAddressActions, useZoneCheck } from '../api/addresses';
 import { chooseAddress } from '../hooks/chosen-address';
 import { mapAvailable, mapProvider } from '../map-available';
@@ -30,6 +31,8 @@ const TYPE_ICONS: Record<AddressType, LucideIcon> = { apartment: Building2, offi
  * required: "يرجى إدخال علامة مميزة للعنوان". A new address is delivered to at once [Derived].
  */
 export function AddressFormScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editId = id === undefined || id === 'new' ? undefined : Number(id);
   const t = useT();
@@ -58,6 +61,8 @@ export function AddressFormScreen() {
 }
 
 function AddressForm({ editId }: { editId: number | undefined }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
   const addresses = useAddresses();
@@ -252,7 +257,7 @@ function AddressForm({ editId }: { editId: number | undefined }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { gap: spacing.lg, paddingHorizontal: spacing.lg },
   flex: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
@@ -283,4 +288,4 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', gap: spacing.md },
   country: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'center' },
   defaultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 18, backgroundColor: colors.sheet },
-});
+}));

@@ -8,7 +8,8 @@ import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
 import { useOnboarding } from '@/core/onboarding';
 import { openSitePage } from '@/core/site';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { authApi } from '../api/auth';
 import { AuthLayout } from '../components/AuthLayout';
 import { PhoneField } from '../components/PhoneField';
@@ -21,6 +22,7 @@ import { SocialButtons, useSocialSignUp } from '../social';
  * (L8 #17), and the terms line. After Google or Apple with no account yet: "خطوة أخيرة".
  */
 export function PhoneScreen() {
+  const { colors } = useTheme();
   const t = useT();
   const { social } = useLocalSearchParams<{ social?: string }>();
   const navigation = useNavigation();
@@ -79,6 +81,7 @@ export function PhoneScreen() {
 }
 
 function TermsLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={8}>
       <AppText size={12} color={colors.primaryText}>

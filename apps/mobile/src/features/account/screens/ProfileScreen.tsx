@@ -11,7 +11,8 @@ import { TopBar } from '@/components/TopBar';
 import { session, useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, shadows, sizes, spacing } from '@/core/theme';
+import { fonts, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { meApi } from '../api/me';
 import { EmailCodeSheet } from '../components/EmailCodeSheet';
 import { PhoneChangeSheet } from '../components/PhoneChangeSheet';
@@ -23,6 +24,8 @@ import { PhotoSheet } from '../components/PhotoSheet';
  * editable; the phone's "تغيير" opens its sheet and the avatar's camera the "اختر صورة" sheet.
  */
 export function ProfileScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useTextStart();
   const t = useT();
   const user = useSession((s) => s.user);
@@ -144,6 +147,8 @@ export function ProfileScreen() {
 }
 
 function Section({ icon: Icon, label, last, children }: { icon: LucideIcon; label: string; last?: boolean; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={[styles.section, !last && styles.sectionLine]}>
       <View style={styles.sectionHead}>
@@ -158,6 +163,8 @@ function Section({ icon: Icon, label, last, children }: { icon: LucideIcon; labe
 }
 
 function Box({ locked, children }: { locked?: boolean; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.box}>
       <View style={styles.boxValue}>{children}</View>
@@ -166,7 +173,7 @@ function Box({ locked, children }: { locked?: boolean; children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   body: { flex: 1 },
   bodyContent: { paddingBottom: spacing.xl },
@@ -207,4 +214,4 @@ const styles = StyleSheet.create({
   gender: { flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center' },
   genderOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary },
   footer: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-});
+}));

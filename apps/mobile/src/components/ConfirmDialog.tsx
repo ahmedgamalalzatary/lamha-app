@@ -1,6 +1,7 @@
 import { Modal, StyleSheet, View } from 'react-native';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing, tones } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
@@ -32,6 +33,8 @@ const SHAPE = {
 } as const;
 
 export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'danger', inline, confirmDisabled, error, onConfirm, onCancel }: Props) {
+  const { colors, tones } = useTheme();
+  const styles = useStyles();
   const t = useT();
   if (tone === 'outline') {
     return (
@@ -93,7 +96,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, tone = 'd
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>{content}</Modal>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   backdrop: { flex: 1, backgroundColor: colors.backdrop, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl * 2 - 4 },
   card: { width: '100%', backgroundColor: colors.sheet, padding: spacing.xl, gap: spacing.xl },
   // Row-reverse puts the action at the far end (left in RTL), as in the screenshots.
@@ -107,4 +110,4 @@ const styles = StyleSheet.create({
   pill: { flex: 1, minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   pillOn: { backgroundColor: colors.primary },
   pillOff: { borderWidth: 1.5, borderColor: colors.dangerText },
-});
+}));

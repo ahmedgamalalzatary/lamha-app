@@ -1,7 +1,7 @@
 import { type CustomerOrderDetails, minutesLeft } from '@tawsela/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ReceiptRow } from '@/components/Receipt';
@@ -10,7 +10,8 @@ import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { ordersApi, ordersKey } from '../api/orders';
 
 /** The minutes left, read again every 15 seconds. */
@@ -28,6 +29,8 @@ function useMinutesLeft(until: string): number {
  * the 30, then "موافق" (it goes to be prepared) and "مش موافق" (it is cancelled).
  */
 export function RequestApproval({ order: o }: { order: CustomerOrderDetails }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const client = useQueryClient();
   const userId = useSession((s) => s.user?.id);
@@ -60,8 +63,8 @@ export function RequestApproval({ order: o }: { order: CustomerOrderDetails }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   card: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.primary100, ...shadows.sheet },
   pair: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   grow: { flex: 1 },
-});
+}));

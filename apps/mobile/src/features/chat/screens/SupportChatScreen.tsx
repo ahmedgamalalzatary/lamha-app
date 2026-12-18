@@ -3,7 +3,7 @@ import { DRIVER_SUPPORT_QUICK, STORE_SUPPORT_QUICK, SUPPORT_QUICK } from '@tawse
 import { useLocalSearchParams } from 'expo-router';
 import { Lock, MessageCircle } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -14,7 +14,8 @@ import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { CHAT_KEY, chatApi, useMyChat, useSendChat } from '../api/chat';
 import { Composer, MessageList } from '../components/ChatParts';
 
@@ -24,6 +25,8 @@ import { Composer, MessageList } from '../components/ChatParts';
  * message. A store has the same chat, from an order card, with its own ready messages; so does a driver (B1), from his help rows or his order. Opening it marks the team's answers read. A closed thread says so; writing opens it again.
  */
 export function SupportChatScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const client = useQueryClient();
@@ -91,6 +94,8 @@ export function SupportChatScreen() {
 }
 
 function ClosedNote() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <View style={styles.closed}>
@@ -102,7 +107,7 @@ function ClosedNote() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   shrink: { flexShrink: 1 },
@@ -122,4 +127,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.sheet,
   },
-});
+}));

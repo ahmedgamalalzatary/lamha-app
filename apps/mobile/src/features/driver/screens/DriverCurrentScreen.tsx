@@ -1,6 +1,6 @@
 import { type DriverOrder, formatMoney, orderStatusLabel } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -10,7 +10,8 @@ import { StoreLogo } from '@/components/StoreLogo';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDriverOrders } from '../api/driver';
 import { NoOrdersNow } from '../components/NoOrdersNow';
 
@@ -20,6 +21,8 @@ import { NoOrdersNow } from '../components/NoOrdersNow';
  * ← the area, the cash to collect on the soft yellow); lamha has no twin, it holds one trip at a time.
  */
 export function DriverCurrentScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const orders = useDriverOrders();
   return (
@@ -51,6 +54,8 @@ export function DriverCurrentScreen() {
 }
 
 function CurrentCard({ order }: { order: DriverOrder }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const delivering = order.status === 'out_for_delivery';
@@ -87,7 +92,7 @@ function CurrentCard({ order }: { order: DriverOrder }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   list: { padding: spacing.lg, gap: spacing.md },
   grow: { flexGrow: 1 },
@@ -101,4 +106,4 @@ const styles = StyleSheet.create({
   collect: { backgroundColor: colors.markerSoft },
   paid: { backgroundColor: colors.success50 },
   flex: { flex: 1 },
-});
+}));

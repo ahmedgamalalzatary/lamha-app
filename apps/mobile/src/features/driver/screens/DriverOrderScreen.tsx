@@ -13,7 +13,8 @@ import { toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { LineChoices, LineImage } from '@/features/partner/components/parts';
 import { SendPlaces } from '@/features/send/components/SendPlaces';
 import { useDriverOrder, useDriverStep } from '../api/driver';
@@ -35,6 +36,8 @@ const stageOf = (o: DriverOrderDetails) => (o.status === 'delivered' ? 3 : o.sta
  * store card shows its zone.
  */
 export function DriverOrderScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useDriverOrder(Number(id));
@@ -73,10 +76,13 @@ export function DriverOrderScreen() {
 }
 
 function Card({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.card}>{children}</View>;
 }
 
 function ShowLocation({ at }: { at: { lat: number; lng: number } | null }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   if (!at) return null;
   return (
@@ -90,6 +96,7 @@ function ShowLocation({ at }: { at: { lat: number; lng: number } | null }) {
 }
 
 function RoundButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress} style={styles.round}>
       {children}
@@ -98,6 +105,8 @@ function RoundButton({ label, onPress, children }: { label: string; onPress: () 
 }
 
 function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -233,13 +242,15 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
   );
 }
 
-function Line({ label, amount, color = colors.ink2 }: { label: string; amount: string; color?: string }) {
+function Line({ label, amount, color }: { label: string; amount: string; color?: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.row}>
-      <AppText color={color} style={styles.grow}>
+      <AppText color={color ?? colors.ink2} style={styles.grow}>
         {label}
       </AppText>
-      <AppText weight="semibold" color={color}>
+      <AppText weight="semibold" color={color ?? colors.ink2}>
         {amount}
       </AppText>
     </View>
@@ -248,6 +259,8 @@ function Line({ label, amount, color = colors.ink2 }: { label: string; amount: s
 
 /** The next step: وصلت المحل → خارج للتوصيل (ready or not: B4) → سلّمت الطلب. */
 function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   if (o.status === 'out_for_delivery') {
     return (
@@ -276,7 +289,7 @@ function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; bus
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.md },
   skeleton: { height: 320, borderRadius: radius.card },
@@ -292,4 +305,4 @@ const styles = StyleSheet.create({
   footer: { padding: spacing.lg, gap: spacing.sm, backgroundColor: colors.sheet, borderTopWidth: 1, borderTopColor: colors.line },
   done: { backgroundColor: colors.success },
   center: { textAlign: 'center' },
-});
+}));

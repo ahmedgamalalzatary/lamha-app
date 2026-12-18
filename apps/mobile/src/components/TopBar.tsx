@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { colors, fontSizes, spacing, tones } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 import { BackButton } from './BackButton';
 
@@ -20,6 +21,7 @@ interface Props {
 
 /** lamha's top bar: back chevron, a 17pt title with an optional grey subtitle, actions on the far side. */
 export function TopBar({ title, subtitle, back = true, onBack, actions, tone = 'paper', style }: Props) {
+  const { colors, tones } = useTheme();
   const onPen = tone === 'pen';
   return (
     <View style={[styles.bar, { backgroundColor: tones.topBar[tone] }, !back && styles.noBack, style]}>

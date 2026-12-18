@@ -1,12 +1,13 @@
 import { type CatalogStore, formatAmount, formatMoney, minimumOrderLeft } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { Lock, ShoppingBag } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 type BarStore = Pick<CatalogStore, 'id' | 'name' | 'deliveryFee' | 'minimumOrder'>;
 
@@ -17,6 +18,8 @@ type BarStore = Pick<CatalogStore, 'id' | 'name' | 'deliveryFee' | 'minimumOrder
  * [Open] A store with no minimum shows no bar until the cart has items.
  */
 export function CartBar({ store, count, total, minimumOrder = store.minimumOrder }: { store: BarStore; count: number; total: number; minimumOrder?: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -64,7 +67,7 @@ export function CartBar({ store, count, total, minimumOrder = store.minimumOrder
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   wrap: { position: 'absolute', start: 0, end: 0, bottom: 0, paddingHorizontal: spacing.md },
   cart: {
     height: 60,
@@ -94,4 +97,4 @@ const styles = StyleSheet.create({
   minimumRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.primary100, overflow: 'hidden' },
   progress: { height: 6, backgroundColor: colors.primary },
-});
+}));

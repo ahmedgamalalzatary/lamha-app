@@ -1,12 +1,13 @@
 import { Search } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useReduceMotion } from '@/core/hooks/useReduceMotion';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 const EVERY_MS = 2200;
 
@@ -15,6 +16,8 @@ const EVERY_MS = 2200;
  * the word changing every couple of seconds. It opens the search screen (§8.13).
  */
 export function RotatingSearch({ words, onPress }: { words: string[]; onPress?: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const reduced = useReduceMotion();
   const [index, setIndex] = useState(0);
@@ -45,7 +48,7 @@ export function RotatingSearch({ words, onPress }: { words: string[]; onPress?: 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   box: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -66,4 +69,4 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, overflow: 'hidden' },
   wordBox: { flexShrink: 1 },
-});
+}));

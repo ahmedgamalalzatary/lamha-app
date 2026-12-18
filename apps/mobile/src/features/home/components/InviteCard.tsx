@@ -1,17 +1,20 @@
 import { formatAmount, type InviteRewards } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { UserPlus, X } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /**
  * The invite card (contract §8.2, lamha's look): "اربح 300 ج.م عن كل صديق — وصديقك يحصل على 25 ج.م فور
  * تسجيله", with ✕ to close it. Tapping it opens ادعُ أصدقاءك (Phase 19).
  */
 export function InviteCard({ rewards, onClose }: { rewards: InviteRewards; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const t = useT();
   return (
@@ -43,7 +46,7 @@ export function InviteCard({ rewards, onClose }: { rewards: InviteRewards; onClo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -66,4 +69,4 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   close: { alignSelf: 'flex-start' },
-});
+}));

@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { ChevronLeft, Headset, List, MessageSquare, PhoneCall } from 'lucide-react-native';
-import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Modal, Pressable, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
+import { fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AccountRow } from '@/features/account/components/AccountRow';
 import { useSupportPhones } from '../api/support';
 
@@ -16,6 +17,8 @@ import { useSupportPhones } from '../api/support';
  * chat, قدّم شكوى (the "نوع الشكوى" menu), قدّم اقتراح, أسئلة بتتكرر and التواصل معنا's numbers.
  */
 export function SupportRows() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <>
@@ -32,6 +35,8 @@ export function SupportRows() {
  * driver/driver-complaint-type-picker-previous-general.jpg) [Derived: its exact place].
  */
 export function ComplaintTypeMenu({ visible, onClose, onPastOrder, onGeneral }: { visible: boolean; onClose: () => void; onPastOrder: () => void; onGeneral: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -49,6 +54,8 @@ export function ComplaintTypeMenu({ visible, onClose, onPastOrder, onGeneral }: 
 }
 
 function MenuRow({ icon: Icon, label, onPress }: { icon: typeof List; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.menuRow}>
       <AppText size={fontSizes.listTitle + 1} style={styles.grow}>
@@ -61,6 +68,8 @@ function MenuRow({ icon: Icon, label, onPress }: { icon: typeof List; label: str
 
 /** التواصل معنا: the numbers the admin keeps; tapping one calls it. */
 export function ContactList({ open }: { open: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const phones = useSupportPhones(open);
   if (phones.isPending) return <Skeleton style={styles.skeleton} />;
@@ -90,7 +99,7 @@ export function ContactList({ open }: { open: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   group: { marginTop: spacing.xl, marginBottom: spacing.xs },
   grow: { flex: 1 },
   menuBackdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xxl * 2 },
@@ -106,4 +115,4 @@ const styles = StyleSheet.create({
   phones: { gap: spacing.md, paddingBottom: spacing.md },
   phone: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg },
   phoneIcon: { width: sizes.touch, height: sizes.touch, borderRadius: radius.md, backgroundColor: colors.blue50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

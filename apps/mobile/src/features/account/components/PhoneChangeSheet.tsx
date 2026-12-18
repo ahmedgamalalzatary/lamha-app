@@ -1,6 +1,6 @@
 import { isEgyptianMobile, normalizePhone, OTP } from '@tawsela/shared';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -9,7 +9,8 @@ import { toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, spacing } from '@/core/theme';
+import { fonts, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { meApi } from '../api/me';
 
 /**
@@ -18,6 +19,8 @@ import { meApi } from '../api/me';
  * title says so. The code step after it is not captured: it uses the "رمز التحقق" boxes [Open].
  */
 export function PhoneChangeSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useTextStart();
   const t = useT();
   const [phone, setPhone] = useState('');
@@ -102,7 +105,7 @@ export function PhoneChangeSheet({ visible, onClose }: { visible: boolean; onClo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   body: { gap: spacing.lg, paddingTop: spacing.lg, paddingHorizontal: spacing.sm, paddingBottom: spacing.xl },
   input: {
     minHeight: 60,
@@ -119,4 +122,4 @@ const styles = StyleSheet.create({
   error: { marginTop: spacing.xs },
   button: { minHeight: 58, marginTop: spacing.md },
   sentTo: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-});
+}));

@@ -14,7 +14,8 @@ import { SideScroll } from '@/components/SideScroll';
 import { errorMessage } from '@/core/api/error-message';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useFavorites, useStorePage, useToggleFavorite } from '../api/store';
 import { CartBar } from '../components/CartBar';
 import { CategoriesSheet } from '../components/CategoriesSheet';
@@ -43,6 +44,8 @@ const BOTTOM_ROOM = 140;
  * [Open] The market's themed rails (banner + products) are not built.
  */
 export function StoreScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id: string; product?: string }>();
@@ -233,6 +236,7 @@ function MenuList({
 
 /** The market layout's "العروض" (§8.4): its discounted products side by side; "عرض الكل" opens them as one grid. */
 function Deals({ store, actions }: { store: StorePage; actions: ProductActions }) {
+  const styles = useStyles();
   const t = useT();
   const deals = store.categories.flatMap((c) => c.products).filter((p) => p.active && productSaving(p) > 0);
   if (!deals.length) return null;
@@ -261,6 +265,7 @@ const GRID = 4;
 
 /** The market layout's "الأقسام" (contract §8.4): main categories as pictures; each opens its page. */
 function CategoryGrid({ store }: { store: StorePage }) {
+  const styles = useStyles();
   const t = useT();
   const mains = store.categories.filter((c) => c.parentId === null);
   if (!mains.length) return <NoProducts />;
@@ -286,6 +291,8 @@ function CategoryGrid({ store }: { store: StorePage }) {
 }
 
 function CategoryTile({ storeId, category }: { storeId: number; category: Category }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const uri = mediaUrl(category.image);
   return (
     <PressableScale
@@ -303,7 +310,7 @@ function CategoryTile({ storeId, category }: { storeId: number; category: Catego
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   errorBox: { padding: spacing.lg, gap: spacing.md },
   skeletonRows: { padding: spacing.lg, gap: spacing.md },
@@ -328,4 +335,4 @@ const styles = StyleSheet.create({
   underline: { textDecorationLine: 'underline' },
   // The same padding as SectionTitle's row, so the link sits level with "العروض" (it sat higher).
   seeAll: { paddingTop: spacing.xl, paddingBottom: spacing.sm },
-});
+}));

@@ -11,7 +11,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Images, type LucideIcon, Pencil, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -23,7 +23,8 @@ import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, shadows, spacing } from '@/core/theme';
+import { fonts, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { pharmacyApi, requestCheckout } from '../api/pharmacy';
 
 /** Sharp enough to read a prescription; the API keeps it at 1600 px at most. */
@@ -40,6 +41,8 @@ type Photo = { uri: string; base64: string } | { uri: string; uploaded: string }
  * starts with its photo and text.
  */
 export function RequestScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
   const params = useLocalSearchParams<{ pharmacy: string; kind: string; image?: string; text?: string }>();
@@ -147,6 +150,8 @@ export function RequestScreen() {
 
 /** "التقط صورة" and "اختر من المعرض": two soft pen boxes. */
 function Choice({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.choice}>
       <Icon size={30} color={colors.primaryIcon} />
@@ -157,7 +162,7 @@ function Choice({ icon: Icon, label, onPress }: { icon: LucideIcon; label: strin
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   body: { padding: spacing.lg, gap: spacing.lg },
@@ -178,4 +183,4 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.lg },
   choice: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, minHeight: 110, borderRadius: radius.lg,
     borderWidth: 1, borderColor: colors.primary100, backgroundColor: colors.primary50 },
-});
+}));

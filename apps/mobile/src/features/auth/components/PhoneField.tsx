@@ -1,12 +1,15 @@
 import { ChevronDown, Phone } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { TextField } from '@/components/TextField';
 import { useT, useLabelStart } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /** Egypt only (contract §7): the country box shows the flag and +2 and opens nothing. */
 function Country({ round }: { round?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.country} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <AppText size={round ? 26 : 22}>🇪🇬</AppText>
@@ -26,6 +29,7 @@ interface Props {
 
 /** Tawsilty's phone step: the number with its label in the border and a ✕, the country box beside it. */
 export function PhoneField({ value, onChangeText, error }: Props) {
+  const styles = useStyles();
   const t = useT();
   return (
     <View style={styles.row}>
@@ -51,6 +55,8 @@ export function PhoneField({ value, onChangeText, error }: Props) {
 
 /** "أهلاً بعودتك": the phone typed on the step before, locked, with the 11/11 count under it. */
 export function LockedPhone({ phone }: { phone: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useLabelStart();
   const t = useT();
   return (
@@ -72,7 +78,7 @@ export function LockedPhone({ phone }: { phone: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   number: { flex: 2.2 },
   countryBox: {
@@ -98,4 +104,4 @@ const styles = StyleSheet.create({
   },
   lockedNumber: { flex: 1 },
   count: { alignSelf: 'flex-end', marginTop: -spacing.xs },
-});
+}));

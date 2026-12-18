@@ -1,18 +1,21 @@
 import { type OrderRequest, type PharmacyRequestKind, prescriptionCheckNeeded } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { Check } from 'lucide-react-native';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Pressable, TextInput, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { mediaUrl } from '@/core/api/client';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /**
  * A pharmacy request on the store's side (contract §8.11): which card it came from, its photo (tap
  * opens it full size) and the customer's text. [Derived] Tawsilty's partner side is not captured.
  */
 export function RequestDetails({ request }: { request: OrderRequest }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const uri = mediaUrl(request.image);
   return (
@@ -49,6 +52,8 @@ export function PriceField({
   checked: boolean;
   onChecked: (on: boolean) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
   return (
@@ -80,7 +85,7 @@ export function PriceField({
 /** قبول of a request is ready with a valid price, and for a prescription the pharmacy's check (S8 f). */
 export const priceReady = (price: number | null, kind: PharmacyRequestKind, checked: boolean) => price !== null && !prescriptionCheckNeeded(kind, checked);
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   wrap: { gap: spacing.sm },
   photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.paper },
   text: { gap: spacing.xs, backgroundColor: colors.paper, borderRadius: radius.md, padding: spacing.md },
@@ -91,4 +96,4 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   input: { minHeight: 52, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.paper, paddingHorizontal: spacing.md,
     fontFamily: fonts.regular, fontSize: fontSizes.listTitle, color: colors.ink },
-});
+}));

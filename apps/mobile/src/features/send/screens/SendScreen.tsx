@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { ArrowDown, Box, ChevronDown, FileText, KeyRound, type LucideIcon, MoreHorizontal, Package, Soup } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -16,7 +16,8 @@ import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useChosenAddress, useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
 import { newRequestId } from '@/features/checkout/api/checkout';
 import { RadioSheet } from '@/features/stores/components/RadioSheet';
@@ -38,6 +39,8 @@ const addressText = (a: Address) =>
  * pickup. It goes straight to the riders.
  */
 export function SendScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const options = useSendOptions();
   const { address } = useChosenAddress();
@@ -63,6 +66,8 @@ export function SendScreen() {
 }
 
 function SendForm({ options, address }: { options: NonNullable<ReturnType<typeof useSendOptions>['data']>; address: Address | undefined }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const client = useQueryClient();
@@ -241,6 +246,8 @@ function SendForm({ options, address }: { options: NonNullable<ReturnType<typeof
 
 /** "هيستلم من" / "هيسلم في": the zone (opens the list) and the written details. */
 function Place(p: { label: string; dot: string; zone: string; text: string; placeholder: string; onZone: () => void; onText: (text: string) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
   return (
@@ -272,7 +279,7 @@ function Place(p: { label: string; dot: string; zone: string; text: string; plac
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   body: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
@@ -298,4 +305,4 @@ const styles = StyleSheet.create({
   footer: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, backgroundColor: colors.sheet,
     borderTopWidth: 1, borderTopColor: colors.line },
   centred: { textAlign: 'center' },
-});
+}));

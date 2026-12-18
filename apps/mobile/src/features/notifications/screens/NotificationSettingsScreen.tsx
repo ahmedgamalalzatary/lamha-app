@@ -8,7 +8,8 @@ import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { session, useSession } from '@/core/auth/session';
 import { useT } from '@/core/i18n';
-import { colors, shadows, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { meApi } from '@/features/account/api/me';
 
 /**
@@ -17,6 +18,7 @@ import { meApi } from '@/features/account/api/me';
  * الإشعار" (off: pushes arrive silent). The SMS switch is left out: Tawsela sends no SMS.
  */
 export function NotificationSettingsScreen() {
+  const styles = useStyles();
   const t = useT();
   const enabled = useSession((s) => s.user?.notificationsEnabled ?? true);
   const sound = useSession((s) => s.user?.notificationSound ?? true);
@@ -63,6 +65,8 @@ export function NotificationSettingsScreen() {
 }
 
 function Row({ label, hint, last, children }: { label: string; hint: string; last?: boolean; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={[styles.row, !last && styles.rule]}>
       <View style={styles.grow}>
@@ -76,10 +80,10 @@ function Row({ label, hint, last, children }: { label: string; hint: string; las
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   card: { marginHorizontal: spacing.lg, padding: spacing.lg, paddingBottom: spacing.sm, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   rule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   grow: { flex: 1, gap: 2 },
-});
+}));

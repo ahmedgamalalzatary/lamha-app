@@ -202,7 +202,6 @@ const dark: Colors = {
   shimmer: 'rgba(255,255,255,0.08)',
 };
 
-
 /** Noto Sans Arabic weights (lamha's font; it covers Latin and digits too), loaded in the root layout. */
 export const fonts = {
   regular: 'NotoSansArabic_400Regular',
@@ -293,6 +292,3 @@ export const themes: Record<'light' | 'dark', Theme> = {
   light: { dark: false, colors: light, shadows: makeShadows(light), tones: makeTones(light) },
   dark: { dark: true, colors: dark, shadows: makeShadows(dark), tones: makeTones(dark) },
 };
-
-// Until every screen takes its colours from `theme-mode.ts` (dark mode step 3).
-export const { colors, shadows, tones } = themes.light;

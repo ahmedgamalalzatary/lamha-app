@@ -12,7 +12,8 @@ import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { toast } from '@/components/Toast';
 import { useFavorites, useToggleFavorite } from '@/features/store/api/store';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { OfferBadges } from '@/features/offers/components/OfferBadges';
 import { closedLook, GREYSCALE } from './closed-look';
 import { StoreMeta } from './StoreMeta';
@@ -21,6 +22,8 @@ const SIZE = 92;
 
 /** A store's square picture: its cover with the logo in the corner; greyscale with "مغلق" while closed (§6.3). */
 export function StorePicture({ store, size = SIZE }: { store: CatalogStore; size?: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const cover = mediaUrl(store.cover ?? store.logo);
   const logo = store.cover ? mediaUrl(store.logo) : null;
@@ -45,6 +48,8 @@ export function StorePicture({ store, size = SIZE }: { store: CatalogStore; size
 
 /** The heart on a store row: adds the store to المفضلة or takes it out. */
 function FavoriteHeart({ store }: { store: CatalogStore }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const favorites = useFavorites();
   const toggle = useToggleFavorite();
@@ -71,6 +76,8 @@ function FavoriteHeart({ store }: { store: CatalogStore }) {
  * corner. Opens the store.
  */
 export function StoreRow({ store, heart = true }: { store: CatalogStore; heart?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   return (
@@ -103,6 +110,7 @@ export function StoreRow({ store, heart = true }: { store: CatalogStore; heart?:
 }
 
 export function StoreRowSkeleton() {
+  const styles = useStyles();
   return (
     <View style={[styles.row, styles.wrap]}>
       <Skeleton style={{ width: SIZE, height: SIZE, borderRadius: radius.card }} />
@@ -114,7 +122,7 @@ export function StoreRowSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   wrap: { marginHorizontal: spacing.lg },
   row: { flexDirection: 'row', gap: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, padding: 10, ...shadows.sheet },
   picture: { alignItems: 'center', justifyContent: 'center' },
@@ -125,4 +133,4 @@ const styles = StyleSheet.create({
   closed: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', borderRadius: radius.card, overflow: 'hidden' },
   closedPill: { backgroundColor: colors.closedShade, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   text: { flex: 1, gap: 6, alignItems: 'flex-start', paddingVertical: 2 },
-});
+}));

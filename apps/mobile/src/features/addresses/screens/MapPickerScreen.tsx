@@ -11,7 +11,8 @@ import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
 import { type LocationMissing, locationMissing, turnOnLocation } from '@/core/location/turn-on-location';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAddresses } from '../api/addresses';
 import { mapAvailable, mapProvider } from '../map-available';
 import { PIN_ZOOM, usePickedSpot, zoomOf } from '../picked-spot';
@@ -42,6 +43,8 @@ const keyOf = (p: LatLng) => `${p.lat},${p.lng}`;
  * order's spot (§8.6 [Client]); otherwise it opens a new address form.
  */
 export function MapPickerScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
   const { from } = useLocalSearchParams<{ from?: string }>();
@@ -237,6 +240,7 @@ export function MapPickerScreen() {
 }
 
 function Round({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scaleTo={0.92} style={styles.round}>
       {children}
@@ -244,8 +248,7 @@ function Round({ label, onPress, children }: { label: string; onPress: () => voi
   );
 }
 
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.surface },
   standIn: { alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, backgroundColor: colors.input },
   centred: { textAlign: 'center' },
@@ -267,4 +270,4 @@ const styles = StyleSheet.create({
   spotRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   spotIcon: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
   hint: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-});
+}));

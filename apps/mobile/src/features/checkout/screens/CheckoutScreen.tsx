@@ -39,7 +39,8 @@ import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useChosenAddress } from '@/features/addresses/hooks/chosen-address';
 import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { confirmOnMap, usePickedSpot } from '@/features/addresses/picked-spot';
@@ -64,6 +65,7 @@ const couponError = (e: unknown) => e instanceof ApiRequestError && e.code?.star
  * قبل الصيدلية"; codes and points are not offered on it [Owner, 2026-11-26].
  */
 export function CheckoutScreen() {
+  const styles = useStyles();
   const t = useT();
   const params = useLocalSearchParams<{ storeId?: string; pharmacy?: string; kind?: string; image?: string; text?: string }>();
   const request = requestFrom(params);
@@ -98,6 +100,8 @@ function requestFrom(p: { pharmacy?: string; kind?: string; image?: string; text
 }
 
 function CheckoutBody({ cart, request }: { cart: CustomerCart; request?: undefined } | { cart?: undefined; request: Requested }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const client = useQueryClient();
@@ -521,6 +525,8 @@ function paidFrom(bill: CheckoutQuote, wallet: boolean, points: boolean) {
 
 /** A radio card: an icon tile, the label (and a grey line), and the dot; orange once chosen (lamha's PayOption). */
 function Choice({ icon, label, sub, checked, chevron, onPress }: { icon: ReactNode; label: string; sub?: string; checked: boolean; chevron?: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onPress} scaleTo={0.99} style={[styles.choice, checked && styles.choiceOn]}>
       <View style={[styles.choiceTile, checked && styles.choiceTileOn]}>{icon}</View>
@@ -545,6 +551,8 @@ function Choice({ icon, label, sub, checked, chevron, onPress }: { icon: ReactNo
  * and points (green, taken off), the tip (L3 #8), then الإجمالي: what is left to pay in cash.
  */
 function Summary({ bill, walletPaid, pointsPaid, tip, toPay }: { bill: CheckoutQuote; walletPaid: number; pointsPaid: number; tip: number; toPay: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   return (
@@ -592,7 +600,7 @@ function Summary({ bill, walletPaid, pointsPaid, tip, toPay }: { bill: CheckoutQ
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   body: { paddingBottom: spacing.xl, gap: spacing.lg, paddingTop: spacing.sm },
@@ -623,4 +631,4 @@ const styles = StyleSheet.create({
   final: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, padding: spacing.sm + 2, borderRadius: radius.md, backgroundColor: colors.primary50 },
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet },
   slot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-});
+}));

@@ -2,14 +2,15 @@ import type { CatalogStore, PharmacyRequestKind } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { ArrowLeft, Camera, type LucideIcon, ReceiptText, Zap } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { OfferBadges } from '@/features/offers/components/OfferBadges';
 import { useStores } from '@/features/stores/api/stores';
 import { StoreMeta } from '@/features/stores/components/StoreMeta';
@@ -21,6 +22,8 @@ import { StorePicture } from '@/features/stores/components/StoreRow';
  * Each opens "اختر صيدلية (<n>)"; a pharmacy's "التالي" opens "الروشتة" for it.
  */
 export function PharmacyRequestCard() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const [kind, setKind] = useState<PharmacyRequestKind | null>(null);
   return (
@@ -51,6 +54,8 @@ export function PharmacyRequestCard() {
 }
 
 function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.tile}>
       <Icon size={32} color={colors.primaryIcon} strokeWidth={1.6} />
@@ -66,6 +71,8 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string;
  * cancelled request sent again, L7 #19) the request screen starts with its photo and text.
  */
 export function ChoosePharmacy({ kind, onClose, prefill }: { kind: PharmacyRequestKind | null; onClose: () => void; prefill?: { image: string | null; text: string } }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const pharmacies = useStores({ vertical: 'pharmacy' });
   const list = pharmacies.data ?? [];
@@ -111,7 +118,7 @@ export function ChoosePharmacy({ kind, onClose, prefill }: { kind: PharmacyReque
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   section: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   grow: { flex: 1 },
   card: { borderRadius: 20, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: colors.sheet },
@@ -127,4 +134,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 46, borderRadius: radius.md, backgroundColor: colors.primary50 },
   none: { textAlign: 'center', paddingVertical: spacing.xl },
-});
+}));

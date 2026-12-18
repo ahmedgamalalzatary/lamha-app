@@ -1,6 +1,6 @@
 import { type DriverPointsEntry, formatMoney } from '@tawsela/shared';
 import { Banknote, Gauge, Star } from 'lucide-react-native';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -8,7 +8,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, sizes, spacing } from '@/core/theme';
+import { fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAgo } from '@/features/partner/components/parts';
 import { useDriverPoints } from '../api/driver';
 
@@ -18,6 +19,8 @@ import { useDriverPoints } from '../api/driver';
  * Owner's answer (2026-11-26): the admin pays the balance in cash, which starts it again.
  */
 export function DriverPointsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const points = useDriverPoints();
@@ -85,6 +88,8 @@ export function DriverPointsScreen() {
 }
 
 function Row({ entry: e }: { entry: DriverPointsEntry }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const ago = useAgo();
@@ -109,7 +114,7 @@ function Row({ entry: e }: { entry: DriverPointsEntry }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   list: { padding: spacing.lg, gap: spacing.md },
@@ -122,4 +127,4 @@ const styles = StyleSheet.create({
   level: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.lg + 2, backgroundColor: colors.sheet, padding: spacing.md, ...shadows.sheet },
   rowIcon: { width: sizes.icon, height: sizes.icon, borderRadius: sizes.icon / 2, alignItems: 'center', justifyContent: 'center' },
-});
+}));

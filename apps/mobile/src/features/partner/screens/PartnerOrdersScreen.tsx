@@ -1,7 +1,7 @@
 import { type OrderStatus, orderStatusLabel } from '@tawsela/shared';
 import { ReceiptText } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -11,7 +11,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { SideScroll } from '@/components/SideScroll';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { usePartnerOrderCounts, usePartnerOrders } from '../api/partner';
 import { PartnerOrderCard, STATUS_TABS } from '../components/parts';
 
@@ -21,6 +22,8 @@ import { PartnerOrderCard, STATUS_TABS } from '../components/parts';
  * captured; the tabs follow the admin orders page.
  */
 export function PartnerOrdersScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const [status, setStatus] = useState<OrderStatus>('pending_review');
@@ -83,7 +86,7 @@ export function PartnerOrdersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   tabsBar: { borderBottomWidth: 1, borderBottomColor: colors.line },
   tabs: { paddingHorizontal: spacing.sm },
@@ -93,4 +96,4 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
   list: { padding: spacing.lg, gap: spacing.md },
   skeleton: { height: 130, borderRadius: radius.card },
-});
+}));

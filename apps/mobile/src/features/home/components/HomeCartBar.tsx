@@ -1,11 +1,12 @@
 import { formatMoney } from '@tawsela/shared';
 import { type Href, router } from 'expo-router';
 import { ShoppingBag } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useCart, useCarts } from '@/features/cart/api/cart';
 
 /**
@@ -21,6 +22,8 @@ export function HomeCartBar() {
 }
 
 function Bar({ storeId, storeName, carts, count }: { storeId: number; storeName: string; carts: number; count: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const one = carts === 1;
@@ -57,10 +60,10 @@ function Bar({ storeId, storeName, carts, count }: { storeId: number; storeName:
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   wrap: { position: 'absolute', start: 0, end: 0, bottom: spacing.md, paddingHorizontal: spacing.md },
   bar: { height: 60, borderRadius: 18, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, ...shadows.lift },
   bag: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: -6, end: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: colors.marker, alignItems: 'center', justifyContent: 'center' },
   texts: { flex: 1, alignItems: 'flex-start' },
-});
+}));

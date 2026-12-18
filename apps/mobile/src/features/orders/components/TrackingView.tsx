@@ -10,7 +10,8 @@ import { PressableScale } from '@/components/PressableScale';
 import { StoreLogo } from '@/components/StoreLogo';
 import { mediaUrl } from '@/core/api/client';
 import { type TranslationKey, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { mapAvailable, mapProvider } from '@/features/addresses/map-available';
 import { orderTime } from '@/features/partner/components/parts';
 import { useTick } from '../hooks/useTick';
@@ -44,6 +45,8 @@ function ViewMarker(props: MapMarkerProps) {
  * live over the socket (useCustomerLive); older than a minute it greys and says how old it is.
  */
 export function TrackingView({ order: o, children }: { order: CustomerOrderDetails; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -170,7 +173,7 @@ export function TrackingView({ order: o, children }: { order: CustomerOrderDetai
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   map: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.paper },
   noMap: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary50 },
@@ -218,4 +221,4 @@ const styles = StyleSheet.create({
   segmentDone: { backgroundColor: colors.success },
   segmentNow: { backgroundColor: colors.primary },
   rest: { padding: spacing.lg, gap: spacing.lg },
-});
+}));

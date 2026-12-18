@@ -1,12 +1,13 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { RotateCcw } from 'lucide-react-native';
 import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { reportCrash, useCrash } from './crash-report';
 import { resetApp } from './reset';
 
@@ -15,6 +16,8 @@ import { resetApp } from './reset';
  * "وصّل توقف", it says so and offers "reset the app", which does what clearing its data does.
  */
 export function CrashScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const [resetting, setResetting] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -78,10 +81,10 @@ export function CrashBoundary({ children }: { children: ReactNode }) {
   return <Boundary crashed={crashed}>{children}</Boundary>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper, padding: spacing.xl, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   tile: { width: 80, height: 80, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary50, marginBottom: spacing.sm },
   center: { textAlign: 'center' },
   message: { maxWidth: 300, lineHeight: 24 },
   button: { alignSelf: 'stretch', marginTop: spacing.md },
-});
+}));

@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Images, type LucideIcon } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { PressableScale } from '@/components/PressableScale';
@@ -8,7 +8,8 @@ import { toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { meApi } from '../api/me';
 
 /** A square crop, made small enough to send quickly; the API stores it as JPEG. */
@@ -16,6 +17,7 @@ const PICK: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEdi
 
 /** Tawsilty's "اختر صورة" sheet (profile-avatar-choose-photo-sheet): "التقاط صورة" or "من المعرض". */
 export function PhotoSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const styles = useStyles();
   const t = useT();
 
   const pick = useSubmit(async (from: 'camera' | 'gallery') => {
@@ -44,6 +46,8 @@ export function PhotoSheet({ visible, onClose }: { visible: boolean; onClose: ()
 }
 
 function Choice({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.choice}>
       <View style={styles.circle}>
@@ -54,8 +58,8 @@ function Choice({ icon: Icon, label, onPress }: { icon: LucideIcon; label: strin
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { flexDirection: 'row', justifyContent: 'center', gap: 72, paddingVertical: spacing.xl },
   choice: { alignItems: 'center', gap: spacing.lg },
   circle: { width: 112, height: 112, borderRadius: 56, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

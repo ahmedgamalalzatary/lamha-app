@@ -1,11 +1,11 @@
 import type { Href } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StyleSheet } from 'react-native';
+import { } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { TopBar } from '@/components/TopBar';
 import { useT } from '@/core/i18n';
-import { colors } from '@/core/theme';
+import { createStyles } from '@/core/theme-mode';
 import { signInFor } from '../finish';
 
 /**
@@ -13,6 +13,7 @@ import { signInFor } from '../finish';
  * which comes back here after signing in.
  */
 export function GuestPrompt({ title, icon, message, back }: { title: string; icon: LucideIcon; message: string; back: Href }) {
+  const styles = useStyles();
   const t = useT();
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -22,6 +23,6 @@ export function GuestPrompt({ title, icon, message, back }: { title: string; ico
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
-});
+}));

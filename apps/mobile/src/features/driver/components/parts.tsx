@@ -2,7 +2,7 @@ import { type DriverOffer, formatMoney } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { Banknote, MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { Perforation } from '@/components/Receipt';
@@ -11,7 +11,8 @@ import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { SendPlaces } from '@/features/send/components/SendPlaces';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useAcceptOffer, useSkipOffer } from '../api/driver';
 
 /** "8:30 PM" in Cairo time, as the slot list and the store's details read (Latin digits, §7). */
@@ -65,6 +66,8 @@ export function useAnswerOffer() {
  * accepts.
  */
 export function OfferFacts({ offer }: { offer: DriverOffer }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const money = (n: number) => formatMoney(n, locale);
@@ -158,6 +161,8 @@ export function OfferFacts({ offer }: { offer: DriverOffer }) {
 
 /** lamha's pair: an outlined تخطّي and the wider pen "اقبل المشوار". */
 export function OfferButtons({ offer, busy, onAccept, onSkip }: { offer: DriverOffer; busy: boolean; onAccept: () => void; onSkip: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <View style={styles.buttons}>
@@ -189,6 +194,7 @@ export function OfferButtons({ offer, busy, onAccept, onSkip }: { offer: DriverO
 
 /** An offer on الشغل: lamha's white offer card with "مشوار جديد #code" on top. */
 export function OfferCard({ offer }: { offer: DriverOffer }) {
+  const styles = useStyles();
   const t = useT();
   const answer = useAnswerOffer();
   return (
@@ -202,7 +208,7 @@ export function OfferCard({ offer }: { offer: DriverOffer }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   facts: { gap: spacing.md },
   perf: { marginVertical: 0 },
   stops: { gap: spacing.md },
@@ -218,4 +224,4 @@ const styles = StyleSheet.create({
   accept: { flex: 2, backgroundColor: colors.primary },
   skip: { flex: 1, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
   card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, padding: 20, gap: spacing.md, ...shadows.lift },
-});
+}));

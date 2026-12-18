@@ -1,7 +1,8 @@
 import { OTP, toLatinDigits } from '@tawsela/shared';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { colors, radius } from '@/core/theme';
+import { Pressable, TextInput, View } from 'react-native';
+import { radius } from '@/core/theme';
+import { createStyles } from '@/core/theme-mode';
 import { AppText } from './AppText';
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
  * show them left to right, with an orange caret in the next box.
  */
 export function OtpInput({ value, onChange, label }: Props) {
+  const styles = useStyles();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(true);
   return (
@@ -52,7 +54,7 @@ export function OtpInput({ value, onChange, label }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   // The digits read left to right in Arabic too, as in the screenshot.
   row: { flexDirection: 'row', direction: 'ltr', justifyContent: 'space-between', gap: 16 },
   box: {
@@ -68,4 +70,4 @@ const styles = StyleSheet.create({
   current: { borderColor: colors.lineStrong },
   caret: { width: 2, height: 30, backgroundColor: colors.primary },
   hidden: { position: 'absolute', opacity: 0, width: 1, height: 1 },
-});
+}));

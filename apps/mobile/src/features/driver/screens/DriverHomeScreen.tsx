@@ -1,7 +1,7 @@
 import { type DriverShiftState, formatMoney } from '@tawsela/shared';
 import { Ban, CalendarClock, Power, TimerReset } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -11,7 +11,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDriverEarnings, useDriverOffers, useDriverShift, useShiftAction } from '../api/driver';
 import { LocationGate, useLocationOn } from '../components/LocationGate';
 import { NoOrdersNow } from '../components/NoOrdersNow';
@@ -25,6 +26,8 @@ import { cairoTime, OfferCard, useNow } from '../components/parts';
  * [Owner, 2026-11-29] No map behind the cards: the order screen links to the map.
  */
 export function DriverHomeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const location = useLocationOn();
   const shift = useDriverShift();
   const offers = useDriverOffers();
@@ -95,6 +98,8 @@ export function DriverHomeScreen() {
 
 /** lamha's top status card: the dot, the state in words, and the shift's end with today's money. */
 function StatusCard({ state, offers }: { state: DriverShiftState; offers: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const earnings = useDriverEarnings();
@@ -123,6 +128,8 @@ function StatusCard({ state, offers }: { state: DriverShiftState; offers: number
 
 /** "نوبة عمل محجوزة" before it; during it "بندوّرلك على مشوار قريب" with مد النوبة and إنهاء النوبة. */
 function ShiftCard({ state }: { state: DriverShiftState }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const act = useShiftAction();
   const now = useNow(true, 30_000);
@@ -237,7 +244,7 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   list: { padding: spacing.md, gap: spacing.md, flexGrow: 1 },
   top: { gap: spacing.md },
@@ -263,4 +270,4 @@ const styles = StyleSheet.create({
   blocked: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.danger, borderRadius: radius.lg, padding: spacing.md, ...shadows.lift },
   centred: { textAlign: 'center' },
   grow: { flex: 1 },
-});
+}));

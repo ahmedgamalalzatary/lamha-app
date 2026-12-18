@@ -13,7 +13,8 @@ import { StoreLogo } from '@/components/StoreLogo';
 import { TopBar } from '@/components/TopBar';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useMyOrders } from '@/features/checkout/api/checkout';
 import { orderDate } from '@/features/partner/components/parts';
 
@@ -23,6 +24,8 @@ import { orderDate } from '@/features/partner/components/parts';
  * a row opens the complaint form about it.
  */
 export function PickOrderScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const orders = useMyOrders();
@@ -79,7 +82,7 @@ export function PickOrderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.md },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl },
@@ -88,4 +91,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 14 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   grow: { flex: 1, minWidth: 0 },
-});
+}));

@@ -2,14 +2,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { ChevronDown, Heart, MapPin } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useSession } from '@/core/auth/session';
 import { useDeliverTo } from '@/features/addresses/hooks/useDeliverTo';
 import { useT } from '@/core/i18n';
-import { colors, sizes, spacing, tones } from '@/core/theme';
+import { sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { RotatingSearch } from './RotatingSearch';
 
 /**
@@ -18,6 +19,8 @@ import { RotatingSearch } from './RotatingSearch';
  * no name for a guest) over "نفسك في إيه النهارده؟", and the search box.
  */
 export function HomeHeader() {
+  const { colors, tones } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const deliverTo = useDeliverTo();
   const insets = useSafeAreaInsets();
@@ -67,7 +70,7 @@ export function HomeHeader() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   wrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   addressRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -83,4 +86,4 @@ const styles = StyleSheet.create({
   address: { flexShrink: 1 },
   hello: { gap: 2 },
   helloText: { opacity: 0.85 },
-});
+}));

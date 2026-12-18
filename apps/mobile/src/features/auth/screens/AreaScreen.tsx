@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useNavigation } from 'expo-router';
 import { MapPin } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Skeleton } from '@/components/Skeleton';
@@ -11,7 +11,8 @@ import { api } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
 import { useOnboarding } from '@/core/onboarding';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AuthLayout } from '../components/AuthLayout';
 
 /**
@@ -21,6 +22,8 @@ import { AuthLayout } from '../components/AuthLayout';
  * the address form's map does that once there is an account.
  */
 export function AreaScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const zones = useQuery({ queryKey: ['zones'], queryFn: () => api<ZoneOption[]>('/zones', { auth: false }) });
   const navigation = useNavigation();
@@ -76,11 +79,11 @@ export function AreaScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   skeleton: { height: 120, borderRadius: radius.lg },
   error: { gap: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, height: 44, borderRadius: radius.pill,
     backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primaryIcon },
-});
+}));

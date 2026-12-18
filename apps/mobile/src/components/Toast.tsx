@@ -1,10 +1,11 @@
 import { CircleAlert, CircleCheck } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
+import { } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { EASE_OUT } from '@/core/motion/motion';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 
 /** lamha's toast: a dark ink card at the top; errors and successes add a coloured icon (contract §6.3). */
@@ -42,6 +43,8 @@ export const toast = {
 
 /** Render once, at the root of the app. */
 export function ToastHost() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const current = useToastStore((s) => s.current);
   const insets = useSafeAreaInsets();
   if (!current) return null;
@@ -69,8 +72,8 @@ export function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   wrap: { position: 'absolute', start: spacing.lg, end: spacing.lg, alignItems: 'center', zIndex: 100 },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: 400, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, backgroundColor: colors.inkFill, ...shadows.lift },
   text: { flexShrink: 1, textAlign: 'center' },
-});
+}));

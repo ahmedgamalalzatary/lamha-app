@@ -5,7 +5,8 @@ import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { PressableScale } from '@/components/PressableScale';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /** ☰ on the restaurant layout (contract §8.4): every category with its item count. */
 export function CategoriesSheet({
@@ -23,6 +24,8 @@ export function CategoriesSheet({
   onPick: (id: number) => void;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose} scroll>
       {categories.map((c) => (
@@ -48,7 +51,7 @@ export function CategoriesSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -59,4 +62,4 @@ const styles = StyleSheet.create({
   },
   mark: { position: 'absolute', start: -spacing.lg, top: spacing.md, bottom: spacing.md, width: 4, backgroundColor: colors.ink },
   count: { flex: 1 },
-});
+}));

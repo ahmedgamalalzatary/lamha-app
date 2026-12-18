@@ -2,7 +2,8 @@ import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useT } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import type { TabSpec } from './tabs';
 
 interface Props extends BottomTabBarProps {
@@ -17,6 +18,8 @@ interface Props extends BottomTabBarProps {
  * icon as a pen circle with a white ring.
  */
 export function LamhaTabBar({ state, emitter, navigateToTab, insets, tabs, labels, badges }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
@@ -62,7 +65,7 @@ export function LamhaTabBar({ state, emitter, navigateToTab, insets, tabs, label
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   bar: { flexDirection: 'row', backgroundColor: colors.sheet, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   tab: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 6 },
   ink: { position: 'absolute', top: 0, width: 40, height: 3, borderBottomLeftRadius: radius.pill, borderBottomRightRadius: radius.pill, backgroundColor: colors.primary },
@@ -82,4 +85,4 @@ const styles = StyleSheet.create({
   },
   // The Arabic font's tall line box clipped the digit inside the 18px circle on Android (phone check, 2026-11-29).
   badgeText: { lineHeight: 13, includeFontPadding: false, textAlignVertical: 'center' },
-});
+}));

@@ -6,7 +6,8 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { authApi } from '../api/auth';
 import { AuthLayout } from '../components/AuthLayout';
 import { PhoneField } from '../components/PhoneField';
@@ -16,6 +17,7 @@ import { PhoneField } from '../components/PhoneField';
  * SMS. Partners and drivers are told to ask the admin. The phone from the sign-in step is filled in.
  */
 export function ForgotPasswordScreen() {
+  const { colors } = useTheme();
   const t = useT();
   const params = useLocalSearchParams<{ phone?: string }>();
   const [phone, setPhone] = useState(params.phone ?? '');

@@ -4,7 +4,8 @@ import { Modal, StyleSheet, Vibration, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { AppText } from '@/components/AppText';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDriverOffers, useDriverShift } from '../api/driver';
 import { useDriverLive } from '../hooks/live';
 import { useDeliveryTracking } from '../tracking';
@@ -27,6 +28,8 @@ export function DriverLive() {
  * next round. In lamha's offer card (r01b) at the bottom, with the countdown ring.
  */
 function OfferPopup() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const shift = useDriverShift();
   const offers = useDriverOffers();
@@ -87,6 +90,8 @@ const ROUND = 2 * Math.PI * R;
 
 /** lamha's countdown ring: the pen arc shrinks as the offer's seconds run out. */
 function Countdown({ left, of }: { left: number; of: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.ring} accessible={false} importantForAccessibility="no-hide-descendants">
       <Svg width={56} height={56} viewBox="0 0 36 36" style={StyleSheet.absoluteFill}>
@@ -111,10 +116,10 @@ function Countdown({ left, of }: { left: number; of: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'flex-end', padding: spacing.md },
   card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, padding: 20, gap: spacing.md, ...shadows.lift },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   grow: { flex: 1 },
   ring: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-});
+}));

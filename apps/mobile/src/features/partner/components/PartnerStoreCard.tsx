@@ -16,7 +16,8 @@ import { toast } from '@/components/Toast';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, shadows, spacing } from '@/core/theme';
+import { fonts, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { usePartnerOrderCounts, usePartnerStore, useUpdatePartnerStore } from '../api/partner';
 
 type Taking = 'open' | 'busy' | 'closed';
@@ -29,6 +30,8 @@ const takingOf = (s: PartnerStore): Taking => (s.closedNow ? 'closed' : s.busyMi
  * [Client]. p05's bank and staff rows are left out: neither exists here.
  */
 export function PartnerStoreCard() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const store = usePartnerStore();
@@ -83,6 +86,8 @@ export function PartnerStoreCard() {
 }
 
 function Row({ icon: Icon, label, value, badge, first, onPress }: { icon: LucideIcon; label: string; value?: string; badge?: string; first?: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale
       accessibilityRole="button"
@@ -114,6 +119,8 @@ function Row({ icon: Icon, label, value, badge, first, onPress }: { icon: Lucide
 
 /** "استقبال الطلبات" with مفتوح · زحمة · مقفول; زحمة opens the minutes sheet. */
 function TakingRow({ store }: { store: PartnerStore }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const update = useUpdatePartnerStore();
   const [asking, setAsking] = useState(false);
@@ -181,6 +188,8 @@ function TakingRow({ store }: { store: PartnerStore }) {
 
 /** "المحل زحمة": the minutes customers see added to the delivery time, 5 to 120. */
 function BusySheet({ visible, current, busy, onClose, onSave }: { visible: boolean; current: number | null; busy: boolean; onClose: () => void; onSave: (minutes: number) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
   const [typed, setTyped] = useState<string | null>(null);
@@ -237,6 +246,8 @@ const hhmmOf = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d
 
 /** مواعيد العمل: when the store opens and closes (Cairo time; closing earlier runs past midnight). */
 function HoursSheet({ store, visible, onClose }: { store: PartnerStore; visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const update = useUpdatePartnerStore();
@@ -310,7 +321,7 @@ function HoursSheet({ store, visible, onClose }: { store: PartnerStore; visible:
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   wrap: { gap: spacing.md },
   grow: { flex: 1 },
   cover: { height: 150, borderRadius: radius.lg + 4 },
@@ -330,4 +341,4 @@ const styles = StyleSheet.create({
   times: { flexDirection: 'row', gap: spacing.md },
   timeBox: { flex: 1, gap: 2, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
   timeBoxOn: { borderColor: colors.primaryIcon },
-});
+}));

@@ -1,9 +1,10 @@
 import { formatClock, formatMoney, type StorePage } from '@tawsela/shared';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { hoursLine } from '../store-info';
 
 /**
@@ -11,6 +12,8 @@ import { hoursLine } from '../store-info';
  * minimum order and pickup, as label and value rows over dotted leaders.
  */
 export function InfoSheet({ store, visible, onClose }: { store: StorePage; visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const hours = hoursLine(store);
@@ -46,9 +49,9 @@ export function InfoSheet({ store, visible, onClose }: { store: StorePage; visib
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   list: { gap: spacing.md, paddingBottom: spacing.lg },
   row: { flexDirection: 'row', gap: spacing.md, paddingBottom: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.leader, borderStyle: 'dotted' },
   label: { width: 88 },
   value: { flex: 1 },
-});
+}));

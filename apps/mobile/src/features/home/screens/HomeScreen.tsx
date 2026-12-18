@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type HomeBlock, homeBlockKey, type HomeScreen as HomeData } from '@tawsela/shared';
 import { type ReactNode, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useHome } from '../api/home';
 import { BannerCarousel, BannerRail } from '../components/Banners';
 import { HomeCartBar } from '../components/HomeCartBar';
@@ -27,6 +28,8 @@ import { useInviteDismissed } from '../hooks/invite-dismissed';
  * tiles, the banner carousel, the invite card, "العروض والكوبونات", each coloured store section and each rail.
  */
 export function HomeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const home = useHome();
   const [inviteDismissed, dismissInvite] = useInviteDismissed();
@@ -104,10 +107,10 @@ function drawBlock(block: HomeBlock, home: HomeData, ctx: { guest: boolean; show
   }
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   errorBox: { padding: spacing.lg, gap: spacing.md },
   /** Room under the last block for the floating cart bar (H5). */
   underBar: { paddingBottom: spacing.xxl + 76 },
-});
+}));

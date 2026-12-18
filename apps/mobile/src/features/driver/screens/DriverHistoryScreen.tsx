@@ -3,7 +3,7 @@ import { type DriverHistoryOrder, formatMoney, orderStatusLabel } from '@tawsela
 import { router } from 'expo-router';
 import { CalendarDays, ReceiptText, Search } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -14,7 +14,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDriverHistory } from '../api/driver';
 
 const CAIRO_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
@@ -42,6 +43,8 @@ type Field = 'from' | 'to';
  * range reads "مفيش طلبات في الفترة دي"; a card opens the order.
  */
 export function DriverHistoryScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const today = CAIRO_DAY.format(new Date());
   const [draft, setDraft] = useState({ from: today, to: today });
@@ -127,6 +130,8 @@ export function DriverHistoryScreen() {
 }
 
 function DateBox({ label, day, onPress }: { label: string; day: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={`${label} ${day}`} onPress={onPress} scaleTo={0.98} style={styles.dateBox}>
       <AppText size={fontSizes.body + 1} color={colors.ink} style={styles.grow}>
@@ -138,6 +143,8 @@ function DateBox({ label, day, onPress }: { label: string; day: string; onPress:
 }
 
 function Card({ order: o }: { order: DriverHistoryOrder }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const delivered = o.status === 'delivered';
@@ -195,6 +202,8 @@ function Card({ order: o }: { order: DriverHistoryOrder }) {
 }
 
 function Totals({ earnings, delivered }: { earnings: number; delivered: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   return (
@@ -219,7 +228,7 @@ function Totals({ earnings, delivered }: { earnings: number; delivered: number }
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   dates: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, marginTop: spacing.sm },
@@ -261,4 +270,4 @@ const styles = StyleSheet.create({
   totals: { backgroundColor: colors.sheet, borderTopStartRadius: radius.sheet, borderTopEndRadius: radius.sheet, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs, ...shadows.lift },
   totalRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.md, paddingBottom: spacing.sm },
   sheet: { gap: spacing.lg, paddingBottom: spacing.md },
-});
+}));

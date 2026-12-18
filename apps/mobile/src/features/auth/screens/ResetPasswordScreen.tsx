@@ -2,19 +2,22 @@ import { isValidPassword } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Lock, Shield } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { authApi } from '../api/auth';
 import { finishSignIn } from '../finish';
 import { AuthLayout } from '../components/AuthLayout';
 
 /** Tawsilty's "كلمة مرور الحساب" after the emailed code: the password twice; it signs the customer in. */
 export function ResetPasswordScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const { ticket } = useLocalSearchParams<{ ticket: string }>();
   const [password, setPassword] = useState('');
@@ -73,7 +76,7 @@ export function ResetPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   group: { gap: spacing.md },
   hint: {
     flexDirection: 'row',
@@ -87,4 +90,4 @@ const styles = StyleSheet.create({
   },
   hintBad: { borderColor: colors.dangerText },
   save: { minHeight: 58 },
-});
+}));

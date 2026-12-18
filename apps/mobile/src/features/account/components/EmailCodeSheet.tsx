@@ -9,7 +9,8 @@ import { toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { meApi } from '../api/me';
 
 /**
@@ -18,6 +19,7 @@ import { meApi } from '../api/me';
  * the "رمز التحقق" boxes of the phone-change sheet.
  */
 export function EmailCodeSheet({ email, onClose }: { email: string | null; onClose: () => void }) {
+  const { colors } = useTheme();
   const t = useT();
   const [code, setCode] = useState('');
 

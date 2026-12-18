@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Heart } from 'lucide-react-native';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -8,7 +8,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useFavorites } from '@/features/store/api/store';
 import { StoreRow, StoreRowSkeleton } from '@/features/stores/components/StoreRow';
 
@@ -17,6 +18,8 @@ import { StoreRow, StoreRowSkeleton } from '@/features/stores/components/StoreRo
  * as lamha's store rows. Empty: "مفيش محلات في المفضلة" with "اتفرج على المحلات".
  */
 export function FavoritesScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const favorites = useFavorites();
   return (
@@ -56,9 +59,9 @@ export function FavoritesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   list: { flexGrow: 1, gap: spacing.md, paddingBottom: spacing.xl },
   errorBox: { padding: spacing.lg, gap: spacing.md },
   empty: { flex: 1, justifyContent: 'center', padding: spacing.xl },
-});
+}));

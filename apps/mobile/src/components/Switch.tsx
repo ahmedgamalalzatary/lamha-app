@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radius, shadows } from '@/core/theme';
+import { Pressable, View } from 'react-native';
+import { radius } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 interface Props {
   value: boolean;
@@ -10,6 +11,8 @@ interface Props {
 
 /** lamha's switch: green track when on, grey when off, a white knob that slides. */
 export function Switch({ value, onChange, label, disabled }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="switch"
@@ -25,7 +28,7 @@ export function Switch({ value, onChange, label, disabled }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   track: { width: 48, height: 28, borderRadius: radius.pill, justifyContent: 'center' },
   knob: {
     position: 'absolute',
@@ -40,4 +43,4 @@ const styles = StyleSheet.create({
   // In RTL "start" is the right edge: off sits on the right, as in lamha.
   knobOff: { start: 2 },
   knobOn: { start: 22 },
-});
+}));

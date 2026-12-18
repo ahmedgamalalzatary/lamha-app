@@ -1,9 +1,10 @@
 import { formatMoney } from '@tawsela/shared';
 import { type ReactNode, useState } from 'react';
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type StyleProp, View, type ViewStyle } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import { useLocale } from '@/core/i18n';
-import { colors, fontSizes, shadows, spacing, tones } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 
 /** Depth of one tooth of the torn edge (lamha's `--z`). */
@@ -11,6 +12,8 @@ const Z = 7;
 
 /** One row of zigzag teeth across `width`, pointing down (bottom edge) or up (top edge). */
 function TornEdge({ width, edge }: { width: number; edge: 'top' | 'bottom' }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   if (width <= 0) return null;
   const teeth = Math.max(1, Math.round(width / (2 * Z)));
   const step = width / teeth;
@@ -36,6 +39,7 @@ interface ReceiptProps {
 
 /** lamha's receipt: a white slip with a torn zigzag bottom edge and a soft shadow. */
 export function Receipt({ children, top, style }: ReceiptProps) {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   return (
     <View style={[styles.shadow, { marginTop: top ? Z : 0, marginBottom: Z }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -48,6 +52,8 @@ export function Receipt({ children, top, style }: ReceiptProps) {
 
 /** The dotted line between a label and its amount. */
 export function Leader() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.leader} accessible={false} importantForAccessibility="no-hide-descendants">
       <Svg height={2} width="100%">
@@ -59,6 +65,8 @@ export function Leader() {
 
 /** The dashed perforation between a receipt's sections. */
 export function Perforation({ style }: { style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View accessibilityRole="none" style={[styles.perf, style]}>
       <Svg height={2} width="100%">
@@ -85,6 +93,8 @@ interface RowProps {
 
 /** A receipt line: label, dotted leader, amount; an optional grey note under it. */
 export function ReceiptRow({ label, amount, struck, value, note, tone = 'ink', bold }: RowProps) {
+  const { colors, tones } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const color = tones.receipt[tone];
   const weight = bold ? 'semibold' : 'regular';
@@ -128,7 +138,7 @@ export function ReceiptRow({ label, amount, struck, value, note, tone = 'ink', b
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   shadow: { ...shadows.receipt },
   body: { backgroundColor: colors.sheet, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md },
   edgeBottom: { position: 'absolute', bottom: -Z, start: 0 },
@@ -138,4 +148,4 @@ const styles = StyleSheet.create({
   row: { paddingVertical: 6, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'baseline' },
   struck: { textDecorationLine: 'line-through', textDecorationColor: colors.dangerText, marginEnd: spacing.sm },
-});
+}));

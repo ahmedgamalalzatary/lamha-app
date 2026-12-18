@@ -24,7 +24,7 @@ import {
   Wallet,
 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DirectionalIcon } from '@/components/DirectionalIcon';
 import { AppText } from '@/components/AppText';
@@ -40,7 +40,8 @@ import { useSubmit } from '@/core/hooks/useSubmit';
 import { useLocale, useT } from '@/core/i18n';
 import { localePreference } from '@/core/i18n/locale';
 import { openSitePage } from '@/core/site';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { meApi } from '../api/me';
 import { AccountRow } from '../components/AccountRow';
@@ -57,6 +58,8 @@ import { AccountInviteCard } from '@/features/invite/components/AccountInviteCar
  * icon, label and balance, opening حركة المحفظة and نقاطي.
  */
 function MoneyTiles() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const wallet = useWallet();
@@ -78,6 +81,8 @@ function MoneyTiles() {
  * when he owes it) and نقاطي (speed points not yet paid out).
  */
 function DriverTiles() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const money = useDriverMoney();
@@ -141,6 +146,8 @@ function DriverRows() {
 
 /** A group's grey title over its rows (lamha's "الدعم والمساعدة", "الحساب"). */
 function GroupTitle({ label }: { label: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <AppText weight="semibold" size={14} color={colors.ink3} style={styles.group}>
       {label}
@@ -149,6 +156,7 @@ function GroupTitle({ label }: { label: string }) {
 }
 
 function Tile({ label, value, valueColor, onPress, children }: { label: string; value: string; valueColor?: string; onPress: () => void; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={`${label} ${value}`.trim()} onPress={onPress} scaleTo={0.98} style={styles.tile}>
       <View style={styles.tileTop}>
@@ -171,6 +179,8 @@ function Tile({ label, value, valueColor, onPress, children }: { label: string; 
  * Tawsilty's; drivers and partners share the screen.
  */
 export function AccountScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const nextLocale = locale === 'ar' ? 'en' : 'ar';
@@ -343,7 +353,7 @@ export function AccountScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg },
@@ -371,4 +381,4 @@ const styles = StyleSheet.create({
   tile: { flex: 1, gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.sheet, padding: spacing.lg },
   tileTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   tileLabel: { flexShrink: 1 },
-});
+}));

@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { colors, radius, tones } from '@/core/theme';
+import { ActivityIndicator, type StyleProp, View, type ViewStyle } from 'react-native';
+import { radius } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
@@ -28,6 +29,8 @@ const SIZE: Record<Size, { height: number; font: number; pad: number; corner: nu
 
 /** lamha's button: pen fill by default, rounded 16, medium label; faded while disabled. */
 export function Button({ label, onPress, variant = 'primary', size = 'md', loading, disabled, style, icon: Icon }: ButtonProps) {
+  const { tones } = useTheme();
+  const styles = useStyles();
   const off = !!(disabled || loading);
   const s = SIZE[size];
   return (
@@ -58,9 +61,9 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', loadi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   base: { alignItems: 'center', justifyContent: 'center' },
   outline: { borderWidth: 1, borderColor: colors.line },
   label: { textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-});
+}));

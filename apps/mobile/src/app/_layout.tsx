@@ -23,8 +23,7 @@ import { flushCrashReports, installCrashHandler, setCrashScreen } from '@/core/c
 import { isRTL, translate, useLocale } from '@/core/i18n';
 import { localePreference, useLocalePersisted } from '@/core/i18n/locale';
 import { queryClient } from '@/core/query';
-import { colors } from '@/core/theme';
-import { themePreference } from '@/core/theme-mode';
+import { themePreference, useTheme } from '@/core/theme-mode';
 import { useAppUpdate } from '@/core/version/app-update';
 import { ForceUpdateScreen, UpdatePrompt, useVersionCheck } from '@/core/version/VersionGate';
 
@@ -54,6 +53,7 @@ export default function RootLayout() {
 }
 
 function App() {
+  const { colors } = useTheme();
   const [fontsLoaded, fontError] = useFonts({
     NotoSansArabic_400Regular,
     NotoSansArabic_500Medium,

@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 // The owner's logo (docs/brand/logo.png), on a transparent background.
 import LOGO from '../../../../assets/images/logo.png';
 
@@ -27,6 +28,8 @@ interface Props {
  * form. Every sign-in, sign-up and password screen uses it.
  */
 export function AuthLayout({ title, subtitle, back = true, icon: Icon, children, footer }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.screen}>
       <SafeAreaView edges={['top']} style={styles.band}>
@@ -60,7 +63,7 @@ export function AuthLayout({ title, subtitle, back = true, icon: Icon, children,
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.primary },
   band: { backgroundColor: colors.primary, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl + spacing.md },
   backRow: { minHeight: 44, alignItems: 'flex-start', justifyContent: 'center' },
@@ -73,4 +76,4 @@ const styles = StyleSheet.create({
   subtitle: { marginTop: 6 },
   form: { marginTop: spacing.xl, gap: spacing.lg },
   footer: { marginTop: spacing.xl, gap: spacing.md },
-});
+}));

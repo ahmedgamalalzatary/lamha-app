@@ -6,7 +6,7 @@ import * as Google from 'expo-auth-session/providers/google';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { create } from 'zustand';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -15,7 +15,8 @@ import { api } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { finishSignIn } from './finish';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -69,6 +70,8 @@ async function afterProvider(result: SocialSignInResult): Promise<void> {
  * [Owner, 2026-11-28] Hidden until the owner sends the Google OAuth client and Apple developer access.
  */
 export function SocialButtons() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const providers = useProviders();
   const google = !!providers.data?.google && !!googleIdHere;
   const apple = !!providers.data?.apple && Platform.OS === 'ios';
@@ -149,8 +152,8 @@ function AppleButton() {
   return <Button label={t('auth.social.apple')} variant="ink" loading={send.busy} onPress={() => void send.run()} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   wrap: { gap: spacing.md },
   or: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginVertical: spacing.xs },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
-});
+}));

@@ -14,7 +14,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerStep } from '../api/partner';
 import { LineChoices, orderDate, useWhen } from '../components/parts';
 import { PriceField, priceReady, RequestDetails } from '../components/RequestParts';
@@ -27,6 +28,8 @@ import { PriceField, priceReady, RequestDetails } from '../components/RequestPar
  * service fee (owner, 2026-11-25); the print icon waits for a printer [Open].
  */
 export function PartnerOrderScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = usePartnerOrder(Number(id));
@@ -57,11 +60,13 @@ export function PartnerOrderScreen() {
 }
 
 function Card({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.card}>{children}</View>;
 }
 
 /** A card's title with its icon on the far side, as in the photos. */
 function CardHead({ title, icon }: { title: string; icon?: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <AppText weight="semibold" size={fontSizes.listTitle + 1} style={styles.grow}>
@@ -83,6 +88,8 @@ function Details({
   error?: string;
   onStep: (action: PartnerAction, price?: number, why?: PartnerRejectWhy, prescriptionChecked?: boolean) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const [priceText, setPriceText] = useState('');
   // S8 f: the pharmacy's "راجعت الروشتة" before pricing a prescription.
@@ -298,7 +305,7 @@ function Details({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   skeleton: { height: 400, borderRadius: radius.card },
@@ -339,4 +346,4 @@ const styles = StyleSheet.create({
   },
   centred: { textAlign: 'center' },
   answer: { flexDirection: 'row', gap: spacing.md },
-});
+}));

@@ -1,13 +1,14 @@
 import { CART_QUANTITY_LIMIT, type CustomerCart, formatMoney } from '@tawsela/shared';
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Photo } from '@/components/Photo';
 import { PressableScale } from '@/components/PressableScale';
 import { Leader } from '@/components/Receipt';
 import { mediaUrl } from '@/core/api/client';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 type Line = CustomerCart['lines'][number];
 
@@ -21,6 +22,8 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
   onAdjust: (delta: -1 | 1) => void;
   onRemove: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const { product, quantity } = line;
@@ -71,7 +74,7 @@ export function CartLineRow({ line, busy, onAdjust, onRemove }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { flexDirection: 'row', gap: spacing.md },
   photo: { width: 56, height: 56, borderRadius: radius.md },
   details: { flex: 1, gap: 2, alignItems: 'flex-start' },
@@ -89,4 +92,4 @@ const styles = StyleSheet.create({
   },
   step: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   qty: { minWidth: 22, textAlign: 'center' },
-});
+}));

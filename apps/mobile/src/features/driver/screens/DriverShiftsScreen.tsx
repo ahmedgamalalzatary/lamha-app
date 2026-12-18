@@ -10,7 +10,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDriverShift } from '../api/driver';
 
 /** Index 0 is Sunday, as the schedule's week. */
@@ -51,6 +52,8 @@ function thisWeek(): { days: Day[]; today: number } {
  * shift card is not captured: the day's hours in a white card with a clock.
  */
 export function DriverShiftsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const shift = useDriverShift();
   const [{ days, today }] = useState(thisWeek);
@@ -111,7 +114,7 @@ export function DriverShiftsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   strip: {
     flexDirection: 'row',
@@ -127,4 +130,4 @@ const styles = StyleSheet.create({
   skeleton: { height: 64, borderRadius: radius.md },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheet, borderRadius: radius.lg + 2, padding: spacing.lg, ...shadows.sheet },
   none: { textAlign: 'center', marginTop: spacing.lg },
-});
+}));

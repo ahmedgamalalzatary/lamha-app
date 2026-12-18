@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { LayoutGrid, Search, SearchX } from 'lucide-react-native';
 import { type ComponentRef, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
 import { AppText } from '@/components/AppText';
@@ -15,7 +15,8 @@ import { SideScroll } from '@/components/SideScroll';
 import { errorMessage } from '@/core/api/error-message';
 import { mediaUrl } from '@/core/api/client';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, sizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStorePage } from '../api/store';
 import { CartBar } from '../components/CartBar';
 import { ProductGrid } from '../components/ProductItems';
@@ -34,6 +35,8 @@ const matches = (q: string) => {
  * sub-category is its own section.
  */
 export function CategoryScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useTextStart();
   const t = useT();
   const params = useLocalSearchParams<{ id: string; categoryId: string }>();
@@ -133,6 +136,8 @@ export function CategoryScreen() {
 
 /** Sub-category circles: الكل, then each sub-category; the chosen one has a dark ring. */
 function Circles({ parent, items, selected, onSelect }: { parent: Category; items: Category[]; selected: number | null; onSelect: (id: number | null) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const all = [{ id: null, name: t('store.all'), image: parent.image }, ...items.map((c) => ({ id: c.id as number | null, name: c.name, image: c.image }))];
   return (
@@ -165,7 +170,7 @@ function Circles({ parent, items, selected, onSelect }: { parent: Category; item
 
 const CIRCLE = 72;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   round: { width: sizes.touch, height: sizes.touch, borderRadius: sizes.touch / 2, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
@@ -198,4 +203,4 @@ const styles = StyleSheet.create({
   circleImage: { width: CIRCLE - 20, height: CIRCLE - 20, borderRadius: radius.sm },
   section: { gap: spacing.sm },
   errorBox: { padding: spacing.lg, gap: spacing.md },
-});
+}));

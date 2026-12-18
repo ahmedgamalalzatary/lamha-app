@@ -8,7 +8,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { Section } from '@/components/Section';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { useStores } from '@/features/stores/api/stores';
 import { FilterChips } from '@/features/stores/components/FilterChips';
 import { RadioSheet } from '@/features/stores/components/RadioSheet';
@@ -21,6 +22,7 @@ const NO_FLOOR = 0;
  * sort and filter chips and their sheets, as one home block the admin switches on.
  */
 export function HomeStores() {
+  const { colors } = useTheme();
   const t = useT();
   const [filter, setFilter] = useState<StoreFilter>({});
   const [sheet, setSheet] = useState<'sort' | 'rating' | null>(null);

@@ -9,13 +9,16 @@ import { Rating } from '@/components/Rating';
 import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { closedLook, GREYSCALE } from '@/features/stores/components/closed-look';
 
 const PER_COLUMN = 3;
 
 /** A compact white store card (lamha's MiniStoreCard): picture, name, rating and minutes; "مغلق" over a closed store. */
 export function MiniStoreCard({ store, width }: { store: CatalogStore; width: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push(`/store/${store.id}` as Href)} style={[styles.card, { width }]}>
@@ -56,6 +59,7 @@ export function MiniStoreCard({ store, width }: { store: CatalogStore; width: nu
 
 /** One coloured band: its title and round picture, then its stores three to a column, scrolling sideways. */
 function Band({ section }: { section: HomeSection }) {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const column = Math.round(width * 0.84);
   const columns: CatalogStore[][] = [];
@@ -92,7 +96,7 @@ export function HomeSections({ sections }: { sections: HomeSection[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   band: { paddingVertical: 20 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   title: { flex: 1 },
@@ -106,4 +110,4 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bar: { width: 1, height: 12, backgroundColor: colors.line },
-});
+}));

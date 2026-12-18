@@ -11,7 +11,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { orderDate } from '@/features/partner/components/parts';
 import { useWallet } from '../api/wallet';
 
@@ -22,6 +23,8 @@ import { useWallet } from '../api/wallet';
  * (excluded for now [Owner, 2026-11-23]).
  */
 export function WalletScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const wallet = useWallet();
@@ -87,6 +90,8 @@ export function WalletScreen() {
 
 /** The reason, the day, and the amount: green "+" for an addition, "−" for a deduction. */
 function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const add = e.kind === 'add';
@@ -121,7 +126,7 @@ function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   grow: { flex: 1 },
@@ -132,4 +137,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 14 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   rowIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-});
+}));

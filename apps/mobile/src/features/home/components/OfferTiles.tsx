@@ -10,7 +10,8 @@ import { PressableScale } from '@/components/PressableScale';
 import { Section } from '@/components/Section';
 import { SideScroll } from '@/components/SideScroll';
 import { useT } from '@/core/i18n';
-import { colors, spacing, tones } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 
 const TILES: { kind: OfferKind; icon: LucideIcon }[] = [
   { kind: 'discounts', icon: Sparkles },
@@ -24,6 +25,7 @@ const TILES: { kind: OfferKind; icon: LucideIcon }[] = [
  * may set the heading and each tile's title and picture; a picture fills the tile, under its title.
  */
 export function OfferTiles({ texts }: { texts: HomeTexts }) {
+  const { colors, tones } = useTheme();
   const t = useT();
   return (
     <Section title={texts.offersTitle ?? t('offers.section')} style={styles.section}>

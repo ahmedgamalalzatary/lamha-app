@@ -1,12 +1,13 @@
 import { LocateFixed, RotateCw, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Modal, Pressable, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { useT } from '@/core/i18n';
 import { type LocationMissing, locationMissing, turnOnLocation } from '@/core/location/turn-on-location';
-import { colors, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 async function whatIsMissing(): Promise<LocationMissing> {
   try {
@@ -49,7 +50,6 @@ export function useLocationOn() {
   return { on, missing: missing ?? null, check };
 }
 
-
 /**
  * الرئيسية with the location off (driver/driver-home-location-off-enable-location.jpg): "يرجى تفعيل
  * الموقع", its line and the orange "تفعيل الموقع" with ↻, which checks again and otherwise opens the
@@ -58,6 +58,8 @@ export function useLocationOn() {
  * "السماح بالموقع" asks for the permission straight away.
  */
 export function LocationGate({ check, missing }: { check: () => Promise<boolean>; missing: LocationMissing }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,7 +127,7 @@ export function LocationGate({ check, missing }: { check: () => Promise<boolean>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, justifyContent: 'center', gap: spacing.lg, padding: spacing.xl },
   centred: { textAlign: 'center' },
   button: { alignSelf: 'stretch', marginTop: spacing.md },
@@ -142,4 +144,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.lg,
   },
-});
+}));

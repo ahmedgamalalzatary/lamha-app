@@ -1,17 +1,20 @@
 import type { Cuisine } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { UtensilsCrossed } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 const SIZE = 64;
 
 /** Cuisine circles (contract §8.3, restaurants only). The chosen one has an orange ring; tap it again to clear. */
 export function CuisineCircles({ cuisines, selected, onSelect }: { cuisines: Cuisine[]; selected?: number; onSelect: (id?: number) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <SideScroll showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {cuisines.map((c) => {
@@ -39,7 +42,7 @@ export function CuisineCircles({ cuisines, selected, onSelect }: { cuisines: Cui
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { gap: spacing.md, paddingHorizontal: spacing.lg },
   item: { alignItems: 'center', gap: 6, width: SIZE + 8 },
   circle: {
@@ -55,4 +58,4 @@ const styles = StyleSheet.create({
   },
   circleOn: { borderColor: colors.primaryIcon },
   image: { width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
-});
+}));

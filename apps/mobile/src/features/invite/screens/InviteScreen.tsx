@@ -2,7 +2,7 @@ import { formatAmount, type InvitedFriend, type InviteOverview } from '@tawsela/
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { ChevronLeft, Copy, Gift, MessageSquareText, Share2, UserPlus } from 'lucide-react-native';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -12,9 +12,9 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useLabelStart } from '@/core/i18n';
-import { colors, fontSizes, radius, shadows, spacing, tones } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { inviteActions, useInvite } from '../api/invite';
-
 
 /**
  * [L6: lamha's top bar, paper page, pen gradient card and white cards; the content stays Tawsilty's.]
@@ -24,6 +24,8 @@ import { inviteActions, useInvite } from '../api/invite';
  * [Open] The friends' rows are not captured.
  */
 export function InviteScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const invite = useInvite();
   return (
@@ -52,6 +54,8 @@ export function InviteScreen() {
 }
 
 function Body({ data }: { data: InviteOverview }) {
+  const { colors, tones } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const textStart = useLabelStart();
@@ -181,6 +185,8 @@ function Body({ data }: { data: InviteOverview }) {
 }
 
 function Step({ n, title, body }: { n: number; title: string; body: string[] }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.step}>
       <View style={styles.stepNumber}>
@@ -204,6 +210,8 @@ function Step({ n, title, body }: { n: number; title: string; body: string[] }) 
 
 /** [Open] A friend's row: the first name and what they brought, or that their first order is awaited. */
 function Friend({ friend: f }: { friend: InvitedFriend }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const status =
@@ -225,7 +233,7 @@ function Friend({ friend: f }: { friend: InvitedFriend }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   centred: { textAlign: 'center' },
@@ -253,4 +261,4 @@ const styles = StyleSheet.create({
   emptyCircle: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
   friend: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   friendIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

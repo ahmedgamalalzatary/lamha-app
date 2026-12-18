@@ -9,7 +9,8 @@ import { PressableScale } from '@/components/PressableScale';
 import { SideScroll, type SideScrollHandle } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { ProductCard, type ProductActions } from '@/features/store/components/ProductItems';
@@ -25,6 +26,7 @@ const RAIL_CARD = 140;
 const open = (b: HomeBanner) => router.push((b.opens === 'products' ? `/store/${b.store.id}/products` : `/store/${b.store.id}`) as Href);
 
 function BannerImage({ banner, height }: { banner: HomeBanner; height: number }) {
+  const styles = useStyles();
   const uri = mediaUrl(banner.image);
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={banner.store.name} onPress={() => open(banner)} scaleTo={0.98} style={[styles.image, { height }]}>
@@ -38,6 +40,7 @@ function BannerImage({ banner, height }: { banner: HomeBanner; height: number })
  * the admin's banners sliding by themselves, with dots; each opens its store (§8.2).
  */
 export function BannerCarousel({ banners, title }: { banners: HomeBanner[]; /** H3: the admin's heading; null keeps ours. */ title: string | null }) {
+  const styles = useStyles();
   const t = useT();
   const { width } = useWindowDimensions();
   const slide = width - spacing.lg * 2;
@@ -96,6 +99,8 @@ export function BannerCarousel({ banners, title }: { banners: HomeBanner[]; /** 
  * ذوقك ❤️"); each card then shows its store's logo and its sticker, and "+" adds to that store's cart.
  */
 export function BannerRail({ banner }: { banner: HomeBanner }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   return (
     <View testID="banner-rail" style={styles.section}>
@@ -131,6 +136,8 @@ export function BannerRail({ banner }: { banner: HomeBanner }) {
  * adds it at once.
  */
 function RailCard({ item }: { item: RailItem }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const client = useQueryClient();
   const { cart, sheet, setSheet } = useProductTaps(item.store.id);
   const logo = mediaUrl(item.store.logo);
@@ -168,7 +175,7 @@ function RailCard({ item }: { item: RailItem }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   section: { gap: spacing.md },
   title: { paddingHorizontal: spacing.lg },
   sticker: { position: 'absolute', top: spacing.xs, start: spacing.xs, maxWidth: RAIL_CARD - 40, borderRadius: radius.sm, backgroundColor: colors.marker, paddingHorizontal: 6, paddingVertical: 2 },
@@ -178,4 +185,4 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.leader },
   dotOn: { width: 18, backgroundColor: colors.primary },
-});
+}));

@@ -2,7 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useReduceMotion } from '@/core/hooks/useReduceMotion';
-import { colors, radius } from '@/core/theme';
+import { radius } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 /** A band of light crossing the block. Percentages are of the band's own width. */
 const SWEEP = {
@@ -12,6 +13,8 @@ const SWEEP = {
 
 /** Tawsilty's loading state (contract §6.3): grey blocks in the shape of the content, with a soft shimmer. */
 export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const reduced = useReduceMotion();
   return (
     <View style={[styles.block, style]}>
@@ -29,7 +32,7 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   block: { overflow: 'hidden', backgroundColor: colors.input, borderRadius: radius.sm },
   sweep: {
     animationName: SWEEP,
@@ -37,4 +40,4 @@ const styles = StyleSheet.create({
     animationIterationCount: 'infinite',
     animationTimingFunction: 'linear',
   },
-});
+}));

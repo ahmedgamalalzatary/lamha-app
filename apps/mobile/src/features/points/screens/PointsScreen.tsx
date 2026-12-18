@@ -12,7 +12,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { orderDate } from '@/features/partner/components/parts';
 import { usePoints } from '../api/points';
 
@@ -23,6 +24,8 @@ import { usePoints } from '../api/points';
  * the rows on one white card. No tiers: Tawsela has none.
  */
 export function PointsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const points = usePoints();
   const [tab, setTab] = useState<WalletKind>('add');
@@ -70,6 +73,8 @@ export function PointsScreen() {
 }
 
 function Card({ data }: { data: MyPoints }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const toGo = pointsToGo(data.balance, data.minimum);
@@ -136,6 +141,8 @@ function HowToEarn({ data }: { data: MyPoints }) {
 
 /** The reason, the day, and the points: green "+" earned, "−" spent. */
 function Row({ entry: e, first }: { entry: PointsEntry; first: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const add = e.kind === 'add';
   const code = e.orderCode;
@@ -165,7 +172,7 @@ function Row({ entry: e, first }: { entry: PointsEntry; first: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   grow: { flex: 1 },
@@ -183,4 +190,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 14 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   rowIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-});
+}));

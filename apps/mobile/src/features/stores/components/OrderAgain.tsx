@@ -1,8 +1,9 @@
 import type { CatalogStore, CustomerOrder } from '@tawsela/shared';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { createStyles } from '@/core/theme-mode';
 import { useMyOrders } from '@/features/checkout/api/checkout';
 import { MiniStoreCard } from '@/features/home/components/HomeSections';
 
@@ -25,6 +26,7 @@ export function orderAgainStores(orders: CustomerOrder[] | undefined, stores: Ca
 
 /** "اطلب من جديد" (contract §8.3, lamha's cream band): stores of this list the customer ordered from before. */
 export function OrderAgain({ stores, width }: { stores: CatalogStore[]; width: number }) {
+  const styles = useStyles();
   const t = useT();
   const orders = useMyOrders();
   const again = orderAgainStores(orders.data, stores);
@@ -41,6 +43,6 @@ export function OrderAgain({ stores, width }: { stores: CatalogStore[]; width: n
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   band: { backgroundColor: colors.desk, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg, gap: 10 },
-});
+}));

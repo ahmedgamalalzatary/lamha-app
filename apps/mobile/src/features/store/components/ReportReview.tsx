@@ -1,14 +1,15 @@
 import { REVIEW_REPORT_LABELS, REVIEW_REPORT_REASONS, type ReviewReportReason } from '@tawsela/shared';
 import { Ban, Flag } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
-import { colors, radius, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useBlockReviewer, useReportReview } from '../api/store';
 
 /**
@@ -16,6 +17,8 @@ import { useBlockReviewer, useReportReview } from '../api/store';
  * then "ابعت البلاغ". The admin sees the reports in التقييمات and may hide the review.
  */
 export function ReportReview({ reviewId, author }: { reviewId: number; author: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -103,7 +106,7 @@ export function ReportReview({ reviewId, author }: { reviewId: number; author: s
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   open: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2 },
   form: { gap: spacing.sm, marginTop: spacing.xs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.paper },
   list: { gap: spacing.xs },
@@ -114,4 +117,4 @@ const styles = StyleSheet.create({
   core: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
   grow: { flex: 1 },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-});
+}));

@@ -2,7 +2,7 @@ import { OFFER_KINDS, type OfferKind, SEARCH_SCOPES, type SearchScope } from '@t
 import { useLocalSearchParams } from 'expo-router';
 import { SearchX } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -11,7 +11,8 @@ import { Segmented } from '@/components/Segmented';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { StoreRow, StoreRowSkeleton } from '@/features/stores/components/StoreRow';
 import { useOfferStores } from '../api/offers';
 
@@ -23,6 +24,8 @@ const SCOPE_LABEL = { all: 'search.all', restaurants: 'search.restaurants', othe
  * scopes الكل · مطاعم · متاجر أخرى, then lamha's store rows with their offer badges.
  */
 export function OffersScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const params = useLocalSearchParams<{ kind?: string }>();
   const [kind, setKind] = useState<OfferKind>(OFFER_KINDS.includes(params.kind as OfferKind) ? (params.kind as OfferKind) : 'discounts');
@@ -69,10 +72,10 @@ export function OffersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   head: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.md },
   titles: { gap: 2 },
   list: { gap: spacing.md, paddingBottom: spacing.xl },
   errorBox: { padding: spacing.lg, gap: spacing.md },
-});
+}));

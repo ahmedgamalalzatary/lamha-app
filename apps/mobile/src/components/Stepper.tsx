@@ -1,7 +1,8 @@
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useT } from '@/core/i18n';
-import { colors, radius } from '@/core/theme';
+import { radius } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
@@ -18,6 +19,8 @@ interface Props {
 
 /** lamha's quantity stepper: a white pill with + count − (a red bin at one when it can go to zero). */
 export function Stepper({ qty, onChange, min = 0, max = Infinity, size = 'md', label }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const box = size === 'sm' ? 32 : 44;
   const removes = min === 0 && qty <= 1;
@@ -56,8 +59,8 @@ export function Stepper({ qty, onChange, min = 0, max = Infinity, size = 'md', l
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderRadius: radius.pill, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
   btn: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   qty: { minWidth: 24, textAlign: 'center' },
-});
+}));

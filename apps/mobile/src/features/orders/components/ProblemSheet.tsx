@@ -11,7 +11,8 @@ import { PressableScale } from '@/components/PressableScale';
 import { toast } from '@/components/Toast';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { supportApi } from '@/features/support/api/support';
 
 /** Clear enough to show what is wrong; the API keeps photos at 1600 px at most. */
@@ -31,6 +32,8 @@ interface Props {
  * parent gives it a new `key` each time it opens, so every opening starts on an empty form.
  */
 export function ProblemSheet({ order, visible, onClose }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
   const [lineIds, setLineIds] = useState<number[]>([]);
@@ -161,7 +164,7 @@ export function ProblemSheet({ order, visible, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   body: { gap: spacing.md, paddingBottom: spacing.md },
   grow: { flex: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: 16, borderWidth: 1, borderColor: colors.line },
@@ -189,4 +192,4 @@ const styles = StyleSheet.create({
   doneIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
   centred: { textAlign: 'center' },
   wide: { alignSelf: 'stretch' },
-});
+}));

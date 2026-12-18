@@ -2,14 +2,15 @@ import { RATING_FLOORS, SEARCH_MAX_LENGTH, type StoreFilter, type StoreSort, STO
 import { useLocalSearchParams } from 'expo-router';
 import { Search, SearchX, Star } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, RefreshControl, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
 import { PharmacyRequestCard } from '@/features/pharmacy/components/RequestCard';
 import { useCuisines, useStores } from '../api/stores';
@@ -39,6 +40,8 @@ const NO_FLOOR = 0;
  * sort and rating sheets, store rows, empty state. Opened from a home tile, whose label is the title.
  */
 export function StoresScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useTextStart();
   const locale = useLocale();
   const t = useT();
@@ -156,7 +159,7 @@ export function StoresScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   header: { gap: spacing.lg, paddingBottom: spacing.xs },
   list: { gap: spacing.md, paddingBottom: spacing.xxl },
@@ -175,4 +178,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
   count: { paddingHorizontal: spacing.lg },
   errorBox: { padding: spacing.lg, gap: spacing.md },
-});
+}));

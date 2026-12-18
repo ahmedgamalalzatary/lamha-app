@@ -1,15 +1,15 @@
 import { Check, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
-import { colors, fontSizes, spacing } from '@/core/theme';
+import { fontSizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 export interface RadioOption<T> {
   value: T;
   label: string;
   icon?: LucideIcon;
 }
-
 
 /**
  * Tawsilty's radio sheets (contract §6.3, "رتب حسب" and "التقييم"): the checked row is orange with a
@@ -30,6 +30,8 @@ export function RadioSheet<T>({
   onChange: (value: T) => void;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose}>
       <View accessibilityRole="radiogroup">
@@ -60,9 +62,9 @@ export function RadioSheet<T>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
   label: { flex: 1 },
   radio: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.ink2, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary },
-});
+}));

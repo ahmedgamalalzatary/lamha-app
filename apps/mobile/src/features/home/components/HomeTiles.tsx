@@ -8,7 +8,8 @@ import { PressableScale } from '@/components/PressableScale';
 import { Skeleton } from '@/components/Skeleton';
 import { SideScroll } from '@/components/SideScroll';
 import { mediaUrl } from '@/core/api/client';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 const PER_ROW = 4;
 const GAP = spacing.md;
@@ -33,6 +34,8 @@ function useTileSize() {
 }
 
 function Tile({ tile, size }: { tile: HomeTile; size: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const href = hrefOf(tile);
   const uri = mediaUrl(tile.image);
   return (
@@ -68,6 +71,7 @@ function Tile({ tile, size }: { tile: HomeTile; size: number }) {
  * and mixes verticals with pinned stores. Order and images come from the admin.
  */
 export function HomeTiles({ tiles }: { tiles: HomeTile[] }) {
+  const styles = useStyles();
   const size = useTileSize();
   const fixed = tiles.filter((t) => t.row === 'fixed');
   const scroll = tiles.filter((t) => t.row === 'scroll');
@@ -93,6 +97,7 @@ export function HomeTiles({ tiles }: { tiles: HomeTile[] }) {
 
 /** Loading: grey squares in the shape of the first row (contract §6.3). */
 export function HomeTilesSkeleton() {
+  const styles = useStyles();
   const size = useTileSize();
   return (
     <View style={styles.fixed}>
@@ -106,7 +111,7 @@ export function HomeTilesSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   rows: { gap: spacing.md },
   fixed: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, rowGap: spacing.md },
   scroll: { gap: GAP, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
@@ -131,4 +136,4 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   label: { textAlign: 'center' },
-});
+}));

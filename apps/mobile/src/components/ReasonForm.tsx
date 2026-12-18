@@ -1,9 +1,10 @@
 import { CANCEL_NOTE_LIMIT, type CancelReason, cancelProblem, cancelReasonLabel } from '@tawsela/shared';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 
 export interface ReasonValue {
   reason: CancelReason | null;
@@ -26,6 +27,8 @@ export function reasonBody<R extends CancelReason>(v: ReasonValue): { reason: R;
  * them; "غير ذلك" needs the note. The caller puts its own buttons below.
  */
 export function ReasonForm({ reasons, value, onChange }: { reasons: readonly CancelReason[]; value: ReasonValue; onChange: (v: ReasonValue) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const textAlign = useTextStart();
@@ -70,7 +73,7 @@ export function ReasonForm({ reasons, value, onChange }: { reasons: readonly Can
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   list: { gap: spacing.sm },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
   itemOn: { borderColor: colors.primaryIcon, backgroundColor: colors.primary50 },
@@ -88,4 +91,4 @@ const styles = StyleSheet.create({
     color: colors.ink,
     textAlignVertical: 'top',
   },
-});
+}));

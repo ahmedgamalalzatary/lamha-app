@@ -3,7 +3,6 @@ import { type Href, router } from "expo-router";
 import { Bike, type LucideIcon, Tag, Ticket } from "lucide-react-native";
 import type { ReactNode } from "react";
 import {
-  StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -12,7 +11,8 @@ import { SideScroll } from "@/components/SideScroll";
 import { PressableScale } from "@/components/PressableScale";
 import { toast } from "@/components/Toast";
 import { useLocale, useT } from "@/core/i18n";
-import { colors, fontSizes, radius, sizes, spacing } from "@/core/theme";
+import { fontSizes, radius, sizes, spacing } from "@/core/theme";
+import { createStyles, useTheme } from "@/core/theme-mode";
 import { discountText, voucherText } from "@/features/offers/offer-text";
 
 /**
@@ -27,6 +27,8 @@ export function OfferCards({
   store: StorePage;
   onVouchers: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const { width } = useWindowDimensions();
@@ -127,6 +129,8 @@ function Card({
   action: string;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <View style={styles.top}>
@@ -181,7 +185,7 @@ function Card({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   row: {
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
@@ -234,4 +238,4 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   underline: { textDecorationLine: "underline" },
-});
+}));

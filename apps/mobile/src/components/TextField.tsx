@@ -1,8 +1,9 @@
 import { Eye, EyeOff, type LucideIcon, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import { Pressable, TextInput, type TextInputProps, View } from 'react-native';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, radius, spacing } from '@/core/theme';
+import { fonts, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 
 interface Props extends Omit<TextInputProps, 'style'> {
@@ -37,6 +38,8 @@ export function TextField({
   accessibilityLabel,
   ...rest
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textAlign = useTextStart();
   const t = useT();
   const [hidden, setHidden] = useState(true);
@@ -110,7 +113,7 @@ export function TextField({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   wrap: { gap: spacing.xs },
   box: {
     flexDirection: 'row',
@@ -146,4 +149,4 @@ const styles = StyleSheet.create({
     marginStart: spacing.sm,
   },
   counter: { alignSelf: 'flex-end' },
-});
+}));

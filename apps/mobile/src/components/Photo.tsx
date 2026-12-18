@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { colors } from '@/core/theme';
+import { createStyles } from '@/core/theme-mode';
 
 interface Props {
   uri?: string | null;
@@ -11,6 +11,7 @@ interface Props {
 
 /** lamha's photo: a pale pen tile until the picture loads, then the picture covering it. */
 export function Photo({ uri, style, grey }: Props) {
+  const styles = useStyles();
   return (
     <View style={[styles.tile, style]}>
       {uri ? (
@@ -20,7 +21,7 @@ export function Photo({ uri, style, grey }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   tile: { overflow: 'hidden', backgroundColor: colors.primary50 },
   grey: { filter: [{ grayscale: 1 }] },
-});
+}));

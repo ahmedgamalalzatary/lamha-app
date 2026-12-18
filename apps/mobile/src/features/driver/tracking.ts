@@ -7,7 +7,7 @@ import { api } from '@/core/api/client';
 import { session } from '@/core/auth/session';
 import { translate } from '@/core/i18n';
 import { currentLocale } from '@/core/i18n/locale';
-import { colors } from '@/core/theme';
+import { currentTheme } from '@/core/theme-mode';
 import { useDriverOrders } from './api/driver';
 
 /** The background task that carries his spot while he has an order on the way (live tracking, §10). */
@@ -80,7 +80,7 @@ async function start(locale: Locale): Promise<boolean> {
     foregroundService: {
       notificationTitle: translate('driver.trackingTitle', locale),
       notificationBody: translate('driver.trackingBody', locale),
-      notificationColor: colors.primary,
+      notificationColor: currentTheme().colors.primary,
       killServiceOnDestroy: false,
     },
   });

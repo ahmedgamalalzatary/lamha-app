@@ -24,7 +24,8 @@ import { errorMessage } from '@/core/api/error-message';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useReduceMotion } from '@/core/hooks/useReduceMotion';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, radius, shadows, spacing } from '@/core/theme';
+import { fonts, fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AddButton } from './AddButton';
 import { PhotoPager } from './PhotoPager';
 import { ProductPicture } from './ProductItems';
@@ -50,6 +51,7 @@ interface Props {
  * "ملاحظة للمحل" (L2 #6); then the stepper and "ضيف للفاتورة • <total>". Adding with a required group still empty marks it "لازم تختار هنا الأول".
  */
 export function ProductSheet({ product, ...rest }: Props) {
+  const styles = useStyles();
   const reduceMotion = useReduceMotion();
   return (
     <Modal visible={product !== null} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={rest.onClose}>
@@ -61,6 +63,8 @@ export function ProductSheet({ product, ...rest }: Props) {
 }
 
 function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Props, 'product'> & { product: Product }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -220,6 +224,8 @@ function SheetBody({ product, menu, countOf, onAdd, onOpen, onClose }: Omit<Prop
 
 /** An option group: its title, "اختار 1", the مطلوب / تمام / اختياري tag, and its rows with the price change. */
 function Group({ group, chosen, tried, onPick }: { group: OptionGroup; chosen: number[]; tried: boolean; onPick: (optionId: number) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const locale = useLocale();
   const t = useT();
   const single = group.maxChoices === 1;
@@ -274,7 +280,7 @@ function Group({ group, chosen, tried, onPick }: { group: OptionGroup; chosen: n
 
 const RAIL = 132;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   fill: { flex: 1 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.backdrop },
   sheet: { flex: 1, backgroundColor: colors.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: 'hidden' },
@@ -331,4 +337,4 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   add: { flex: 1 },
-});
+}));

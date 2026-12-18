@@ -3,7 +3,7 @@ import { isBadRating, type RatingTag, ratingProblem, ratingTagLabel, ratingTags,
 import { router, useLocalSearchParams } from 'expo-router';
 import { Info, Star, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -14,7 +14,8 @@ import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { useStillHere } from '@/core/hooks/useStillHere';
 import { useLocale, useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, fontSizes, shadows, spacing } from '@/core/theme';
+import { fonts, fontSizes, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { ordersKey, useMyOrder } from '@/features/orders/api/orders';
 import { supportApi } from '../api/support';
 
@@ -26,6 +27,8 @@ import { supportApi } from '../api/support';
  * "أخبرنا المزيد" is always there; "ابعت التقييم" stays grey until the rating is complete.
  */
 export function RatingScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const textStart = useTextStart();
@@ -158,7 +161,7 @@ export function RatingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   scroll: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
   top: { backgroundColor: colors.sheet, borderRadius: 18, alignItems: 'center', padding: spacing.xl, paddingTop: spacing.md, gap: spacing.md, ...shadows.sheet },
@@ -187,4 +190,4 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   footer: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, backgroundColor: colors.paper },
-});
+}));

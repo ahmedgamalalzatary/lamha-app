@@ -1,8 +1,9 @@
 import { RotateCw, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 import { Button } from './Button';
 
@@ -12,6 +13,8 @@ import { Button } from './Button';
  * server cannot be reached at launch, instead of sending a stored session to sign-in.
  */
 export function OfflineScreen({ onRetry }: { onRetry: () => Promise<void> }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const [busy, setBusy] = useState(false);
   const retry = async () => {
@@ -38,7 +41,7 @@ export function OfflineScreen({ onRetry }: { onRetry: () => Promise<void> }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, backgroundColor: colors.bg },
   circle: {
     width: 104,
@@ -52,4 +55,4 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   body: { marginTop: spacing.lg },
   retry: { alignSelf: 'stretch', marginTop: spacing.xxl, minHeight: 56 },
-});
+}));

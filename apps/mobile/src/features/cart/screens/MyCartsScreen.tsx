@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { ChevronLeft, ReceiptText, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -19,7 +19,8 @@ import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useSubmit } from '@/core/hooks/useSubmit';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { cartApi, cartKeys, useCarts } from '../api/cart';
 
 /**
@@ -27,6 +28,8 @@ import { cartApi, cartKeys, useCarts } from '../api/cart';
  * bin; the top bar's bin asks "حذف كل السلات؟". Empty: lamha's empty bill with "اتفرج على المحلات".
  */
 export function MyCartsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const query = useCarts();
   const client = useQueryClient();
@@ -121,6 +124,8 @@ export function MyCartsScreen() {
 }
 
 function CartCard({ cart, busy, onDelete }: { cart: CartSummary; busy: boolean; onDelete: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   return (
     <PressableScale
@@ -154,7 +159,7 @@ function CartCard({ cart, busy, onDelete }: { cart: CartSummary; busy: boolean; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   trash: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 36, paddingHorizontal: spacing.md, borderRadius: radius.md },
@@ -164,4 +169,4 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
   items: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
   remove: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.danger50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

@@ -10,7 +10,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { ComplaintTypeMenu, ContactList } from '@/features/support/components/SupportRows';
 import { useFaqs, useMyChat } from '../api/chat';
 
@@ -21,6 +22,8 @@ import { useFaqs, useMyChat } from '../api/chat';
  * are left out: nothing in the app keeps them.
  */
 export function HelpScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const chat = useMyChat();
   const unread = chat.data?.pages[0]?.unread ?? 0;
@@ -90,6 +93,8 @@ export function HelpScreen() {
 }
 
 function Card({ icon, title, note, onPress }: { icon: React.ReactNode; title: string; note: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={title} onPress={onPress} scaleTo={0.97} style={styles.card}>
       {icon}
@@ -105,6 +110,8 @@ function Card({ icon, title, note, onPress }: { icon: React.ReactNode; title: st
 
 /** أسئلة بتتكرر: one answer open at a time, the first open to start, as c17 shows it. */
 function Faqs() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const faqs = useFaqs();
   const [open, setOpen] = useState<number | null | undefined>(undefined);
@@ -155,7 +162,7 @@ function Faqs() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   grow: { flex: 1 },
@@ -174,4 +181,4 @@ const styles = StyleSheet.create({
   question: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md + 2 },
   up: { transform: [{ rotate: '180deg' }] },
   answer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, lineHeight: 23 },
-});
+}));

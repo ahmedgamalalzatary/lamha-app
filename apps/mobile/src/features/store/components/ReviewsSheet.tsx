@@ -8,7 +8,8 @@ import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { useT } from '@/core/i18n';
-import { colors, fontSizes, radius, spacing } from '@/core/theme';
+import { fontSizes, radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStoreReviews } from '../api/store';
 import { ReportReview } from './ReportReview';
 import { daysAgo } from '../store-info';
@@ -18,6 +19,8 @@ import { daysAgo } from '../store-info';
  * of stars, then each written review with the first name, stars, words, its age and the admin's reply.
  */
 export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePage, 'id' | 'name' | 'rating' | 'ratingCount'>; visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   // Signed-in customers may report a review (S4); guests and staff read only.
   const canReport = useSession((s) => s.user?.role === 'customer');
@@ -85,6 +88,8 @@ export function ReviewsSheet({ store, visible, onClose }: { store: Pick<StorePag
  * customer's report button goes under it (`children`); the partner's آراء العملاء (L10 #23) shows it read only.
  */
 export function Review({ review, children }: { review: StoreReview; children?: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const days = daysAgo(review.createdAt);
   return (
@@ -116,7 +121,7 @@ export function Review({ review, children }: { review: StoreReview; children?: R
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.paper },
   average: { alignItems: 'center' },
   big: { lineHeight: 48 },
@@ -133,4 +138,4 @@ const styles = StyleSheet.create({
   reviewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stars: { flexDirection: 'row', gap: 1 },
   reply: { marginTop: spacing.xs, gap: 2, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.paper, borderStartWidth: 3, borderStartColor: colors.primaryIcon },
-});
+}));

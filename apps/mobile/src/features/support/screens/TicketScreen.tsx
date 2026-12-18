@@ -2,7 +2,7 @@ import { TICKET_TEXT_LIMIT, ticketProblem, type TicketType } from '@tawsela/shar
 import { router, useLocalSearchParams } from 'expo-router';
 import { Lightbulb, TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -11,7 +11,8 @@ import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useStillHere } from '@/core/hooks/useStillHere';
 import { useT, useTextStart } from '@/core/i18n';
-import { colors, fonts, shadows, spacing } from '@/core/theme';
+import { fonts, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { supportApi } from '../api/support';
 
 /**
@@ -21,6 +22,8 @@ import { supportApi } from '../api/support';
  * delivery men (§10) share it.
  */
 export function TicketScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const textStart = useTextStart();
   const params = useLocalSearchParams<{ type: string; orderId?: string; code?: string }>();
@@ -80,7 +83,7 @@ export function TicketScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
   content: { padding: spacing.lg },
@@ -99,4 +102,4 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   footer: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-});
+}));

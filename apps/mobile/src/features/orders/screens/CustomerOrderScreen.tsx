@@ -2,7 +2,7 @@ import { canCustomerCancel, canReorder, cashDue, type CustomerOrderDetails, cust
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, CircleCheck, Headset, IdCard, MapPin, RotateCcw, Star } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -15,7 +15,8 @@ import { TopBar } from '@/components/TopBar';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
 import { type TranslationKey, useLocale, useT } from '@/core/i18n';
-import { colors, radius, shadows, spacing } from '@/core/theme';
+import { radius, spacing } from '@/core/theme';
+import { createStyles, useTheme } from '@/core/theme-mode';
 import { liveWords } from '@/features/home/components/LiveOrderStrip';
 import { LineChoices, orderDate, orderTime, useWhen } from '@/features/partner/components/parts';
 import { RequestDetails } from '@/features/partner/components/RequestParts';
@@ -37,6 +38,8 @@ import { useReorder } from '../hooks/useReorder';
  * all that in a sheet over it (live tracking, §8.8, owner 2026-12-14).
  */
 export function CustomerOrderScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useMyOrder(Number(id));
@@ -82,6 +85,7 @@ export function CustomerOrderScreen() {
 
 /** "في مشكلة؟": the button that opens the sheet, and the sheet with a new key on each opening (an empty form). */
 function useProblem(order: CustomerOrderDetails | undefined) {
+  const styles = useStyles();
   const t = useT();
   const [open, setOpen] = useState(false);
   const [round, setRound] = useState(0);
@@ -135,6 +139,7 @@ function ChatLink({ order }: { order: CustomerOrderDetails }) {
 
 /** A titled block of the delivered page, under a rule, with its icon on the far side. */
 function Block({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.block}>
       <View style={styles.row}>
@@ -149,6 +154,8 @@ function Block({ title, icon, children }: { title: string; icon?: ReactNode; chi
 }
 
 function Row({ label, value, strong, muted }: { label: string; value: string; strong?: boolean; muted?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <AppText size={strong ? 17 : 15} weight={strong ? 'bold' : 'regular'} color={muted ? colors.ink2 : colors.ink} style={styles.grow}>
@@ -163,6 +170,8 @@ function Row({ label, value, strong, muted }: { label: string; value: string; st
 
 /** The delivered order's plain page (c19-order). */
 function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const when = useWhen();
@@ -263,6 +272,7 @@ function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: Reac
 
 /** An order on its way, or one that ended without delivery: where it is, then its bill. */
 function Running({ order, help }: { order: CustomerOrderDetails; help: ReactNode }) {
+  const styles = useStyles();
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <RunningParts order={order} help={help} />
@@ -272,6 +282,8 @@ function Running({ order, help }: { order: CustomerOrderDetails; help: ReactNode
 
 /** What Running shows; under the live map's sheet (`tracked`) without the title and stamp the sheet already shows. */
 function RunningParts({ order: o, help, tracked }: { order: CustomerOrderDetails; help: ReactNode; tracked?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const t = useT();
   const locale = useLocale();
   const when = useWhen();
@@ -414,12 +426,13 @@ function Resend({ order }: { order: CustomerOrderDetails }) {
 }
 
 function Reorder({ order }: { order: CustomerOrderDetails }) {
+  const styles = useStyles();
   const t = useT();
   const reorder = useReorder(order);
   return <Button label={t('orders.reorder')} variant="secondary" icon={RotateCcw} loading={reorder.busy} onPress={() => void reorder.run()} style={styles.grow} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   white: { backgroundColor: colors.bg },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
@@ -452,4 +465,4 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
   billLine: { gap: 2, marginBottom: 6 },
   leaderRow: { flexDirection: 'row', alignItems: 'baseline' },
-});
+}));

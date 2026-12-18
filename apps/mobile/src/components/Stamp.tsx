@@ -3,7 +3,7 @@ import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useReduceMotion } from '@/core/hooks/useReduceMotion';
 import { EASE_OUT } from '@/core/motion/motion';
-import { tones } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 import { AppText } from './AppText';
 
 type Tone = 'success' | 'danger' | 'primary' | 'ink';
@@ -20,6 +20,7 @@ interface Props {
 
 /** lamha's rubber stamp: a tilted double-ruled label ("وصل", "اتلغى", "مسترد"). */
 export function Stamp({ label, tone = 'success', size = 'md', animate, style }: Props) {
+  const { tones } = useTheme();
   const reduced = useReduceMotion();
   const color = tones.stamp[tone];
   const drop = useSharedValue(animate && !reduced ? 0 : 1);

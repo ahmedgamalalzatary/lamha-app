@@ -2,13 +2,15 @@ import type { SendDetails } from '@tawsela/shared';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useT } from '@/core/i18n';
-import { colors, spacing } from '@/core/theme';
+import { spacing } from '@/core/theme';
+import { useTheme } from '@/core/theme-mode';
 
 /**
  * "ابعت أي حاجة" on an order (L7 #18): "هيستلم من" and "هيسلم في" with each zone and its details, what
  * is sent and its size, and that the sender pays the rider in cash at pickup.
  */
 export function SendPlaces({ send, cash = true }: { send: SendDetails; cash?: boolean }) {
+  const { colors } = useTheme();
   const t = useT();
   return (
     <View style={styles.wrap}>
@@ -25,6 +27,7 @@ export function SendPlaces({ send, cash = true }: { send: SendDetails; cash?: bo
 }
 
 function Place({ dot, label, text }: { dot: string; label: string; text: string }) {
+  const { colors } = useTheme();
   return (
     <View style={styles.place}>
       <View style={[styles.dot, { backgroundColor: dot }]} />
