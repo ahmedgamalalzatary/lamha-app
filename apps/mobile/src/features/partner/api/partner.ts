@@ -12,6 +12,7 @@ import type {
   StoreReviews,
 } from '@tawsela/shared';
 import { api } from '@/core/api/client';
+import { pollEvery, readLive } from '@/core/api/live-lists';
 import { useSession } from '@/core/auth/session';
 
 /** The signed-in partner, so one partner never sees the previous one's cached orders. */
@@ -20,14 +21,15 @@ const usePartnerId = () => useSession((s) => (s.user?.role === 'partner' ? s.use
 /** Every query about the store's orders starts with this key, so one refresh covers them all. */
 export const partnerOrdersKey = ['partner', 'orders'] as const;
 
-/** One status of the store's orders, newest first. A slow fallback refresh in case the socket is down. */
+/** One status of the store's orders, newest first. Live events change it (orders-live.ts); the slow read is the fallback. */
 export function usePartnerOrders(status: OrderStatus) {
   const id = usePartnerId();
+  const queryKey = [...partnerOrdersKey, id, 'list', status];
   return useQuery({
-    queryKey: [...partnerOrdersKey, id, 'list', status],
-    queryFn: () => api<PartnerOrder[]>(`/partner/orders?status=${status}`),
+    queryKey,
+    queryFn: () => readLive(queryKey, () => api<PartnerOrder[]>(`/partner/orders?status=${status}`)),
     enabled: id !== undefined,
-    refetchInterval: 60_000,
+    refetchInterval: pollEvery(60_000),
   });
 }
 
@@ -42,10 +44,12 @@ export function usePartnerOrder(orderId: number | undefined) {
 
 export function usePartnerOrderCounts() {
   const id = usePartnerId();
+  const queryKey = [...partnerOrdersKey, id, 'counts'];
   return useQuery({
-    queryKey: [...partnerOrdersKey, id, 'counts'],
-    queryFn: () => api<PartnerOrderCounts>('/partner/orders/counts'),
+    queryKey,
+    queryFn: () => readLive(queryKey, () => api<PartnerOrderCounts>('/partner/orders/counts')),
     enabled: id !== undefined,
+    refetchInterval: pollEvery(60_000),
   });
 }
 

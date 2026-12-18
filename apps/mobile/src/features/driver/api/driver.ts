@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DriverAction, DriverEarnings, DriverHistory, DriverMoney, DriverOffer, DriverOrder, DriverOrderDetails, DriverPoints, DriverShiftState, SkipResult } from '@tawsela/shared';
 import { api } from '@/core/api/client';
+import { pollEvery, readLive } from '@/core/api/live-lists';
 import { useSession } from '@/core/auth/session';
-import { offersPollMs, offersRead } from './offers-poll';
 import { spotHeaders } from './spot';
 
 /** The signed-in delivery man, so one never sees the previous one's cached shift or orders. */
@@ -44,20 +44,21 @@ export function useDriverOffers() {
   const queries = useQueryClient();
   // Asked once his shift is known, so the first request already knows whether to send the spot.
   const shiftKnown = useDriverShift().data !== undefined;
+  const queryKey = [...driverKey, id, 'offers'];
+  const read = async () => {
+    const working = () => {
+      const shift = queries.getQueryData<DriverShiftState>([...driverKey, id, 'shift']);
+      return shift?.status === 'on' && !shift.blockedUntil;
+    };
+    const headers = working() ? await spotHeaders() : undefined;
+    // Asked again after the read: a shift ended meanwhile sends no spot.
+    return api<DriverOffer[]>('/driver/offers', { headers: working() ? headers : undefined });
+  };
   return useQuery({
-    queryKey: [...driverKey, id, 'offers'],
-    queryFn: async () => {
-      offersRead();
-      const working = () => {
-        const shift = queries.getQueryData<DriverShiftState>([...driverKey, id, 'shift']);
-        return shift?.status === 'on' && !shift.blockedUntil;
-      };
-      const headers = working() ? await spotHeaders() : undefined;
-      // Asked again after the read: a shift ended meanwhile sends no spot.
-      return api<DriverOffer[]>('/driver/offers', { headers: working() ? headers : undefined });
-    },
+    queryKey,
+    queryFn: () => readLive(queryKey, read),
     enabled: id !== undefined && shiftKnown,
-    refetchInterval: offersPollMs,
+    refetchInterval: pollEvery(30_000),
   });
 }
 

@@ -324,11 +324,19 @@ export interface PartnerOrderDetails extends PartnerOrder {
 /** How many of the store's orders are in each status (طلباتى tabs, the account's orders count). */
 export type PartnerOrderCounts = Record<OrderStatus, number>;
 
+/** order.status to a store: no status when only its delivery man changed; the same one twice when the order was edited. */
+export interface PartnerOrderStatusEvent {
+  id: number;
+  status?: OrderStatus;
+  /** The status it left, so the app moves its card without reading the lists again (load test v7b). */
+  from?: OrderStatus;
+}
+
 /** The live socket (§12 S3): events sent to a store's partners (delivery men: DRIVER_SOCKET_EVENTS). */
 export const ORDER_SOCKET_EVENTS = {
   /** A customer placed an order at this store: { order: PartnerOrder }. */
   placed: 'order.placed',
-  /** One of the store's orders changed status: { id, status }. */
+  /** One of the store's orders changed: PartnerOrderStatusEvent (its customer hears { id, status } alone). */
   status: 'order.status',
   /** To the customer: the delivery man of their order on its way moved (DriverSpotEvent; live tracking, §8.8). */
   driverSpot: 'order.driver_spot',

@@ -143,8 +143,18 @@ describe('the store\'s orders, products and hours (e2e, contract §9, §11.1)', 
 
     const moved = new Promise((resolve) => mine.once(ORDER_SOCKET_EVENTS.status, resolve));
     await step(id, 'accept').expect(200);
-    expect(await moved).toEqual({ id, status: 'preparing' });
+    // Where it was too, so the store's app moves the card itself instead of reading its lists (load test 11).
+    expect(await moved).toEqual({ id, status: 'preparing', from: 'pending_review' });
     expect(heard).toEqual([]);
+  });
+
+  it('an order the admin rejects is told to its store as rejected, not cancelled', async () => {
+    const admin = await signIn('01000000001');
+    const mine = await connect(partner);
+    const id = await order();
+    const moved = new Promise((resolve) => mine.once(ORDER_SOCKET_EVENTS.status, resolve));
+    await http().post(`/v1/admin/orders/${id}/status`).set(admin).send({ status: 'rejected', note: 'المحل قفل' }).expect(200);
+    expect(await moved).toEqual({ id, status: 'rejected', from: 'pending_review' });
   });
 
   it('counts and lists a store\'s orders from the store and status index, not every row (load test F10)', async () => {

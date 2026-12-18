@@ -589,7 +589,7 @@ export class OrdersService {
   private afterAdminStatus(row: OrderRow, to: OrderStatus, note: string | null, adminId: number): void {
     const id = row.id;
     if (to === 'cancelled' || to === 'rejected') {
-      this.afterStop(row, 'other', note ?? undefined, { customer: true }, adminId);
+      this.afterStop(row, 'other', note ?? undefined, { customer: true }, adminId, to);
       return;
     }
     this.live.orderChanged(row, { id, status: to });
@@ -609,10 +609,10 @@ export class OrdersService {
    * After a cancel by the customer or the admin is saved: the lists, live, and the store's phones; the
    * customer when someone else cancelled; its delivery man, who must not carry on with it.
    */
-  private afterStop(row: OrderRow, reason: CancelReason, note: string | undefined, tell: { customer: boolean }, byAdmin: number | null): void {
+  private afterStop(row: OrderRow, reason: CancelReason, note: string | undefined, tell: { customer: boolean }, byAdmin: number | null, status: 'cancelled' | 'rejected' = 'cancelled'): void {
     const id = row.id;
     const code = codeOf(id);
-    this.live.orderChanged(row, { id, status: 'cancelled' });
+    this.live.orderChanged(row, { id, status });
     const why = (locale: 'ar' | 'en') => (reason === 'other' && note?.trim() ? note.trim() : cancelReasonLabel(reason, locale));
     // The admin bell (A2); the admin who cancelled it has it read already.
     this.alerts.orderStopped(id, 'cancelled', why('ar'), byAdmin);

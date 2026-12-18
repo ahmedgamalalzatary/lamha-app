@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import type { DriverOffer, DriverOfferEvent, DriverShiftState } from '@tawsela/shared';
 import { offerArrived, offerGone } from '@/features/driver/api/offers-live';
-import { offersPollMs, offersRead } from '@/features/driver/api/offers-poll';
+import { readLive } from '@/core/api/live-lists';
 
 const mockFix = { at: null as { latitude: number; longitude: number } | null, reads: 0, wait: undefined as Promise<void> | undefined };
 jest.mock('expo-location', () => ({
@@ -110,19 +110,19 @@ describe('live offers without reading the lists again (load test 11)', () => {
     expect(ids()).toEqual([3]);
   });
 
-  it('gone while the list is being read: read again, so the older answer cannot bring it back', async () => {
+  it('changes heard while the list is being read are kept on its answer, with no second read', async () => {
     open(working, [offer(1)]);
     let reply = (_: DriverOffer[]) => {};
-    answer = () => new Promise((resolve) => (reply = resolve));
+    answer = () => readLive(key('offers'), () => new Promise((resolve) => (reply = resolve)));
     void queries.refetchQueries({ queryKey: key('offers') });
-    expect(asked).toEqual(['offers']);
-    const old = reply;
-    answer = async () => [];
     offerGone(queries, ME, 1);
-    old([offer(1)]);
+    await offerArrived(queries, ME, event(2));
+    // On screen at once, and still so when the older answer comes.
+    expect(ids()).toEqual([2]);
+    reply([offer(1)]);
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(asked).toEqual(['offers', 'offers']);
-    expect(ids()).toEqual([]);
+    expect(ids()).toEqual([2]);
+    expect(asked).toEqual(['offers']);
   });
 
   it('the server says he works but his phone does not know yet (the admin started his shift): everything is read, his spot is not', async () => {
@@ -136,17 +136,5 @@ describe('live offers without reading the lists again (load test 11)', () => {
     open(working, []);
     await offerArrived(queries, ME, { id: 2 });
     expect(asked).toEqual(['offers']);
-  });
-});
-
-describe('the 30 second fallback read of the offers', () => {
-  it('counts from the last real read, so live changes to the list do not put it off', () => {
-    jest.useFakeTimers();
-    offersRead();
-    expect(offersPollMs()).toBe(30_000);
-    jest.advanceTimersByTime(20_000);
-    expect(offersPollMs()).toBe(10_000);
-    jest.advanceTimersByTime(60_000);
-    expect(offersPollMs()).toBe(1_000);
   });
 });

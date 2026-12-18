@@ -1,7 +1,7 @@
 import { Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { type OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { CHAT_PARTY_KEYS, CHAT_SOCKET_EVENTS, type ChatParty, normalizePermissions, ORDER_SOCKET_EVENTS, PERMISSION_KEYS, type PermissionKey } from '@tawsela/shared';
+import { CHAT_PARTY_KEYS, CHAT_SOCKET_EVENTS, type ChatParty, normalizePermissions, ORDER_SOCKET_EVENTS, type OrderStatus, type PartnerOrderStatusEvent, PERMISSION_KEYS, type PermissionKey } from '@tawsela/shared';
 import type { Server, Socket } from 'socket.io';
 import type { AccessPayload } from '../auth/auth.service.js';
 import { type UserRow } from '@tawsela/db';
@@ -120,9 +120,13 @@ export class OrdersGateway implements OnGatewayConnection, OnModuleInit, OnModul
     this.server?.to(driverRoom(userId)).emit(event, payload);
   }
 
-  /** An order's status or captain changed: its store and its customer hear { id, status? }. */
-  orderChanged(order: { storeId: number; customerId: number }, payload: { id: number; status?: string }): void {
-    this.toStore(order.storeId, ORDER_SOCKET_EVENTS.status, payload);
+  /**
+   * An order's status or captain changed: its store and its customer hear { id, status? }, and the store
+   * also the status it left. `order` is the row as it was before the change.
+   */
+  orderChanged(order: { storeId: number; customerId: number; status: OrderStatus }, payload: { id: number; status?: OrderStatus }): void {
+    const toStore: PartnerOrderStatusEvent = payload.status ? { ...payload, from: order.status } : payload;
+    this.toStore(order.storeId, ORDER_SOCKET_EVENTS.status, toStore);
     this.server?.to(customerRoom(order.customerId)).emit(ORDER_SOCKET_EVENTS.status, payload);
   }
 
