@@ -2,7 +2,8 @@
 // own orange (وصّل's logo, 2026-12-07) in the pen role. Every colour in the app is here, and each has one
 // job: a fill (`primary`), text on a page or card (`primaryText`), or text on a strong fill (`onColor`).
 
-export const colors = {
+/** Light mode, the default. */
+const light = {
   /** lamha's "pen" as a fill: buttons, chosen chips, orange cards. */
   primary: '#D04702',
   /** Pen on a page or card: icons, chosen borders, the active tab. */
@@ -139,7 +140,68 @@ export const colors = {
   shimmer: 'rgba(255,255,255,0.6)',
   /** White at zero opacity: the start of a fade to white (plain 'transparent' fades through grey). */
   bgClear: 'rgba(255,255,255,0)',
-} as const;
+};
+
+export type Colors = typeof light;
+
+/**
+ * Dark mode (owner's screenshot, 2026-12-18): a warm brown-black page, brown cards with a thin edge,
+ * cream words. What it leaves out is the same in both modes (strong fills, words on them, photos' shades).
+ */
+const dark: Colors = {
+  ...light,
+  primaryIcon: '#FF4306',
+  primaryText: '#FF9269',
+  primaryTextStrong: '#FFA583',
+  primary100: '#522415',
+  primary50: '#3C2118',
+  bg: '#16110D',
+  paper: '#16110D',
+  desk: '#1E1712',
+  sheet: '#241B16',
+  surface: '#1C1511',
+  input: '#2E241E',
+  ink: '#FFFBF6',
+  inkFill: '#43352D',
+  onInkSoft: '#C5BAB4',
+  onInkLine: '#6E5F56',
+  disabledFill: '#5A4C44',
+  ink2: '#C5BAB4',
+  ink3: '#A99D96',
+  line: '#372E29',
+  leader: '#6E5F56',
+  successText: '#4CC46F',
+  successTextStrong: '#6AD48A',
+  success50: '#18301D',
+  dangerText: '#FF7F78',
+  danger50: '#421C19',
+  info: '#8CB0FF',
+  blue50: '#1F2B45',
+  chosenRing: '#FFFBF6',
+  backdrop: 'rgba(0,0,0,0.65)',
+  star: '#F5B52E',
+  markerStroke: 'rgba(207,255,0,0.28)',
+  markerSoft: '#3D2F12',
+  onMarkerSoft: '#F6CF7C',
+  violet: '#ACA6FF',
+  violet50: '#2A2650',
+  fieldBorder: '#453A33',
+  lineStrong: '#9E8F86',
+  voucher50: '#33270F',
+  voucherLine: '#6B5420',
+  gold: '#E3B341',
+  shadowInk: '#000',
+  lockedText: '#C5BAB4',
+  locked: '#2E241E',
+  boxBorder: '#453A33',
+  otpBorder: '#6E5F56',
+  clearButton: '#6E5F56',
+  sheetInput: '#2E241E',
+  inviteTint: '#2C1D15',
+  starEmpty: '#5E524B',
+  shimmer: 'rgba(255,255,255,0.08)',
+};
+
 
 /** Noto Sans Arabic weights (lamha's font; it covers Latin and digits too), loaded in the root layout. */
 export const fonts = {
@@ -168,7 +230,7 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as cons
 export const sizes = { icon: 40, iconLg: 44, touch: 48 } as const;
 
 /** Every drop shadow. */
-export const shadows = {
+const makeShadows = (colors: Colors) => ({
   /** Lifted white cards: driver and partner order cards. */
   card: { shadowColor: colors.shadow, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   /** The wide soft glow under the welcome sheet and the empty store card. */
@@ -187,10 +249,10 @@ export const shadows = {
   searchBox: { shadowColor: colors.shadow, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   /** The small menu under تقديم شكوى. */
   menu: { shadowColor: colors.shadow, shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 8 },
-} as const;
+});
 
 /** The colours of the parts that come in several looks, by look. */
-export const tones = {
+const makeTones = (colors: Colors) => ({
   /** `soft` is the old name of `secondary`. */
   button: {
     primary: { bg: colors.primary, fg: colors.onColor },
@@ -210,11 +272,27 @@ export const tones = {
   },
   /** Gradients, from the start corner. */
   offerTile: {
-    discounts: [colors.primary, colors.primary700],
-    coupons: [colors.cocoa, colors.cocoa700],
-    delivery: [colors.success, colors.success700],
+    discounts: [colors.primary, colors.primary700] as const,
+    coupons: [colors.cocoa, colors.cocoa700] as const,
+    delivery: [colors.success, colors.success700] as const,
   },
-  inviteCard: [colors.primary, colors.primary900],
-  homeHeader: [colors.primary, colors.headerTo],
-  coverShade: [colors.coverFade, colors.coverShade, colors.pillDark],
-} as const;
+  inviteCard: [colors.primary, colors.primary900] as const,
+  homeHeader: [colors.primary, colors.headerTo] as const,
+  coverShade: [colors.coverFade, colors.coverShade, colors.pillDark] as const,
+});
+
+export interface Theme {
+  dark: boolean;
+  colors: Colors;
+  shadows: ReturnType<typeof makeShadows>;
+  tones: ReturnType<typeof makeTones>;
+}
+
+/** Both modes. Screens take the current one from `theme-mode.ts`, so it changes while the app is open. */
+export const themes: Record<'light' | 'dark', Theme> = {
+  light: { dark: false, colors: light, shadows: makeShadows(light), tones: makeTones(light) },
+  dark: { dark: true, colors: dark, shadows: makeShadows(dark), tones: makeTones(dark) },
+};
+
+// Until every screen takes its colours from `theme-mode.ts` (dark mode step 3).
+export const { colors, shadows, tones } = themes.light;

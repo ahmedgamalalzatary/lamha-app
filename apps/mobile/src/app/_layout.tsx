@@ -24,6 +24,7 @@ import { isRTL, translate, useLocale } from '@/core/i18n';
 import { localePreference, useLocalePersisted } from '@/core/i18n/locale';
 import { queryClient } from '@/core/query';
 import { colors } from '@/core/theme';
+import { themePreference } from '@/core/theme-mode';
 import { useAppUpdate } from '@/core/version/app-update';
 import { ForceUpdateScreen, UpdatePrompt, useVersionCheck } from '@/core/version/VersionGate';
 
@@ -72,7 +73,7 @@ function App() {
   const pathname = usePathname();
 
   useEffect(() => {
-    void restoreSessionAndLocale().then(() => {
+    void Promise.all([restoreSessionAndLocale(), themePreference.restore()]).then(() => {
       setRestored(true);
       // Reports a crash saved but not sent (offline, or the app closed first), now with the sign-in.
       void flushCrashReports();
