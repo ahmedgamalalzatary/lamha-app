@@ -9,6 +9,8 @@ import { type SocialIdentity, SocialVerifier } from '../../src/modules/auth/soci
 import { ImageFetcher, ImageFetchError } from '../../src/modules/catalog/store-file/image-fetcher.js';
 import sharp from 'sharp';
 import type { SocialProvider } from '@tawsela/shared';
+import type { AiChatMessage, AiCompletion, AiToolDefinition } from '../../src/modules/bot/ai-provider.js';
+import { BotModel } from '../../src/modules/bot/bot-model.js';
 
 /** Every email the app sent during the tests, newest last. Nothing leaves the machine. */
 export const mailbox: MailMessage[] = [];
@@ -65,6 +67,37 @@ class FakeImageFetcher {
   }
 }
 
+/**
+ * مساعد وصّل's AI (item 1), without the network: it answers from `script` in order and records what
+ * it was sent. `on: false` is an API with no AI settings; `failWith` makes every call fail.
+ */
+export const botModel = {
+  on: true,
+  script: [] as AiCompletion[],
+  requests: [] as { messages: AiChatMessage[]; tools: string[]; json: boolean }[],
+  failWith: null as Error | null,
+  reset() {
+    this.on = true;
+    this.script = [];
+    this.requests = [];
+    this.failWith = null;
+  },
+};
+
+class FakeBotModel {
+  enabled() {
+    return botModel.on;
+  }
+
+  async complete(messages: AiChatMessage[], tools: AiToolDefinition[], options: { json?: boolean }): Promise<AiCompletion> {
+    botModel.requests.push({ messages: structuredClone(messages), tools: tools.map((t) => t.function.name), json: options.json === true });
+    if (botModel.failWith) throw botModel.failWith;
+    const next = botModel.script.shift();
+    if (!next) throw new Error('The bot test script ran out');
+    return next;
+  }
+}
+
 /** The 4-digit code in the newest email to this address. */
 export function lastCodeTo(email: string): string {
   const mail = mailbox.filter((m) => m.to === email).at(-1);
@@ -84,6 +117,8 @@ export async function createTestApp(): Promise<INestApplication<App>> {
     .useClass(FakeSocialVerifier)
     .overrideProvider(ImageFetcher)
     .useClass(FakeImageFetcher)
+    .overrideProvider(BotModel)
+    .useClass(FakeBotModel)
     .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
   configureApp(app);

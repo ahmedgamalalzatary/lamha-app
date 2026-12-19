@@ -1,0 +1,222 @@
+import { BOT, type BotProgress, type BotTurn, namesBotSupport } from '@tawsela/shared';
+import type { AiChatMessage, AiCompletion, AiToolCall, AiToolDefinition } from './ai-provider.js';
+import { ANSWER_NOW_INSTRUCTION, answerToolDefinition, buildBotPrompt, CARDS_AS_JSON_INSTRUCTION } from './bot-prompt.js';
+
+// One customer question, ported from capellastore's assistant loop: the model searches with the
+// tools for as many turns as it decides, then answers. The time budget is the stop.
+
+export type BotToolResult = { ok: true; data: unknown } | { ok: false; error: string };
+
+/** The bot's tools for one customer: what they are, what each shows while it runs, and running one. */
+export interface BotTools {
+  definitions: AiToolDefinition[];
+  progress(name: string, args: Record<string, unknown>): BotProgress | null;
+  /** Read-only. A problem the model can fix comes back as an error result, never an exception. */
+  run(name: string, args: Record<string, unknown>): Promise<BotToolResult>;
+}
+
+export interface BotPicks {
+  stores: number[];
+  products: number[];
+}
+
+export interface BotChatResult {
+  reply: string;
+  picks: BotPicks;
+  followUps: string[];
+  support: boolean;
+}
+
+export type BotComplete = (messages: AiChatMessage[], tools: AiToolDefinition[], options: { json?: boolean; timeoutMs: number }) => Promise<AiCompletion>;
+
+/** The model gave no usable answer (none in time, empty, or never answered). Provider failures stay AiProviderError. */
+export class BotChatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BotChatError';
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Some providers wrap JSON in a Markdown fence. */
+const unfence = (text: string) => text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1');
+
+/** Whole positive ids, each once, at most BOT.maxCards; models sometimes quote numbers ("7"). */
+function readIds(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const ids = value.map((v) => (typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v)).filter((v): v is number => Number.isInteger(v) && (v as number) > 0);
+  return [...new Set(ids)].slice(0, BOT.maxCards);
+}
+
+function readFollowUps(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const texts = value.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter((v) => v.length > 0 && v.length <= BOT.maxFollowUpLength);
+  return [...new Set(texts)].slice(0, BOT.maxFollowUps);
+}
+
+function parseAnswer(raw: string): { ok: true; result: BotChatResult } | { ok: false; error: string } {
+  let json: unknown;
+  try {
+    json = JSON.parse(unfence(raw));
+  } catch {
+    return { ok: false, error: 'Arguments are not valid JSON.' };
+  }
+  if (!isRecord(json)) return { ok: false, error: 'Arguments must be a JSON object.' };
+  const reply = typeof json.reply === 'string' ? json.reply.trim() : '';
+  if (!reply) return { ok: false, error: 'Invalid arguments: reply is required and must be text.' };
+  if (reply.length > BOT.replyMax) return { ok: false, error: `Invalid arguments: reply is longer than ${BOT.replyMax} characters.` };
+  return {
+    ok: true,
+    result: {
+      reply,
+      picks: { stores: readIds(json.stores), products: readIds(json.products) },
+      followUps: readFollowUps(json.followUps),
+      // Read loosely: some models quote booleans, and a small one may only name the button.
+      support: json.support === true || json.support === 'true' || namesBotSupport(reply),
+    },
+  };
+}
+
+/** Arabic when the message has at least as many Arabic letters as Latin ones; null with neither (numbers, emoji). */
+function messageLanguage(text: string): 'Arabic' | 'English' | null {
+  const arabic = text.match(/[\u0600-\u06FF]/g)?.length ?? 0;
+  const latin = text.match(/[A-Za-z]/g)?.length ?? 0;
+  if (!arabic && !latin) return null;
+  return arabic >= latin ? 'Arabic' : 'English';
+}
+
+/** A text reply: the JSON answer when the model wrote one (always on the final turn), else the words with no cards. */
+function readTextReply(content: string | null, finalRound: boolean): BotChatResult {
+  const text = content?.trim() ?? '';
+  if (!text) throw new BotChatError('The bot gave an empty reply');
+  const looksLikeJson = unfence(text).startsWith('{');
+  if (finalRound || looksLikeJson) {
+    const answer = parseAnswer(text);
+    if (answer.ok) return answer.result;
+    // Broken JSON never reaches the customer as a reply.
+    throw new BotChatError("The bot's final answer was not valid JSON");
+  }
+  return { reply: text, picks: { stores: [], products: [] }, followUps: [], support: namesBotSupport(text) };
+}
+
+function readArgs(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = raw.trim() ? JSON.parse(raw) : {};
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+const toolMessage = (call: AiToolCall, result: BotToolResult): AiChatMessage => ({
+  role: 'tool',
+  tool_call_id: call.id,
+  content: JSON.stringify(result.ok ? result.data : { error: result.error }),
+});
+
+export async function runBotChat(input: {
+  lang: 'ar' | 'en';
+  history: BotTurn[];
+  complete: BotComplete;
+  tools: BotTools;
+  /** No limit by default: the model decides how many search turns it needs. */
+  maxRounds?: number;
+  deadlineMs?: number;
+  /** The last part of the budget kept for the answer. */
+  reserveMs?: number;
+  now?: () => number;
+  /** Called as each step starts, so the customer sees the bot working. */
+  onProgress?: (progress: BotProgress) => void;
+}): Promise<BotChatResult> {
+  const now = input.now ?? Date.now;
+  const deadline = now() + (input.deadlineMs ?? BOT.deadlineMs);
+  const reserve = input.reserveMs ?? BOT.answerReserveMs;
+  const maxRounds = input.maxRounds ?? Number.POSITIVE_INFINITY;
+  const timeLeft = () => Math.max(1, deadline - now());
+
+  // A tool is never cancelled; the question just stops waiting for it when the budget ends.
+  const withinBudget = <T>(work: Promise<T>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new BotChatError('The bot ran out of time')), timeLeft());
+    });
+    return Promise.race([work, expired]).finally(() => clearTimeout(timer));
+  };
+
+  const tools = [...input.tools.definitions, answerToolDefinition];
+  const messages: AiChatMessage[] = [
+    { role: 'system', content: buildBotPrompt(input.lang, input.tools.definitions) },
+    ...input.history.map((turn): AiChatMessage => ({ role: turn.role, content: turn.text })),
+  ];
+  // Models drift into the language of the menus (mostly Arabic), so the reply language is stated last.
+  const latest = [...input.history].reverse().find((turn) => turn.role === 'user');
+  const language = (latest && messageLanguage(latest.text)) ?? (input.lang === 'ar' ? 'Arabic' : 'English');
+  messages.push({ role: 'system', content: `The customer's latest message is in ${language}. Reply in ${language}.` });
+  if (input.history.some((turn) => turn.role === 'assistant')) {
+    messages.push({ role: 'system', content: 'This is a follow-up in an ongoing chat: do not greet the customer again, answer directly.' });
+  }
+
+  let searched = false;
+  // Set when a search turn was cut off at the reserve: the next turn must answer.
+  let cutOff = false;
+  for (let round = 0; round <= maxRounds; round += 1) {
+    if (now() > deadline) throw new BotChatError('The bot ran out of time');
+
+    const finalRound = cutOff || round === maxRounds || deadline - now() <= reserve;
+    if (finalRound) messages.push({ role: 'system', content: ANSWER_NOW_INSTRUCTION });
+    let completion: AiCompletion;
+    if (finalRound) {
+      completion = await input.complete(messages, [], { json: true, timeoutMs: timeLeft() });
+    } else {
+      try {
+        completion = await input.complete(messages, tools, { timeoutMs: Math.max(1, deadline - now() - reserve) });
+      } catch (error) {
+        // An early failure ends the question; cut off at the reserve, it answers from what it found.
+        if (deadline - now() > reserve) throw error;
+        cutOff = true;
+        continue;
+      }
+    }
+
+    if (!completion.toolCalls.length) {
+      const result = readTextReply(completion.content, finalRound);
+      const hasPicks = result.picks.stores.length + result.picks.products.length > 0;
+      // Plain text after searching names places but gives no ids: ask once for the same answer as JSON.
+      if (finalRound || !searched || hasPicks || now() > deadline) return result;
+      messages.push({ role: 'assistant', content: result.reply }, { role: 'system', content: CARDS_AS_JSON_INSTRUCTION });
+      const withCards = await input.complete(messages, [], { json: true, timeoutMs: timeLeft() }).catch(() => null);
+      const answer = withCards?.content ? parseAnswer(withCards.content) : null;
+      return answer?.ok ? answer.result : result;
+    }
+
+    // A valid answer ends the question, even batched with other calls.
+    const answerCall = completion.toolCalls.find((c) => c.function.name === 'answer');
+    const answer = answerCall ? parseAnswer(answerCall.function.arguments) : null;
+    if (answer?.ok) return answer.result;
+
+    messages.push({ role: 'assistant', content: completion.content, tool_calls: completion.toolCalls });
+    for (const call of completion.toolCalls) {
+      if (call.function.name === 'answer') {
+        messages.push(toolMessage(call, { ok: false, error: answer && !answer.ok ? answer.error : 'Invalid answer.' }));
+        continue;
+      }
+      if (finalRound) {
+        messages.push(toolMessage(call, { ok: false, error: 'No more searches. Call answer.' }));
+        continue;
+      }
+      const args = readArgs(call.function.arguments);
+      if (!args) {
+        messages.push(toolMessage(call, { ok: false, error: 'Arguments are not valid JSON.' }));
+        continue;
+      }
+      const progress = input.tools.progress(call.function.name, args);
+      if (progress) input.onProgress?.(progress);
+      searched = true;
+      messages.push(toolMessage(call, await withinBudget(input.tools.run(call.function.name, args))));
+    }
+    // The final turn gets one chance; a model that still won't answer ends the question.
+    if (finalRound) break;
+  }
+  throw new BotChatError('The bot did not answer');
+}

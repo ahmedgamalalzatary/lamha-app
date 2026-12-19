@@ -198,6 +198,14 @@ export type ApiErrorCode =
   | 'COUPON_NOT_FOUND'
   /** The code is for another store. */
   | 'COUPON_STORE'
+  /** مساعد وصّل (item 1): the AI is not set up or the admin turned the bot off. */
+  | 'BOT_OFF'
+  /** The customer asked today's limit of questions; `limit` carries it. */
+  | 'BOT_DAILY_LIMIT'
+  /** The chat sent is not right (BotTurnsProblem). */
+  | 'BOT_MESSAGES'
+  /** The AI did not answer in time or failed; the question is not counted. */
+  | 'BOT_FAILED'
   /** The items are below the code's minimum order. */
   | 'COUPON_MIN_ORDER'
   /** This customer used it as many times as it allows. */

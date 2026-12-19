@@ -505,6 +505,13 @@
       "when": 1797627107018,
       "tag": "0071_order_moved_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "5",
+      "when": 1797686417281,
+      "tag": "0072_bot",
+      "breakpoints": true
     }
   ]
 }

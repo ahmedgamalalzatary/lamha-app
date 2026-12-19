@@ -114,6 +114,33 @@ export class Env {
   @Max(3600)
   CATALOG_CACHE_SECONDS = 30;
 
+  /**
+   * مساعد وصّل (item 1): any OpenAI-style chat completions provider. Off until AI_BASE_URL and
+   * AI_MODEL are set. Wassal shares capella's Xiaomi MiMo account: https://api.xiaomimimo.com/v1,
+   * mimo-v2.6-flash, AI_THINKING=disabled. The key is a secret: only in .env.production.
+   */
+  @IsOptional()
+  @IsString()
+  AI_BASE_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  AI_MODEL?: string;
+
+  @IsOptional()
+  @IsString()
+  AI_API_KEY?: string;
+
+  /** "enabled" or "disabled" for a thinking model; anything else sends nothing. */
+  @IsOptional()
+  @IsString()
+  AI_THINKING?: string;
+
+  /** One AI call's limit in ms (30 000 by default). */
+  @IsOptional()
+  @IsString()
+  AI_TIMEOUT_MS?: string;
+
   /** Password for the seeded admin, partner and driver. Only the seed script reads it. */
   @IsOptional()
   @IsString()

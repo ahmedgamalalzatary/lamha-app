@@ -277,6 +277,15 @@ The [default settings](../packages/shared/src/invite.ts) give the friend EGP 25 
 
 Invite rules (item 18). With `invites.settings` the admin picks when each side is paid: both at signup; the friend at signup and the inviter after the friend's first delivery (the default); or both after that delivery. The inviter's amount is fixed, or a percent of the first order's items total (not with both paid at signup). It is paid as wallet credit or as whole points at the points value, and the monthly cap stays in EGP. The friend's credit is always wallet credit. A minimum items total can be set for each side's credit (0 means any order). A per-order limit of 0 means no limit. Each invite keeps a copy of the rules at signup, so a change applies only to friends who sign up later. Moving the friend's only delivered order back takes back what that delivery paid (`409 INVITE_REWARD_SPENT` once spent). Optional app texts (card title, subtitle, share message) replace the generated ones when not empty; the home card and `GET /me/invite` carry them, and the new fields are additive for older builds.
 
+### 8.18 مساعد وصّل (AI assistant, item 1)
+
+A floating button on home opens a chat with مساعد وصّل, built like capellastore's "Ask Capella" [Owner, 2026-12-15 and 2026-12-19]. It recommends stores, dishes and offers, opens their pages from cards under its reply, and answers about the customer's orders. It never adds to the cart or orders. It talks only about food, stores and orders on Wassal, in friendly Egyptian Arabic or English (the language of the latest message), with wording that fits anyone and the masculine form where one is unavoidable. It never recommends a medicine or a dose.
+
+- **Signed-in customers only.** One chat per app session: the app keeps it and sends the last 10 turns with each question; the server keeps no chat text, only each customer's count of questions per Cairo day. 50 a day by default (`bot_settings`), 10 a minute at most. A failed answer is not counted.
+- **The AI** is any OpenAI-style chat completions provider set by `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, `AI_THINKING` and `AI_TIMEOUT_MS`; without them the bot is off. Wassal shares capella's Xiaomi MiMo account (`mimo-v2.6-flash`, thinking off). The key lives only in the server's env file.
+- **Tools** are read-only and see only the stores that deliver to the chosen address or zone. A card is made only from a store or dish a tool returned in that question, with its live data. A reply that sends the customer to support shows "كلّم الدعم", which opens the support chat (§8.14).
+- One question has 55 seconds; the last 25 are kept for the answer. Bot searches stay out of the weekly trends (§8.13).
+
 ## 9. Partner
 
 Partners receive live orders for their store, see the items, notes, schedule, payment breakdown and amount to collect from the driver, and perform the store steps in §8.8. Pickup and store delivery never dispatch a platform driver.
@@ -432,6 +441,7 @@ The following routes are relative to `/v1`. Consult each controller for request 
 | [Order chat](../apps/api/src/modules/order-chat/order-chat.controller.ts) | `/me/orders/:id/chat` and `/driver/orders/:id/chat` read and post, with `/read` to mark the other side's messages read. Writing outside the open window returns `409 ORDER_CHAT_CLOSED`. `GET /admin/orders/:id/chat` is read-only. Live event `order:chat` reaches both participants |
 | [Tickets](../apps/api/src/modules/support/support.controller.ts) | `POST /admin/tickets/:id/take` and `POST /admin/tickets/:id/done` record actions. Keep `PATCH /admin/tickets/:id` for older clients |
 | [Ticket metrics](../apps/api/src/modules/reports/ticket-report.ts) | `GET /admin/reports/tickets?from=&to=` returns overview, bands, compliance and rows. `PUT /admin/reports/tickets/bands` audits changes |
+| [مساعد وصّل](../apps/api/src/modules/bot/bot.controller.ts) | `POST /me/bot` with `messages`, `addressId` or `zoneId` and `lang` answers with `reply`, `stores`, `products`, `followUps` and `support`. With `Accept: application/x-ndjson` it streams `progress` lines, then `answer` or `error`. Refusals: `400 BOT_MESSAGES`, `503 BOT_OFF`, `429 BOT_DAILY_LIMIT` (with `limit`); `502 BOT_FAILED` is not counted |
 | [Alerts](../apps/api/src/modules/alerts/alerts.controller.ts) | `GET /admin/alerts` pages newest first. `POST /admin/alerts/:id/read` and `POST /admin/alerts/read-all` affect only the caller. Live event `admin:alert` |
 
 ### 13.2 Operational safeguards

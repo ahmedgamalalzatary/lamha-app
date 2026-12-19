@@ -147,7 +147,14 @@ export class CatalogService {
   }
 
   /** Search (§8.13): stores whose name matches, and stores with matching products, each with those products. */
-  async search(userId: number | undefined, q: string, scope: SearchScope, where: { addressId?: number; zoneId?: number } = {}): Promise<SearchResult[]> {
+  async search(
+    userId: number | undefined,
+    q: string,
+    scope: SearchScope,
+    where: { addressId?: number; zoneId?: number } = {},
+    // مساعد وصّل's searches (item 1) are not the customer's own words: they stay out of the trending list.
+    options: { log?: boolean } = {},
+  ): Promise<SearchResult[]> {
     const { zoneId, from } = await this.deliverTo(userId, where);
     const found = await this.searches.get(cacheKey({ q: q.trim(), scope, zoneId }), async () => {
       // The zone limits every query before its own limit (review F31).
@@ -164,7 +171,7 @@ export class CatalogService {
     const stores = this.toStores(found.list, from).filter((s) => inSearchScope(s.vertical, scope));
     const results = stores.map((store) => ({ store, products: products.filter((p) => p.storeId === store.id) }));
     // Only the "all" tab counts: switching tabs is the same search (L1 #4).
-    if (scope === 'all' && results.length) await this.searchLog.add(searchTerm(q));
+    if (scope === 'all' && results.length && options.log !== false) await this.searchLog.add(searchTerm(q));
     return results;
   }
 

@@ -38,6 +38,7 @@ import { OffersModule } from './modules/offers/offers.module.js';
 import { OutreachModule } from './modules/outreach/outreach.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { AlertsModule } from './modules/alerts/alerts.module.js';
+import { BotModule } from './modules/bot/bot.module.js';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { AlertsModule } from './modules/alerts/alerts.module.js';
     CartModule,
     OrdersModule,
     AlertsModule,
+    BotModule,
     DriversModule,
     SettingsModule,
     SupportModule,
