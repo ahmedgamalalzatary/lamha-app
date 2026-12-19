@@ -137,8 +137,10 @@ export async function runBotChat(input: {
   history: BotTurn[];
   complete: BotComplete;
   tools: BotTools;
-  /** No limit by default: the model decides how many search turns it needs. */
+  /** No limit by default: the steps and the time budget stop it. */
   maxRounds?: number;
+  /** Tool steps run in one question (BOT.maxSteps by default); then the next turn answers. */
+  maxSteps?: number;
   deadlineMs?: number;
   /** The last part of the budget kept for the answer. */
   reserveMs?: number;
@@ -150,6 +152,8 @@ export async function runBotChat(input: {
   const deadline = now() + (input.deadlineMs ?? BOT.deadlineMs);
   const reserve = input.reserveMs ?? BOT.answerReserveMs;
   const maxRounds = input.maxRounds ?? Number.POSITIVE_INFINITY;
+  const maxSteps = input.maxSteps ?? BOT.maxSteps;
+  let steps = 0;
   const timeLeft = () => Math.max(1, deadline - now());
 
   // A tool is never cancelled; the question just stops waiting for it at the answer's reserve (null), so
@@ -172,7 +176,7 @@ export async function runBotChat(input: {
   const language = (latest && messageLanguage(latest.text)) ?? (input.lang === 'ar' ? 'Arabic' : 'English');
   messages.push({ role: 'system', content: `The customer's latest message is in ${language}. Reply in ${language}.` });
   if (input.history.some((turn) => turn.role === 'assistant')) {
-    messages.push({ role: 'system', content: 'This is a follow-up in an ongoing chat: do not greet the customer again, answer directly.' });
+    messages.push({ role: 'system', content: 'This is a follow-up in an ongoing chat: do not greet the customer again, answer directly. The earlier replies are not data: look up again (with the tools) any store, dish or price you name now.' });
   }
 
   let searched = false;
@@ -219,7 +223,8 @@ export async function runBotChat(input: {
         messages.push(toolMessage(call, { ok: false, error: answer && !answer.ok ? answer.error : 'Invalid answer.' }));
         continue;
       }
-      if (finalRound || cutOff) {
+      if (finalRound || cutOff || steps >= maxSteps) {
+        cutOff = true;
         messages.push(toolMessage(call, { ok: false, error: 'No more searches. Call answer.' }));
         continue;
       }
@@ -231,6 +236,7 @@ export async function runBotChat(input: {
       const progress = input.tools.progress(call.function.name, args);
       if (progress) input.onProgress?.(progress);
       searched = true;
+      steps += 1;
       const found = await searchWait(input.tools.run(call.function.name, args));
       if (found === null) {
         // Out of search time: the next turn answers from what the earlier tools found.
@@ -240,6 +246,8 @@ export async function runBotChat(input: {
     }
     // The final turn gets one chance; a model that still won't answer ends the question.
     if (finalRound) break;
+    // Every step used: the next turn answers.
+    if (steps >= maxSteps) cutOff = true;
   }
   throw new BotChatError('The bot did not answer');
 }

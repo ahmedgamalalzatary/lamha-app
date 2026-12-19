@@ -333,6 +333,27 @@ describe('runBotChat: rounds and the time budget', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('stops searching after maxSteps tool steps and makes the model answer', async () => {
+    const searches = Array.from({ length: 3 }, (_, i) => toolReply(call('search', { query: `q${i}` })));
+    const { complete, requests } = scriptedModel([...searches, textReply('{"reply":"Here is what I found."}')]);
+    const { tools, runs } = fakeTools();
+    expect(await runBotChat({ lang: 'en', history, complete, tools, maxSteps: 3 })).toEqual(result('Here is what I found.'));
+    expect(runs).toHaveLength(3);
+    expect(requests.at(-1)!.json).toBe(true);
+    expect(requests.at(-1)!.tools).toEqual([]);
+  });
+
+  it('a turn asking for more searches than are left runs only those left', async () => {
+    const { complete } = scriptedModel([toolReply(call('search', { query: 'a' }), call('search', { query: 'b' }), call('search', { query: 'c' })), textReply('{"reply":"ok"}')]);
+    const { tools, runs } = fakeTools();
+    await runBotChat({ lang: 'en', history, complete, tools, maxSteps: 2 });
+    expect(runs.map((r) => r.args.query)).toEqual(['a', 'b']);
+  });
+
+  it(`defaults to ${BOT.maxSteps} steps`, () => {
+    expect(BOT.maxSteps).toBe(8);
+  });
+
   it("stops waiting for a slow tool at the answer's reserve, then still answers", async () => {
     const { tools } = fakeTools();
     const stuck: BotTools = { ...tools, run: () => new Promise(() => undefined) };

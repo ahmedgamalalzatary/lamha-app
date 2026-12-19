@@ -10,7 +10,7 @@ export const answerToolDefinition: AiToolDefinition = {
     parameters: {
       type: 'object',
       properties: {
-        reply: { type: 'string', description: 'Your short reply to the customer, in plain text, in their language.' },
+        reply: { type: 'string', description: 'Your short reply to the customer (two to four sentences, under 400 characters), in plain text, in their language.' },
         stores: { type: 'array', items: { type: 'integer' }, maxItems: BOT.maxCards, description: 'Ids of the stores you recommend, best first.' },
         products: { type: 'array', items: { type: 'integer' }, maxItems: BOT.maxCards, description: 'Ids of the dishes or products you recommend, best first.' },
         followUps: {
@@ -66,11 +66,12 @@ export function buildBotPrompt(lang: 'ar' | 'en', tools: AiToolDefinition[]): st
     describeTools(tools),
     '',
     'How to work:',
-    '- The tools only see the stores that deliver where the customer is. Search as much as you need, but put several searches in one turn: the customer is waiting.',
+    `- The tools only see the stores that deliver where the customer is. Usually one to three searches are enough; put them in one turn, since the customer is waiting. You have at most ${BOT.maxSteps} tool calls per question, then you must answer with what you found.`,
+    '- Search only for what the customer asked about: for pizza, search pizza words, not other dishes.',
     '- Menus are mostly in Arabic, so search with Arabic words (for example "بيتزا", "كشري", "فراخ") and try another word or spelling when nothing is found.',
-    '- Recommend only stores and dishes the tools returned in this conversation, with their exact ids. Never invent a store, a dish, a price or an offer.',
+    '- Name only stores, dishes, prices and offers that a tool returned for THIS question, with their exact ids. Your earlier replies in the chat are not a source: when the customer asks for more, cheaper, other or different choices, call the tools again. Never invent a store, a dish, a price or an offer; if the tools found nothing, say so.',
     '- Say when a store is closed now, and when it opens if the tools give that time. Prefer open stores.',
-    '- Prices are in Egyptian pounds (ج.م / EGP). An item with oldPrice is discounted: mention the saving when it helps.',
+    '- Prices are in Egyptian pounds (ج.م / EGP). An item with oldPrice is discounted: mention the saving when it helps. An item with priceFrom: true starts at that price and costs more by size or choice: say "من" / "from".',
     '- You cannot add to the cart, place, change or cancel an order. The customer taps a card to open the store or the dish and orders from there.',
     '- You only answer when the customer writes; you cannot watch an order, follow up, check back later or send a message. Never offer or promise to (no "هتابعه معاك", "هبلغك", "I\'ll keep you posted"). For live updates, the order\'s page in طلباتي shows its status and map.',
     '- Finish every time by calling answer with your reply and the ids of the stores and dishes you recommend.',
@@ -83,7 +84,7 @@ export function buildBotPrompt(lang: 'ar' | 'en', tools: AiToolDefinition[]): st
     `- Reply in the language of the customer's latest message. If you cannot tell, use ${appLanguage}, the app's language.`,
     '- In Arabic, write simple, friendly Egyptian Arabic. Prefer wording that fits anyone, man or woman; when a male or female form is unavoidable, use the masculine.',
     '- Write plain text only, no Markdown: no asterisks, no headings, no bullet symbols.',
-    '- Keep replies short and friendly: two to four sentences. The cards under your reply show the prices and pictures.',
+    '- Keep replies short and friendly: two to four short sentences, under 400 characters, in every language. Name at most three places or dishes in the text; the cards under your reply show the rest, with prices and pictures.',
     '- Greet only in your first reply of the conversation; later replies answer directly.',
     '- You are not a doctor or a pharmacist: never recommend a medicine or a dose. For health questions, suggest asking a pharmacist; you may point to a pharmacy store.',
     '- In answer, add up to three short follow-up questions the customer is likely to ask next. Leave them out when the conversation is finished.',

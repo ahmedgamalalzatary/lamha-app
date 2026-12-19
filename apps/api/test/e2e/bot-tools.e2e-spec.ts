@@ -124,6 +124,36 @@ describe('مساعد وصّل: the store, offers, favourites and orders tools (e
     expect(res.body.products.map((p: { id: number }) => p.id)).toEqual([margherita]);
   });
 
+  it('gives a dish priced 0 with a required choice its starting price, and never makes it a card at 0', async () => {
+    const pizzas = (await sql<{ id: number }[]>("SELECT id FROM store_categories WHERE store_id = ? AND name = 'بيتزا'", [pizzaPlace]))[0]!.id;
+    const sized = (
+      await http()
+        .post(`/v1/admin/stores/${pizzaPlace}/products`)
+        .set(admin)
+        .send({
+          categoryId: pizzas,
+          name: 'بيتزا بالحجم',
+          price: 10,
+          ingredients: [],
+          optionGroups: [
+            { title: 'الحجم', required: true, maxChoices: 1, options: [{ name: 'S', priceDelta: 100 }, { name: 'L', priceDelta: 190 }] },
+            { title: 'إضافات', required: false, maxChoices: 1, options: [{ name: 'جبنة', priceDelta: 20 }] },
+          ],
+        })
+        .expect(201)
+    ).body.id as number;
+    // The form takes no 0; a store file (stores.import) can bring one, priced by its size only.
+    await sql('UPDATE products SET price = 0 WHERE id = ?', [sized]);
+    botModel.script.push(tools(call('store', { id: pizzaPlace })), answer({ reply: 'جرب البيتزا بالحجم.', stores: [pizzaPlace], products: [sized, margherita] }));
+
+    const res = await ask().expect(201);
+
+    const dishes = toolResults()[0]!.menu[0].dishes as Record<string, unknown>[];
+    expect(dishes.find((d) => d.id === sized)).toMatchObject({ price: 100, priceFrom: true });
+    expect(dishes.find((d) => d.id === margherita)).not.toHaveProperty('priceFrom');
+    expect(res.body.products.map((p: { id: number }) => p.id)).toEqual([margherita]);
+  });
+
   it("refuses a store that doesn't deliver to the customer's address, and an unknown one", async () => {
     botModel.script.push(tools(call('store', { id: gizaPizza }), call('store', { id: 9999 }), call('store', {})), answer({ reply: 'تمام', stores: [gizaPizza] }));
     const res = await ask().expect(201);

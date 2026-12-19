@@ -114,10 +114,15 @@ const storeRow = (s: CatalogStore) => ({
   rating: s.rating,
 });
 
+/** The least a dish costs: its price plus the cheapest option of each required choice (a pizza priced 0 by size). */
+const startingPrice = (p: Product) =>
+  p.price + p.optionGroups.filter((g) => g.required && g.options.length).reduce((sum, g) => sum + Math.min(...g.options.map((o) => o.priceDelta)), 0);
+
 const productRow = (p: Product) => ({
   id: p.id,
   name: p.name,
-  price: p.price,
+  // "From" when a required choice adds to it, so the bot never quotes 0 for a pizza priced by size.
+  ...(startingPrice(p) > p.price ? { price: startingPrice(p), priceFrom: true } : { price: p.price }),
   ...(p.oldPrice !== null ? { oldPrice: p.oldPrice } : {}),
   description: short(p.description),
   available: p.active,
@@ -197,7 +202,8 @@ export class WassalBotTools implements BotTools {
   cards(picks: BotPicks): { stores: CatalogStore[]; products: Product[] } {
     return {
       stores: picks.stores.flatMap((id) => this.stores.get(id) ?? []),
-      products: picks.products.flatMap((id) => this.products.get(id) ?? []),
+      // A card shows the dish's own price: one priced 0 (by its choices) would read "0 ج.م".
+      products: picks.products.flatMap((id) => this.products.get(id) ?? []).filter((p) => p.price > 0),
     };
   }
 

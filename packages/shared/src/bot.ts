@@ -23,6 +23,8 @@ export const BOT = {
   maxCards: 6,
   maxFollowUps: 3,
   maxFollowUpLength: 100,
+  /** Tool steps (searches, menus…) in one question; then the bot answers from what it found. MiMo can search 20+ times otherwise. */
+  maxSteps: 8,
   /** Questions one customer may send a minute, whatever the daily limit. */
   perMinute: 10,
 } as const;
