@@ -5,7 +5,9 @@ import type { CartMode } from './cart.js';
 import type { OrderStatus } from './enums.js';
 import { etaMinutes } from './tracking.js';
 
-const FINISHED: readonly OrderStatus[] = ['delivered', 'rejected', 'cancelled'];
+/** An order that is over: no arrival time, nothing left to wait for. */
+export const FINISHED_ORDER_STATUSES: readonly OrderStatus[] = ['delivered', 'rejected', 'cancelled'];
+const FINISHED = FINISHED_ORDER_STATUSES;
 const stopped = (s: OrderStatus) => s === 'cancelled' || s === 'rejected';
 
 /**

@@ -7,5 +7,6 @@ import { FavoritesRepository } from './favorites.repository.js';
   imports: [CatalogModule],
   controllers: [FavoritesController],
   providers: [FavoritesRepository],
+  exports: [FavoritesRepository],
 })
 export class FavoritesModule {}

@@ -1,5 +1,6 @@
 import { BadRequestException, HttpStatus, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
+  FINISHED_ORDER_STATUSES,
   type AdminCancelInput,
   ADMIN_CANCEL_REASONS,
   type CancelParty,
@@ -82,7 +83,7 @@ import {
   sendSizeExtra,
 } from '@tawsela/shared';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, ne, type SQL } from 'drizzle-orm';
+import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, ne, notInArray, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -905,6 +906,36 @@ export class OrdersService implements OnModuleInit {
     };
   }
 
+  /** C2 وقت الوصول: on its way, from the captain's live spot when there is one. */
+  private etaOf(order: OrderRow, promised: number, now: Date) {
+    const spot = order.status === 'out_for_delivery' && order.driverId !== null ? this.tracking.spotOf(order.driverId) : null;
+    const home = order.lat !== null && order.lng !== null ? { lat: order.lat, lng: order.lng } : null;
+    return orderEta(
+      {
+        status: order.status,
+        mode: order.mode,
+        placedAt: order.createdAt,
+        scheduledFor: order.scheduledFor,
+        promisedMinutes: promised,
+        km: order.distanceKm,
+        spotKm: spot && home ? distanceKm(spot, home) : null,
+      },
+      now,
+    );
+  }
+
+  /**
+   * مساعد وصّل's "فين طلبي؟" (item 1): one of the customer's orders, or with no id their newest one
+   * not yet over, with its arrival time as the dashboard counts it. null when there is none.
+   */
+  async forBot(userId: number, id?: number): Promise<(CustomerOrderDetails & { eta: string | null; late: boolean }) | null> {
+    const where = id === undefined ? and(eq(orders.customerId, userId), notInArray(orders.status, [...FINISHED_ORDER_STATUSES])) : and(eq(orders.id, id), eq(orders.customerId, userId));
+    const [row] = await this.db.select({ order: orders, promised: stores.deliveryMinutes }).from(orders).innerJoin(stores, eq(stores.id, orders.storeId)).where(where).orderBy(desc(orders.id)).limit(1);
+    if (!row) return null;
+    const { eta, late } = this.etaOf(row.order, row.promised, new Date());
+    return { ...(await this.details(userId, row.order.id)), eta, late };
+  }
+
   /** "اطلب تاني" (§8.8): a finished order's lines back in that store's cart, with the same choices. */
   async reorder(userId: number, id: number): Promise<ReorderResult> {
     const [order] = await this.db.select().from(orders).where(and(eq(orders.id, id), eq(orders.customerId, userId)));
@@ -972,23 +1003,7 @@ export class OrdersService implements OnModuleInit {
     const deliveredAt = await this.deliveredTimes(db, rows.filter((r) => r.order.status === 'delivered').map((r) => r.order.id));
     const contacts = await this.storeContacts(db, [...new Set(rows.map((r) => r.store.id))]);
     const now = new Date();
-    // C2 وقت الوصول: on its way, from the captain's live spot when there is one.
-    const etaOf = (order: OrderRow, promised: number) => {
-      const spot = order.status === 'out_for_delivery' && order.driverId !== null ? this.tracking.spotOf(order.driverId) : null;
-      const home = order.lat !== null && order.lng !== null ? { lat: order.lat, lng: order.lng } : null;
-      return orderEta(
-        {
-          status: order.status,
-          mode: order.mode,
-          placedAt: order.createdAt,
-          scheduledFor: order.scheduledFor,
-          promisedMinutes: promised,
-          km: order.distanceKm,
-          spotKm: spot && home ? distanceKm(spot, home) : null,
-        },
-        now,
-      );
-    };
+    const etaOf = (order: OrderRow, promised: number) => this.etaOf(order, promised, now);
     return rows.map(({ order, store, storeSpot, storeArea, area, customerChat, deliveredBy, customer, driver, promised }) => ({
       ...toCustomerOrder(order, store, counts.get(order.id) ?? 0),
       store: { ...store, area: storeArea, address: storeSpot.address, location: locationOf(storeSpot), phone: null, chatId: null, ...contacts.get(store.id) },

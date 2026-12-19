@@ -3,6 +3,8 @@ import { BOT, type BotAnswer, type BotProgress, type BotTurn, cairoDay } from '@
 import { ApiException } from '../../common/api-exception.js';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { FavoritesRepository } from '../favorites/favorites.repository.js';
+import { OrdersService } from '../orders/orders.service.js';
 import { AiProviderError } from './ai-provider.js';
 import { BotChatError, runBotChat } from './bot-chat.js';
 import { BotModel } from './bot-model.js';
@@ -17,9 +19,10 @@ export interface BotAsk {
   zoneId?: number;
 }
 
-/** A question that took one of today's: answer it, or give it back. */
+/** A question that took one of today's (answer it, or give it back), and where the customer wants delivery. */
 export interface BotTicket {
   day: string;
+  where: { addressId?: number; zoneId?: number };
 }
 
 /** The bot failed after its checks: the endpoint answers 502 BOT_FAILED (or its stream's last line says so). */
@@ -35,6 +38,8 @@ export class BotService {
     private readonly repo: BotRepository,
     private readonly catalog: CatalogService,
     private readonly addresses: AddressesService,
+    private readonly favorites: FavoritesRepository,
+    private readonly orders: OrdersService,
   ) {}
 
   /**
@@ -44,18 +49,18 @@ export class BotService {
   async open(ask: BotAsk): Promise<BotTicket> {
     const settings = await this.repo.settings();
     if (!this.model.enabled() || !settings.enabled) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, 'BOT_OFF', 'The assistant is not available');
-    if (ask.addressId !== undefined) await this.addresses.findOf(ask.userId, ask.addressId);
+    // The address's zone limits every tool, as the store lists do; 404 when it is not the customer's.
+    const where = ask.addressId !== undefined ? { addressId: ask.addressId, zoneId: (await this.addresses.findOf(ask.userId, ask.addressId)).zoneId ?? undefined } : { zoneId: ask.zoneId };
     const day = cairoDay(new Date());
     if (!(await this.repo.take(ask.userId, day, settings.dailyLimit))) {
       throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, 'BOT_DAILY_LIMIT', "Today's questions are used up", { limit: settings.dailyLimit });
     }
-    return { day };
+    return { day, where };
   }
 
   /** The answer with its live cards. A failure gives the question back and throws BotFailed. */
   async answer(ask: BotAsk, ticket: BotTicket, onProgress?: (progress: BotProgress) => void): Promise<BotAnswer> {
-    const where = ask.addressId !== undefined ? { addressId: ask.addressId } : { zoneId: ask.zoneId };
-    const tools = new WassalBotTools(this.catalog, ask.userId, where);
+    const tools = new WassalBotTools({ catalog: this.catalog, favorites: this.favorites, orders: this.orders }, ask.userId, ticket.where);
     try {
       const result = await runBotChat({
         lang: ask.lang,

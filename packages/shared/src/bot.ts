@@ -45,7 +45,14 @@ export interface BotQuestion {
 }
 
 /** What the bot is doing right now, shown while the customer waits ("بدوّر على بيتزا…"). */
-export type BotProgress = { step: 'search'; query: string } | { step: 'store'; name: string } | { step: 'offers' } | { step: 'orders' } | { step: 'order' };
+export type BotProgress =
+  | { step: 'search'; query: string }
+  /** A store's menu; its name once the bot has seen it, else null. */
+  | { step: 'store'; name: string | null }
+  | { step: 'offers' }
+  | { step: 'favorites' }
+  | { step: 'orders' }
+  | { step: 'order' };
 
 export interface BotAnswer {
   reply: string;

@@ -283,7 +283,7 @@ A floating button on home opens a chat with مساعد وصّل, built like cape
 
 - **Signed-in customers only.** One chat per app session: the app keeps it and sends the last 10 turns with each question; the server keeps no chat text, only each customer's count of questions per Cairo day. 50 a day by default (`bot_settings`), 10 a minute at most. A failed answer is not counted.
 - **The AI** is any OpenAI-style chat completions provider set by `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, `AI_THINKING` and `AI_TIMEOUT_MS`; without them the bot is off. Wassal shares capella's Xiaomi MiMo account (`mimo-v2.6-flash`, thinking off). The key lives only in the server's env file.
-- **Tools** are read-only and see only the stores that deliver to the chosen address or zone. A card is made only from a store or dish a tool returned in that question, with its live data. A reply that sends the customer to support shows "كلّم الدعم", which opens the support chat (§8.14).
+- **Tools** are read-only and see only the stores that deliver to the chosen address or zone: `search` (stores and dishes), `store` (hours, fees, offers, the codes this customer can use there, the menu up to 60 dishes), `offers`, `favorites`, `my_orders` (the last 5) and `order_status` (status, items, captain and the dashboard's arrival time, in Cairo time; without an id, the newest order not yet over). Orders are only the customer's own. A card is made only from a store or dish a tool returned in that question, with its live data. A reply that sends the customer to support shows "كلّم الدعم", which opens the support chat (§8.14).
 - One question has 55 seconds; the last 25 are kept for the answer. Bot searches stay out of the weekly trends (§8.13).
 
 ## 9. Partner
