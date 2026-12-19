@@ -97,13 +97,15 @@ function Play({ game, map, onDayOver }: { game: MyGame; map: GameMap; onDayOver:
     return () => clearInterval(id);
   }, [startedAt, full, solved]);
 
-  // The door after every street: the server checks the route and stamps today.
+  // The door after every street: the server checks the route and stamps today. Sent once per finished
+  // route: a failure takes the last street back, so it goes again only when the customer draws it again.
+  const { mutate: sendRoute } = solve;
   useEffect(() => {
     if (!full || solved || sent.current) return;
     sent.current = true;
     const took = startedAt === null ? 0 : Math.floor((Date.now() - startedAt) / 1000);
     setSeconds(took);
-    solve.mutate(
+    sendRoute(
       { day: map.day, path, seconds: took },
       {
         onSuccess: () => {
@@ -111,15 +113,18 @@ function Play({ game, map, onDayOver }: { game: MyGame; map: GameMap; onDayOver:
           setWon(took);
         },
         onError: (e) => {
-          sent.current = false;
           if (e instanceof ApiRequestError && e.code === 'GAME_DAY_OVER') {
             toast.show(t('game.dayOver'));
             onDayOver();
-          } else toast.show(errorMessage(e), 'error');
+            return;
+          }
+          toast.show(errorMessage(e), 'error');
+          sent.current = false;
+          setPath((p) => p.slice(0, -1));
         },
       },
     );
-  }, [full, solved, map.day, path, startedAt, solve, t, onDayOver]);
+  }, [full, solved, map.day, path, startedAt, sendRoute, t, onDayOver]);
 
   const change = (next: number[], tooEarly?: number) => {
     if (startedAt === null && next.length > 1) setStartedAt(Date.now());
@@ -274,6 +279,6 @@ const useStyles = createStyles(({ colors }) => ({
   day: { flex: 1, alignItems: 'center', gap: spacing.xs },
   dot: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   dotToday: { borderColor: colors.primaryIcon },
-  /** The demo's rubber stamp, small: a tilted green double ring. */
-  dotOn: { borderWidth: 3, borderStyle: 'double', borderColor: colors.successText, transform: [{ rotate: '-12deg' }] },
+  /** The demo's rubber stamp, small: a tilted green ring (React Native draws no double border). */
+  dotOn: { borderWidth: 3, borderStyle: 'solid', borderColor: colors.successText, transform: [{ rotate: '-12deg' }] },
 }));

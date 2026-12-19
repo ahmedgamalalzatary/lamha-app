@@ -1,5 +1,5 @@
 import type { GameWin } from '@tawsela/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path, Text as SvgText } from 'react-native-svg';
@@ -14,7 +14,7 @@ import { useReduceMotion } from '@/core/hooks/useReduceMotion';
 import { haptic } from '@/core/motion/haptics';
 import { radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
-import { useOpenBag } from '../api/game';
+import { useGame, useOpenBag } from '../api/game';
 import { prizeText } from '../prize';
 
 /** كيس المفاجأة: three bags, pick one; the server chooses the prize, the bag only shakes and opens. */
@@ -24,14 +24,20 @@ export function BagSheet({ visible, onClose }: { visible: boolean; onClose: () =
   const t = useT();
   const locale = useLocale();
   const open = useOpenBag();
+  const game = useGame();
   const [picked, setPicked] = useState<number | null>(null);
   const [prize, setPrize] = useState<GameWin | null>(null);
   const reduced = useReduceMotion();
+  const reveal = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (reveal.current && clearTimeout(reveal.current)), []);
 
-  // Closed, it starts over: the next week's bag shows three closed bags again.
+  // Closed, it starts over (the next week's bag shows three closed bags again), but not while a bag is
+  // being opened: its answer still belongs to this pick, and the bags stay shut until it comes.
   const close = () => {
-    setPicked(null);
-    setPrize(null);
+    if (!open.isPending) {
+      setPicked(null);
+      setPrize(null);
+    }
     onClose();
   };
 
@@ -40,15 +46,22 @@ export function BagSheet({ visible, onClose }: { visible: boolean; onClose: () =
     setPicked(i);
     haptic.tap();
     open.mutate(undefined, {
-      onSuccess: (result) =>
-        setTimeout(
+      onSuccess: (result) => {
+        reveal.current = setTimeout(
           () => {
             haptic.success();
             setPrize(result.prize);
           },
           reduced ? 0 : 750,
-        ),
-      onError: (e) => {
+        );
+      },
+      onError: async (e) => {
+        // The prize may be given already (the server failed after): then it is shown, not offered again.
+        const recorded = (await game.refetch()).data?.week.bag;
+        if (recorded) {
+          setPrize(recorded);
+          return;
+        }
         setPicked(null);
         toast.show(errorMessage(e), 'error');
       },

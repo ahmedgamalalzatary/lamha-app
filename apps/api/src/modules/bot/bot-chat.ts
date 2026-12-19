@@ -136,19 +136,22 @@ const toolMessage = (call: AiToolCall, result: BotToolResult): AiChatMessage => 
  * The discount codes a reply names: a word after "كود", "كوبون", "code"… that is in quotes, or in capitals
  * (an everyday word after "code", as in "the code below", is not one).
  */
-const NAMED_CODE = /(?:الكود|كود|الكوبون|كوبون|promo\s*code|code|coupon)\s*[:-]?\s*(?:["“«']([A-Za-z0-9_-]{3,20})["”»']|([A-Z][A-Z0-9_-]{2,19})\b)/giu;
+// Case-sensitive on purpose, so only capitals make an unquoted code; the words before it take any case.
+const NAMED_CODE = /(?:الكود|كود|الكوبون|كوبون|[Pp][Rr][Oo][Mm][Oo]\s*[Cc][Oo][Dd][Ee]|[Cc][Oo][Dd][Ee]|[Cc][Oo][Uu][Pp][Oo][Nn])\s*[:-]?\s*(?:["“«']([A-Za-z0-9_-]{3,20})["”»']|([A-Z][A-Z0-9_-]{2,19})\b)/gu;
+/** A code-like word: a code is one whole word, never a piece of one ("SAVE10" is not in "SAVE100"). */
+const CODE_WORD = /[A-Za-z0-9_-]+/g;
 
 /** The codes the reply names that no tool returned in this question (MiMo once made up "SHERPA"). */
 export function inventedCodes(reply: string, toolData: string): string[] {
-  const known = toolData.toLowerCase();
+  const known = new Set((toolData.match(CODE_WORD) ?? []).map((word) => word.toLowerCase()));
   const named = [...reply.matchAll(NAMED_CODE)].map((m) => m[1] ?? m[2]!);
-  return [...new Set(named)].filter((code) => !known.includes(code.toLowerCase()));
+  return [...new Set(named)].filter((code) => !known.has(code.toLowerCase()));
 }
 
-/** The reply without the sentences that name these codes. */
+/** The reply without the sentences that name these codes as codes ("Save your address" stays when SAVE goes). */
 function withoutCodes(reply: string, codes: string[]): string {
   const sentences = reply.split(/(?<=[.!؟?])\s+|\n+/u);
-  return sentences.filter((s) => !codes.some((c) => s.toLowerCase().includes(c.toLowerCase()))).join(' ').trim();
+  return sentences.filter((s) => ![...s.matchAll(NAMED_CODE)].some((m) => codes.includes(m[1] ?? m[2]!))).join(' ').trim();
 }
 
 export async function runBotChat(input: {

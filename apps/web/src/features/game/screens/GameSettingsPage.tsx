@@ -22,7 +22,8 @@ const samePrizes = (a: GamePrize[], b: GamePrize[]) => JSON.stringify(a) === JSO
 /** الإعدادات › وصّلها: the switch, the stamps for the bag, the order rule, the prizes and this week. */
 export function GameSettingsPage() {
   const settings = useGameSettings();
-  if (settings.isPending || settings.isError) {
+  // Only with nothing to show: a failed minute's refresh keeps the form, and the admin's unsaved changes.
+  if (!settings.data) {
     return <LoadState error={settings.isError ? errorMessage(settings.error) : undefined} onRetry={() => void settings.refetch()} />;
   }
   return <SettingsForm current={settings.data} />;

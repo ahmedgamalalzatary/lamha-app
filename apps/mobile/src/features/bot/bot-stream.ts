@@ -35,12 +35,20 @@ export function botStreamReader(onProgress: (progress: BotProgress) => void) {
       answer = rest;
     } else throw failed();
   };
+  /** Set by an error or broken line: the stream failed, whatever answer came before it. */
+  let broken = false;
   const update = (text: string) => {
+    if (broken) throw failed();
     const end = text.lastIndexOf('\n');
     if (end < read) return;
     const lines = text.slice(read, end).split('\n');
     read = end + 1;
-    lines.forEach(take);
+    try {
+      lines.forEach(take);
+    } catch (error) {
+      broken = true;
+      throw error;
+    }
   };
   return {
     update,
@@ -53,7 +61,12 @@ export function botStreamReader(onProgress: (progress: BotProgress) => void) {
         }
       }
       update(text);
-      take(text.slice(read));
+      try {
+        take(text.slice(read));
+      } catch (error) {
+        broken = true;
+        throw error;
+      }
       read = text.length;
       if (!answer) throw failed();
       return answer;

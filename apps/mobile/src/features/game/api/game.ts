@@ -35,7 +35,10 @@ export function useSolveGame() {
   });
 }
 
-/** Opens the week's bag: the prize lands in نقاطي or the wallet, so both reload. */
+/**
+ * Opens the week's bag: the prize lands in نقاطي or the wallet, so that one reloads. A failure reloads
+ * both, since the server may have given the prize and failed after (BagSheet reloads the week to show it).
+ */
 export function useOpenBag() {
   const client = useQueryClient();
   const user = useSession((s) => s.user);
@@ -44,6 +47,10 @@ export function useOpenBag() {
     onSuccess: (result) => {
       client.setQueryData([...gameKey, user?.id], result.game);
       void client.invalidateQueries({ queryKey: result.prize.kind === 'points' ? pointsKey : walletKey });
+    },
+    onError: () => {
+      void client.invalidateQueries({ queryKey: pointsKey });
+      void client.invalidateQueries({ queryKey: walletKey });
     },
   });
 }

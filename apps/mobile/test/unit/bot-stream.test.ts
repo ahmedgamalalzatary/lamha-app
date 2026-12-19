@@ -47,6 +47,13 @@ describe('مساعد وصّل: reading the answer (E3)', () => {
     expect(() => read(['{"type":"progress","step":"orders"}\n{"type":"answ'])).toThrow(expect.objectContaining({ code: 'BOT_FAILED' }));
   });
 
+  it('an error line after the answer, in the same piece, still fails the answer', () => {
+    const reader = botStreamReader(() => undefined);
+    const text = `${JSON.stringify({ type: 'answer', ...ANSWER })}\n{"type":"error","code":"BOT_FAILED"}\n`;
+    expect(() => reader.update(text)).toThrow(ApiRequestError);
+    expect(() => reader.finish(200, text)).toThrow(expect.objectContaining({ code: 'BOT_FAILED' }));
+  });
+
   it('reads a plain JSON answer when the server did not stream', () => {
     expect(read([JSON.stringify(ANSWER)], undefined, 201)).toEqual(ANSWER);
   });

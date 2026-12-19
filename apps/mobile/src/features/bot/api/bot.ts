@@ -67,7 +67,7 @@ export function useBotChat() {
           try {
             reader.update(text);
           } catch {
-            // An error line: no answer comes, so finish() below throws BOT_FAILED.
+            // An error or broken line: the reader keeps it, and finish() below throws BOT_FAILED.
           }
         },
       );

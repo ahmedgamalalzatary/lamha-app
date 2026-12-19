@@ -1,6 +1,6 @@
 import { BOT } from '@tawsela/shared';
 import { AiProviderError, type AiChatMessage, type AiCompletion, type AiToolCall, type AiToolDefinition } from '../../../../src/modules/bot/ai-provider.js';
-import { BotChatError, runBotChat, type BotTools } from '../../../../src/modules/bot/bot-chat.js';
+import { BotChatError, inventedCodes, runBotChat, type BotTools } from '../../../../src/modules/bot/bot-chat.js';
 
 // Ported from capellastore's assistant-chat tests; Wassal's picks are store and product ids.
 
@@ -408,5 +408,30 @@ describe('runBotChat: codes the tools never returned', () => {
       textReply('{"reply":"جرب بيتزا هت. استخدم code SHERPA."}'),
     ]);
     expect((await runBotChat({ lang: 'ar', history, complete, tools: codeTools() })).reply).toBe('جرب بيتزا هت.');
+  });
+});
+
+describe('inventedCodes: what counts as a code', () => {
+  const data = JSON.stringify([{ offers: { code: { code: 'SAVE100' } } }]);
+
+  it('a code is the whole returned value, not a piece of it', () => {
+    expect(inventedCodes('Use code SAVE10 today.', data)).toEqual(['SAVE10']);
+    expect(inventedCodes('Use code SAVE100 today.', data)).toEqual([]);
+  });
+
+  it('an everyday lowercase word after "code" or "coupon" is not a code; capitals and quotes are, in any case of the word', () => {
+    expect(inventedCodes('No coupon available. The code below works.', '')).toEqual([]);
+    expect(inventedCodes('Coupon SHERPA, Code "abc12", CODE: ZED', '')).toEqual(['SHERPA', 'abc12', 'ZED']);
+  });
+});
+
+describe('runBotChat: a dropped code takes only its own sentence', () => {
+  it('keeps a sentence that only shares letters with the code', async () => {
+    const tools: BotTools = { definitions: [], progress: () => null, run: async () => ({ ok: true, data: [] }) };
+    const { complete } = scriptedModel([
+      toolReply(call('answer', { reply: 'Use code SAVE. Save your address for faster checkout.' })),
+      textReply('{"reply":"Use code SAVE. Save your address for faster checkout."}'),
+    ]);
+    expect((await runBotChat({ lang: 'en', history, complete, tools })).reply).toBe('Save your address for faster checkout.');
   });
 });
