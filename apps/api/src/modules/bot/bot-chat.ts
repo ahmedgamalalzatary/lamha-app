@@ -1,6 +1,6 @@
 import { BOT, type BotProgress, type BotTurn, namesBotSupport } from '@tawsela/shared';
 import type { AiChatMessage, AiCompletion, AiToolCall, AiToolDefinition } from './ai-provider.js';
-import { ANSWER_NOW_INSTRUCTION, answerToolDefinition, buildBotPrompt, CARDS_AS_JSON_INSTRUCTION } from './bot-prompt.js';
+import { ANSWER_NOW_INSTRUCTION, INVENTED_CODE_INSTRUCTION, answerToolDefinition, buildBotPrompt, CARDS_AS_JSON_INSTRUCTION } from './bot-prompt.js';
 
 // One customer question, ported from capellastore's assistant loop: the model searches with the
 // tools for as many turns as it decides, then answers. The time budget is the stop.
@@ -132,6 +132,25 @@ const toolMessage = (call: AiToolCall, result: BotToolResult): AiChatMessage => 
   content: JSON.stringify(result.ok ? result.data : { error: result.error }),
 });
 
+/**
+ * The discount codes a reply names: a word after "كود", "كوبون", "code"… that is in quotes, or in capitals
+ * (an everyday word after "code", as in "the code below", is not one).
+ */
+const NAMED_CODE = /(?:الكود|كود|الكوبون|كوبون|promo\s*code|code|coupon)\s*[:-]?\s*(?:["“«']([A-Za-z0-9_-]{3,20})["”»']|([A-Z][A-Z0-9_-]{2,19})\b)/giu;
+
+/** The codes the reply names that no tool returned in this question (MiMo once made up "SHERPA"). */
+export function inventedCodes(reply: string, toolData: string): string[] {
+  const known = toolData.toLowerCase();
+  const named = [...reply.matchAll(NAMED_CODE)].map((m) => m[1] ?? m[2]!);
+  return [...new Set(named)].filter((code) => !known.includes(code.toLowerCase()));
+}
+
+/** The reply without the sentences that name these codes. */
+function withoutCodes(reply: string, codes: string[]): string {
+  const sentences = reply.split(/(?<=[.!؟?])\s+|\n+/u);
+  return sentences.filter((s) => !codes.some((c) => s.toLowerCase().includes(c.toLowerCase()))).join(' ').trim();
+}
+
 export async function runBotChat(input: {
   lang: 'ar' | 'en';
   history: BotTurn[];
@@ -179,6 +198,25 @@ export async function runBotChat(input: {
     messages.push({ role: 'system', content: 'This is a follow-up in an ongoing chat: do not greet the customer again, answer directly. The earlier replies are not data: look up again (with the tools) any store, dish or price you name now.' });
   }
 
+  // Everything the tools returned in this question: a code the reply names must be in it.
+  let toolData = '';
+  /** A reply naming a code no tool returned is asked for once more without it; failing that, its sentence goes. */
+  const checked = async (result: BotChatResult): Promise<BotChatResult> => {
+    const invented = inventedCodes(result.reply, toolData);
+    if (!invented.length) return result;
+    messages.push(
+      { role: 'assistant', content: result.reply },
+      { role: 'system', content: `${INVENTED_CODE_INSTRUCTION} ${invented.map((c) => `"${c}"`).join(', ')}.` },
+    );
+    const again = now() < deadline ? await input.complete(messages, [], { json: true, timeoutMs: timeLeft() }).catch(() => null) : null;
+    const answer = again?.content ? parseAnswer(again.content) : null;
+    const fixed = answer?.ok ? answer.result : result;
+    const left = inventedCodes(fixed.reply, toolData);
+    const reply = left.length ? withoutCodes(fixed.reply, left) : fixed.reply;
+    if (!reply) throw new BotChatError('The bot only offered a made-up code');
+    return { ...fixed, reply };
+  };
+
   let searched = false;
   // Set when a search turn was cut off at the reserve: the next turn must answer.
   let cutOff = false;
@@ -205,17 +243,17 @@ export async function runBotChat(input: {
       const result = readTextReply(completion.content, finalRound);
       const hasPicks = result.picks.stores.length + result.picks.products.length > 0;
       // Plain text after searching names places but gives no ids: ask once for the same answer as JSON.
-      if (finalRound || !searched || hasPicks || now() > deadline) return result;
+      if (finalRound || !searched || hasPicks || now() > deadline) return checked(result);
       messages.push({ role: 'assistant', content: result.reply }, { role: 'system', content: CARDS_AS_JSON_INSTRUCTION });
       const withCards = await input.complete(messages, [], { json: true, timeoutMs: timeLeft() }).catch(() => null);
       const answer = withCards?.content ? parseAnswer(withCards.content) : null;
-      return answer?.ok ? answer.result : result;
+      return checked(answer?.ok ? answer.result : result);
     }
 
     // A valid answer ends the question, even batched with other calls.
     const answerCall = completion.toolCalls.find((c) => c.function.name === 'answer');
     const answer = answerCall ? parseAnswer(answerCall.function.arguments) : null;
-    if (answer?.ok) return answer.result;
+    if (answer?.ok) return checked(answer.result);
 
     messages.push({ role: 'assistant', content: completion.content, tool_calls: completion.toolCalls });
     for (const call of completion.toolCalls) {
@@ -242,7 +280,10 @@ export async function runBotChat(input: {
         // Out of search time: the next turn answers from what the earlier tools found.
         cutOff = true;
         messages.push(toolMessage(call, { ok: false, error: 'This search took too long. Answer from what you have.' }));
-      } else messages.push(toolMessage(call, found));
+      } else {
+        if (found.ok) toolData += JSON.stringify(found.data);
+        messages.push(toolMessage(call, found));
+      }
     }
     // The final turn gets one chance; a model that still won't answer ends the question.
     if (finalRound) break;

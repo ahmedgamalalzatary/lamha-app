@@ -372,3 +372,41 @@ describe('runBotChat: rounds and the time budget', () => {
     await expect(runBotChat({ lang: 'en', history, complete, tools: fakeTools().tools })).rejects.toBeInstanceOf(AiProviderError);
   });
 });
+
+describe('runBotChat: codes the tools never returned', () => {
+  /** "search" returns a store whose offer has the code WASSAL. */
+  function codeTools() {
+    const tools: BotTools = {
+      definitions: [definition('search')],
+      progress: () => null,
+      run: async () => ({ ok: true, data: [{ id: 3, name: 'بيتزا هت', offers: { code: { code: 'WASSAL', value: 50 } } }] }),
+    };
+    return tools;
+  }
+
+  it('keeps a code a tool returned, with no extra call', async () => {
+    const { complete, requests } = scriptedModel([toolReply(call('search', { query: 'بيتزا' })), toolReply(call('answer', { reply: 'استخدم كود WASSAL وخد خصم 50 ج.م.', stores: [3] }))]);
+    expect((await runBotChat({ lang: 'ar', history, complete, tools: codeTools() })).reply).toBe('استخدم كود WASSAL وخد خصم 50 ج.م.');
+    expect(requests).toHaveLength(2);
+  });
+
+  it('asks once for the reply again without a code no tool returned', async () => {
+    const { complete, requests } = scriptedModel([
+      toolReply(call('search', { query: 'بيتزا' })),
+      toolReply(call('answer', { reply: 'جرب بيتزا هت، وفيه كود "SHERPA" بخصم 50 ج.م.', stores: [3] })),
+      textReply('{"reply":"جرب بيتزا هت.","stores":[3]}'),
+    ]);
+    const answer = await runBotChat({ lang: 'ar', history, complete, tools: codeTools() });
+    expect(answer).toEqual(result('جرب بيتزا هت.', { stores: [3] }));
+    expect(requests).toHaveLength(3);
+    expect(JSON.stringify(requests[2]!.messages.at(-1))).toContain('SHERPA');
+  });
+
+  it('drops the sentence when the rewrite still names it', async () => {
+    const { complete } = scriptedModel([
+      toolReply(call('answer', { reply: 'جرب بيتزا هت. فيه كوبون SHERPA على كل حاجة!' })),
+      textReply('{"reply":"جرب بيتزا هت. استخدم code SHERPA."}'),
+    ]);
+    expect((await runBotChat({ lang: 'ar', history, complete, tools: codeTools() })).reply).toBe('جرب بيتزا هت.');
+  });
+});

@@ -71,6 +71,7 @@ export function buildBotPrompt(lang: 'ar' | 'en', tools: AiToolDefinition[]): st
     '- Menus are mostly in Arabic, so search with Arabic words (for example "بيتزا", "كشري", "فراخ") and try another word or spelling when nothing is found.',
     '- Name only stores, dishes, prices and offers that a tool returned for THIS question, with their exact ids. Your earlier replies in the chat are not a source: when the customer asks for more, cheaper, other or different choices, call the tools again. Never invent a store, a dish, a price or an offer; if the tools found nothing, say so.',
     '- Say when a store is closed now, and when it opens if the tools give that time. Prefer open stores.',
+    '- Mention a discount code only when a tool returned it in this question (a code field), exactly as written.',
     '- Prices are in Egyptian pounds (ج.م / EGP). An item with oldPrice is discounted: mention the saving when it helps. An item with priceFrom: true starts at that price and costs more by size or choice: say "من" / "from".',
     '- You cannot add to the cart, place, change or cancel an order. The customer taps a card to open the store or the dish and orders from there.',
     '- You only answer when the customer writes; you cannot watch an order, follow up, check back later or send a message. Never offer or promise to (no "هتابعه معاك", "هبلغك", "I\'ll keep you posted"). For live updates, the order\'s page in طلباتي shows its status and map.',
@@ -108,4 +109,11 @@ export const ANSWER_NOW_INSTRUCTION = [
   'You have used all your searches. Reply now with only a JSON object, no other text:',
   ANSWER_SHAPE,
   'Use only ids you already found; leave a list empty when you have none.',
+].join('\n');
+
+/** Sent when a reply names a discount code no tool returned in this question; the codes follow it. */
+export const INVENTED_CODE_INSTRUCTION = [
+  'No tool returned this code in this question, so it may not exist. Write the same reply again without it, as only a JSON object:',
+  ANSWER_SHAPE,
+  'The code:',
 ].join('\n');
