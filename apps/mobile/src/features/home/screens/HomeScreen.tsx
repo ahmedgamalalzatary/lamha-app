@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
 import { BotButton } from '@/features/bot/components/BotButton';
+import { GameCard } from '@/features/game/components/GameCard';
 import { useT } from '@/core/i18n';
 import { spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
@@ -67,11 +68,16 @@ export function HomeScreen() {
             <LiveOrderStrip />
             {home.data.layout.map((block) => {
               const drawn = drawBlock(block, home.data, { guest, showInvite: inviteDismissed === false, dismissInvite });
-              return drawn ? (
-                <View key={homeBlockKey(block)} testID={`home-block-${homeBlockKey(block)}`}>
-                  {drawn}
-                </View>
-              ) : null;
+              // وصّلها (item 3) sits under the invite card, or under the tiles when the admin hid that card.
+              const game = block.kind === (home.data.layout.some((b) => b.kind === 'invite') ? 'invite' : 'tiles') ? <GameCard key="game" /> : null;
+              return [
+                drawn ? (
+                  <View key={homeBlockKey(block)} testID={`home-block-${homeBlockKey(block)}`}>
+                    {drawn}
+                  </View>
+                ) : null,
+                game,
+              ];
             })}
           </>
         )}

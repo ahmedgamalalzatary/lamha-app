@@ -54,6 +54,7 @@ import { useWallet } from '@/features/wallet/api/wallet';
 import { usePoints } from '@/features/points/api/points';
 import { useDriverMoney, useDriverPoints } from '@/features/driver/api/driver';
 import { AccountInviteCard } from '@/features/invite/components/AccountInviteCard';
+import { GameRow } from '@/features/game/components/GameCard';
 
 /**
  * محفظتي and نقاطي (customer/account/account-top-wallet-points-invite.png): two tiles, each with its
@@ -283,6 +284,7 @@ export function AccountScreen() {
           <>
             <MoneyTiles />
             <AccountInviteCard />
+            <GameRow />
           </>
         ) : null}
 

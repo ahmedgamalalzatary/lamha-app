@@ -186,6 +186,40 @@ export function gamePathProblem(map: Pick<GameMap, 'size' | 'stops'>, path: read
   return null;
 }
 
+// Drawing, as the app does it.
+
+/** Which stop comes next: the stops already on the route. */
+export const gameNextStop = (map: Pick<GameMap, 'stops'>, path: readonly number[]) => map.stops.filter((c) => path.includes(c)).length;
+
+/**
+ * One finger step onto a cell: forward onto a free street next to the head, back onto the street
+ * before, or nothing. A stop out of order is refused with `early` (its number); the door ends it.
+ */
+export function gameStep(map: Pick<GameMap, 'size' | 'stops'>, path: readonly number[], cell: number): { path: number[]; early?: number } {
+  const n = map.size;
+  const same = { path: [...path] };
+  if (!Number.isInteger(cell) || cell < 0 || cell >= n * n) return same;
+  if (path.length > 1 && cell === path[path.length - 2]) return { path: path.slice(0, -1) };
+  const head = path[path.length - 1]!;
+  if (!isNear(n, head, cell) || path.includes(cell) || head === map.stops[map.stops.length - 1]) return same;
+  const stop = map.stops.indexOf(cell);
+  if (stop > 0 && stop !== gameNextStop(map, path)) return { ...same, early: stop };
+  return { path: [...path, cell] };
+}
+
+/** Touching a street already drawn: the route goes back to it. */
+export function gameBack(path: readonly number[], cell: number): number[] {
+  const at = path.indexOf(cell);
+  return at < 0 ? [...path] : path.slice(0, at + 1);
+}
+
+/** ساعدني: the part that follows our route stays, then two more streets of it. */
+export function gameHint(map: Pick<GameMap, 'solution'>, path: readonly number[]): number[] {
+  let i = 0;
+  while (i < path.length && path[i] === map.solution[i]) i++;
+  return map.solution.slice(0, Math.max(1, i) + 2);
+}
+
 // API shapes.
 
 /** GET /v1/me/game. */
@@ -206,6 +240,11 @@ export interface MyGame {
     /** The prize, once the bag is opened; one bag a week. */
     bag: GameWin | null;
   };
+}
+
+/** GET /v1/game: public, so a guest's home card shows only while the game is on. */
+export interface GameStatus {
+  enabled: boolean;
 }
 
 /** POST /v1/me/game/solve. */

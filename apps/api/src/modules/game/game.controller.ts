@@ -1,10 +1,26 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { GameBagResult, MyGame } from '@tawsela/shared';
+import type { GameBagResult, GameStatus, MyGame } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { GameSolveDto } from './dto/game.dto.js';
+import { GameRepository } from './game.repository.js';
 import { GameService } from './game.service.js';
+
+/** `/v1/game`: whether وصّلها is on, for anyone (a guest sees the card and is asked to sign in). */
+@ApiTags('me')
+@Public()
+@Controller('game')
+export class GameStatusController {
+  constructor(private readonly repo: GameRepository) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Whether وصّلها is on' })
+  async status(): Promise<GameStatus> {
+    return { enabled: (await this.repo.settings()).enabled };
+  }
+}
 
 /**
  * `/v1/me/game`: وصّلها (item 3), customers only. Today's map and the week's stamps; a solved route

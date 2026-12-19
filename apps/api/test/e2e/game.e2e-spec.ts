@@ -167,6 +167,12 @@ describe('وصّلها: /v1/me/game and /v1/admin/game/settings (e2e)', () => {
     await openBag().expect(201);
   });
 
+  it('tells anyone, signed in or not, whether the game is on (the guest card)', async () => {
+    expect((await http().get('/v1/game').expect(200)).body).toEqual({ enabled: false });
+    await turnOn();
+    expect((await http().get('/v1/game').expect(200)).body).toEqual({ enabled: true });
+  });
+
   it('is for customers: guests get 401 and admins 403', async () => {
     await http().get('/v1/me/game').expect(401);
     await http().get('/v1/me/game').set(admin).expect(403);

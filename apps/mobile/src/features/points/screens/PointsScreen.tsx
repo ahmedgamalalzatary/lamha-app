@@ -152,7 +152,9 @@ function Row({ entry: e, first }: { entry: PointsEntry; first: boolean }) {
       ? t(add ? 'points.earnedOrder' : 'points.spentOrder', { code })
       : e.reason === 'refund' && code
         ? t('points.refund', { code })
-        : e.note;
+        : e.reason === 'game'
+          ? t('game.walletLine')
+          : e.note;
   const amount = `${add ? '+' : '-'}${t('points.count', { count: e.points })}`;
   const Icon = add ? ArrowDownLeft : ArrowUpRight;
   return (

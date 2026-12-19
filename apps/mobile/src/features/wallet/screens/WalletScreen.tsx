@@ -100,6 +100,7 @@ function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
     invite_reward: t('wallet.inviteReward'),
     invite_welcome: t('wallet.inviteWelcome'),
     invite_expired: t('wallet.inviteExpired'),
+    game: t('game.walletLine'),
   };
   const title =
     e.reason === 'order' && e.orderCode

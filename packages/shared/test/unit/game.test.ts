@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   GAME,
   GAME_DEFAULTS,
+  gameBack,
+  gameHint,
   gameMap,
+  gameNextStop,
   gamePathProblem,
+  gameStep,
   gameSettingsProblem,
   gameWeekday,
   gameWeekDays,
@@ -116,5 +120,48 @@ describe('وصّلها: the bag', () => {
     expect(AUDIT_ACTIONS).toContain('settings.game');
     expect(WALLET_REASONS).toContain('game');
     expect(POINTS_REASONS).toContain('game');
+  });
+});
+
+describe('وصّلها: drawing', () => {
+  // The 4×4 snake again, stops 0 (store), 6, 9 and 12 (door).
+  const snake = [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11, 15, 14, 13, 12];
+  const map = { day: '2026-12-19', size: 4, stops: [0, 6, 9, 12], solution: snake };
+
+  it('moves one street at a time, never twice on one', () => {
+    expect(gameStep(map, [0], 1)).toEqual({ path: [0, 1] });
+    expect(gameStep(map, [0], 5)).toEqual({ path: [0] });
+    expect(gameStep(map, [0, 1, 5, 4], 0)).toEqual({ path: [0, 1, 5, 4] });
+    expect(gameStep(map, [0], -1)).toEqual({ path: [0] });
+    expect(gameStep(map, [0], 16)).toEqual({ path: [0] });
+  });
+
+  it('steps back onto the street before', () => {
+    expect(gameStep(map, [0, 1, 2], 1)).toEqual({ path: [0, 1] });
+  });
+
+  it('refuses a stop out of order and says which one is next', () => {
+    expect(gameStep(map, [0, 4, 8], 9)).toEqual({ path: [0, 4, 8], early: 2 });
+    expect(gameStep(map, [0, 1, 2, 3, 7, 6, 5, 4, 8], 9)).toEqual({ path: [0, 1, 2, 3, 7, 6, 5, 4, 8, 9] });
+    expect(gameNextStop(map, [0, 1, 2, 3, 7, 6])).toBe(2);
+  });
+
+  it('stops at the door', () => {
+    const atDoor = [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 13, 12];
+    expect(gameStep(map, atDoor, 8)).toEqual({ path: atDoor });
+    expect(gameStep(map, atDoor, 13)).toEqual({ path: atDoor.slice(0, -1) });
+  });
+
+  it('touching a drawn street goes back to it', () => {
+    expect(gameBack([0, 1, 2, 3, 7], 2)).toEqual([0, 1, 2]);
+    expect(gameBack([0, 1, 2], 9)).toEqual([0, 1, 2]);
+    expect(gameBack([0, 1, 2], 0)).toEqual([0]);
+  });
+
+  it('a hint keeps the right part and draws two more streets', () => {
+    expect(gameHint(map, [0])).toEqual([0, 1, 2]);
+    expect(gameHint(map, [0, 1, 2, 3])).toEqual([0, 1, 2, 3, 7, 6]);
+    expect(gameHint(map, [0, 4, 8])).toEqual([0, 1, 2]);
+    expect(gameHint(map, snake.slice(0, -1))).toEqual(snake);
   });
 });

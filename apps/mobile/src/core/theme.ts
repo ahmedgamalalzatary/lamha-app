@@ -267,6 +267,31 @@ const makeShadows = (colors: Colors) => ({
 });
 
 /** The colours of the parts that come in several looks, by look. */
+/**
+ * وصّلها's city map and its surprise bag: an illustration, the same in light and dark (like a photo),
+ * taken from the demo the client approved (2026-12-19).
+ */
+const GAME_MAP = {
+  ground: '#45434A',
+  street: '#8D8A94',
+  rim: '#2C2B30',
+  route: '#FF7A2F',
+  routeEdge: '#802C01',
+  tree: { lawn: '#5F9B4C', leaf: '#2F6F37', light: '#4F9450' },
+  houses: [
+    ['#E9C08A', '#F6D9AE'],
+    ['#D98E63', '#ECAB83'],
+    ['#EFE3CF', '#FFF6E6'],
+    ['#C9A27E', '#DFBD9B'],
+  ] as const,
+  pin: '#FFFFFF',
+  ink: '#262626',
+  store: { awning: '#D04702', wall: '#FADCCB', door: '#802C01' },
+  home: { open: '#B9ECC8', wall: '#F6D9AE', door: '#05803A', doorOpen: '#FFF3B0' },
+  rider: { bag: '#FF7A2F', skin: '#FADCCB' },
+  bag: { paper: '#D9A066', side: '#B87F48', handle: '#7A4A22', badge: '#D04702', shadow: '#000000' },
+} as const;
+
 const makeTones = (colors: Colors) => ({
   /** `soft` is the old name of `secondary`. */
   button: {
@@ -292,6 +317,7 @@ const makeTones = (colors: Colors) => ({
     delivery: [colors.success, colors.success700] as const,
   },
   inviteCard: [colors.primary, colors.primary900] as const,
+  game: GAME_MAP,
   homeHeader: [colors.primary, colors.headerTo] as const,
   coverShade: [colors.coverFade, colors.coverShade, colors.pillDark] as const,
 });
