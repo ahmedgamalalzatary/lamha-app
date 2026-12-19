@@ -49,8 +49,8 @@ export const pointsWorth = (points: number, pointValue: number) => cents(points 
 /** "باقي <n> نقطة للاستبدال". */
 export const pointsToGo = (balance: number, minimum: number) => Math.max(0, minimum - balance);
 
-/** Why points move: an order earned or spent them, a rejected order's back, the admin, or an invite reward (item 18). */
-export const POINTS_REASONS = ['order', 'refund', 'admin', 'invite_reward'] as const;
+/** Why points move: an order earned or spent them, a rejected order's back, the admin, an invite reward (item 18), or a وصّلها prize. */
+export const POINTS_REASONS = ['order', 'refund', 'admin', 'invite_reward', 'game'] as const;
 export type PointsReason = (typeof POINTS_REASONS)[number];
 
 /** A row of المكتسبة ("add") or المنفقة ("deduct"). */

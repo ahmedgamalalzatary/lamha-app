@@ -39,6 +39,7 @@ import { OutreachModule } from './modules/outreach/outreach.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { AlertsModule } from './modules/alerts/alerts.module.js';
 import { BotModule } from './modules/bot/bot.module.js';
+import { GameModule } from './modules/game/game.module.js';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { BotModule } from './modules/bot/bot.module.js';
     OrdersModule,
     AlertsModule,
     BotModule,
+    GameModule,
     DriversModule,
     SettingsModule,
     SupportModule,

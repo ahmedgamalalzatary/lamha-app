@@ -8,9 +8,9 @@ export type WalletKind = (typeof WALLET_KINDS)[number];
 
 /**
  * Why money moved: the admin, an order paid with it, a rejected or cancelled order's money back, the
- * inviter's reward, the friend's welcome money, and invite money that expired (§8.17).
+ * inviter's reward, the friend's welcome money, invite money that expired (§8.17), and a وصّلها prize.
  */
-export const WALLET_REASONS = ['admin', 'order', 'refund', 'invite_reward', 'invite_welcome', 'invite_expired'] as const;
+export const WALLET_REASONS = ['admin', 'order', 'refund', 'invite_reward', 'invite_welcome', 'invite_expired', 'game'] as const;
 export type WalletReason = (typeof WALLET_REASONS)[number];
 
 /** A row of الإضافات or الخصومات. */

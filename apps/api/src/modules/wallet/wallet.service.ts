@@ -193,6 +193,13 @@ export class WalletService {
     await this.move(tx, userId, { kind: 'add', reason: grant.reason, amount });
   }
 
+  /** A وصّلها prize: ordinary wallet money, with the bag as its line. */
+  async gamePrize(tx: Tx, userId: number, amount: number, note: string): Promise<void> {
+    if (amount <= 0) return;
+    await this.lock(tx, userId);
+    await this.move(tx, userId, { kind: 'add', reason: 'game', amount, note });
+  }
+
   /** Takes out invite money past its date, one row per piece (§8.17). */
   async expire(tx: Tx, userId: number): Promise<void> {
     const due = await tx

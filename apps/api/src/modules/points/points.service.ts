@@ -105,6 +105,13 @@ export class PointsService {
     await this.move(tx, userId, { kind: 'add', reason: 'invite_reward', points, note });
   }
 
+  /** A وصّلها prize, with the bag as its line. */
+  async gamePrize(tx: Tx, userId: number, points: number, note: string): Promise<void> {
+    if (points <= 0) return;
+    await this.lock(tx, userId);
+    await this.move(tx, userId, { kind: 'add', reason: 'game', points, note });
+  }
+
   /**
    * C2 with item 18: the reward's points taken back when the friend's first order is no longer
    * delivered; 409 INVITE_REWARD_SPENT when the balance no longer holds them.

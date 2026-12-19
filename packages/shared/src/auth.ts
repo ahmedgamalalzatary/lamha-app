@@ -206,6 +206,16 @@ export type ApiErrorCode =
   | 'BOT_MESSAGES'
   /** The AI did not answer in time or failed; the question is not counted. */
   | 'BOT_FAILED'
+  /** وصّلها (item 3): the admin turned the game off. */
+  | 'GAME_OFF'
+  /** The route doesn't fill today's map (GamePathProblem). */
+  | 'GAME_PATH'
+  /** The map is not today's (Cairo): a day can only be solved on that day. */
+  | 'GAME_DAY_OVER'
+  /** Not enough stamps this week, or no order delivered when the bag needs one. */
+  | 'GAME_BAG_LOCKED'
+  /** This week's bag is already open. */
+  | 'GAME_BAG_TAKEN'
   /** The items are below the code's minimum order. */
   | 'COUPON_MIN_ORDER'
   /** This customer used it as many times as it allows. */

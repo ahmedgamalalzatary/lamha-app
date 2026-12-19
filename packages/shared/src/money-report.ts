@@ -68,7 +68,7 @@ export interface PointsHistory {
   entries: { id: number; at: string; kind: WalletKind; reason: PointsReason; points: number; note: string; orderCode: string | null; by: string | null }[];
 }
 
-export const POINTS_REASON_LABELS: Record<PointsReason, string> = { order: 'طلب', refund: 'طلب اترفض أو اتلغى', admin: 'الإدارة', invite_reward: 'مكافأة دعوة' };
+export const POINTS_REASON_LABELS: Record<PointsReason, string> = { order: 'طلب', refund: 'طلب اترفض أو اتلغى', admin: 'الإدارة', invite_reward: 'مكافأة دعوة', game: 'جائزة وصّلها' };
 
 export const WALLET_REASON_LABELS: Record<WalletReason, string> = {
   admin: 'الإدارة',
@@ -77,6 +77,7 @@ export const WALLET_REASON_LABELS: Record<WalletReason, string> = {
   invite_reward: 'مكافأة دعوة',
   invite_welcome: 'هدية الترحيب',
   invite_expired: 'انتهاء فلوس الدعوة',
+  game: 'جائزة وصّلها',
 };
 
 export const WALLET_KIND_LABELS: Record<WalletKind, string> = { add: 'إضافة', deduct: 'خصم' };

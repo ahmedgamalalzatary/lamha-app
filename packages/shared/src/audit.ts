@@ -96,6 +96,8 @@ export const AUDIT_ACTIONS = [
   'partner.delete',
   /** E2: مساعد وصّل turned on or off, or its daily questions changed. */
   'settings.bot',
+  /** وصّلها: turned on or off, or its stamps or prizes changed. */
+  'settings.game',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
