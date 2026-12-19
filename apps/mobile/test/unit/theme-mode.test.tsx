@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Appearance, Pressable, Text } from 'react-native';
+import { Appearance, Platform, Pressable, Text } from 'react-native';
 import { themes } from '@/core/theme';
 import { createStyles, currentTheme, themePreference, useTheme, useThemeMode } from '@/core/theme-mode';
 
@@ -68,6 +68,19 @@ describe('the app theme', () => {
     jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('full'));
     expect(await themePreference.save('dark')).toBe(false);
     expect(currentTheme()).toBe(themes.dark);
+  });
+
+  it("sets the phone's own parts to the mode on iOS, never Android's night mode (it closed the app)", async () => {
+    const set = jest.mocked(Appearance.setColorScheme);
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await themePreference.save('dark');
+    expect(set).toHaveBeenLastCalledWith('dark');
+    set.mockClear();
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await themePreference.save('light');
+    await themePreference.restore();
+    expect(set).not.toHaveBeenCalled();
+    expect(currentTheme()).toBe(themes.light);
   });
 
   it('light and dark name the same colours, shadows and looks', () => {

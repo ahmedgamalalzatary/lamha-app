@@ -10,16 +10,23 @@ export type BotItem =
 const failed = () => new ApiRequestError(502, 'The assistant could not answer', 'BOT_FAILED');
 
 /**
- * The answer from POST /me/bot (E3). Streamed, it is one JSON object a line: each step goes to onProgress
- * as it arrives, then the answer, or an error line (thrown as BOT_FAILED, as a cut stream is). A server
- * that answered with plain JSON (201) is read as it is.
+ * Reads the answer from POST /me/bot (E3), given the body's text so far as it grows (`update`), then all
+ * of it (`finish`). Streamed, it is one JSON object a line: each step goes to onProgress once, as it
+ * arrives, then the answer, or an error line (thrown as BOT_FAILED, as a cut or broken stream is). A
+ * server that answered with plain JSON (201) is read as it is.
  */
-export async function readBotStream(res: Response, onProgress: (progress: BotProgress) => void): Promise<BotAnswer> {
-  if (res.status === 201) return (await res.json()) as BotAnswer;
+export function botStreamReader(onProgress: (progress: BotProgress) => void) {
   let answer: BotAnswer | null = null;
+  /** Where the next line starts: the lines before it were read. */
+  let read = 0;
   const take = (line: string) => {
     if (!line.trim()) return;
-    const parsed = JSON.parse(line) as BotStreamLine;
+    let parsed: BotStreamLine;
+    try {
+      parsed = JSON.parse(line) as BotStreamLine;
+    } catch {
+      throw failed();
+    }
     if (parsed.type === 'progress') {
       const { type: _, ...progress } = parsed;
       onProgress(progress as BotProgress);
@@ -28,24 +35,30 @@ export async function readBotStream(res: Response, onProgress: (progress: BotPro
       answer = rest;
     } else throw failed();
   };
-
-  const reader = res.body?.getReader();
-  if (!reader) {
-    (await res.text()).split('\n').forEach(take);
-  } else {
-    const decoder = new TextDecoder();
-    let pending = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      pending += done ? decoder.decode() : decoder.decode(value, { stream: true });
-      const lines = pending.split('\n');
-      pending = done ? '' : lines.pop()!;
-      lines.forEach(take);
-      if (done) break;
-    }
-  }
-  if (!answer) throw failed();
-  return answer;
+  const update = (text: string) => {
+    const end = text.lastIndexOf('\n');
+    if (end < read) return;
+    const lines = text.slice(read, end).split('\n');
+    read = end + 1;
+    lines.forEach(take);
+  };
+  return {
+    update,
+    finish(status: number, text: string): BotAnswer {
+      if (status === 201) {
+        try {
+          return JSON.parse(text) as BotAnswer;
+        } catch {
+          throw failed();
+        }
+      }
+      update(text);
+      take(text.slice(read));
+      read = text.length;
+      if (!answer) throw failed();
+      return answer;
+    },
+  };
 }
 
 /** The turns sent with the next question: the latest BOT.turnsSent, starting with a question, replies cut to what the server takes. */

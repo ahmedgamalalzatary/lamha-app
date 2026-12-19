@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
 import { BotMessageSquare, Headset, RotateCcw, SquarePen, UtensilsCrossed } from 'lucide-react-native';
 import { useRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -46,19 +46,22 @@ export function BotScreen() {
           ) : null
         }
       />
-      <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Padding on Android too: the app draws behind the system bars, so the window never shrinks for
+          the keyboard and it covered the box (owner, 2026-12-19). */}
+      <KeyboardAvoidingView style={styles.grow} behavior="padding">
         <ScrollView ref={scroll} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           {!chat.items.length ? <Hello /> : null}
           {chat.items.map((item) => (
             <Item key={item.id} item={item} onRetry={chat.retry} retryable={item === last && !chat.asking} />
           ))}
           {chat.asking ? <Thinking progress={chat.progress} /> : null}
-          {chat.items.length ? (
-            <AppText size={12} color={colors.ink3} style={styles.note}>
-              {t('bot.note')}
-            </AppText>
-          ) : null}
         </ScrollView>
+        {/* Kept over the follow-up questions, not moved along with each answer (owner, 2026-12-19). */}
+        {chat.items.length ? (
+          <AppText size={12} color={colors.ink3} style={styles.note}>
+            {t('bot.note')}
+          </AppText>
+        ) : null}
         <Composer quick={quick} sending={chat.asking} placeholder={t('bot.placeholder')} onSend={async ({ text }) => chat.ask(text)} />
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -215,5 +218,5 @@ const useStyles = createStyles(({ colors, shadows }) => ({
   products: { gap: spacing.md },
   dish: { width: 130, gap: spacing.xs },
   dishImage: { width: 130, height: 130, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-  note: { textAlign: 'center', marginTop: spacing.xs },
+  note: { textAlign: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
 }));

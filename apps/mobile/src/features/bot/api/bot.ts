@@ -1,11 +1,11 @@
 import { BOT_STREAM_TYPE, type BotProgress } from '@tawsela/shared';
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { ApiRequestError, apiResponse } from '@/core/api/client';
+import { ApiRequestError, apiStream } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
 import { useLocale } from '@/core/i18n';
 import { useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
-import { type BotItem, botHistory, readBotStream } from '../bot-stream';
+import { type BotItem, botHistory, botStreamReader } from '../bot-stream';
 
 interface ChatState {
   userId: number | null;
@@ -55,13 +55,23 @@ export function useBotChat() {
     useChatStore.setState({ userId, items: withQuestion, asking: request, progress: null });
     let reply: BotItem;
     try {
-      const res = await apiResponse('/me/bot', {
-        method: 'POST',
-        headers: { Accept: BOT_STREAM_TYPE },
-        body: { messages: botHistory(withQuestion), addressId, zoneId: addressId === undefined ? zoneId : undefined, lang },
-      });
-      const answer = await readBotStream(res, (progress) => current() && useChatStore.setState({ progress }));
-      reply = { id: nextId(), kind: 'answer', answer };
+      const reader = botStreamReader((progress) => current() && useChatStore.setState({ progress }));
+      const res = await apiStream(
+        '/me/bot',
+        {
+          method: 'POST',
+          headers: { Accept: BOT_STREAM_TYPE },
+          body: { messages: botHistory(withQuestion), addressId, zoneId: addressId === undefined ? zoneId : undefined, lang },
+        },
+        (text) => {
+          try {
+            reader.update(text);
+          } catch {
+            // An error line: no answer comes, so finish() below throws BOT_FAILED.
+          }
+        },
+      );
+      reply = { id: nextId(), kind: 'answer', answer: reader.finish(res.status, res.text) };
     } catch (e) {
       const error = e instanceof ApiRequestError ? e : null;
       reply = { id: nextId(), kind: 'failed', code: error?.code ?? (error?.status === 0 ? 'NETWORK' : 'BOT_FAILED'), limit: error?.limit };

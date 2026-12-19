@@ -1,49 +1,54 @@
 import { BOT, type BotAnswer, type BotProgress } from '@tawsela/shared';
 import { ApiRequestError } from '@/core/api/client';
-import { type BotItem, botHistory, readBotStream } from '@/features/bot/bot-stream';
+import { type BotItem, botHistory, botStreamReader } from '@/features/bot/bot-stream';
 
 const ANSWER: BotAnswer = { reply: 'جرب بيتزا الفيوم.', stores: [], products: [], followUps: ['فيه عروض؟'], support: false };
 
-/** A response whose body arrives in these pieces, as a slow connection would split it. */
-function streamed(...pieces: string[]): Response {
-  const bytes = new TextEncoder();
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const piece of pieces) controller.enqueue(bytes.encode(piece));
-      controller.close();
-    },
-  });
-  return new Response(body, { status: 200 });
+/** Feeds the reader the body as it grows, piece by piece, as a slow connection would, then ends it. */
+function read(pieces: string[], onProgress: (p: BotProgress) => void = () => undefined, status = 200): BotAnswer {
+  const reader = botStreamReader(onProgress);
+  let text = '';
+  for (const piece of pieces) {
+    text += piece;
+    reader.update(text);
+  }
+  return reader.finish(status, text);
 }
 
 describe('مساعد وصّل: reading the answer (E3)', () => {
-  it('shows each step as it comes, even split across pieces, then returns the answer', async () => {
+  it('shows each step as it comes, even split across pieces, then returns the answer', () => {
     const steps: BotProgress[] = [];
-    const answer = await readBotStream(
-      streamed('{"type":"progress","step":"search","query":"بيت', 'زا"}\n{"type":"progress","step":"offers"}\n', `${JSON.stringify({ type: 'answer', ...ANSWER })}\n`),
-      (p) => steps.push(p),
-    );
+    const answer = read(['{"type":"progress","step":"search","query":"بيت', 'زا"}\n{"type":"progress","step":"offers"}\n', `${JSON.stringify({ type: 'answer', ...ANSWER })}\n`], (p) => steps.push(p));
     expect(steps).toEqual([{ step: 'search', query: 'بيتزا' }, { step: 'offers' }]);
     expect(answer).toEqual(ANSWER);
   });
 
-  it('reads a last line without a newline', async () => {
-    expect(await readBotStream(streamed(JSON.stringify({ type: 'answer', ...ANSWER })), () => undefined)).toEqual(ANSWER);
+  it('shows a step once, however often the same text is given again', () => {
+    const steps: BotProgress[] = [];
+    const reader = botStreamReader((p) => steps.push(p));
+    const text = '{"type":"progress","step":"orders"}\n';
+    reader.update(text);
+    reader.update(text);
+    reader.update(`${text}{"type":"pro`);
+    expect(steps).toEqual([{ step: 'orders' }]);
   });
 
-  it('turns an error line into BOT_FAILED', async () => {
-    const failed = readBotStream(streamed('{"type":"progress","step":"orders"}\n{"type":"error","code":"BOT_FAILED"}\n'), () => undefined);
-    await expect(failed).rejects.toBeInstanceOf(ApiRequestError);
-    await expect(readBotStream(streamed('{"type":"error","code":"BOT_FAILED"}\n'), () => undefined)).rejects.toMatchObject({ status: 502, code: 'BOT_FAILED' });
+  it('reads a last line without a newline', () => {
+    expect(read([JSON.stringify({ type: 'answer', ...ANSWER })])).toEqual(ANSWER);
   });
 
-  it('a stream cut before the answer is a failure too', async () => {
-    await expect(readBotStream(streamed('{"type":"progress","step":"orders"}\n'), () => undefined)).rejects.toMatchObject({ code: 'BOT_FAILED' });
+  it('turns an error line into BOT_FAILED', () => {
+    expect(() => read(['{"type":"progress","step":"orders"}\n{"type":"error","code":"BOT_FAILED"}\n'])).toThrow(ApiRequestError);
+    expect(() => read(['{"type":"error","code":"BOT_FAILED"}\n'])).toThrow(expect.objectContaining({ status: 502, code: 'BOT_FAILED' }));
   });
 
-  it('reads a plain JSON answer when the server did not stream', async () => {
-    const res = new Response(JSON.stringify(ANSWER), { status: 201, headers: { 'Content-Type': 'application/json' } });
-    expect(await readBotStream(res, () => undefined)).toEqual(ANSWER);
+  it('a stream cut before the answer, or cut inside a line, is a failure too', () => {
+    expect(() => read(['{"type":"progress","step":"orders"}\n'])).toThrow(expect.objectContaining({ code: 'BOT_FAILED' }));
+    expect(() => read(['{"type":"progress","step":"orders"}\n{"type":"answ'])).toThrow(expect.objectContaining({ code: 'BOT_FAILED' }));
+  });
+
+  it('reads a plain JSON answer when the server did not stream', () => {
+    expect(read([JSON.stringify(ANSWER)], undefined, 201)).toEqual(ANSWER);
   });
 });
 

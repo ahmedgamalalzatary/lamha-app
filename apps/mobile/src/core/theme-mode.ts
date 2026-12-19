@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Appearance, type ImageStyle, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { Appearance, type ImageStyle, Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { create } from 'zustand';
 import { type Theme, themes } from './theme';
 
@@ -42,9 +42,11 @@ export function createStyles<T extends NamedStyles<T> | NamedStyles<unknown>>(ma
 let listening = false;
 
 function apply(mode: ThemeMode) {
-  // The phone's own parts in the app (keyboard, date picker, alerts) follow the mode too. After 'auto'
-  // the phone's real setting is read again: until then Appearance gives back the forced one.
-  Appearance.setColorScheme?.(mode);
+  // On iOS the phone's own parts in the app (keyboard, date picker, alerts) follow the mode too. After
+  // 'auto' the phone's real setting is read again: until then Appearance gives back the forced one.
+  // Never on Android: switching its night mode inside the app closed it, on opening and on dark → light
+  // (build235, owner 2026-12-19); there they follow the phone's own setting.
+  if (Platform.OS === 'ios') Appearance.setColorScheme?.(mode);
   if (!listening) {
     listening = true;
     Appearance.addChangeListener(() => useStore.setState({ phoneDark: phoneIsDark() }));
