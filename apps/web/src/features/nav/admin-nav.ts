@@ -158,6 +158,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'التنبيهات', href: '/settings/notifications' },
       // E2 (item 1): مساعد وصّل's switch, daily questions and today's use.
       { label: 'مساعد وصّل', href: '/settings/bot' },
+      // وصّلها (item 3): the game's switch, stamps, prizes and this week's use.
+      { label: 'وصّلها', href: '/settings/game' },
       { label: 'حسابات الإدارة', href: '/settings/admins' },
       // Review F70: who changed accounts, stores and zones [Open: not in Tawsilty's captures].
       { label: 'سجل التغييرات', href: '/settings/audit' },
