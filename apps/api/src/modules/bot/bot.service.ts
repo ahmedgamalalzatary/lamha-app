@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { BOT, type BotAnswer, type BotProgress, type BotTurn, cairoDay } from '@tawsela/shared';
+import { type BotAnswer, type BotProgress, type BotTurn, cairoDay, latestBotTurns } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -64,7 +64,7 @@ export class BotService {
     try {
       const result = await runBotChat({
         lang: ask.lang,
-        history: ask.messages.slice(-BOT.turnsSent),
+        history: latestBotTurns(ask.messages),
         complete: (messages, defs, options) => this.model.complete(messages, defs, options),
         tools,
         onProgress,

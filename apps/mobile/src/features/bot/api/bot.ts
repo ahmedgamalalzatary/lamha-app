@@ -1,5 +1,5 @@
 import { BOT_STREAM_TYPE, type BotProgress } from '@tawsela/shared';
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { ApiRequestError, apiResponse } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
@@ -7,49 +7,66 @@ import { useLocale } from '@/core/i18n';
 import { useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
 import { type BotItem, botHistory, readBotStream } from '../bot-stream';
 
+interface ChatState {
+  userId: number | null;
+  items: BotItem[];
+  /** The question being answered, by its request number; null when none. */
+  asking: number | null;
+  progress: BotProgress | null;
+}
+
 /**
  * مساعد وصّل's chat (E3, owner 2026-12-15: session only): kept in memory for the signed-in customer while
  * the app is open, so it survives leaving the screen; closing the app or another account starts afresh.
+ * The question in flight belongs to the chat too, so a screen opened again waits for it, and an answer to
+ * a chat that was cleared or changed hands since is dropped.
  */
-const useChatStore = create<{ userId: number | null; items: BotItem[] }>(() => ({ userId: null, items: [] }));
+const useChatStore = create<ChatState>(() => ({ userId: null, items: [], asking: null, progress: null }));
 
+let requests = 0;
 let seq = 0;
 const nextId = () => `bot-${Date.now()}-${++seq}`;
+/** A new chat: any answer still on its way no longer belongs to it. */
+const startAfresh = (userId: number | null) => {
+  requests += 1;
+  useChatStore.setState({ userId, items: [], asking: null, progress: null });
+};
 
 export function useBotChat() {
   const userId = useSession((s) => s.user?.id ?? null);
   const stored = useChatStore();
-  const items = stored.userId === userId ? stored.items : [];
+  const mine = stored.userId === userId;
+  const items = mine ? stored.items : [];
   const { addressId, zoneId } = useDeliveryScope();
   const lang = useLocale();
-  const [progress, setProgress] = useState<BotProgress | null>(null);
-  const [asking, setAsking] = useState(false);
 
-  const set = (next: BotItem[]) => useChatStore.setState({ userId, items: next });
+  // Another account: the last one's chat is gone, not just hidden.
+  useEffect(() => {
+    if (useChatStore.getState().userId !== userId) startAfresh(userId);
+  }, [userId]);
 
   /** Asks one question with the chat so far; the answer, or why it failed, joins the chat. */
   const ask = async (text: string, before: BotItem[] = items) => {
     const question = text.trim();
-    if (!question || asking) return;
+    if (!question || useChatStore.getState().asking !== null) return;
+    const request = ++requests;
+    const current = () => useChatStore.getState().asking === request;
     const withQuestion: BotItem[] = [...before, { id: nextId(), kind: 'question', text: question }];
-    set(withQuestion);
-    setAsking(true);
-    setProgress(null);
+    useChatStore.setState({ userId, items: withQuestion, asking: request, progress: null });
+    let reply: BotItem;
     try {
       const res = await apiResponse('/me/bot', {
         method: 'POST',
         headers: { Accept: BOT_STREAM_TYPE },
         body: { messages: botHistory(withQuestion), addressId, zoneId: addressId === undefined ? zoneId : undefined, lang },
       });
-      const answer = await readBotStream(res, setProgress);
-      set([...withQuestion, { id: nextId(), kind: 'answer', answer }]);
+      const answer = await readBotStream(res, (progress) => current() && useChatStore.setState({ progress }));
+      reply = { id: nextId(), kind: 'answer', answer };
     } catch (e) {
       const error = e instanceof ApiRequestError ? e : null;
-      set([...withQuestion, { id: nextId(), kind: 'failed', code: error?.code ?? (error?.status === 0 ? 'NETWORK' : 'BOT_FAILED'), limit: error?.limit }]);
-    } finally {
-      setAsking(false);
-      setProgress(null);
+      reply = { id: nextId(), kind: 'failed', code: error?.code ?? (error?.status === 0 ? 'NETWORK' : 'BOT_FAILED'), limit: error?.limit };
     }
+    if (current()) useChatStore.setState({ items: [...withQuestion, reply], asking: null, progress: null });
   };
 
   /** Asks the last question again, after a failure. */
@@ -59,5 +76,12 @@ export function useBotChat() {
     if (last?.kind === 'question') void ask(last.text, items.slice(0, at));
   };
 
-  return { items, ask: (text: string) => void ask(text), retry, asking, progress, clear: () => set([]) };
+  return {
+    items,
+    ask: (text: string) => void ask(text),
+    retry,
+    asking: mine && stored.asking !== null,
+    progress: mine ? stored.progress : null,
+    clear: () => startAfresh(userId),
+  };
 }

@@ -210,6 +210,16 @@ describe('runBotChat: text replies', () => {
     const { complete } = scriptedModel([textReply('   ')]);
     await expect(runBotChat({ lang: 'en', history, complete, tools: fakeTools().tools })).rejects.toBeInstanceOf(BotChatError);
   });
+
+  it('treats a plain-text reply that is only Markdown as empty', async () => {
+    const { complete } = scriptedModel([textReply('** **')]);
+    await expect(runBotChat({ lang: 'en', history, complete, tools: fakeTools().tools })).rejects.toBeInstanceOf(BotChatError);
+  });
+
+  it('cuts a plain-text reply to BOT.replyMax, as the chat sends replies back', async () => {
+    const { complete } = scriptedModel([textReply('a'.repeat(BOT.replyMax + 100))]);
+    expect((await runBotChat({ lang: 'en', history, complete, tools: fakeTools().tools })).reply).toHaveLength(BOT.replyMax);
+  });
 });
 
 describe('runBotChat: rounds and the time budget', () => {
@@ -323,12 +333,15 @@ describe('runBotChat: rounds and the time budget', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('stops waiting for a tool that outlasts the budget', async () => {
+  it("stops waiting for a slow tool at the answer's reserve, then still answers", async () => {
     const { tools } = fakeTools();
     const stuck: BotTools = { ...tools, run: () => new Promise(() => undefined) };
-    const { complete, requests } = scriptedModel([toolReply(call('search', { query: 'a' }))]);
-    await expect(runBotChat({ lang: 'en', history, complete, tools: stuck, deadlineMs: 50, reserveMs: 10 })).rejects.toThrow(/time/i);
-    expect(requests).toHaveLength(1);
+    const { complete, requests } = scriptedModel([toolReply(call('search', { query: 'a' })), textReply('{"reply":"Sorry, the search was slow."}')]);
+    expect(await runBotChat({ lang: 'en', history, complete, tools: stuck, deadlineMs: 400, reserveMs: 300 })).toEqual(result('Sorry, the search was slow.'));
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.json).toBe(true);
+    const tool = requests[1]!.messages.find((m) => m.role === 'tool') as { content: string };
+    expect(tool.content).toMatch(/too long/i);
   });
 
   it('passes a provider failure up unchanged for the endpoint to report', async () => {

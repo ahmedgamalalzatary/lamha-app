@@ -1,4 +1,4 @@
-import { BOT, type BotAnswer, type BotProgress, type BotStreamLine, type BotTurn } from '@tawsela/shared';
+import { BOT, type BotAnswer, type BotProgress, type BotStreamLine, type BotTurn, latestBotTurns } from '@tawsela/shared';
 import { ApiRequestError } from '@/core/api/client';
 
 /** One bubble of the chat: the customer's question, the bot's answer, or a try that failed (with its code). */
@@ -55,7 +55,5 @@ export function botHistory(items: readonly BotItem[]): BotTurn[] {
     if (item.kind === 'question') turns.push({ role: 'user', text: item.text });
     else if (item.kind === 'answer') turns.push({ role: 'assistant', text: item.answer.reply.slice(0, BOT.replyMax) });
   }
-  const latest = turns.slice(-BOT.turnsSent);
-  while (latest[0]?.role === 'assistant') latest.shift();
-  return latest;
+  return latestBotTurns(turns);
 }

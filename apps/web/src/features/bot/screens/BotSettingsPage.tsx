@@ -1,6 +1,6 @@
 'use client';
 
-import { type AdminBotSettings, BOT_DAILY_LIMIT_RANGE, botSettingsProblem } from '@tawsela/shared';
+import { type AdminBotSettings, BOT_DAILY_LIMIT_RANGE, type BotSettings, botSettingsProblem } from '@tawsela/shared';
 import { useRef, useState } from 'react';
 import { Button, ErrorLine, LoadState, Switch, TextField } from '@/components/ui';
 import { errorMessage } from '@/core/api/error-message';
@@ -20,16 +20,23 @@ function SettingsForm({ current }: { current: AdminBotSettings }) {
   const can = useCan();
   const editable = can('bot.settings');
   const save = useSaveBotSettings();
-  const [enabled, setEnabled] = useState(current.enabled);
-  const [limit, setLimit] = useState(String(current.dailyLimit));
+  // Null until the admin changes it: an untouched field follows the minute's refresh (another admin's
+  // change), and only changed fields are sent.
+  const [enabledDraft, setEnabled] = useState<boolean | null>(null);
+  const [limitDraft, setLimit] = useState<string | null>(null);
+  const enabled = enabledDraft ?? current.enabled;
+  const limit = limitDraft ?? String(current.dailyLimit);
   const [saved, setSaved] = useState(false);
   const edits = useRef(0);
   const touch = () => {
     edits.current++;
     setSaved(false);
   };
-  const values = { enabled, dailyLimit: Number(limit) };
-  const ready = editable && limit !== '' && botSettingsProblem(values) === null;
+  const change: Partial<BotSettings> = {
+    ...(enabledDraft !== null && enabledDraft !== current.enabled ? { enabled: enabledDraft } : {}),
+    ...(limitDraft !== null && Number(limitDraft) !== current.dailyLimit ? { dailyLimit: Number(limitDraft) } : {}),
+  };
+  const ready = editable && limit !== '' && Object.keys(change).length > 0 && botSettingsProblem(change) === null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -93,7 +100,14 @@ function SettingsForm({ current }: { current: AdminBotSettings }) {
             className="min-w-40"
             onClick={() => {
               const sent = edits.current;
-              save.mutate(values, { onSuccess: () => setSaved(edits.current === sent) });
+              save.mutate(change, {
+                onSuccess: () => {
+                  if (edits.current !== sent) return;
+                  setSaved(true);
+                  setEnabled(null);
+                  setLimit(null);
+                },
+              });
             }}
           >
             حفظ

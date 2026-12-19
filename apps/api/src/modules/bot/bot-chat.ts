@@ -111,7 +111,9 @@ function readTextReply(content: string | null, finalRound: boolean): BotChatResu
     // Broken JSON never reaches the customer as a reply.
     throw new BotChatError("The bot's final answer was not valid JSON");
   }
-  const reply = plainReply(text);
+  // Cut, not refused: the app sends replies back at most this long anyway.
+  const reply = plainReply(text).slice(0, BOT.replyMax);
+  if (!reply) throw new BotChatError('The bot gave an empty reply');
   return { reply, picks: { stores: [], products: [] }, followUps: [], support: namesBotSupport(reply) };
 }
 
@@ -150,11 +152,12 @@ export async function runBotChat(input: {
   const maxRounds = input.maxRounds ?? Number.POSITIVE_INFINITY;
   const timeLeft = () => Math.max(1, deadline - now());
 
-  // A tool is never cancelled; the question just stops waiting for it when the budget ends.
-  const withinBudget = <T>(work: Promise<T>) => {
+  // A tool is never cancelled; the question just stops waiting for it at the answer's reserve (null), so
+  // the answer still gets its time.
+  const searchWait = <T>(work: Promise<T>): Promise<T | null> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const expired = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new BotChatError('The bot ran out of time')), timeLeft());
+    const expired = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), Math.max(1, deadline - now() - reserve));
     });
     return Promise.race([work, expired]).finally(() => clearTimeout(timer));
   };
@@ -216,7 +219,7 @@ export async function runBotChat(input: {
         messages.push(toolMessage(call, { ok: false, error: answer && !answer.ok ? answer.error : 'Invalid answer.' }));
         continue;
       }
-      if (finalRound) {
+      if (finalRound || cutOff) {
         messages.push(toolMessage(call, { ok: false, error: 'No more searches. Call answer.' }));
         continue;
       }
@@ -228,7 +231,12 @@ export async function runBotChat(input: {
       const progress = input.tools.progress(call.function.name, args);
       if (progress) input.onProgress?.(progress);
       searched = true;
-      messages.push(toolMessage(call, await withinBudget(input.tools.run(call.function.name, args))));
+      const found = await searchWait(input.tools.run(call.function.name, args));
+      if (found === null) {
+        // Out of search time: the next turn answers from what the earlier tools found.
+        cutOff = true;
+        messages.push(toolMessage(call, { ok: false, error: 'This search took too long. Answer from what you have.' }));
+      } else messages.push(toolMessage(call, found));
     }
     // The final turn gets one chance; a model that still won't answer ends the question.
     if (finalRound) break;

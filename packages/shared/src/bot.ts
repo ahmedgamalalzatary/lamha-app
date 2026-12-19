@@ -93,6 +93,13 @@ export interface BotAnswer {
 /** A streamed answer's lines: steps, then the answer or an error code. */
 export type BotStreamLine = ({ type: 'progress' } & BotProgress) | ({ type: 'answer' } & BotAnswer) | { type: 'error'; code: 'BOT_FAILED' };
 
+/** The turns the AI sees: the latest BOT.turnsSent, starting with a question (a cut can leave a reply first). */
+export function latestBotTurns<T extends BotTurn>(turns: readonly T[]): T[] {
+  const latest = turns.slice(-BOT.turnsSent);
+  while (latest[0]?.role === 'assistant') latest.shift();
+  return latest;
+}
+
 /** Why a chat can't be sent: none, ends with the bot, too long, a bad message or role. */
 export type BotTurnsProblem = 'empty' | 'last' | 'turns' | 'text' | 'role';
 

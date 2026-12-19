@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOT, BOT_DAILY_LIMIT_RANGE, botSettingsProblem, botTurnsProblem, namesBotSupport } from '../../src/bot.js';
+import { BOT, BOT_DAILY_LIMIT_RANGE, botSettingsProblem, botTurnsProblem, latestBotTurns, namesBotSupport } from '../../src/bot.js';
 import { ADMIN_NAV_KEYS, PERMISSION_DEPENDENCIES, PERMISSION_KEYS } from '../../src/permissions.js';
 
 describe('مساعد وصّل (item 1)', () => {
@@ -58,5 +58,22 @@ describe('مساعد وصّل in the dashboard (E2)', () => {
     expect(PERMISSION_KEYS).toContain('bot.settings');
     expect(PERMISSION_DEPENDENCIES['bot.settings']).toEqual(['bot.read']);
     expect(ADMIN_NAV_KEYS['/settings/bot']).toEqual(['bot.read']);
+  });
+});
+
+describe('the turns the AI sees', () => {
+  const turn = (role: 'user' | 'assistant', i: number) => ({ role, text: `${role} ${i}` });
+
+  it('keeps the latest BOT.turnsSent, always starting with a question', () => {
+    // Five exchanges and a new question: the latest 10 would start with a reply.
+    const chat = [...Array.from({ length: 5 }, (_, i) => [turn('user', i), turn('assistant', i)]).flat(), turn('user', 5)];
+    const sent = latestBotTurns(chat);
+    expect(sent[0]).toEqual(turn('user', 1));
+    expect(sent).toHaveLength(BOT.turnsSent - 1);
+    expect(sent.at(-1)).toEqual(turn('user', 5));
+  });
+
+  it('leaves a short chat as it is', () => {
+    expect(latestBotTurns([turn('user', 0)])).toEqual([turn('user', 0)]);
   });
 });
