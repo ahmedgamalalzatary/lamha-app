@@ -344,10 +344,16 @@ describe('runBotChat: rounds and the time budget', () => {
   });
 
   it('a turn asking for more searches than are left runs only those left', async () => {
-    const { complete } = scriptedModel([toolReply(call('search', { query: 'a' }), call('search', { query: 'b' }), call('search', { query: 'c' })), textReply('{"reply":"ok"}')]);
+    const { complete, requests } = scriptedModel([toolReply(call('search', { query: 'a' }), call('search', { query: 'b' }), call('search', { query: 'c' })), textReply('{"reply":"ok"}')]);
     const { tools, runs } = fakeTools();
     await runBotChat({ lang: 'en', history, complete, tools, maxSteps: 2 });
     expect(runs.map((r) => r.args.query)).toEqual(['a', 'b']);
+    // The skipped call still gets a result: a provider refuses a call left unanswered.
+    const sent = requests.at(-1)!.messages;
+    const asked = sent.flatMap((m) => (m.role === 'assistant' ? (m.tool_calls ?? []).map((c) => c.id) : []));
+    const answered = sent.flatMap((m) => (m.role === 'tool' ? [m.tool_call_id] : []));
+    expect(asked).toHaveLength(3);
+    expect(answered).toEqual(asked);
   });
 
   it(`defaults to ${BOT.maxSteps} steps`, () => {
@@ -417,6 +423,12 @@ describe('inventedCodes: what counts as a code', () => {
   it('a code is the whole returned value, not a piece of it', () => {
     expect(inventedCodes('Use code SAVE10 today.', data)).toEqual(['SAVE10']);
     expect(inventedCodes('Use code SAVE100 today.', data)).toEqual([]);
+  });
+
+  it('a returned code ending in "-" is known, quoted or not', () => {
+    const dashed = JSON.stringify({ code: 'SAVE-' });
+    expect(inventedCodes('Use code SAVE-.', dashed)).toEqual([]);
+    expect(inventedCodes('Use code "SAVE-".', dashed)).toEqual([]);
   });
 
   it('an everyday lowercase word after "code" or "coupon" is not a code; capitals and quotes are, in any case of the word', () => {

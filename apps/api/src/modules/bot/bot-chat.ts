@@ -137,7 +137,7 @@ const toolMessage = (call: AiToolCall, result: BotToolResult): AiChatMessage => 
  * (an everyday word after "code", as in "the code below", is not one).
  */
 // Case-sensitive on purpose, so only capitals make an unquoted code; the words before it take any case.
-const NAMED_CODE = /(?:الكود|كود|الكوبون|كوبون|[Pp][Rr][Oo][Mm][Oo]\s*[Cc][Oo][Dd][Ee]|[Cc][Oo][Dd][Ee]|[Cc][Oo][Uu][Pp][Oo][Nn])\s*[:-]?\s*(?:["“«']([A-Za-z0-9_-]{3,20})["”»']|([A-Z][A-Z0-9_-]{2,19})\b)/gu;
+const NAMED_CODE = /(?:الكود|كود|الكوبون|كوبون|[Pp][Rr][Oo][Mm][Oo]\s*[Cc][Oo][Dd][Ee]|[Cc][Oo][Dd][Ee]|[Cc][Oo][Uu][Pp][Oo][Nn])\s*[:-]?\s*(?:["“«']([A-Za-z0-9_-]{3,20})["”»']|([A-Z][A-Z0-9_-]{2,19})(?![A-Za-z0-9_-]))/gu;
 /** A code-like word: a code is one whole word, never a piece of one ("SAVE10" is not in "SAVE100"). */
 const CODE_WORD = /[A-Za-z0-9_-]+/g;
 
