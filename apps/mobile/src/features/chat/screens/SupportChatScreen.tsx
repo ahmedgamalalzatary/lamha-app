@@ -3,7 +3,7 @@ import { DRIVER_SUPPORT_QUICK, STORE_SUPPORT_QUICK, SUPPORT_QUICK } from '@tawse
 import { useLocalSearchParams } from 'expo-router';
 import { Lock, MessageCircle } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -48,7 +48,7 @@ export function SupportChatScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <TopBar title={t('chat.title')} subtitle={t('chat.subtitle')} />
-      <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.grow} behavior="padding">
         {chat.isPending ? (
           <View style={styles.loading}>
             <Skeleton style={styles.skeletonEnd} />
