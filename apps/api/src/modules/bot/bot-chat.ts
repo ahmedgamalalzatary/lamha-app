@@ -42,6 +42,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 /** Some providers wrap JSON in a Markdown fence. */
 const unfence = (text: string) => text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1');
 
+/**
+ * The app shows a reply exactly as written, so Markdown the model wrote anyway is taken out: bold and
+ * underline marks, heading hashes, bullet marks at a line start, and runs of blank lines.
+ */
+export function plainReply(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
+    .replace(/^[ \t]*[-*•][ \t]+/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /** Whole positive ids, each once, at most BOT.maxCards; models sometimes quote numbers ("7"). */
 function readIds(value: unknown): number[] {
   if (!Array.isArray(value)) return [];
@@ -63,7 +77,7 @@ function parseAnswer(raw: string): { ok: true; result: BotChatResult } | { ok: f
     return { ok: false, error: 'Arguments are not valid JSON.' };
   }
   if (!isRecord(json)) return { ok: false, error: 'Arguments must be a JSON object.' };
-  const reply = typeof json.reply === 'string' ? json.reply.trim() : '';
+  const reply = typeof json.reply === 'string' ? plainReply(json.reply) : '';
   if (!reply) return { ok: false, error: 'Invalid arguments: reply is required and must be text.' };
   if (reply.length > BOT.replyMax) return { ok: false, error: `Invalid arguments: reply is longer than ${BOT.replyMax} characters.` };
   return {
@@ -97,7 +111,8 @@ function readTextReply(content: string | null, finalRound: boolean): BotChatResu
     // Broken JSON never reaches the customer as a reply.
     throw new BotChatError("The bot's final answer was not valid JSON");
   }
-  return { reply: text, picks: { stores: [], products: [] }, followUps: [], support: namesBotSupport(text) };
+  const reply = plainReply(text);
+  return { reply, picks: { stores: [], products: [] }, followUps: [], support: namesBotSupport(reply) };
 }
 
 function readArgs(raw: string): Record<string, unknown> | null {

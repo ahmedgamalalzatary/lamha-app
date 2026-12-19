@@ -159,6 +159,22 @@ describe('runBotChat: one customer question', () => {
   });
 });
 
+describe('runBotChat: plain text only', () => {
+  it('strips Markdown the model wrote anyway, since the app shows text as written', async () => {
+    const reply = '## طلبك\n**طلباتي** من هنا و __بس__\n- أول حاجة\n* تاني حاجة\n\n\n\nشكراً';
+    const viaAnswer = scriptedModel([toolReply(call('answer', { reply }))]);
+    expect((await runBotChat({ lang: 'ar', history, complete: viaAnswer.complete, tools: fakeTools().tools })).reply).toBe('طلبك\nطلباتي من هنا و بس\nأول حاجة\nتاني حاجة\n\nشكراً');
+
+    const viaText = scriptedModel([textReply('**جرب** بيتزا هت')]);
+    expect((await runBotChat({ lang: 'ar', history, complete: viaText.complete, tools: fakeTools().tools })).reply).toBe('جرب بيتزا هت');
+  });
+
+  it('keeps a lone star or a price like 2*3 as they are', async () => {
+    const { complete } = scriptedModel([toolReply(call('answer', { reply: 'تقييمه 4.5 * والعرض 2*3' }))]);
+    expect((await runBotChat({ lang: 'ar', history, complete, tools: fakeTools().tools })).reply).toBe('تقييمه 4.5 * والعرض 2*3');
+  });
+});
+
 describe('runBotChat: text replies', () => {
   it('passes a plain-text reply through, with no picks, when nothing was searched', async () => {
     const { complete, requests } = scriptedModel([textReply('أنا هنا للأكل وطلبات وصّل بس.')]);
