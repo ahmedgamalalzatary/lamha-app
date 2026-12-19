@@ -156,6 +156,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'الأسئلة المتكررة', href: '/settings/faq' },
       // A2 (item 6.1): when an order rings the bell as late.
       { label: 'التنبيهات', href: '/settings/notifications' },
+      // E2 (item 1): مساعد وصّل's switch, daily questions and today's use.
+      { label: 'مساعد وصّل', href: '/settings/bot' },
       { label: 'حسابات الإدارة', href: '/settings/admins' },
       // Review F70: who changed accounts, stores and zones [Open: not in Tawsilty's captures].
       { label: 'سجل التغييرات', href: '/settings/audit' },

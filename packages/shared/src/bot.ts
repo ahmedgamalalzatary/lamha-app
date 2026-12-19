@@ -27,6 +27,31 @@ export const BOT = {
   perMinute: 10,
 } as const;
 
+/** الإعدادات › مساعد وصّل (E2): the daily questions the admin may set. */
+export const BOT_DAILY_LIMIT_RANGE = { min: 1, max: 500 } as const;
+
+/** The admin's switch and each customer's questions a Cairo day. */
+export interface BotSettings {
+  enabled: boolean;
+  dailyLimit: number;
+}
+
+/** What the dashboard shows: the settings, whether the AI key is set on the server, and today's use. */
+export interface AdminBotSettings extends BotSettings {
+  /** False when the server has no AI settings: customers get BOT_OFF whatever the switch says. */
+  ready: boolean;
+  /** Today (Cairo): questions answered, and the customers who asked them. */
+  today: { questions: number; customers: number };
+}
+
+/** The first field the admin can't save, or null. */
+export function botSettingsProblem(change: Partial<BotSettings>): keyof BotSettings | null {
+  if (change.enabled !== undefined && typeof change.enabled !== 'boolean') return 'enabled';
+  const limit = change.dailyLimit;
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < BOT_DAILY_LIMIT_RANGE.min || limit > BOT_DAILY_LIMIT_RANGE.max)) return 'dailyLimit';
+  return null;
+}
+
 /** The app asks for this to get the steps while it waits, one JSON object per line. */
 export const BOT_STREAM_TYPE = 'application/x-ndjson';
 

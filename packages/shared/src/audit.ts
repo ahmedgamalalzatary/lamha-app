@@ -94,6 +94,8 @@ export const AUDIT_ACTIONS = [
   /** S8 b: an admin deleted a delivery man's or a partner's account. */
   'driver.delete',
   'partner.delete',
+  /** E2: مساعد وصّل turned on or off, or its daily questions changed. */
+  'settings.bot',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

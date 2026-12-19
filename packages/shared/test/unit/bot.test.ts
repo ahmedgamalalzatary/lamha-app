@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOT, botTurnsProblem, namesBotSupport } from '../../src/bot.js';
+import { BOT, BOT_DAILY_LIMIT_RANGE, botSettingsProblem, botTurnsProblem, namesBotSupport } from '../../src/bot.js';
+import { ADMIN_NAV_KEYS, PERMISSION_DEPENDENCIES, PERMISSION_KEYS } from '../../src/permissions.js';
 
 describe('مساعد وصّل (item 1)', () => {
   it('defaults to 50 questions a customer a day and sends only the last 10 turns', () => {
@@ -38,5 +39,24 @@ describe('مساعد وصّل (item 1)', () => {
     expect(namesBotSupport('ممكن تكلم الدعم')).toBe(true);
     expect(namesBotSupport('Tap Chat with support below')).toBe(true);
     expect(namesBotSupport('جرب بيتزا هت')).toBe(false);
+  });
+});
+
+describe('مساعد وصّل in the dashboard (E2)', () => {
+  it('lets the admin set the daily questions from 1 to 500', () => {
+    expect(BOT_DAILY_LIMIT_RANGE).toEqual({ min: 1, max: 500 });
+    expect(botSettingsProblem({ dailyLimit: 1 })).toBeNull();
+    expect(botSettingsProblem({ dailyLimit: 500, enabled: false })).toBeNull();
+    expect(botSettingsProblem({})).toBeNull();
+    expect(botSettingsProblem({ dailyLimit: 0 })).toBe('dailyLimit');
+    expect(botSettingsProblem({ dailyLimit: 501 })).toBe('dailyLimit');
+    expect(botSettingsProblem({ dailyLimit: 2.5 })).toBe('dailyLimit');
+  });
+
+  it('has a key to see it and one to change it, which needs the first', () => {
+    expect(PERMISSION_KEYS).toContain('bot.read');
+    expect(PERMISSION_KEYS).toContain('bot.settings');
+    expect(PERMISSION_DEPENDENCIES['bot.settings']).toEqual(['bot.read']);
+    expect(ADMIN_NAV_KEYS['/settings/bot']).toEqual(['bot.read']);
   });
 });

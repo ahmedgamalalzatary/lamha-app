@@ -29,6 +29,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'settings.delivery_tiers': 'تعديل جدول مسافات التوصيل',
   'settings.delivery_tiers_stores': 'تفعيل جدول المسافات لكل المتاجر',
   'settings.alerts': 'تعديل إعدادات التنبيهات',
+  'settings.bot': 'تعديل مساعد وصّل',
   'driver.create': 'إضافة مندوب',
   'driver.password': 'إعادة تعيين كلمة مرور مندوب',
   'driver.disable': 'إيقاف مندوب',

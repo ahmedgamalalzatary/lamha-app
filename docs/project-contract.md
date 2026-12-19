@@ -285,6 +285,7 @@ A floating button on home opens a chat with مساعد وصّل, built like cape
 - **The AI** is any OpenAI-style chat completions provider set by `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, `AI_THINKING` and `AI_TIMEOUT_MS`; without them the bot is off. Wassal shares capella's Xiaomi MiMo account (`mimo-v2.6-flash`, thinking off). The key lives only in the server's env file.
 - **Tools** are read-only and see only the stores that deliver to the chosen address or zone: `search` (stores and dishes), `store` (hours, fees, offers, the codes this customer can use there, the menu up to 60 dishes), `offers`, `favorites`, `my_orders` (the last 5) and `order_status` (status, items, captain and the dashboard's arrival time, in Cairo time; without an id, the newest order not yet over). Orders are only the customer's own. A card is made only from a store or dish a tool returned in that question, with its live data. A reply that sends the customer to support shows "كلّم الدعم", which opens the support chat (§8.14).
 - One question has 55 seconds; the last 25 are kept for the answer. Bot searches stay out of the weekly trends (§8.13).
+- **Dashboard** (الإعدادات › مساعد وصّل, E2): the on/off switch (off answers every customer `503 BOT_OFF` at once), the daily questions per customer (1–500), whether the server has the AI settings, and today's questions and customers (Cairo day). Seeing it needs `bot.read`, changing it `bot.settings`; each change goes in سجل التغييرات (`settings.bot`).
 
 ## 9. Partner
 
@@ -442,6 +443,7 @@ The following routes are relative to `/v1`. Consult each controller for request 
 | [Tickets](../apps/api/src/modules/support/support.controller.ts) | `POST /admin/tickets/:id/take` and `POST /admin/tickets/:id/done` record actions. Keep `PATCH /admin/tickets/:id` for older clients |
 | [Ticket metrics](../apps/api/src/modules/reports/ticket-report.ts) | `GET /admin/reports/tickets?from=&to=` returns overview, bands, compliance and rows. `PUT /admin/reports/tickets/bands` audits changes |
 | [مساعد وصّل](../apps/api/src/modules/bot/bot.controller.ts) | `POST /me/bot` with `messages`, `addressId` or `zoneId` and `lang` answers with `reply`, `stores`, `products`, `followUps` and `support`. With `Accept: application/x-ndjson` it streams `progress` lines, then `answer` or `error`. Refusals: `400 BOT_MESSAGES`, `503 BOT_OFF`, `429 BOT_DAILY_LIMIT` (with `limit`); `502 BOT_FAILED` is not counted |
+| [مساعد وصّل settings](../apps/api/src/modules/bot/admin-bot.controller.ts) | `GET /admin/bot/settings` (`bot.read`) returns `enabled`, `dailyLimit`, `ready` and `today` (`questions`, `customers`); `PATCH` (`bot.settings`) takes `enabled` and/or `dailyLimit` (1–500) and is audited as `settings.bot` |
 | [Alerts](../apps/api/src/modules/alerts/alerts.controller.ts) | `GET /admin/alerts` pages newest first. `POST /admin/alerts/:id/read` and `POST /admin/alerts/read-all` affect only the caller. Live event `admin:alert` |
 
 ### 13.2 Operational safeguards
