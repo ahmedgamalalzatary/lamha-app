@@ -7,9 +7,11 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/core/api/error-message';
 import { useSession } from '@/core/auth/session';
+import { BotButton } from '@/features/bot/components/BotButton';
 import { useT } from '@/core/i18n';
 import { spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
+import { useCarts } from '@/features/cart/api/cart';
 import { useHome } from '../api/home';
 import { BannerCarousel, BannerRail } from '../components/Banners';
 import { HomeCartBar } from '../components/HomeCartBar';
@@ -36,6 +38,7 @@ export function HomeScreen() {
   const [inviteDismissed, dismissInvite] = useInviteDismissed();
   const guest = useSession((s) => s.status === 'signedOut');
   const cartBar = home.data?.layout.some((b) => b.kind === 'cartbar') ?? false;
+  const carts = useCarts().data?.carts.length ?? 0;
   const client = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   // "كل المطاعم" (H5) loads its own list: a pull brings it up to date with the rest of home.
@@ -49,7 +52,7 @@ export function HomeScreen() {
       <HomeHeader />
       <ScrollView
         testID="home-scroll"
-        contentContainerStyle={[styles.content, cartBar && styles.underBar]}
+        contentContainerStyle={[styles.content, cartBar && carts > 0 ? styles.underBoth : styles.underButton]}
         refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={refresh} tintColor={colors.primaryIcon} />}
       >
         {home.isPending ? (
@@ -74,6 +77,7 @@ export function HomeScreen() {
         )}
       </ScrollView>
       {cartBar ? <HomeCartBar /> : null}
+      <BotButton overCartBar={cartBar && carts > 0} />
     </View>
   );
 }
@@ -112,6 +116,7 @@ const useStyles = createStyles(({ colors }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   errorBox: { padding: spacing.lg, gap: spacing.md },
-  /** Room under the last block for the floating cart bar (H5). */
-  underBar: { paddingBottom: spacing.xxl + 76 },
+  /** Room under the last block for مساعد وصّل's button (E3), and the floating cart bar (H5) under it. */
+  underButton: { paddingBottom: spacing.xxl + 64 },
+  underBoth: { paddingBottom: spacing.xxl + 76 + 64 },
 }));

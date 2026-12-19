@@ -96,10 +96,12 @@ interface ComposerProps {
   photos?: boolean;
   /** "عن طلب #…" over the box until it is sent or removed. */
   attached?: { code: string; onRemove: () => void } | null;
+  /** The box's hint; "اكتب رسالة" by default. */
+  placeholder?: string;
 }
 
 /** The box at the bottom: ready messages, the attached order, picked photos, the text and "ابعت". */
-export function Composer({ onSend, sending, quick, photos: withPhotos, attached }: ComposerProps) {
+export function Composer({ onSend, sending, quick, photos: withPhotos, attached, placeholder }: ComposerProps) {
   const { colors } = useTheme();
   const styles = useStyles();
   const t = useT();
@@ -188,8 +190,8 @@ export function Composer({ onSend, sending, quick, photos: withPhotos, attached 
           </PressableScale>
         ) : null}
         <TextInput
-          accessibilityLabel={t('chat.placeholder')}
-          placeholder={t('chat.placeholder')}
+          accessibilityLabel={placeholder ?? t('chat.placeholder')}
+          placeholder={placeholder ?? t('chat.placeholder')}
           placeholderTextColor={colors.ink3}
           value={text}
           onChangeText={setText}

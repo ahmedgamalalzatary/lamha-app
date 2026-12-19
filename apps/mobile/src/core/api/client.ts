@@ -10,6 +10,8 @@ export class ApiRequestError extends Error {
     readonly code?: ApiErrorCode,
     readonly retryIn?: number,
     readonly triesLeft?: number,
+    /** مساعد وصّل's daily questions, with BOT_DAILY_LIMIT. */
+    readonly limit?: number,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -35,7 +37,7 @@ export const apiOrigin = (): string => baseUrl().replace(/\/v1\/?$/, '');
 export const mediaUrl = (path: string | null): string | null => (path ? new URL(path, baseUrl()).href : null);
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
   // A photo goes as a form; fetch sets its multipart type and boundary itself.
   const form = options.body instanceof FormData;
   if (options.body !== undefined && !form) headers['Content-Type'] = 'application/json';
@@ -58,29 +60,37 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   }
 }
 
-/**
- * Calls the API and returns its JSON, or throws ApiRequestError with the API's message and code.
- * An expired access token is refreshed once and the call retried; if that fails, the app signs out.
- */
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** Sends the call, refreshing an expired access token once; a 426 blocks the app. */
+async function call(path: string, options: RequestOptions): Promise<Response> {
   // A call is retried only for the session that made it, never with another account's token.
   const gen = session.generation();
   let res = await send(path, options);
   if (res.status === 401 && options.auth !== false && session.accessToken() && session.generation() === gen) {
     if ((await session.refresh()) && session.generation() === gen) res = await send(path, options);
   }
-
-  const data = (await res.json().catch(() => undefined)) as (ApiError & { code?: ApiErrorCode }) | undefined;
   if (res.status === 426) blockApp();
-  if (!res.ok) {
-    const message = data?.message;
-    throw new ApiRequestError(
-      res.status,
-      (Array.isArray(message) ? message[0] : message) ?? `HTTP ${res.status}`,
-      data?.code,
-      data?.retryIn,
-      data?.triesLeft,
-    );
-  }
+  return res;
+}
+
+function failure(status: number, data: (ApiError & { code?: ApiErrorCode; limit?: number }) | undefined): ApiRequestError {
+  const message = data?.message;
+  return new ApiRequestError(status, (Array.isArray(message) ? message[0] : message) ?? `HTTP ${status}`, data?.code, data?.retryIn, data?.triesLeft, data?.limit);
+}
+
+/**
+ * Calls the API and returns its JSON, or throws ApiRequestError with the API's message and code.
+ * An expired access token is refreshed once and the call retried; if that fails, the app signs out.
+ */
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const res = await call(path, options);
+  const data = (await res.json().catch(() => undefined)) as (ApiError & { code?: ApiErrorCode }) | undefined;
+  if (!res.ok) throw failure(res.status, data);
   return data as T;
+}
+
+/** As api(), but the response itself, unread, for a body read as it arrives (مساعد وصّل's steps). */
+export async function apiResponse(path: string, options: RequestOptions = {}): Promise<Response> {
+  const res = await call(path, options);
+  if (!res.ok) throw failure(res.status, (await res.json().catch(() => undefined)) as (ApiError & { code?: ApiErrorCode }) | undefined);
+  return res;
 }
