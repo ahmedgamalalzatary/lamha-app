@@ -178,6 +178,10 @@ export type ApiErrorCode =
   | 'INVITE_REWARD_SPENT'
   | 'DRIVER_SETTLED'
   | 'WALLET_SPENT'
+  | 'CASH_NOT_MORE'
+  | 'CASH_TOO_MUCH'
+  | 'CASH_NOT_ASKED'
+  | 'CASH_EXTRA_SPENT'
   | 'COUPON_USED_UP'
   | 'DRIVER_OFF_SHIFT'
   /** D1: a campaign's product is not of its store. */

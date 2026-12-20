@@ -91,6 +91,11 @@ export const orders = mysqlTable(
     total: money('total').notNull(),
   /** "إكرامية الطيار" (L3 #8): cash on top of the total, all the rider's; never in the shares or points. */
   tip: money('tip').notNull().default(0),
+  /**
+   * What the driver took at the door when he said "another amount" (owner, 2026-12-20): more than the
+   * cash due; the extra went to the customer's wallet. Null: the exact cash, or nothing asked.
+   */
+  cashCollected: money('cash_collected'),
     /**
      * Paid from the customer's wallet (§8.15); the rest is cash. On a delivery by the app's captains the
      * app owes it to the delivery man [Owner, 2026-11-26].

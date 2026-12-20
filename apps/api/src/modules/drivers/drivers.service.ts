@@ -5,7 +5,12 @@ import {
   type AssignableDriver,
   distanceKm,
   canStartShift,
+  asksCollected,
+  CASH_EXTRA_MAX,
   cashDue,
+  cashExtra,
+  collectedProblem,
+  formatMoney,
   type CreatedAccount,
   deliveredByOf,
   type DeliveryFeeRule,
@@ -44,6 +49,7 @@ import { SessionsRepository } from '../auth/sessions.repository.js';
 import { locationOf } from '../catalog/store-view.js';
 import { areaOf, listOffers, OFFER_STATUSES, sendOf } from '../orders/driver-offers.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { WalletService } from '../wallet/wallet.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
 import { TrackingService } from '../orders/tracking.service.js';
@@ -91,6 +97,7 @@ export class DriversService {
     private readonly notices: NotificationsService,
     private readonly orders: OrdersService,
     private readonly tracking: TrackingService,
+    private readonly wallet: WalletService,
   ) {}
 
   // Shifts.
@@ -327,12 +334,18 @@ export class DriversService {
       walletPaid: order.walletPaid,
       pointsPaid: order.pointsPaid,
       tip: order.tip,
+      asksCollected: asksCollected({ mode: order.mode, sendWhat: order.sendWhat, due: cashDue(order) }),
     };
   }
 
   /** وصلت للمتجر, خارج للتوصيل, تم التوصيل on his own order; the row is locked so a double tap moves it once. */
-  async step(driverId: number, orderId: number, action: DriverAction): Promise<DriverOrderDetails> {
-    const { row, status, moved } = await this.db.transaction(async (tx) => {
+  /**
+   * His step on the order. "delivered" may carry what he took (owner, 2026-12-20): more than the cash due,
+   * at most CASH_EXTRA_MAX more (400 CASH_NOT_MORE, CASH_TOO_MUCH), only on an order that asks (409
+   * CASH_NOT_ASKED); the extra goes to the customer's wallet in the same save and the customer is told.
+   */
+  async step(driverId: number, orderId: number, action: DriverAction, collected?: number): Promise<DriverOrderDetails> {
+    const { row, status, moved, extra } = await this.db.transaction(async (tx) => {
       const [row] = await tx
         .select()
         .from(orders)
@@ -341,6 +354,14 @@ export class DriversService {
       if (!row) throw orderNotFound();
       const change = driverStep({ status: row.status, atStore: row.atStoreAt !== null }, action);
       if (!change) throw conflict('ORDER_STATUS', `The order is ${row.status}; "${action}" cannot happen now`);
+      const due = cashDue(row);
+      const taking = action === 'delivered' && collected !== undefined;
+      if (taking) {
+        if (!asksCollected({ mode: row.mode, sendWhat: row.sendWhat, due })) throw new ApiException(HttpStatus.CONFLICT, 'CASH_NOT_ASKED', 'This order has no cash to collect at the door');
+        const problem = collectedProblem(collected, due);
+        if (problem === 'not_more') throw new ApiException(HttpStatus.BAD_REQUEST, 'CASH_NOT_MORE', `Another amount must be more than the cash due (${due})`);
+        if (problem === 'too_much') throw new ApiException(HttpStatus.BAD_REQUEST, 'CASH_TOO_MUCH', `At most ${CASH_EXTRA_MAX} more than the cash due`);
+      }
       await tx
         .update(orders)
         .set({ ...(change.status ? { status: change.status } : {}), ...(change.atStore ? { atStoreAt: new Date() } : {}) })
@@ -350,12 +371,20 @@ export class DriversService {
       if (change.status === 'delivered') {
         await this.orders.delivered(tx, row);
         await this.speedPointsFor(tx, row);
+        if (taking) {
+          await tx.update(orders).set({ cashCollected: collected }).where(eq(orders.id, orderId));
+          await this.wallet.change(tx, row.customerId, orderId, cashExtra(collected, due));
+        }
       }
-      return { row, status: change.status ?? row.status, moved: change.status !== undefined };
+      return { row, status: change.status ?? row.status, moved: change.status !== undefined, extra: taking ? cashExtra(collected, due) : 0 };
     });
     this.live.orderChanged(row, { id: orderId, status });
     // Delivered: its customer's map ends and his last spot is saved (live tracking, §10).
     if (status === 'delivered') await this.lastSpot(this.tracking.ended(driverId));
+    if (extra > 0) {
+      const code = codeOf(orderId);
+      this.notices.tell([row.customerId], (locale) => notice('wallet_change', locale, { code, amount: formatMoney(extra, locale) }), { path: '/wallet', keep: true });
+    }
     if (moved) {
       const code = codeOf(orderId);
       this.notices.tell([row.customerId], (locale) => customerStatusNotice(status, row.mode, code, locale), { path: `/order/${orderId}`, keep: true });

@@ -8,6 +8,8 @@ import {
   type DriverMoney,
   type DriverPoints,
   type DriverPointsEntry,
+  cashDue,
+  cashExtra,
   cashGap,
   type DriverSettlement,
   earningsStatement,
@@ -231,7 +233,7 @@ export class DriverMoneyService {
    */
   private async openBalance(tx: Db | Tx, driverId: number, lock: boolean): Promise<{ balance: SettlementBalance; orderIds: number[]; recordIds: number[] }> {
     const ordersQuery = tx
-      .select({ id: orders.id, total: orders.total, walletPaid: orders.walletPaid, pointsPaid: orders.pointsPaid, storeFromDriver: orders.storeFromDriver, earning: earningSql })
+      .select({ id: orders.id, total: orders.total, walletPaid: orders.walletPaid, pointsPaid: orders.pointsPaid, tip: orders.tip, cashCollected: orders.cashCollected, storeFromDriver: orders.storeFromDriver, earning: earningSql })
       .from(orders)
       .where(and(eq(orders.driverId, driverId), eq(orders.status, 'delivered'), isNull(orders.driverSettlementId)));
     const recordsQuery = tx
@@ -243,7 +245,8 @@ export class DriverMoneyService {
     let held = 0;
     let uncollected = 0;
     for (const o of open) {
-      const gap = cashGap({ ...o, earning: Number(o.earning) });
+      // What he took over the cash due went to the customer's wallet: app money in his hand (owner, 2026-12-20).
+      const gap = cashGap({ ...o, earning: Number(o.earning), extra: cashExtra(o.cashCollected, cashDue(o)) });
       if (gap > 0) held += gap;
       else uncollected -= gap;
     }

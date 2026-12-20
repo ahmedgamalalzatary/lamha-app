@@ -359,9 +359,29 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     // Live tracking (§10): his spot goes to the customer from now on, with the screen locked too.
     await waitFor(() => expect(mockTracking.start).toHaveBeenCalledWith('wassal-delivery-tracking', expect.objectContaining({ showsBackgroundLocationIndicator: true })));
     await fireEvent.press(await screen.findByRole('button', { name: 'سلّمت الطلب' }));
+    // A cash delivery asks what he took first (owner, 2026-12-20).
+    await fireEvent.press(await screen.findByRole('button', { name: 'استلمت 200.00 ج.م بالظبط' }));
     await waitFor(async () => expect((await sql<{ status: string }[]>('SELECT status FROM orders WHERE id = ?', [id]))[0]!.status).toBe('delivered'));
     expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
     await waitFor(() => expect(mockTracking.stop).toHaveBeenCalledWith('wassal-delivery-tracking'));
+    expect(await sql('SELECT cash_collected AS c FROM orders WHERE id = ?', [id])).toEqual([{ c: null }]);
+  });
+
+  it('took more than the cash: another amount, never less, confirmed, and the change goes to the wallet (owner, 2026-12-20)', async () => {
+    const id = await insertOrder('out_for_delivery', driver);
+    await renderApp(ROUTES, { initialUrl: `/driver-order/${id}` });
+    await fireEvent.press(await screen.findByRole('button', { name: 'سلّمت الطلب' }));
+    expect(await screen.findByText('المطلوب تحصيله 200.00 ج.م')).toBeTruthy();
+    await press('استلمت مبلغ تاني');
+    await fireEvent.changeText(screen.getByLabelText('المبلغ اللي استلمته'), '150');
+    expect(screen.getByText('لازم يكون أكتر من 200.00 ج.م')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'التالي' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('المبلغ اللي استلمته'), '٢٦٠');
+    await press('التالي');
+    expect(screen.getByText('الباقي 60.00 ج.م هيتضاف لمحفظة العميل، والمبلغ ده هيتحسب عليك للتطبيق في التصفير.')).toBeTruthy();
+    await press('تأكيد التسليم');
+    await waitFor(async () => expect(await sql('SELECT status, cash_collected AS c FROM orders WHERE id = ?', [id])).toEqual([{ status: 'delivered', c: '260.00' }]));
+    expect(await sql('SELECT reason, amount FROM wallet_transactions WHERE user_id = ?', [customer])).toEqual([{ reason: 'change', amount: '60.00' }]);
   });
 
   it("the store's written address shows on the offer and on his order; its zone until there is one (عنوان البائع)", async () => {

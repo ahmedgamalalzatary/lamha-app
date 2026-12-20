@@ -107,7 +107,9 @@ function Row({ entry: e, first }: { entry: WalletEntry; first: boolean }) {
       ? t('wallet.paidOrder', { code: e.orderCode })
       : e.reason === 'refund' && e.orderCode
         ? t('wallet.refund', { code: e.orderCode })
-        : (titles[e.reason] ?? e.note);
+        : e.reason === 'change' && e.orderCode
+          ? t('wallet.change', { code: e.orderCode })
+          : (titles[e.reason] ?? e.note);
   const amount = `${add ? '+' : '-'}${formatMoney(e.amount, locale)}`;
   const Icon = add ? ArrowDownLeft : ArrowUpRight;
   return (

@@ -8,6 +8,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { OrderChatLink } from '@/features/order-chat/components/OrderChatLink';
+import { CollectedSheet } from '../components/CollectedSheet';
 import { Skeleton } from '@/components/Skeleton';
 import { StoreLogo } from '@/components/StoreLogo';
 import { toast } from '@/components/Toast';
@@ -59,9 +60,9 @@ export function DriverOrderScreen() {
         <Details
           order={order.data}
           busy={step.isPending}
-          onStep={(action) =>
+          onStep={(action, collected) =>
             step.mutate(
-              { id: order.data.id, action },
+              { id: order.data.id, action, collected },
               {
                 onSuccess: (o) => {
                   if (o.status === 'delivered') router.back();
@@ -105,7 +106,7 @@ function RoundButton({ label, onPress, children }: { label: string; onPress: () 
   );
 }
 
-function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction) => void }) {
+function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction, collected?: number) => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const t = useT();
@@ -262,14 +263,17 @@ function Line({ label, amount, color }: { label: string; amount: string; color?:
 }
 
 /** The next step: وصلت المحل → خارج للتوصيل (ready or not: B4) → سلّمت الطلب. */
-function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction) => void }) {
+function StepButton({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: boolean; onStep: (action: DriverAction, collected?: number) => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const t = useT();
+  // A cash delivery asks what he took first (owner, 2026-12-20).
+  const [asking, setAsking] = useState(false);
   if (o.status === 'out_for_delivery') {
     return (
       <View style={styles.footer}>
-        <Button label={t('driver.delivered')} size="lg" icon={Check} loading={busy} onPress={() => onStep('delivered')} style={styles.done} />
+        <Button label={t('driver.delivered')} size="lg" icon={Check} loading={busy} onPress={() => (o.asksCollected ? setAsking(true) : onStep('delivered'))} style={styles.done} />
+        <CollectedSheet visible={asking} due={o.total} busy={busy} onClose={() => setAsking(false)} onDelivered={(collected) => onStep('delivered', collected)} />
       </View>
     );
   }

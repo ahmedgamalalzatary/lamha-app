@@ -78,6 +78,7 @@ export const WALLET_REASON_LABELS: Record<WalletReason, string> = {
   invite_welcome: 'هدية الترحيب',
   invite_expired: 'انتهاء فلوس الدعوة',
   game: 'جائزة وصّلها',
+  change: 'باقي فلوس طلب',
 };
 
 export const WALLET_KIND_LABELS: Record<WalletKind, string> = { add: 'إضافة', deduct: 'خصم' };

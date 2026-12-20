@@ -308,6 +308,12 @@ export class OrderStatusDto {
   @IsString()
   @MaxLength(CANCEL_NOTE_LIMIT)
   note?: string;
+
+  /** "كمّل على مسؤوليتي" after CASH_EXTRA_SPENT (owner, 2026-12-20). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
 }
 
 /** C2: a line of the edit: one on the order (lineId) or a product added now (productId). */

@@ -1,6 +1,6 @@
 'use client';
 
-import { type AdminOrder, cashDue, formatMoney, type OrderLine, sendWhatLabel } from '@tawsela/shared';
+import { type AdminOrder, cashDue, cashExtra, formatMoney, type OrderLine, sendWhatLabel } from '@tawsela/shared';
 import { Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -125,6 +125,12 @@ function Receipt({ order: o, lines }: { order: AdminOrder; lines: OrderLine[] })
           <Sum label="المطلوب من العميل" strong>
             {formatMoney(due)}
           </Sum>
+        ) : null}
+        {o.cashCollected !== null ? (
+          <>
+            <Sum label="المندوب استلم">{formatMoney(o.cashCollected)}</Sum>
+            <Sum label="الباقي لمحفظة العميل">{formatMoney(cashExtra(o.cashCollected, due))}</Sum>
+          </>
         ) : null}
       </div>
       <div className="flex justify-between py-2">

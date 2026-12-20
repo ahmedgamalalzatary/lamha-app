@@ -200,6 +200,24 @@ export class WalletService {
     await this.move(tx, userId, { kind: 'add', reason: 'game', amount, note });
   }
 
+  /** What the driver took over an order's cash, into the wallet as ordinary money (owner, 2026-12-20). */
+  async change(tx: Tx, userId: number, orderId: number, amount: number): Promise<void> {
+    if (amount <= 0) return;
+    await this.lock(tx, userId);
+    await this.move(tx, userId, { kind: 'add', reason: 'change', amount, orderId });
+  }
+
+  /**
+   * The order moved back: its change out again, regular money first, then invite money (as an admin's
+   * deduction takes it). `amount` is never more than the balance (takeBackPlan): the wallet never goes below 0.
+   */
+  async takeBackChange(tx: Tx, userId: number, orderId: number, amount: number, writtenOff: number): Promise<void> {
+    if (amount <= 0) return;
+    await this.lock(tx, userId);
+    await this.takeFromCredits(tx, userId, await this.balanceOf(tx, userId), amount);
+    await this.move(tx, userId, { kind: 'deduct', reason: 'change', amount, orderId, ...(writtenOff > 0 ? { note: `رجوع حالة الطلب، ومتشالش ${writtenOff} اتصرفوا` } : {}) });
+  }
+
   /** Takes out invite money past its date, one row per piece (§8.17). */
   async expire(tx: Tx, userId: number): Promise<void> {
     const due = await tx

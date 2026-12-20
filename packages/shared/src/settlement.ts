@@ -11,9 +11,12 @@ import { notice } from './notification.js';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-/** The app money he kept from one delivered order; negative when the app owes him. */
-export function cashGap(o: { total: number; walletPaid: number; pointsPaid: number; storeFromDriver: number; earning: number }): number {
-  return cents(o.total - o.walletPaid - o.pointsPaid - o.storeFromDriver - o.earning);
+/**
+ * The app money he kept from one delivered order; negative when the app owes him. `extra`: what he took
+ * over the cash due (owner, 2026-12-20), now in the customer's wallet, so app money in his hand.
+ */
+export function cashGap(o: { total: number; walletPaid: number; pointsPaid: number; storeFromDriver: number; earning: number; extra?: number }): number {
+  return cents(o.total - o.walletPaid - o.pointsPaid - o.storeFromDriver - o.earning + (o.extra ?? 0));
 }
 
 export interface SettlementBalance {

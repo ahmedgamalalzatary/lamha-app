@@ -294,6 +294,8 @@ export interface DriverOrderDetails extends DriverOrder {
   pointsPaid: number;
   /** The customer's tip (L3 #8): in the cash he collects, and all his. */
   tip: number;
+  /** "تم التوصيل" asks what he took: the exact cash or more (asksCollected, owner 2026-12-20). */
+  asksCollected: boolean;
 }
 
 /** المندوبين in the dashboard and the admin's app (§11, §11.2). */

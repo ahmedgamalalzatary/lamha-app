@@ -533,6 +533,13 @@
       "when": 1797774381104,
       "tag": "0075_popups",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "5",
+      "when": 1797779531354,
+      "tag": "0076_cash_collected",
+      "breakpoints": true
     }
   ]
 }

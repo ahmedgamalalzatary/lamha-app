@@ -49,6 +49,8 @@ export const NOTICE_KINDS = [
   // C2: the admin edited an order: its customer and captain hear the new total, its store the new items.
   'order_edited',
   'order_edited_store',
+  // The driver took more than the order's cash: the extra went to the customer's wallet (owner, 2026-12-20).
+  'wallet_change',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -99,6 +101,7 @@ const TEXTS: Texts = {
   order_chat: { ar: { title: 'رسالة من {from}', body: 'طلب #{code}: {text}' }, en: { title: 'Message from {from}', body: 'Order #{code}: {text}' } },
   order_assigned: { ar: { title: 'طلب جديد ليك', body: 'الإدارة عيّنتلك الطلب #{code}' }, en: { title: 'A new order for you', body: 'The team gave you order #{code}' } },
   order_moved: { ar: { title: 'الطلب اتنقل لمندوب تاني', body: 'الطلب #{code} مبقاش معاك' }, en: { title: 'The order moved to another courier', body: 'Order #{code} is no longer yours' } },
+  wallet_change: { ar: { title: 'باقي فلوسك في المحفظة', body: '{amount} باقي الطلب #{code} اتضافت لمحفظتك' }, en: { title: 'Your change is in your wallet', body: '{amount} change from order #{code} was added to your wallet' } },
   order_edited: { ar: { title: 'الطلب اتعدل', body: 'الطلب #{code} اتعدل، الإجمالي الجديد {total}' }, en: { title: 'The order was changed', body: 'Order #{code} was changed; the new total is {total}' } },
   order_edited_store: { ar: { title: 'الطلب اتعدل', body: 'أصناف الطلب #{code} اتغيرت، راجعها' }, en: { title: 'The order was changed', body: "Order #{code}'s items changed; check them" } },
   store_penalty: {

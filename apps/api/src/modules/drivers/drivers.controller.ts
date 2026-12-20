@@ -33,7 +33,7 @@ import { CreateAdminDto, SetDisabledDto } from '../admins/dto/admins.dto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { UsersService } from '../users/users.service.js';
 import { DriverMoneyService } from './driver-money.service.js';
-import { AssignDriverDto, DriverFeeDto, DriverPositionDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, SettleDto } from './dto/drivers.dto.js';
+import { AssignDriverDto, DeliveredDto, DriverFeeDto, DriverPositionDto, DriverScheduleDto, DriverSettingsDto, DriversQuery, HistoryQuery, SettleDto } from './dto/drivers.dto.js';
 import { TrackingService } from '../orders/tracking.service.js';
 import { DriversService } from './drivers.service.js';
 import { LookupFor, Permission } from '../../common/decorators/permission.decorator.js';
@@ -144,10 +144,10 @@ export class DriverController {
 
   @Post('orders/:id/:action')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'arrived (at the store), out (خارج للتوصيل, ready or not: B4), delivered; 409 ORDER_STATUS otherwise' })
-  step(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Param('action') action: string): Promise<DriverOrderDetails> {
+  @ApiOperation({ summary: 'arrived (at the store), out (خارج للتوصيل, ready or not: B4), delivered (with `collected` when he took more than the cash due); 409 ORDER_STATUS otherwise' })
+  step(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Param('action') action: string, @Body() body: DeliveredDto): Promise<DriverOrderDetails> {
     if (!(DRIVER_ACTIONS as readonly string[]).includes(action)) throw new NotFoundException();
-    return this.drivers.step(me.id, id, action as DriverAction);
+    return this.drivers.step(me.id, id, action as DriverAction, body?.collected);
   }
 
   @Get('history')

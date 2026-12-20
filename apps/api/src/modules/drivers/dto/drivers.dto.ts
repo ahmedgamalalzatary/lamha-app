@@ -179,3 +179,12 @@ export class DriversQuery {
   @MaxLength(100)
   q?: string;
 }
+
+/** POST /v1/driver/orders/:id/delivered: what he took, when it was more than the cash due (owner, 2026-12-20). */
+export class DeliveredDto {
+  @ApiPropertyOptional({ description: 'More than the cash due, at most 1,000 more; without it, the exact cash' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  collected?: number;
+}

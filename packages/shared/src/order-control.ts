@@ -33,6 +33,7 @@ export const ORDER_CONTROL_REFUSALS = {
   INVITE_REWARD_SPENT: 'صاحب الدعوة صرف مكافأة الطلب ده، مينفعش نرجّع الحالة',
   DRIVER_SETTLED: 'المندوب اتصفّى حسابه على الطلب ده، مينفعش نرجّع الحالة',
   WALLET_SPENT: 'رصيد محفظة العميل مبقاش يكفي يدفع الطلب تاني',
+  CASH_EXTRA_SPENT: 'العميل صرف باقي الطلب اللي اتضاف لمحفظته',
   COUPON_USED_UP: 'كوبون الطلب خلص استخدامه',
   DRIVER_OFF_SHIFT: 'المندوب مش في نوبة شغل دلوقتي',
 } as const;
@@ -43,6 +44,11 @@ export interface OrderStatusInput {
   status: OrderStatus;
   /** Why; kept with the event, and the cancel note when it stops the order. */
   note?: string;
+  /**
+   * The admin's "كمّل على مسؤوليتي" after CASH_EXTRA_SPENT (owner, 2026-12-20): moved back anyway, the
+   * wallet gives what it holds of the extra the driver took and the rest is written off.
+   */
+  force?: boolean;
 }
 
 /**

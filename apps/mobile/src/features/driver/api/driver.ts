@@ -104,7 +104,9 @@ export function useDriverOrder(orderId: number | undefined) {
 export function useDriverStep() {
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action }: { id: number; action: DriverAction }) => api<DriverOrderDetails>(`/driver/orders/${id}/${action}`, { method: 'POST' }),
+    // collected: what he took on delivery when it was more than the cash due (owner, 2026-12-20).
+    mutationFn: ({ id, action, collected }: { id: number; action: DriverAction; collected?: number }) =>
+      api<DriverOrderDetails>(`/driver/orders/${id}/${action}`, { method: 'POST', ...(collected === undefined ? {} : { body: { collected } }) }),
     onSettled: () => queries.invalidateQueries({ queryKey: driverKey }),
   });
 }

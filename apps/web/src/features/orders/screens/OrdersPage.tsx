@@ -22,6 +22,7 @@ import { Ban, Bike, Check, ChevronDown, ClipboardList, MessagesSquare, Pencil, R
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ApiRequestError } from '@/core/api/create-api';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
 import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, TextField } from '@/components/ui';
@@ -476,7 +477,7 @@ function AssignDriver({ order, onClose }: { order: AdminOrder; onClose: () => vo
 
 /** What each step of a status change does, so the admin sees it before saving (C2). */
 const STEP_WARNINGS: Record<StatusStep, string> = {
-  undeliver: 'هيترجع من العميل النقاط اللي أخدها من الطلب، ومن صاحب الدعوة مكافأته لو ده أول طلب.',
+  undeliver: 'هيترجع من العميل النقاط اللي أخدها من الطلب، ومن صاحب الدعوة مكافأته لو ده أول طلب، وباقي الفلوس اللي المندوب ضافه لمحفظته لو فيه.',
   restart: 'هيتخصم تاني من العميل رصيد المحفظة والنقاط والكوبون اللي كان استخدمها.',
   stop: 'هيرجع للعميل رصيد المحفظة والنقاط والكوبون، ويتبلّغ المتجر والمندوب.',
   deliver: 'العميل هياخد نقاط الطلب، وصاحب الدعوة مكافأته لو ده أول طلب.',
@@ -491,6 +492,8 @@ function OrderStatusDialog({ order, onClose }: { order: AdminOrder; onClose: () 
   const [status, setStatus] = useState<OrderStatus | ''>('');
   const [note, setNote] = useState('');
   const steps = status ? (statusJump(order.status, status) ?? []) : [];
+  const spent = move.error instanceof ApiRequestError && move.error.code === 'CASH_EXTRA_SPENT';
+  const save = (force: boolean) => status !== '' && move.mutate({ orderId: order.id, status, note: note.trim() || undefined, ...(force ? { force: true } : {}) }, { onSuccess: onClose });
   return (
     <Dialog title={`تغيير حالة الطلب #${order.code}`} onClose={onClose}>
       <p className="text-sm">{`الحالة دلوقتي: ${orderStatusLabel(order.status)}`}</p>
@@ -498,7 +501,10 @@ function OrderStatusDialog({ order, onClose }: { order: AdminOrder; onClose: () 
         label="الحالة الجديدة"
         value={status}
         options={[{ value: '' as const, label: 'اختار' }, ...ORDER_STATUSES.filter((s) => s !== order.status).map((s) => ({ value: s, label: orderStatusLabel(s) }))]}
-        onChange={(v) => setStatus(v)}
+        onChange={(v) => {
+          setStatus(v);
+          move.reset();
+        }}
       />
       {steps.map((s) => (
         <p key={s} className="text-sm text-tw-danger">
@@ -506,13 +512,19 @@ function OrderStatusDialog({ order, onClose }: { order: AdminOrder; onClose: () 
         </p>
       ))}
       <TextField label="ملاحظة" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-      {move.isError ? <ErrorLine>{errorMessage(move.error)}</ErrorLine> : null}
-      <DialogActions
-        ready={status !== ''}
-        busy={move.isPending}
-        onClose={onClose}
-        onSave={() => status !== '' && move.mutate({ orderId: order.id, status, note: note.trim() || undefined }, { onSuccess: onClose })}
-      />
+      {spent ? (
+        // The customer spent the change the driver added (owner, 2026-12-20): the admin decides, on his responsibility.
+        <div role="alert" className="flex flex-col gap-2 rounded-xl bg-tw-danger/10 p-3 text-sm text-tw-danger">
+          <p className="font-semibold">العميل صرف باقي الطلب اللي المندوب ضافه لمحفظته، أو جزء منه.</p>
+          <p>لو كمّلت، هيتشال من المحفظة اللي فيها بس (لحد صفر)، والباقي يضيع. المندوب هيترجعله حسابه كامل.</p>
+          <Button tone="danger" loading={move.isPending} onClick={() => save(true)}>
+            كمّل على مسؤوليتي
+          </Button>
+        </div>
+      ) : move.isError ? (
+        <ErrorLine>{errorMessage(move.error)}</ErrorLine>
+      ) : null}
+      <DialogActions ready={status !== ''} busy={move.isPending} onClose={onClose} onSave={() => save(false)} />
     </Dialog>
   );
 }

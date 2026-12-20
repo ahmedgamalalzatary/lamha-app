@@ -16,6 +16,9 @@ import {
   linesPayout,
   resolvePercent,
   ADMIN_ORDERS_PAGE,
+  cashDue,
+  cashExtra,
+  takeBackPlan,
   type AdminOrder,
   type AdminOrderCounts,
   type AdminOrderReceipt,
@@ -608,6 +611,14 @@ export class OrdersService implements OnModuleInit {
       for (const step of steps) {
         if (step === 'undeliver') {
           if (found.driverSettlementId !== null) throw new ApiException(HttpStatus.CONFLICT, 'DRIVER_SETTLED', "The captain's account was settled with this order in it");
+          // The extra the driver took leaves the wallet (owner, 2026-12-20); spent, only on the admin's say-so.
+          const extra = cashExtra(found.cashCollected, cashDue(found));
+          if (extra > 0) {
+            const back = takeBackPlan(extra, await this.wallet.balanceOf(tx, found.customerId), input.force === true);
+            if (back === 'spent') throw new ApiException(HttpStatus.CONFLICT, 'CASH_EXTRA_SPENT', 'The customer already spent the change the driver added to the wallet');
+            await this.wallet.takeBackChange(tx, found.customerId, id, back.take, back.writtenOff);
+          }
+          if (found.cashCollected !== null) await tx.update(orders).set({ cashCollected: null }).where(eq(orders.id, id));
           await this.points.takeBack(tx, found.customerId, id, found.pointsEarned, 'earned');
           const [others] = await tx
             .select({ n: countRows() })
@@ -629,7 +640,7 @@ export class OrdersService implements OnModuleInit {
         const live = !['cancelled', 'rejected'].includes(to);
         await tx
           .update(orders)
-          .set({ status: to, ...(live ? { cancelParty: null, cancelReason: null, cancelNote: null, cancelStage: null, cancelledAt: null } : {}) })
+          .set({ status: to, ...(steps.includes('undeliver') ? { cashCollected: null } : {}), ...(live ? { cancelParty: null, cancelReason: null, cancelNote: null, cancelStage: null, cancelledAt: null } : {}) })
           .where(eq(orders.id, id));
         await tx.insert(orderEvents).values({ orderId: id, status: to, byUserId: adminId });
       }
@@ -1071,6 +1082,7 @@ export class OrdersService implements OnModuleInit {
       deliveredAt: deliveredAt.get(order.id) ?? null,
       note: order.note,
       hasDriver: order.driverId !== null,
+      cashCollected: order.cashCollected,
       driver: order.driverId !== null && driver ? { id: order.driverId, name: nameOf(driver), phone: driver.phone } : null,
       deliveredBy: deliveredByOf(order, { deliveredBy }),
       paymentMethod: 'cash',
