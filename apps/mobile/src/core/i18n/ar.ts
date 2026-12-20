@@ -1057,6 +1057,7 @@ export const ar = {
   'auth.phoneStep.title': 'أهلاً بيك',
   'auth.phoneStep.body': 'اكتب رقم موبايلك عشان تدخل أو تعمل حساب جديد.',
   'auth.phoneStep.submit': 'كمّل',
+  'auth.phoneStep.withPhone': 'كمّل برقم الموبايل',
   'auth.phoneStep.terms': 'بالمتابعة إنت موافق على',
   'auth.phoneStep.and': 'و',
   'auth.phoneStep.lastTitle': 'خطوة أخيرة',

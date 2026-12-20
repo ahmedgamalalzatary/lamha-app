@@ -104,6 +104,8 @@ const light = {
   navy: '#1D2333',
   /** Underlined fields and the OTP boxes' focus ring. */
   lineStrong: '#9E9E9E',
+  /** The store page's offer cards: their edge and ticket cut-outs (owner's reference, image 49). */
+  ticketLine: '#D4D4D4',
   /** The lime "خصم 30 ج.م على منتجات" badge and the "وفر 5.0 ج.م" tag (§8.4, §8.10). */
   lime: '#DDF94C',
   /** The voucher badge and the قسائمي copy button: cream with a gold edge and gold text. */
@@ -151,6 +153,8 @@ const light = {
   shimmer: 'rgba(255,255,255,0.6)',
   /** White at zero opacity: the start of a fade to white (plain 'transparent' fades through grey). */
   bgClear: 'rgba(255,255,255,0)',
+  /** The paper at zero opacity: the phone step's picture wall fades from it into the paper. */
+  paperClear: 'rgba(245,245,245,0)',
 };
 
 export type Colors = typeof light;
@@ -168,6 +172,7 @@ const dark: Colors = {
   primary50: '#3C2118',
   bg: '#16110D',
   paper: '#16110D',
+  paperClear: 'rgba(22,17,13,0)',
   desk: '#1E1712',
   sheet: '#241B16',
   surface: '#1C1511',
@@ -198,6 +203,7 @@ const dark: Colors = {
   violet50: '#2A2650',
   fieldBorder: '#453A33',
   lineStrong: '#9E8F86',
+  ticketLine: '#54473F',
   voucher50: '#33270F',
   voucherLine: '#6B5420',
   gold: '#E3B341',

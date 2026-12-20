@@ -67,6 +67,8 @@ describe('sign-in: welcome → phone → password (every role, contract §2, §8
     await press('التالي');
     expect(await screen.findByText('كل الفيوم في مكان واحد')).toBeTruthy();
     await press('يلا نبدأ');
+    // The picture wall first (owner's reference, image 51), then the phone field.
+    await fireEvent.press(await screen.findByRole('button', { name: 'كمّل برقم الموبايل' }));
     expect(await screen.findByRole('header', { name: 'أهلاً بيك' })).toBeTruthy();
     expect(screen.getByText('اكتب رقم موبايلك عشان تدخل أو تعمل حساب جديد.')).toBeTruthy();
     // Google and Apple stay hidden until the server has their keys.
@@ -96,6 +98,7 @@ describe('sign-in: welcome → phone → password (every role, contract §2, §8
 
   it('checks the phone before calling the API', async () => {
     await renderApp(ROUTES, { initialUrl: '/sign-in' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'كمّل برقم الموبايل' }));
     await type('رقم الهاتف', '0123');
     await press('كمّل');
     expect(screen.getByText('أدخل رقم موبايل مصري صحيح')).toBeTruthy();
@@ -119,6 +122,7 @@ describe('sign-up (contract §8.1; real API)', () => {
     await renderApp(ROUTES, { initialUrl: '/sign-in' });
 
     await sql("INSERT INTO zones (name, polygon) VALUES ('الحادقة', '[]')");
+    await fireEvent.press(await screen.findByRole('button', { name: 'كمّل برقم الموبايل' }));
     await type('رقم الهاتف', '01554459196');
     await press('كمّل');
     // No SMS: the code goes to the email, so a new phone is asked for one (§8.1).
@@ -216,7 +220,7 @@ describe('Google or Apple left half-way (L8 #17)', () => {
   it('opening the phone step without it drops the account left from before', async () => {
     useSocialSignUp.setState({ pending });
     await renderApp(ROUTES, { initialUrl: '/sign-in' });
-    expect(await screen.findByRole('header', { name: 'أهلاً بيك' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'كمّل برقم الموبايل' })).toBeTruthy();
     expect(useSocialSignUp.getState().pending).toBeNull();
   });
 });

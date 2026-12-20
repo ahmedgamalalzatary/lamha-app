@@ -13,6 +13,7 @@ import { useTheme } from '@/core/theme-mode';
 import { authApi } from '../api/auth';
 import { AuthLayout } from '../components/AuthLayout';
 import { PhoneField } from '../components/PhoneField';
+import { PhoneLanding } from '../components/PhoneLanding';
 import { SocialButtons, useSocialSignUp } from '../social';
 
 /**
@@ -20,6 +21,8 @@ import { SocialButtons, useSocialSignUp } from '../social';
  * on to its password; a new one to sign-up, which asks for the email because the code is emailed
  * (contract §8.1). Under it: Google and Apple (hidden until their keys), "اتفرج على المحلات من غير حساب"
  * (L8 #17), and the terms line. After Google or Apple with no account yet: "خطوة أخيرة".
+ * Opened as the app's first screen (nothing to go back to), it starts on the picture wall (owner's
+ * reference, image 51): "كمّل برقم الموبايل" opens the field, and its back chevron returns to the wall.
  */
 export function PhoneScreen() {
   const { colors } = useTheme();
@@ -29,6 +32,8 @@ export function PhoneScreen() {
   const zone = useOnboarding((s) => s.zone);
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const canGoBack = navigation.canGoBack();
+  const [landing, setLanding] = useState(!social && !canGoBack);
   // The plain phone step: a Google or Apple account left half-way must not join this sign-up.
   useEffect(() => {
     if (!social) useSocialSignUp.setState({ pending: null });
@@ -47,31 +52,53 @@ export function PhoneScreen() {
 
   const browse = () => (zone ? router.replace('/customer') : router.push('/area'));
 
+  const browseLink = (
+    <Pressable accessibilityRole="button" onPress={browse} hitSlop={8} style={styles.browse}>
+      <AppText color={colors.primaryText}>{t('guest.browse')}</AppText>
+    </Pressable>
+  );
+  // The terms and the privacy policy on wassal.team (store review S3).
+  const terms = (
+    <View style={styles.terms}>
+      <AppText size={12} color={colors.ink3}>
+        {t('auth.phoneStep.terms')}
+      </AppText>
+      <TermsLink label={t('account.terms')} onPress={() => openSitePage('terms')} />
+      <AppText size={12} color={colors.ink3}>
+        {t('auth.phoneStep.and')}
+      </AppText>
+      <TermsLink label={t('account.privacy')} onPress={() => openSitePage('privacy')} />
+    </View>
+  );
+
+  if (landing) {
+    return (
+      <PhoneLanding
+        onPhone={() => setLanding(false)}
+        below={
+          <>
+            <SocialButtons />
+            {browseLink}
+            {terms}
+          </>
+        }
+      />
+    );
+  }
+
+  const fromWall = !social && !canGoBack;
   return (
     <AuthLayout
-      back={navigation.canGoBack()}
+      back={canGoBack || fromWall}
+      onBack={fromWall ? () => setLanding(true) : undefined}
       title={social ? t('auth.phoneStep.lastTitle') : t('auth.phoneStep.title')}
       subtitle={social ? t('auth.phoneStep.lastBody') : t('auth.phoneStep.body')}
       footer={
         <>
           <Button label={t('auth.phoneStep.submit')} disabled={!phone} loading={busy} onPress={submit} />
-          {social ? null : <SocialButtons />}
-          {social ? null : (
-            <Pressable accessibilityRole="button" onPress={browse} hitSlop={8} style={styles.browse}>
-              <AppText color={colors.primaryText}>{t('guest.browse')}</AppText>
-            </Pressable>
-          )}
-          {/* The terms and the privacy policy on wassal.team (store review S3). */}
-          <View style={styles.terms}>
-            <AppText size={12} color={colors.ink3}>
-              {t('auth.phoneStep.terms')}
-            </AppText>
-            <TermsLink label={t('account.terms')} onPress={() => openSitePage('terms')} />
-            <AppText size={12} color={colors.ink3}>
-              {t('auth.phoneStep.and')}
-            </AppText>
-            <TermsLink label={t('account.privacy')} onPress={() => openSitePage('privacy')} />
-          </View>
+          {fromWall || social ? null : <SocialButtons />}
+          {social ? null : browseLink}
+          {terms}
         </>
       }
     >

@@ -15,6 +15,8 @@ interface Props {
   subtitle?: ReactNode;
   /** Hidden on the first screen, which has nothing to go back to. */
   back?: boolean;
+  /** What the back chevron does instead of going back a screen. */
+  onBack?: () => void;
   /** A small icon beside the title ("أهلاً بعودتك"). */
   icon?: LucideIcon;
   children: ReactNode;
@@ -27,13 +29,13 @@ interface Props {
  * sheet with rounded top corners: a 24pt title, a grey line under it, the form, and the button under the
  * form. Every sign-in, sign-up and password screen uses it.
  */
-export function AuthLayout({ title, subtitle, back = true, icon: Icon, children, footer }: Props) {
+export function AuthLayout({ title, subtitle, back = true, onBack, icon: Icon, children, footer }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
     <View style={styles.screen}>
       <SafeAreaView edges={['top']} style={styles.band}>
-        <View style={styles.backRow}>{back ? <BackButton onDark /> : null}</View>
+        <View style={styles.backRow}>{back ? <BackButton onDark onPress={onBack} /> : null}</View>
         <View style={styles.logo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Image source={LOGO} contentFit="contain" style={styles.logoImage} />
         </View>

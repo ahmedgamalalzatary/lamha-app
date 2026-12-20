@@ -1053,6 +1053,7 @@ export const en: Record<TranslationKey, string> = {
   'auth.phoneStep.title': 'Welcome',
   'auth.phoneStep.body': 'Enter your mobile number to sign in or make an account.',
   'auth.phoneStep.submit': 'Continue',
+  'auth.phoneStep.withPhone': 'Continue with phone number',
   'auth.phoneStep.terms': 'By continuing you agree to the',
   'auth.phoneStep.and': 'and the',
   'auth.phoneStep.lastTitle': 'One last step',

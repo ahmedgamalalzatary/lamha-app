@@ -19,7 +19,7 @@ export const COVER_HEIGHT = 270;
 
 /**
  * The top of a store page in the lamha look (contract §8.4, L2): the cover with the logo, name and stars
- * (they open the reviews) and ⓘ (the info sheet); then a white card with مدة التوصيل · رسوم التوصيل ·
+ * (they open the reviews) and ⓘ (the info sheet); then a row with مدة التوصيل · رسوم التوصيل ·
  * التوصيل بواسطة, the free-delivery and payment chips, and the closed notice. A closed store's cover is grey.
  */
 export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore; onReviews: () => void; onInfo: () => void }) {
@@ -40,7 +40,7 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
         <LinearGradient colors={tones.coverShade} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
         <View style={styles.identity}>
           <View style={styles.logoRing}>
-            <StoreLogo name={store.name} logo={store.logo} size={64} />
+            <StoreLogo name={store.name} logo={store.logo} size={84} />
           </View>
           <View style={styles.names}>
             <AppText accessibilityRole="header" weight="bold" size={23} color={colors.onColor} numberOfLines={2}>
@@ -94,12 +94,14 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
                 t('store.free')
               ) : free === 0 ? (
                 <View style={styles.freeRow}>
-                  <AppText color={colors.ink3} style={styles.struck} accessibilityLabel={t('stores.usualFee', { amount: formatAmount(store.deliveryFee, locale) })}>
+                  <AppText color={colors.dangerText} style={styles.struck} accessibilityLabel={t('stores.usualFee', { amount: formatAmount(store.deliveryFee, locale) })}>
                     {formatAmount(store.deliveryFee, locale)}
                   </AppText>
-                  <AppText weight="bold" color={colors.successText}>
-                    {t('store.free')}
-                  </AppText>
+                  <View style={styles.freePill}>
+                    <AppText weight="bold" color={colors.successText}>
+                      {t('store.free')}
+                    </AppText>
+                  </View>
                 </View>
               ) : (
                 formatAmount(store.deliveryFee, locale)
@@ -110,10 +112,12 @@ export function StoreHeader({ store, onReviews, onInfo }: { store: CatalogStore;
           <View style={styles.divider} />
           <Info icon={StoreIcon} label={t('store.deliveredBy')} value={t(`store.deliveredBy.${store.deliveredBy}`)} color={colors.primaryIcon} />
         </View>
-        <View style={styles.chips}>
-          {free !== null && free > 0 ? <Chip label={t('store.freeOver', { amount: formatMoney(free, locale) })} tone="free" /> : null}
-          <Chip label={t('store.payCash')} />
-        </View>
+        {/* The owner took the «كاش» chip off (2026-12-20). */}
+        {free !== null && free > 0 ? (
+          <View style={styles.chips}>
+            <Chip label={t('store.freeOver', { amount: formatMoney(free, locale) })} tone="free" />
+          </View>
+        ) : null}
         {store.isOpen ? null : (
           <View style={styles.closed}>
             <Clock size={20} color={colors.dangerText} />
@@ -164,25 +168,27 @@ function Chip({ label, tone }: { label: string; tone?: 'free' }) {
 const useStyles = createStyles(({ colors, shadows }) => ({
   cover: { height: COVER_HEIGHT, backgroundColor: colors.inkFill, justifyContent: 'flex-end' },
   identity: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: 48 },
-  logoRing: { borderRadius: 18, ...shadows.lift },
+  logoRing: { borderRadius: 22, ...shadows.lift },
   names: { flex: 1, gap: 2, alignItems: 'flex-start', paddingBottom: spacing.xs },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   infoButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
   sheet: {
     marginTop: -32,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.sm,
     gap: spacing.md,
-    backgroundColor: colors.paper,
+    backgroundColor: colors.sheet,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
   },
-  card: { flexDirection: 'row', paddingVertical: spacing.md, borderRadius: 18, backgroundColor: colors.sheet, ...shadows.sheet },
+  // Owner's reference (image 49, 2026-12-20): a plain row on the white sheet with a line under it, not a floating card.
+  card: { flexDirection: 'row', paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, marginHorizontal: -spacing.lg },
   infoItem: { flex: 1, alignItems: 'center', gap: 2 },
   busyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   infoLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   freeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   struck: { textDecorationLine: 'line-through' },
+  freePill: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, backgroundColor: colors.success50 },
   divider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { borderRadius: 6, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },

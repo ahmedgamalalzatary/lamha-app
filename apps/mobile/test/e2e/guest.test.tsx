@@ -85,7 +85,8 @@ describe('browsing without an account (L8 #17; real API)', () => {
     await renderApp(ROUTES, { initialUrl: '/' });
     expect(await screen.findByText('اللي تشوفه هو اللي تدفعه')).toBeTruthy();
     await press('تخطي');
-    expect(await screen.findByRole('header', { name: 'أهلاً بيك' })).toBeTruthy();
+    // The phone step opens on its picture wall (owner's reference, image 51).
+    expect(await screen.findByRole('button', { name: 'كمّل برقم الموبايل' })).toBeTruthy();
     await press('اتفرج على المحلات من غير حساب');
 
     expect(await screen.findByRole('header', { name: 'نوصلك فين؟' })).toBeTruthy();
@@ -114,7 +115,7 @@ describe('browsing without an account (L8 #17; real API)', () => {
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
     expect(await screen.findByText('سجّل دخولك عشان تشوف حسابك ومحفظتك ونقاطك.')).toBeTruthy();
     await press('سجّل دخول');
-    expect(await screen.findByRole('header', { name: 'أهلاً بيك' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'كمّل برقم الموبايل' })).toBeTruthy();
   });
 
   it('a cart read still on its way never brings back a cart deleted or changed meanwhile', async () => {

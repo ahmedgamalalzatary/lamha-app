@@ -44,7 +44,7 @@ export function CategoryTabs({
               scaleTo={0.97}
               style={[styles.tab, on ? styles.tabOn : null]}
             >
-              <AppText weight={on ? 'semibold' : 'regular'} size={14.5} color={on ? colors.primaryText : colors.ink2}>
+              <AppText weight={on ? 'bold' : 'regular'} size={14.5} color={on ? colors.ink : colors.ink2}>
                 {c.name}
               </AppText>
             </PressableScale>
@@ -60,7 +60,7 @@ const useStyles = createStyles(({ colors }) => ({
     height: TABS_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.paper,
+    backgroundColor: colors.sheet,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
@@ -68,5 +68,6 @@ const useStyles = createStyles(({ colors }) => ({
   divider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.line },
   tabs: { paddingHorizontal: spacing.sm },
   tab: { height: TABS_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: colors.primaryIcon },
+  // Black text and bar for the active tab (owner's reference, image 49, 2026-12-20).
+  tabOn: { borderBottomColor: colors.ink },
 }));

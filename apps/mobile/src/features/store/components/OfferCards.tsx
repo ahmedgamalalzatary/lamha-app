@@ -44,7 +44,6 @@ export function OfferCards({
           tint={colors.violet}
           tile={colors.violet50}
           title={voucherText(t, voucher, locale)}
-          pill={t("offers.voucher")}
           note={t("offers.vouchersAvailable")}
           action={t("offers.viewVouchers")}
           onPress={onVouchers}
@@ -95,10 +94,11 @@ export function OfferCards({
   }
   if (!cards.length) return null;
   // One card spans the page; more scroll sideways, the next one peeking in.
-  const cardWidth = cards.length === 1 ? width - spacing.lg * 2 : width * 0.78;
+  const cardWidth = cards.length === 1 ? width - spacing.lg * 2 : width * 0.68;
   return (
     <SideScroll
       showsHorizontalScrollIndicator={false}
+      style={styles.strip}
       contentContainerStyle={styles.row}
     >
       {cards.map((card) => (
@@ -115,7 +115,6 @@ function Card({
   tint,
   tile,
   title,
-  pill,
   note,
   action,
   onPress,
@@ -124,7 +123,6 @@ function Card({
   tint: string;
   tile: string;
   title: string;
-  pill?: string;
   note?: string;
   action: string;
   onPress: () => void;
@@ -135,37 +133,29 @@ function Card({
     <View style={styles.card}>
       <View style={styles.top}>
         <View style={[styles.tile, { backgroundColor: tile }]}>
-          <Icon size={22} color={tint} />
+          <Icon size={18} color={tint} />
         </View>
         <View style={styles.text}>
-          <View style={styles.titleRow}>
-            {pill ? (
-              <View style={styles.pill}>
-                <AppText
-                  weight="bold"
-                  size={fontSizes.caption}
-                  color={colors.onColor}
-                >
-                  {pill}
-                </AppText>
-              </View>
-            ) : null}
-            <AppText
-              weight="bold"
-              size={fontSizes.listTitle}
-              style={styles.title}
-            >
-              {title}
-            </AppText>
-          </View>
+          <AppText weight="bold" size={fontSizes.body}>
+            {title}
+          </AppText>
           {note ? (
-            <AppText color={colors.ink2} size={fontSizes.body}>
+            <AppText color={colors.ink3} size={fontSizes.caption}>
               {note}
             </AppText>
           ) : null}
         </View>
       </View>
-      <View style={styles.dash} />
+      {/* A ticket's cut-outs at the dashed line (owner's reference, image 49). */}
+      <View style={styles.tear}>
+        <View style={[styles.notchClip, styles.notchClipStart]}>
+          <View style={[styles.notch, styles.notchStart]} />
+        </View>
+        <View style={styles.dash} />
+        <View style={[styles.notchClip, styles.notchClipEnd]}>
+          <View style={[styles.notch, styles.notchEnd]} />
+        </View>
+      </View>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={action}
@@ -175,7 +165,7 @@ function Card({
       >
         <AppText
           weight="semibold"
-          size={fontSizes.body}
+          size={fontSizes.caption}
           style={styles.underline}
         >
           {action}
@@ -185,56 +175,73 @@ function Card({
   );
 }
 
+const NOTCH = 22;
+
 const useStyles = createStyles(({ colors }) => ({
+  // White like the store's top (owner's reference, image 49).
+  strip: { backgroundColor: colors.sheet },
   row: {
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.md,
   },
   card: {
     flex: 1,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.ticketLine,
     borderRadius: radius.lg,
     backgroundColor: colors.sheet,
-    overflow: "hidden",
   },
   top: {
     flexDirection: "row",
-    gap: spacing.md,
-    padding: spacing.lg,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
     alignItems: "center",
   },
   tile: {
-    width: sizes.touch,
-    height: sizes.touch,
+    width: sizes.icon,
+    height: sizes.icon,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
   },
-  text: { flex: 1, gap: spacing.xs, alignItems: "flex-start" },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    flexWrap: "wrap",
-  },
-  title: { flexShrink: 1 },
-  pill: {
-    backgroundColor: colors.voucherPill,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
+  text: { flex: 1, gap: 2, alignItems: "flex-start" },
+  tear: { height: NOTCH, justifyContent: "center" },
   dash: {
     borderTopWidth: 1,
     borderStyle: "dashed",
-    borderColor: colors.line,
-    marginHorizontal: spacing.lg,
+    borderColor: colors.ticketLine,
+    marginHorizontal: NOTCH / 2 + spacing.sm,
   },
+  // The cut-outs: a half-width box over the card's edge (covering its border there) holding a circle of
+  // the page's colour centred on that edge, so only the inner half shows and no border line crosses it.
+  notchClip: {
+    position: "absolute",
+    top: 0,
+    width: NOTCH / 2 + 1,
+    height: NOTCH,
+    overflow: "hidden",
+  },
+  notchClipStart: { left: -1 },
+  notchClipEnd: { right: -1 },
+  notch: {
+    position: "absolute",
+    top: 0,
+    width: NOTCH,
+    height: NOTCH,
+    borderRadius: NOTCH / 2,
+    borderWidth: 1,
+    borderColor: colors.ticketLine,
+    backgroundColor: colors.sheet,
+  },
+  notchStart: { left: -NOTCH / 2 },
+  notchEnd: { right: -NOTCH / 2 },
   action: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: 2,
+    paddingBottom: spacing.sm,
     alignItems: "flex-start",
   },
   underline: { textDecorationLine: "underline" },
