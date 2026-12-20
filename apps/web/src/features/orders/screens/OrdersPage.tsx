@@ -2,6 +2,8 @@
 
 import {
   ADMIN_CANCEL_REASONS,
+  ADMIN_ORDERS_SEARCH_MAX,
+  type AdminOrderCounts,
   type AdminOrder,
   CANCEL_PARTIES,
   CANCEL_PARTY_LABELS,
@@ -16,26 +18,23 @@ import {
   type StatusStep,
   statusJump,
 } from '@tawsela/shared';
-import { Ban, Bike, ClipboardList, MessagesSquare, Pencil, ReceiptText, Shuffle } from 'lucide-react';
+import { Ban, Bike, Check, ChevronDown, ClipboardList, MessagesSquare, Pencil, ReceiptText, Search, Shuffle } from 'lucide-react';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import Link from 'next/link';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
 import { Button, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, SelectField, TextField } from '@/components/ui';
 import { useAssignDriver } from '@/features/drivers/api/drivers';
 import { useCan } from '@/features/auth/permissions';
-import { useAdminOrders, useAssignableDrivers, useCancelOrder, useOrderStatus } from '../api/orders';
+import { useAdminOrderCounts, useAdminOrders, useAssignableDrivers, useCancelOrder, useOrderStatus } from '../api/orders';
 import { OrderChatDialog } from './OrderChatDialog';
 import { OrderEditDialog } from './OrderEditDialog';
 import { CaptainCell, PersonCell, PersonDialog, type Side } from './OrderPeople';
 import { OrderReceiptDialog } from './OrderReceipt';
 import { cairoDate, cairoTime, deliveryText, sinceText, spanText } from '../order-text';
 
-/**
- * The tabs in Tawsilty's order: its capture shows the first three; the rest follow the order flow.
- * "بانتظار موافقة العميل" holds the priced pharmacy requests (L7 #19).
- */
+/** The statuses in the order flow, as the filter lists them; "بانتظار موافقة العميل" holds priced pharmacy requests (L7 #19). */
 export const ORDER_TABS: OrderStatus[] = ['pending_review', 'awaiting_approval', 'preparing', 'out_for_delivery', 'ready', 'delivered', 'rejected', 'cancelled'];
 
 /** The time now, moving every half minute: منذ stays right while the page is open. */
@@ -48,19 +47,35 @@ function useNow(): number {
   return now;
 }
 
+/** The value once it has stayed the same for `ms`: the search asks once the typing pauses. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return settled;
+}
+
 /**
- * الطلبات (contract §11): status tabs, then Tawsilty's table as the owner sent it (2026-12-18): the code
- * with its flags and a red bar, the actions, how long ago, when it is wanted, who delivers, the zone, the
- * time, the customer and the store with their buttons, the captain, the handing over, the money and the
- * status. What an order's notes, wallet, points or cancel add comes after, only when a row has it.
- * 🛵 gives an accepted delivery to a delivery man (Phase 13); 🧾 opens the receipt of any order.
+ * الطلبات (contract §11), one table (owner, 2026-12-20): a search that narrows the rows while typing and
+ * the status filter beside it (several at once, each with its count), then Tawsilty's table as the owner
+ * sent it (2026-12-18): the code with its flags and a red bar, its status, the actions, how long ago, when
+ * it is wanted, who delivers, the zone, the time, the customer and the store with their buttons, the
+ * captain, the handing over and the money. What an order's notes, wallet, points or cancel add comes
+ * after, only when a row has it. 50 at a time, newest first. The search and the statuses stay in the
+ * address. 🛵 gives an accepted delivery to a delivery man (Phase 13); 🧾 opens the receipt of any order.
  */
-export function OrdersPage({ initialTab = 'pending_review', customerId, orderId }: { initialTab?: OrderStatus; customerId?: number; orderId?: number }) {
-  const [tab, setTab] = useState<OrderStatus>(initialTab);
-  // A2: the bell's link shows its one order, whatever its status, until a tab is picked.
+export function OrdersPage({ initialStatus = [], initialQ = '', customerId, orderId }: { initialStatus?: OrderStatus[]; initialQ?: string; customerId?: number; orderId?: number }) {
+  const [statuses, setStatuses] = useState<OrderStatus[]>(initialStatus);
+  const [text, setText] = useState(initialQ);
+  const q = useSettled(text.trim(), 300);
+  // A2: the bell's link shows its one order, whatever its status, until the search or filter is used.
   const [single, setSingle] = useState(orderId);
-  const orders = useAdminOrders(single === undefined ? tab : undefined, customerId, single);
-  const customerName = orders.data?.[0]?.customer.name;
+  const orders = useAdminOrders({ status: single === undefined ? statuses : [], q: single === undefined ? q : '', customerId, orderId: single });
+  const counts = useAdminOrderCounts(q, customerId);
+  const rows = orders.data?.pages.flat() ?? [];
+  const customerName = rows[0]?.customer.name;
   const [assigning, setAssigning] = useState<AdminOrder | null>(null);
   const [cancelling, setCancelling] = useState<AdminOrder | null>(null);
   const [chatting, setChatting] = useState<AdminOrder | null>(null);
@@ -71,13 +86,24 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
   const can = useCan();
   const now = useNow();
 
+  // The search and the statuses stay in the address (a refresh or a shared link shows the same rows),
+  // written without a navigation so the box keeps its focus.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (q) params.set('q', q);
+    else params.delete('q');
+    if (statuses.length) params.set('status', statuses.join(','));
+    else params.delete('status');
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${params.size ? `?${params}` : ''}`);
+  }, [q, statuses]);
+
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold">الطلبات</h1>
       {customerId !== undefined ? (
         <p className="flex flex-wrap items-center gap-3 text-sm">
           <span className="font-semibold">{customerName ? `طلبات عميل واحد: ${customerName}` : 'طلبات عميل واحد'}</span>
-          <Link href={`/orders?status=${tab}`} className="font-semibold text-tw-700 hover:underline">
+          <Link href="/orders" className="font-semibold text-tw-700 hover:underline">
             كل العملاء
           </Link>
         </p>
@@ -90,33 +116,43 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
           </button>
         </p>
       ) : null}
-      <div role="tablist" className="flex flex-wrap gap-6 border-b border-tw-line">
-        {ORDER_TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={single === undefined && tab === t}
-            onClick={() => {
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex h-11 min-w-64 flex-1 items-center gap-2 rounded-xl bg-tw-input px-4 focus-within:ring-2 focus-within:ring-tw/40 sm:max-w-md">
+          <Search className="size-4 shrink-0 text-tw-ink-2" aria-hidden />
+          <input
+            type="search"
+            aria-label="بحث في الطلبات"
+            placeholder="كود الطلب، اسم أو موبايل العميل أو الكابتن، المتجر"
+            value={text}
+            maxLength={ADMIN_ORDERS_SEARCH_MAX}
+            onChange={(e) => {
+              setText(e.target.value);
               setSingle(undefined);
-              setTab(t);
             }}
-            className={`-mb-px border-b-2 pb-2 text-sm font-semibold ${single === undefined && tab === t ? 'border-tw text-tw' : 'border-transparent text-tw-ink-2 hover:text-tw'}`}
-          >
-            {orderStatusLabel(t)}
-          </button>
-        ))}
+            className="h-full w-full bg-transparent text-sm outline-none placeholder:text-tw-ink-2"
+          />
+          {orders.isFetching && !orders.isFetchingNextPage ? <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-tw/30 border-t-tw" aria-hidden /> : null}
+        </div>
+        <StatusFilter
+          picked={statuses}
+          counts={counts.data}
+          onChange={(next) => {
+            setStatuses(next);
+            setSingle(undefined);
+          }}
+        />
       </div>
 
       {orders.isPending || orders.isError ? (
         <LoadState error={orders.isError ? errorMessage(orders.error) : undefined} onRetry={() => void orders.refetch()} />
-      ) : orders.data.length === 0 ? (
-        <EmptyState icon={ClipboardList} title="لا توجد طلبات" />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={ClipboardList} title={q || statuses.length ? 'لا توجد طلبات بالبحث ده' : 'لا توجد طلبات'} />
       ) : (
+        <>
         <DataTable
           label="الطلبات"
           dense
-          columns={orderColumns(orders.data, now, {
+          columns={orderColumns(rows, now, {
             assign: can('orders.assign') ? setAssigning : null,
             cancel: can('orders.cancel') ? setCancelling : null,
             chat: can('orders.chat.read') ? setChatting : null,
@@ -125,10 +161,16 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
             receipt: setReceipt,
             person: (order, side) => setPerson({ order, side }),
           })}
-          rows={orders.data}
+          rows={rows}
           rowKey={(o) => o.id}
           rowClassName={(o) => (flagsOf(o).length ? FLAGGED_ROW : '')}
         />
+        {orders.hasNextPage ? (
+          <Button tone="soft" className="self-center" loading={orders.isFetchingNextPage} onClick={() => void orders.fetchNextPage()}>
+            عرض المزيد
+          </Button>
+        ) : null}
+        </>
       )}
       {assigning ? <AssignDriver order={assigning} onClose={() => setAssigning(null)} /> : null}
       {cancelling ? <CancelOrder order={cancelling} onClose={() => setCancelling(null)} /> : null}
@@ -141,6 +183,64 @@ export function OrdersPage({ initialTab = 'pending_review', customerId, orderId 
   );
 }
 
+/** الحالة beside the search: any statuses (none ticked = all), each with its count for the search shown. */
+function StatusFilter({ picked, counts, onChange }: { picked: OrderStatus[]; counts: AdminOrderCounts | undefined; onChange: (next: OrderStatus[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // A click outside, or Escape, closes it.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const total = counts ? ORDER_TABS.reduce((n, s) => n + counts[s], 0) : null;
+  const shown = picked.length === 0 ? 'الكل' : picked.length === 1 ? orderStatusLabel(picked[0]!) : `${picked.length} حالات`;
+  const toggle = (s: OrderStatus) => onChange(picked.includes(s) ? picked.filter((p) => p !== s) : ORDER_TABS.filter((t) => t === s || picked.includes(t)));
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold ${picked.length ? 'bg-tw text-white' : 'bg-tw-50 text-tw-700 hover:bg-tw-100'}`}
+      >
+        {`الحالة: ${shown}`}
+        <ChevronDown className="size-4" aria-hidden />
+      </button>
+      {open ? (
+        <div role="group" aria-label="الحالات" className="absolute start-0 top-12 z-20 flex w-64 flex-col gap-0.5 rounded-xl border border-tw-line bg-white p-2 shadow-lg">
+          <FilterRow label="الكل" count={total} ticked={picked.length === 0} onClick={() => onChange([])} />
+          <div className="my-1 border-t border-tw-line" />
+          {ORDER_TABS.map((s) => (
+            <FilterRow key={s} label={orderStatusLabel(s)} count={counts?.[s] ?? null} ticked={picked.includes(s)} onClick={() => toggle(s)} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function FilterRow({ label, count, ticked, onClick }: { label: string; count: number | null; ticked: boolean; onClick: () => void }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={ticked} aria-label={count === null ? label : `${label} ${count}`} onClick={onClick} className="flex items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-tw-surface">
+      <span className={`grid size-4 shrink-0 place-items-center rounded border ${ticked ? 'border-tw bg-tw text-white' : 'border-tw-line'}`}>{ticked ? <Check className="size-3" aria-hidden /> : null}</span>
+      <span className="flex-1 font-semibold">{label}</span>
+      {count !== null ? <span className="min-w-6 rounded-full bg-tw-input px-1.5 text-center text-xs font-bold text-tw-ink-2">{count}</span> : null}
+    </button>
+  );
+}
+
 /** Needs one of the app's captains: a delivery the store does not bring itself. */
 const needsCaptain = (o: AdminOrder) => o.mode === 'delivery' && o.deliveredBy === 'platform';
 /** The admin may give it to one until it is delivered (C2: on its way too, a hand-over). */
@@ -150,6 +250,18 @@ const canAssign = (o: AdminOrder) => needsCaptain(o) && (o.status === 'preparing
 const isLive = (o: AdminOrder) => o.status !== 'delivered' && o.status !== 'cancelled' && o.status !== 'rejected';
 
 /** The red bar beside a flagged row. */
+/** Each status's pill in the الحالة column: live ones in color, the ended ones quiet. */
+const STATUS_TONE: Record<OrderStatus, string> = {
+  pending_review: 'bg-amber-100 text-amber-800',
+  awaiting_approval: 'bg-amber-100 text-amber-800',
+  preparing: 'bg-sky-100 text-sky-800',
+  ready: 'bg-indigo-100 text-indigo-800',
+  out_for_delivery: 'bg-tw-50 text-tw-700',
+  delivered: 'bg-emerald-100 text-emerald-800',
+  rejected: 'bg-tw-danger/10 text-tw-danger',
+  cancelled: 'bg-tw-input text-tw-ink-2',
+};
+
 const FLAGGED_ROW = '[&>td:first-child]:border-s-4 [&>td:first-child]:border-s-tw-danger';
 
 const flagsOf = (o: AdminOrder) => [...(o.hasDriver || !needsCaptain(o) ? [] : ['بدون كابتن']), ...(o.note.trim() ? ['ملاحظات'] : []), ...(o.late ? [`متأخر ${spanText(o.lateMinutes)}`] : [])];
@@ -214,6 +326,12 @@ function orderColumns(rows: AdminOrder[], now: number, on: Actions): Column<Admi
         </div>
       ),
     },
+    {
+      key: 'status',
+      label: 'الحالة',
+      value: (o) => orderStatusLabel(o.status),
+      render: (o) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 font-semibold ${STATUS_TONE[o.status]}`}>{orderStatusLabel(o.status)}</span>,
+    },
     { key: 'actions', label: 'العمليات', render: (o) => <RowActions order={o} on={on} /> },
     { key: 'since', label: 'منذ', value: (o) => new Date(o.createdAt).getTime(), render: (o) => sinceText(o.createdAt, now) },
     {
@@ -247,7 +365,6 @@ function orderColumns(rows: AdminOrder[], now: number, on: Actions): Column<Admi
       value: payText,
       render: (o) => (cashDue(o) === 0 ? <span className="rounded-full bg-green-700 px-2 py-1 font-semibold text-white">{payText(o)}</span> : payText(o)),
     },
-    { key: 'status', label: 'الحالة', value: (o) => orderStatusLabel(o.status), render: (o) => <span className="rounded-full bg-black px-2.5 py-1 font-semibold text-white">{orderStatusLabel(o.status)}</span> },
     ...optional.filter((c) => c !== false),
   ];
 }

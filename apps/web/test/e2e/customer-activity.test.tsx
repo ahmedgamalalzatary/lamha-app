@@ -81,11 +81,11 @@ describe('نشاط العملاء (D14; real API)', () => {
     const omar = await insertUser('customer', '01100000002', 'عمر');
     const mine = await order(mona, 'delivered', 1);
     await order(omar, 'delivered', 1);
-    renderWith(<OrdersPage initialTab="delivered" customerId={mona} />);
+    renderWith(<OrdersPage customerId={mona} />);
 
     expect(await screen.findByText(`#${100000 + mine}`)).toBeInTheDocument();
     expect(screen.queryByText('عمر')).toBeNull();
     expect(screen.getByText('طلبات عميل واحد: منى')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'كل العملاء' })).toHaveAttribute('href', '/orders?status=delivered');
+    expect(screen.getByRole('link', { name: 'كل العملاء' })).toHaveAttribute('href', '/orders');
   });
 });

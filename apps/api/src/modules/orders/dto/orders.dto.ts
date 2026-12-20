@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ADMIN_ORDERS_SEARCH_MAX,
   CANCEL_NOTE_LIMIT,
   CANCEL_PARTIES,
   CART_NOTE_LIMIT,
@@ -23,7 +24,7 @@ import {
   TIP_MAX,
 } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { LatLngDto } from '../../addresses/dto/addresses.dto.js';
 import { toStoredPath } from '../../uploads/private-files.js';
 
@@ -120,7 +121,49 @@ export class PlaceOrderDto extends CheckoutQuoteDto {
   requestId: string;
 }
 
-/** GET /v1/admin/orders */
+/** GET /v1/admin/orders/counts: the search, one customer (D14). */
+export class AdminOrderCountsQuery {
+  @ApiPropertyOptional({ maxLength: ADMIN_ORDERS_SEARCH_MAX, description: "The code (#101508 or 1508), the customer's name or phone, the store's name, the driver's name or phone" })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(ADMIN_ORDERS_SEARCH_MAX)
+  q?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  customerId?: number;
+}
+
+/** GET /v1/admin/orders: الطلبات as one table (owner, 2026-12-20). */
+export class AdminOrderSearchQuery extends AdminOrderCountsQuery {
+  @ApiPropertyOptional({ type: String, description: 'One status or several, comma separated (pending,preparing); every status without it' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.split(',').map((s) => s.trim()).filter(Boolean) : value))
+  @IsArray()
+  @IsIn(ORDER_STATUSES, { each: true })
+  status?: OrderStatus[];
+
+  /** The next page: the last shown order's id. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  before?: number;
+
+  /** A2: one order, from the admin bell's link. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  id?: number;
+}
+
+/** GET /v1/partner/orders: one status tab. */
 export class AdminOrdersQuery {
   @ApiPropertyOptional({ enum: ORDER_STATUSES })
   @IsOptional()

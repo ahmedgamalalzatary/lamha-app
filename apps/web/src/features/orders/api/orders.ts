@@ -1,21 +1,64 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminCancelInput, AdminOrder, AdminOrderChat, AdminOrderReceipt, AssignableDriver, OrderEditForm, OrderEditInput, OrderEditResult, OrderStatus, OrderStatusInput } from '@tawsela/shared';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ADMIN_ORDERS_PAGE,
+  type AdminCancelInput,
+  type AdminOrder,
+  type AdminOrderChat,
+  type AdminOrderCounts,
+  type AdminOrderReceipt,
+  type AssignableDriver,
+  type OrderEditForm,
+  type OrderEditInput,
+  type OrderEditResult,
+  type OrderStatus,
+  type OrderStatusInput,
+} from '@tawsela/shared';
 import { api } from '@/core/api/client';
 
-/** الطلبات: one status tab, or every order; D14: one customer's only; A2: one order (the bell's link). */
-export const useAdminOrders = (status?: OrderStatus, customerId?: number, orderId?: number) =>
-  useQuery({
-    queryKey: ['admin', 'orders', status ?? 'all', customerId ?? 'everyone', orderId ?? 'any'],
-    queryFn: () => {
-      const q = new URLSearchParams();
-      if (status) q.set('status', status);
-      if (customerId !== undefined) q.set('customerId', String(customerId));
-      if (orderId !== undefined) q.set('id', String(orderId));
+/** What الطلبات shows (owner, 2026-12-20): any of the statuses (none = all), a search, one customer (D14), one order (A2). */
+export interface OrdersFind {
+  status: OrderStatus[];
+  q: string;
+  customerId?: number;
+  orderId?: number;
+}
+
+const findParams = (find: { status?: OrderStatus[]; q: string; customerId?: number; orderId?: number }) => {
+  const q = new URLSearchParams();
+  if (find.status?.length) q.set('status', find.status.join(','));
+  if (find.q) q.set('q', find.q);
+  if (find.customerId !== undefined) q.set('customerId', String(find.customerId));
+  if (find.orderId !== undefined) q.set('id', String(find.orderId));
+  return q;
+};
+
+/** One table, 50 a page, newest first; the shown rows stay while a new search loads. */
+export const useAdminOrders = (find: OrdersFind) =>
+  useInfiniteQuery({
+    queryKey: ['admin', 'orders', 'list', find.status.join(','), find.q, find.customerId ?? 'everyone', find.orderId ?? 'any'],
+    queryFn: ({ pageParam }) => {
+      const q = findParams(find);
+      if (pageParam) q.set('before', String(pageParam));
       return api.request<AdminOrder[]>(q.size ? `/admin/orders?${q}` : '/admin/orders');
     },
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.length === ADMIN_ORDERS_PAGE ? last[last.length - 1]!.id : undefined),
+    placeholderData: keepPreviousData,
     // New orders come in all the time; the table looks again every half minute.
+    refetchInterval: 30_000,
+  });
+
+/** The status filter's numbers: each status's orders for the search shown. */
+export const useAdminOrderCounts = (q: string, customerId?: number) =>
+  useQuery({
+    queryKey: ['admin', 'orders', 'counts', q, customerId ?? 'everyone'],
+    queryFn: () => {
+      const params = findParams({ q, customerId });
+      return api.request<AdminOrderCounts>(params.size ? `/admin/orders/counts?${params}` : '/admin/orders/counts');
+    },
+    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
 

@@ -9,6 +9,7 @@ import {
   type SendOptions,
   type AdminCancelInput,
   type AdminOrder,
+  type AdminOrderCounts,
   type AdminOrderReceipt,
   type CustomerCancelInput,
   type CheckoutQuote,
@@ -27,7 +28,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { type StoreRow } from '@tawsela/db';
 import { CurrentStore, PartnerArea } from '../partners/guards/partner-store.guard.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminCancelDto, AdminOrdersQuery, OrderEditDto, OrderStatusDto, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
+import { AdminCancelDto, AdminOrderCountsQuery, AdminOrderSearchQuery, AdminOrdersQuery, OrderEditDto, OrderStatusDto, CheckoutQuoteDto, CustomerCancelDto, PartnerStepDto, PlaceOrderDto, SendDto, SendPriceDto } from './dto/orders.dto.js';
 import { OrdersService } from './orders.service.js';
 import { SendService } from './send.service.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';
@@ -194,8 +195,16 @@ export class AdminOrdersController {
 
   @Get()
   @Permission('orders.read')
-  list(@Query() query: AdminOrdersQuery): Promise<AdminOrder[]> {
-    return this.orders.adminList(query.status, query.customerId, query.id);
+  @ApiOperation({ summary: 'الطلبات as one table: newest first, 50 a page (before=<last id>), any of the statuses given (status=a,b), a search (q), one customer or one order' })
+  list(@Query() query: AdminOrderSearchQuery): Promise<AdminOrder[]> {
+    return this.orders.adminList(query);
+  }
+
+  @Get('counts')
+  @Permission('orders.read')
+  @ApiOperation({ summary: "Each status's orders for the search (q) and customer shown: the status filter's numbers" })
+  counts(@Query() query: AdminOrderCountsQuery): Promise<AdminOrderCounts> {
+    return this.orders.adminCounts(query);
   }
 
   @Post(':id/cancel')

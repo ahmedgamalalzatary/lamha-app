@@ -345,6 +345,17 @@ export interface PartnerOrderDetails extends PartnerOrder {
 /** How many of the store's orders are in each status (طلباتى tabs, the account's orders count). */
 export type PartnerOrderCounts = Record<OrderStatus, number>;
 
+/**
+ * الطلبات as one table (owner, 2026-12-20): GET /v1/admin/orders takes several statuses (`status=a,b`),
+ * a search (`q`: the code, the customer's name or phone, the store's name, the driver's name or phone)
+ * and `before=<the last id>` for the next page.
+ */
+export const ADMIN_ORDERS_PAGE = 50;
+export const ADMIN_ORDERS_SEARCH_MAX = 60;
+
+/** GET /v1/admin/orders/counts: each status's orders for the current search. */
+export type AdminOrderCounts = Record<OrderStatus, number>;
+
 /** order.status to a store: no status when only its delivery man changed; the same one twice when the order was edited. */
 export interface PartnerOrderStatusEvent {
   id: number;

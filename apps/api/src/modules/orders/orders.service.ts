@@ -15,7 +15,9 @@ import {
   STORE_REJECT_REASONS,
   linesPayout,
   resolvePercent,
+  ADMIN_ORDERS_PAGE,
   type AdminOrder,
+  type AdminOrderCounts,
   type AdminOrderReceipt,
   canReorder,
   isTracked,
@@ -83,7 +85,7 @@ import {
   sendSizeExtra,
 } from '@tawsela/shared';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { and, asc, count as countRows, desc, eq, inArray, isNull, lte, ne, notInArray, type SQL } from 'drizzle-orm';
+import { and, asc, count as countRows, desc, eq, inArray, isNull, like, lt, lte, ne, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -110,6 +112,30 @@ import { orderChatUnread } from '../order-chat/order-chat-unread.js';
 
 /** The delivery man, joined beside the customer (both are users). */
 const driverUsers = alias(users, 'driver_users');
+/** LIKE '%…%' with the search's own % and _ taken as written. */
+const containing = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/**
+ * الطلبات' search (owner, 2026-12-20): the code (#101508 or 1508), the customer's name or phone (the
+ * account's or the order's), the store's name, the driver's name or phone. Needs users, stores and
+ * driverUsers joined.
+ */
+function adminSearch(raw: string | undefined): SQL | undefined {
+  const q = (raw ?? '').replace(/^#/, '').trim();
+  if (!q) return undefined;
+  const pattern = containing(q);
+  const n = /^\d+$/.test(q) ? Number(q) : null;
+  return or(
+    ...(n !== null && Number.isSafeInteger(n) ? [eq(orders.id, n >= 100000 ? n - 100000 : n)] : []),
+    sql`concat(${users.firstName}, ' ', ${users.lastName}) like ${pattern}`,
+    like(users.phone, pattern),
+    like(orders.phone, pattern),
+    like(stores.name, pattern),
+    sql`concat(${driverUsers.firstName}, ' ', ${driverUsers.lastName}) like ${pattern}`,
+    like(driverUsers.phone, pattern),
+  );
+}
+
 /** A sub-category's main category, joined beside it (D3). */
 const mainCategories = alias(storeCategories, 'main_categories');
 
@@ -957,11 +983,37 @@ export class OrdersService implements OnModuleInit {
     return { cart, skipped: skipped + lines.length - items.length };
   }
 
-  /** The dashboard's الطلبات table: newest first, optionally one status tab, one customer (D14) or one order (A2). */
-  adminList(status?: OrderStatus, customerId?: number, id?: number): Promise<AdminOrder[]> {
+  /**
+   * The dashboard's الطلبات, one table (owner, 2026-12-20): newest first, 50 a page (`before`), any of the
+   * chosen statuses, a search, one customer (D14) or one order (A2).
+   */
+  adminList(find: { status?: OrderStatus[]; q?: string; customerId?: number; id?: number; before?: number }): Promise<AdminOrder[]> {
     return this.adminRows(
-      and(status ? eq(orders.status, status) : undefined, customerId === undefined ? undefined : eq(orders.customerId, customerId), id === undefined ? undefined : eq(orders.id, id)),
+      and(
+        find.status?.length ? inArray(orders.status, find.status) : undefined,
+        adminSearch(find.q),
+        find.customerId === undefined ? undefined : eq(orders.customerId, find.customerId),
+        find.id === undefined ? undefined : eq(orders.id, find.id),
+        find.before === undefined ? undefined : lt(orders.id, find.before),
+      ),
+      this.db,
+      ADMIN_ORDERS_PAGE,
     );
+  }
+
+  /** Each status's orders for the search (and customer) shown, whatever statuses are picked: the filter's numbers. */
+  async adminCounts(find: { q?: string; customerId?: number }): Promise<AdminOrderCounts> {
+    const rows = await this.db
+      .select({ status: orders.status, n: countRows() })
+      .from(orders)
+      .innerJoin(stores, eq(stores.id, orders.storeId))
+      .innerJoin(users, eq(users.id, orders.customerId))
+      .leftJoin(driverUsers, eq(driverUsers.id, orders.driverId))
+      .where(and(adminSearch(find.q), find.customerId === undefined ? undefined : eq(orders.customerId, find.customerId)))
+      .groupBy(orders.status);
+    const counts = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0])) as AdminOrderCounts;
+    for (const { status, n } of rows) counts[status] = n;
+    return counts;
   }
 
   /** الفاتورة: the order and its items in one snapshot, so an edit meanwhile never mixes new items with an old bill. */
@@ -974,7 +1026,7 @@ export class OrdersService implements OnModuleInit {
     });
   }
 
-  private async adminRows(where: SQL | undefined, db: Db | Tx = this.db): Promise<AdminOrder[]> {
+  private async adminRows(where: SQL | undefined, db: Db | Tx = this.db, limit = 200): Promise<AdminOrder[]> {
     const rows = await db
       .select({
         order: orders,
@@ -998,7 +1050,7 @@ export class OrdersService implements OnModuleInit {
       .leftJoin(supportChats, eq(supportChats.customerId, orders.customerId))
       .where(where)
       .orderBy(desc(orders.id))
-      .limit(200);
+      .limit(limit);
     const counts = await this.counts(db, rows.map((r) => r.order.id));
     const deliveredAt = await this.deliveredTimes(db, rows.filter((r) => r.order.status === 'delivered').map((r) => r.order.id));
     const contacts = await this.storeContacts(db, [...new Set(rows.map((r) => r.store.id))]);

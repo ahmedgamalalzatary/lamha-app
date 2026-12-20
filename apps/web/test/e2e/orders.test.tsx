@@ -66,7 +66,7 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     return res.insertId;
   }
 
-  it('lists the new orders with their code, flags, store, customer and total, by status tab', async () => {
+  it('lists every order with its code, status, flags, store, customer and total; filters by statuses and searches as you type', async () => {
     const store = await insertStore({ name: 'شاورما الساقية' });
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
     const flagged = await insertOrder({ storeId: store, customerId: customer, note: 'بدون بصل' });
@@ -86,23 +86,40 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     const pickup = screen.getByText('85.00 ج.م').closest('tr')!;
     expect(within(pickup).queryByText('بدون كابتن')).toBeNull();
     expect(within(pickup).getByText('استلام من المحل')).toBeInTheDocument();
-    expect(screen.queryByText('300.00 ج.م')).toBeNull();
+    // One table: every status, each row with its own.
+    const delivered = screen.getByText('300.00 ج.م').closest('tr')!;
+    expect(within(delivered).getByText('تم التوصيل')).toBeInTheDocument();
+    expect(within(row).getByText('قيد المراجعة')).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'تم التوصيل' }));
-    expect(await screen.findByText('300.00 ج.م')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'ملغي' }));
-    expect(await screen.findByText('لا توجد طلبات')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'الحالة: الكل' }));
+    const statuses = screen.getByRole('group', { name: 'الحالات' });
+    // Each status with its count.
+    expect(within(statuses).getByRole('checkbox', { name: 'قيد المراجعة 2' })).toBeInTheDocument();
+    await user.click(within(statuses).getByRole('checkbox', { name: 'تم التوصيل 1' }));
+    await waitFor(() => expect(screen.queryByText('200.00 ج.م')).toBeNull());
+    expect(screen.getByText('300.00 ج.م')).toBeInTheDocument();
+    await user.click(within(statuses).getByRole('checkbox', { name: 'ملغي 0' }));
+    expect(screen.getByRole('button', { name: 'الحالة: 2 حالات' })).toBeInTheDocument();
+    await user.click(within(statuses).getByRole('checkbox', { name: 'الكل 3' }));
+    expect(await screen.findByText('200.00 ج.م')).toBeInTheDocument();
+
+    // The search narrows the rows while typing, by the code among the rest.
+    await user.type(screen.getByRole('searchbox', { name: 'بحث في الطلبات' }), String(100000 + flagged));
+    await waitFor(() => expect(screen.queryByText('300.00 ج.م')).toBeNull());
+    expect(screen.getByText(`#${100000 + flagged}`)).toBeInTheDocument();
+    await user.clear(screen.getByRole('searchbox', { name: 'بحث في الطلبات' }));
+    await user.type(screen.getByRole('searchbox', { name: 'بحث في الطلبات' }), 'nobody');
+    expect(await screen.findByText('لا توجد طلبات بالبحث ده')).toBeInTheDocument();
   });
 
-  it('cancels an order with who is responsible, a reason and a note, and shows why on the ملغي tab (D1)', async () => {
+  it('cancels an order with who is responsible, a reason and a note, and shows why on its row (D1)', async () => {
     const store = await insertStore({ name: 'شاورما الساقية' });
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
     const id = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
     await sql('INSERT INTO order_events (order_id, status) VALUES (?, ?)', [id, 'preparing']);
     renderWith(<OrdersPage />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'قيد التجهيز' }));
     await user.click(await screen.findByRole('button', { name: `إلغاء الطلب #${100000 + id}` }));
 
     const dialog = screen.getByRole('dialog', { name: `إلغاء الطلب #${100000 + id}` });
@@ -121,22 +138,23 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     });
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await user.click(screen.getByRole('tab', { name: 'ملغي' }));
     const row = (await screen.findByText(`#${100000 + id}`)).closest('tr')!;
-    expect(within(row).getByRole('cell', { name: 'المورد' })).toBeInTheDocument();
+    expect(await within(row).findByRole('cell', { name: 'المورد' })).toBeInTheDocument();
     expect(within(row).getByRole('cell', { name: 'المحل قفل فجأة' })).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: `إلغاء الطلب #${100000 + id}` })).toBeNull();
   });
 
-  it('opens on the tab its link names, as الرئيسية sends it (D2)', async () => {
+  it('opens filtered on the status its link names, as الرئيسية sends it (D2)', async () => {
     const store = await insertStore({ name: 'شاورما الساقية' });
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
     await insertOrder({ storeId: store, customerId: customer, status: 'preparing', total: 410 });
+    await insertOrder({ storeId: store, customerId: customer, status: 'delivered', total: 275 });
     window.history.pushState({}, '', '/orders?status=preparing');
     try {
       renderWith(<OrdersRoute />);
       expect(await screen.findByText('410.00 ج.م')).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'قيد التجهيز' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByText('275.00 ج.م')).toBeNull();
+      expect(screen.getByRole('button', { name: 'الحالة: قيد التجهيز' })).toBeInTheDocument();
     } finally {
       window.history.pushState({}, '', '/');
     }
@@ -147,7 +165,7 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
     const id = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
     const code = 100000 + id;
-    renderWith(<OrdersPage initialTab="preparing" />);
+    renderWith(<OrdersPage />);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: `تغيير حالة الطلب #${code}` }));
@@ -161,7 +179,6 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
 
     // Back from delivered while the customer already spent the points it earned.
     await sql('UPDATE orders SET points_earned = 30 WHERE id = ?', [id]);
-    await user.click(screen.getByRole('tab', { name: 'تم التوصيل' }));
     await user.click(await screen.findByRole('button', { name: `تغيير حالة الطلب #${code}` }));
     dialog = screen.getByRole('dialog', { name: `تغيير حالة الطلب #${code}` });
     await user.selectOptions(within(dialog).getByLabelText('الحالة الجديدة'), 'preparing');
@@ -174,7 +191,7 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
     const late = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
     await sql('UPDATE orders SET created_at = UTC_TIMESTAMP() - INTERVAL 2 HOUR WHERE id = ?', [late]);
-    renderWith(<OrdersPage initialTab="preparing" />);
+    renderWith(<OrdersPage />);
     const row = (await screen.findByText(`#${100000 + late}`)).closest('tr')!;
     expect(within(row).getByText(/^متأخر \d+ س/)).toBeInTheDocument();
     expect(within(row).getByText('لم يتم التسليم')).toBeInTheDocument();
@@ -191,7 +208,7 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
       "INSERT INTO order_messages (order_id, sender, sender_id, text, quick, created_at) VALUES (?, 'customer', ?, 'الدور التالت', NULL, UTC_TIMESTAMP()), (?, 'driver', ?, '', 'downstairs', UTC_TIMESTAMP())",
       [id, customer, id, driver],
     );
-    const first = renderWith(<OrdersPage initialTab="preparing" />);
+    const first = renderWith(<OrdersPage />);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: `محادثة المندوب والعميل للطلب #${100000 + id}` }));
@@ -208,7 +225,7 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     forgetSession();
     await signInAs('01000000005');
     first.unmount();
-    renderWith(<OrdersPage initialTab="preparing" />);
+    renderWith(<OrdersPage />);
     expect(await screen.findByText(`#${100000 + id}`)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: `محادثة المندوب والعميل للطلب #${100000 + id}` })).toBeNull();
   });
@@ -218,7 +235,7 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
     const id = await insertOrder({ storeId: store, customerId: customer, status: 'preparing' });
     await sql("INSERT INTO order_lines (order_id, name, options, removed_ingredients, unit_price, quantity) VALUES (?, 'شاورما', '[]', '[]', 85, 2)", [id]);
-    renderWith(<OrdersPage initialTab="preparing" />);
+    renderWith(<OrdersPage />);
     const open = await screen.findByRole('button', { name: `فاتورة الطلب #${100000 + id}` });
 
     // Another admin edits the order after this table was read.
