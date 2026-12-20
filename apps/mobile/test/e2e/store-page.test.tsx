@@ -393,6 +393,33 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(screen.queryByText('صنف 1')).toBeNull();
   });
 
+  it('a restaurant menu of thousands of products opens drawing only the first rows (owner, 2026-12-20)', async () => {
+    const big = await insertStore('مطعم كبير');
+    const first = await insertCategory(big, 'الأول', 0);
+    const second = await insertCategory(big, 'الثاني', 1);
+    const rows = Array.from({ length: 3000 }, (_, i) => [big, i < 1500 ? first : second, `طبق ${i + 1}`, 10, i]);
+    await sql('INSERT INTO products (store_id, category_id, name, price, sort_order) VALUES ?', [rows]);
+    await renderApp(ROUTES, { initialUrl: `/store/${big}` });
+
+    expect(await screen.findByText('طبق 1')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'الثاني' })).toBeTruthy();
+    expect(screen.queryByText('طبق 3000')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /^طبق \d+$/ }).length).toBeLessThan(100);
+  });
+
+  it('a market with thousands of discounted products shows a short العروض row; عرض الكل has the rest (owner, 2026-12-20)', async () => {
+    const mart = await insertStore('ماركت وصّل', 'market', { layout: 'grid' });
+    const grocery = await insertCategory(mart, 'بقالة', 0);
+    const rows = Array.from({ length: 3000 }, (_, i) => [mart, grocery, `صنف ${i + 1}`, 10, 12, i]);
+    await sql('INSERT INTO products (store_id, category_id, name, price, old_price, sort_order) VALUES ?', [rows]);
+    await renderApp(ROUTES, { initialUrl: `/store/${mart}` });
+
+    const deals = await screen.findByTestId('store-deals');
+    expect(within(deals).getByText('صنف 1')).toBeTruthy();
+    expect(within(deals).queryByText('صنف 3000')).toBeNull();
+    expect(within(deals).queryAllByRole('button', { name: /^صنف \d+$/ }).length).toBeLessThanOrEqual(20);
+  });
+
   it('a store closed by its hours says when it opens (capture 2026-11-26, lamha wording)', async () => {
     const later = await insertStore('Maky');
     // Opens two hours from now in Cairo, for one minute.

@@ -237,6 +237,19 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     expect(screen.getByText('2 صنف • 1 خلصان')).toBeTruthy();
   });
 
+  it('منتجات of a store with thousands of products opens drawing only the first rows; search finds the last (owner, 2026-12-20)', async () => {
+    const grocery = await insertCategory(store, 'بقالة', 2);
+    const rows = Array.from({ length: 3000 }, (_, i) => [store, grocery, `صنف ${i + 1}`, 10, i]);
+    await sql('INSERT INTO products (store_id, category_id, name, price, sort_order) VALUES ?', [rows]);
+    await renderApp(ROUTES, { initialUrl: '/partner/products' });
+
+    expect(await screen.findByText('شاورما فراخ')).toBeTruthy();
+    expect(screen.queryByText('صنف 3000')).toBeNull();
+    expect(screen.queryAllByRole('switch').length).toBeLessThan(100);
+    await fireEvent.changeText(screen.getByPlaceholderText('دوّر على صنف'), 'صنف 3000');
+    expect(await screen.findByText('صنف 3000')).toBeTruthy();
+  });
+
   it('منتجات: the pencil changes a price and the calories (D18), live at once (L10 #24)', async () => {
     await renderApp(ROUTES, { initialUrl: '/partner/products' });
     await fireEvent.press(await screen.findByRole('button', { name: 'غيّر سعر شاورما فراخ' }));

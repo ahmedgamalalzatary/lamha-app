@@ -1,7 +1,7 @@
 import { type Category, formatMoney, parseCalories, parseRequestPrice, type Product } from '@tawsela/shared';
 import { Package, Pencil, Search } from 'lucide-react-native';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { SectionList, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -44,15 +44,26 @@ export function PartnerProductsScreen() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(ALL);
   const [editing, setEditing] = useState<Product | null>(null);
-  const all = products.data ?? [];
-  const cats = categories.data ?? [];
+  const all = useMemo(() => products.data ?? [], [products.data]);
+  const cats = useMemo(() => categories.data ?? [], [categories.data]);
   const mains = cats.filter((c) => c.parentId === null);
   const off = all.filter((p) => !p.active).length;
   const q = query.trim();
-  const sections = mains
-    .filter((c) => category === ALL || c.id === category)
-    .map((c) => ({ category: c, items: all.filter((p) => mainOf(cats, p.categoryId) === c.id && (!q || p.name.includes(q))) }))
-    .filter((s) => s.items.length > 0);
+  // Grouped once per change, not on every redraw: a market has thousands of products (owner, 2026-12-20).
+  const sections = useMemo(() => {
+    const byMain = new Map<number, Product[]>();
+    for (const p of all) {
+      if (q && !p.name.includes(q)) continue;
+      const main = mainOf(cats, p.categoryId);
+      const list = byMain.get(main);
+      if (list) list.push(p);
+      else byMain.set(main, [p]);
+    }
+    return cats
+      .filter((c) => c.parentId === null && (category === ALL || c.id === category))
+      .map((c) => ({ category: c, data: byMain.get(c.id) ?? [] }))
+      .filter((s) => s.data.length > 0);
+  }, [all, cats, category, q]);
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -113,20 +124,28 @@ export function PartnerProductsScreen() {
           <EmptyState icon={Package} title={t('partner.noProducts')} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.list}>
-          {sections.map((s) => (
-            <View key={s.category.id} style={styles.section}>
-              <AppText weight="semibold" size={15} color={colors.ink2}>
-                {s.category.name}
-              </AppText>
-              <View style={styles.card}>
-                {s.items.map((p, i) => (
-                  <ProductRow key={p.id} product={p} first={i === 0} onPrice={() => setEditing(p)} />
-                ))}
-              </View>
+        // Rows are drawn only as they scroll into view (a market's thousands of products).
+        <SectionList
+          sections={sections}
+          keyExtractor={(p) => String(p.id)}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          stickySectionHeadersEnabled={false}
+          initialNumToRender={12}
+          maxToRenderPerBatch={12}
+          windowSize={7}
+          removeClippedSubviews
+          renderSectionHeader={({ section }) => (
+            <AppText weight="semibold" size={15} color={colors.ink2} style={styles.sectionTitle}>
+              {section.category.name}
+            </AppText>
+          )}
+          renderItem={({ item, index, section }) => (
+            <View style={[styles.cardPart, index === 0 && styles.cardTop, index === section.data.length - 1 && styles.cardBottom]}>
+              <ProductRow product={item} first={index === 0} onPrice={() => setEditing(item)} />
             </View>
-          ))}
-        </ScrollView>
+          )}
+        />
       )}
       <PriceSheet product={editing} onClose={() => setEditing(null)} />
     </SafeAreaView>
@@ -254,10 +273,13 @@ const useStyles = createStyles(({ colors, shadows }) => ({
   chip: { height: 36, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: colors.sheet, borderWidth: 1, borderColor: colors.line },
   chipOn: { backgroundColor: colors.inkFill, borderColor: colors.inkFill },
   center: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   skeleton: { height: 80, borderRadius: radius.card },
-  section: { gap: spacing.sm },
-  card: { backgroundColor: colors.sheet, borderRadius: radius.lg + 4, overflow: 'hidden', ...shadows.sheet },
+  sectionTitle: { marginTop: spacing.xl, marginBottom: spacing.sm },
+  // A category's white card, one row at a time: the first row rounds its top, the last its bottom.
+  cardPart: { backgroundColor: colors.sheet, overflow: 'hidden' },
+  cardTop: { borderTopLeftRadius: radius.lg + 4, borderTopRightRadius: radius.lg + 4 },
+  cardBottom: { borderBottomLeftRadius: radius.lg + 4, borderBottomRightRadius: radius.lg + 4, ...shadows.sheet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   photo: { width: 56, height: 56, borderRadius: radius.lg },

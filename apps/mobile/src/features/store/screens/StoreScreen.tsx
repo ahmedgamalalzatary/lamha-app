@@ -1,9 +1,9 @@
-import { type Category, productSaving, type StorePage } from '@tawsela/shared';
+import { type Category, type Product, productSaving, type StorePage } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { LayoutGrid } from 'lucide-react-native';
-import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, SectionList, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -147,6 +147,9 @@ export function StoreScreen() {
   );
 }
 
+/** A restaurant category as the menu list takes it: its products are the section's rows. */
+type MenuSection = StorePage['categories'][number] & { data: Product[] };
+
 /**
  * The restaurant layout: header, category tabs (pinned under the bar once scrolled to), then each
  * category's products as a list. A tab or a ☰ row scrolls to its category.
@@ -171,53 +174,76 @@ function MenuList({
   renderTopBar: (tabs: ReactNode) => ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const sections = store.categories.filter((c) => c.products.length > 0);
+  const list = useRef<SectionList<Product, MenuSection>>(null);
+  const sections = useMemo(() => store.categories.filter((c) => c.products.length > 0).map((c) => ({ ...c, data: c.products })), [store]);
   const [active, setActive] = useState(sections[0]?.id);
   const [pinned, setPinned] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const tabsY = useRef(0);
-  const sectionY = useRef(new Map<number, number>());
+  // A tab's jump scrolls past other categories: don't let them take the tab back on the way.
+  const jumping = useRef(false);
+  const target = useRef(0);
   const topOffset = insets.top + BAR_HEIGHT + TABS_HEIGHT;
 
-  // Pin the tabs once they reach the bar, and follow the category in view.
+  // Pin the tabs once they reach the bar.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     onScrollY(y);
     const nextPinned = y >= tabsY.current - insets.top - BAR_HEIGHT;
     if (nextPinned !== pinned) setPinned(nextPinned);
-    let current = sections[0]?.id;
-    for (const s of sections) if ((sectionY.current.get(s.id) ?? Infinity) <= y + topOffset + 1) current = s.id;
-    if (current !== active) setActive(current);
   };
 
+  // Follow the category in view. Rows are drawn only as they scroll in (a menu can have thousands of
+  // products, owner 2026-12-20), so the list says which one is on screen rather than measuring each.
+  // The list must keep the same function for its whole life, hence no dependencies.
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: { section?: unknown }[] }) => {
+    if (jumping.current) return;
+    const first = viewableItems.find((v) => v.section);
+    if (first) setActive((first.section as MenuSection).id);
+  }, []);
+
   const goTo = (id: number) => {
+    const sectionIndex = sections.findIndex((s) => s.id === id);
+    if (sectionIndex < 0) return;
     setActive(id);
-    const y = sectionY.current.get(id);
-    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(0, y - topOffset), animated: true });
+    jumping.current = true;
+    target.current = sectionIndex;
+    list.current?.scrollToLocation({ sectionIndex, itemIndex: 0, viewOffset: topOffset, animated: true });
+    setTimeout(() => (jumping.current = false), 600);
   };
 
   const tabs = <CategoryTabs categories={sections} active={active} onSelect={goTo} onAll={() => setSheetOpen(true)} />;
 
   return (
     <>
-      <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: BOTTOM_ROOM }}>
-        {header}
-        <OfferCards store={store} onVouchers={onVouchers} />
-        {sections.length ? (
-          <View onLayout={(e) => (tabsY.current = e.nativeEvent.layout.y)}>{tabs}</View>
-        ) : (
-          <NoProducts />
-        )}
-        {sections.map((c) => (
-          <View key={c.id} onLayout={(e) => sectionY.current.set(c.id, e.nativeEvent.layout.y)}>
-            <SectionTitle title={c.name} />
-            {c.products.map((p) => (
-              <ProductRow key={p.id} product={p} actions={actions} />
-            ))}
-          </View>
-        ))}
-      </ScrollView>
+      <SectionList
+        ref={list}
+        sections={sections}
+        keyExtractor={(p) => String(p.id)}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onViewableItemsChanged={onViewable}
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        removeClippedSubviews
+        // A far category is not drawn yet: scroll near it first, then jump to it.
+        onScrollToIndexFailed={(info) => {
+          list.current?.getScrollResponder()?.scrollTo({ y: info.averageItemLength * info.index, animated: false });
+          setTimeout(() => list.current?.scrollToLocation({ sectionIndex: target.current, itemIndex: 0, viewOffset: topOffset, animated: true }), 100);
+        }}
+        contentContainerStyle={{ paddingBottom: BOTTOM_ROOM }}
+        ListHeaderComponent={
+          <>
+            {header}
+            <OfferCards store={store} onVouchers={onVouchers} />
+            {sections.length ? <View onLayout={(e) => (tabsY.current = e.nativeEvent.layout.y)}>{tabs}</View> : <NoProducts />}
+          </>
+        }
+        renderSectionHeader={({ section }) => <SectionTitle title={section.name} />}
+        renderItem={({ item }) => <ProductRow product={item} actions={actions} />}
+      />
       {renderTopBar(solid && pinned ? tabs : null)}
       <CategoriesSheet
         visible={sheetOpen}
@@ -238,7 +264,8 @@ function MenuList({
 function Deals({ store, actions }: { store: StorePage; actions: ProductActions }) {
   const styles = useStyles();
   const t = useT();
-  const deals = store.categories.flatMap((c) => c.products).filter((p) => p.active && productSaving(p) > 0);
+  // The first few only: a market can discount thousands; "عرض الكل" opens them all (owner, 2026-12-20).
+  const deals = store.categories.flatMap((c) => c.products).filter((p) => p.active && productSaving(p) > 0).slice(0, DEALS_ROW);
   if (!deals.length) return null;
   return (
     <View testID="store-deals" style={styles.deals}>
@@ -260,6 +287,8 @@ function Deals({ store, actions }: { store: StorePage; actions: ProductActions }
 }
 
 const DEAL_WIDTH = 150;
+/** How many discounted products the العروض row shows. */
+const DEALS_ROW = 20;
 /** lamha's "الأقسام": four pictures to a row. */
 const GRID = 4;
 
