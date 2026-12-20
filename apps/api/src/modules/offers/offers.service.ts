@@ -69,6 +69,9 @@ const toVoucher = (row: CouponRow): Voucher => ({
 const liveNow = (now: Date): SQL =>
   and(eq(coupons.active, true), or(isNull(coupons.startsAt), lte(coupons.startsAt, now)), or(isNull(coupons.endsAt), gte(coupons.endsAt, now)))!;
 
+/** Only a code with a total limit needs its uses counted to be shown (capacity review #9). */
+const limitedIds = (rows: CouponRow[]): number[] => rows.filter((r) => r.totalLimit !== null).map((r) => r.id);
+
 /** A code applied at checkout. */
 export interface AppliedCoupon {
   row: CouponRow;
@@ -300,7 +303,7 @@ export class OffersService {
         ),
       )
       .orderBy(sql`${coupons.storeId} IS NULL`, desc(coupons.id));
-    const used = await this.usesOf(rows.map((r) => r.id));
+    const used = await this.usesOf(limitedIds(rows));
     return rows.filter((r) => r.totalLimit === null || (used.get(r.id) ?? 0) < r.totalLimit).map(toVoucher);
   }
 
@@ -371,7 +374,7 @@ export class OffersService {
         .from(products)
         .where(and(inArray(products.storeId, ids), eq(products.active, true), isNotNull(products.oldPrice), gt(products.oldPrice, products.price))),
     ]);
-    const used = await this.usesOf(own.map((c) => c.id));
+    const used = await this.usesOf(limitedIds(own));
     for (const c of own) {
       const offers = map.get(c.storeId!)!;
       if (!offers.voucher && (c.totalLimit === null || (used.get(c.id) ?? 0) < c.totalLimit)) offers.voucher = toVoucher(c);

@@ -252,8 +252,15 @@ export class CatalogService {
       row.usesTiers ? this.settings.tiers() : [],
     ]);
     const products = await this.catalog.withChoices(rows);
+    // Each category's products, in their own order, from one pass over the menu (capacity review #10).
+    const byCategory = new Map<number, typeof products>();
+    for (const p of products) {
+      const items = byCategory.get(p.categoryId);
+      if (items) items.push(p);
+      else byCategory.set(p.categoryId, [p]);
+    }
     const all = categories.map((c) => {
-      const items = products.filter((p) => p.categoryId === c.id);
+      const items = byCategory.get(c.id) ?? [];
       return { ...toCategory(c, items.length), products: items };
     });
     const filled = new Set(all.filter((c) => c.products.length).flatMap((c) => (c.parentId ? [c.id, c.parentId] : [c.id])));

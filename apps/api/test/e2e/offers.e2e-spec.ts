@@ -190,6 +190,10 @@ describe('offers, codes and banners (e2e, contract §8.2, §8.4, §8.7, §8.10, 
       await quote({ couponCode: 'Black Friday' })
         .expect(422)
         .expect(({ body }) => expect(body.code).toBe('COUPON_GONE'));
+      // Used up: gone from the badge and the store's قسائمي sheet.
+      expect((await row(store)).offers.voucher).toBeNull();
+      const page: StorePage = (await http().get(`/v1/catalog/stores/${store}`).set(customer).expect(200)).body;
+      expect(page.vouchers).toEqual([]);
     });
   });
 

@@ -5,6 +5,7 @@ import { APP_PLATFORMS, APP_SEEN_EVERY_MS, APP_VERSION_HEADERS, type AppPlatform
 import type { Request } from 'express';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator.js';
 import { GUEST_OK, IS_PUBLIC, SIGN_IN_OPTIONAL } from '../../../common/decorators/public.decorator.js';
+import { keepVerifiedStore } from '../../../common/guards/verified-store.js';
 import { UsersRepository } from '../../users/users.repository.js';
 import { type UserRow } from '@tawsela/db';
 import type { AccessPayload } from '../auth.service.js';
@@ -49,6 +50,7 @@ export class AccessTokenGuard implements CanActivate {
     const row = await this.users.findLiveById(payload.sub);
     if (!row || row.disabledAt) return undefined;
     if (payload.ver !== row.sessionVersion) return undefined;
+    keepVerifiedStore(req, row.storeId);
     await this.noteApp(req, row);
     return row.role === 'admin' ? { id: row.id, role: row.role, owner: row.isOwner } : { id: row.id, role: row.role };
   }

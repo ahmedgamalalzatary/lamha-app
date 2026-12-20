@@ -119,6 +119,16 @@ describe('partner accounts and the store guard (e2e, contract §2, §11.1, §11.
       expect(res.body.code).toBe('NO_STORE');
     });
 
+    it('a partner moved to another store, or off it, sees that on the next call with the same sign-in (capacity review #2)', async () => {
+      const bearer = { Authorization: `Bearer ${await signIn('01000000002')}` };
+      expect((await http().get('/v1/partner/store').set(bearer).expect(200)).body.id).toBe(store);
+      const other = await insertStore({ name: 'كشري الحادقة' });
+      await sql('UPDATE users SET store_id = ? WHERE id = ?', [other, partner]);
+      expect((await http().get('/v1/partner/store').set(bearer).expect(200)).body.id).toBe(other);
+      await sql('UPDATE users SET store_id = NULL WHERE id = ?', [partner]);
+      expect((await http().get('/v1/partner/store').set(bearer).expect(403)).body.code).toBe('NO_STORE');
+    });
+
     it('refuses a customer, a driver and an admin', async () => {
       for (const [i, role] of (['customer', 'driver', 'admin'] as const).entries()) {
         await insertUser(role, `0101111111${i}`, PASSWORD);

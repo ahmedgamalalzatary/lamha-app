@@ -6,7 +6,7 @@ import { apiOrigin } from '@/core/api/client';
 import { session, useSession } from '@/core/auth/session';
 import { liveSocketOptions, renewAndReconnect } from '@/core/api/live-reconnect';
 import { CHAT_KEY } from '@/features/chat/api/chat';
-import { ordersApi, ordersKey } from '../api/orders';
+import { customerOrderChanged, ordersApi, ordersKey } from '../api/orders';
 
 /**
  * The customer's orders, live (contract §8.8, §12 S3): a change of status or captain refreshes طلباتي
@@ -32,7 +32,7 @@ export function useCustomerLive(): void {
       refresh();
       void queries.invalidateQueries({ queryKey: CHAT_KEY });
     });
-    socket.on(ORDER_SOCKET_EVENTS.status, refresh);
+    socket.on(ORDER_SOCKET_EVENTS.status, ({ id }: { id: number }) => customerOrderChanged(queries, customerId, id));
     // Live tracking (§8.8): the delivery man moved; his marker moves without reading the order again.
     socket.on(ORDER_SOCKET_EVENTS.driverSpot, ({ orderId, lat, lng, at }: DriverSpotEvent) => {
       const key = [...ordersKey, customerId, orderId];

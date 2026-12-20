@@ -1,10 +1,19 @@
 import { type CustomerCancelInput, type CustomerOrderDetails, type MyOrder, newerSpot, type ReorderResult } from '@tawsela/shared';
-import { replaceEqualDeep, useQuery } from '@tanstack/react-query';
+import { type QueryClient, replaceEqualDeep, useQuery } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
 import { useSession } from '@/core/auth/session';
 
-/** Every customer order query starts with this, so one live status change refreshes them all. */
+/** Every customer order query starts with this: ['orders', userId] is طلباتي, ['orders', userId, id] one order. */
 export const ordersKey = ['orders'] as const;
+
+/**
+ * One order's status or captain changed (live): طلباتي and that order are read again, not the
+ * customer's other open orders (capacity review #6). A reconnect still refreshes them all.
+ */
+export function customerOrderChanged(client: QueryClient, userId: number, id: number): void {
+  void client.invalidateQueries({ queryKey: [...ordersKey, userId], exact: true });
+  void client.invalidateQueries({ queryKey: [...ordersKey, userId, id], exact: true });
+}
 
 export const ordersApi = {
   list: () => api<MyOrder[]>('/me/orders'),

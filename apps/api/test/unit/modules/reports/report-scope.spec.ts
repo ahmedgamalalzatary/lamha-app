@@ -2,6 +2,7 @@ import { type ExecutionContext, HttpException } from '@nestjs/common';
 import { MySqlDialect, mysqlTable, timestamp } from 'drizzle-orm/mysql-core';
 import { inPeriod, reportPeriod } from '../../../../src/modules/reports/report-period.js';
 import { ReportScopeGuard } from '../../../../src/modules/reports/report-scope.guard.js';
+import { keepVerifiedStore } from '../../../../src/common/guards/verified-store.js';
 
 // 2026-11-30 13:00 in Cairo (UTC+2 in winter).
 const NOW = new Date('2026-11-30T11:00:00Z');
@@ -99,6 +100,17 @@ describe('ReportScopeGuard (D0: the admin, or the partner\'s own store)', () => 
     const req: Req = { user: { id: 5, role: 'partner' }, query: { storeId: '9' } };
     await expect(guard({ storeId: 3 }, [3, 9]).canActivate(ctx(req))).resolves.toBe(true);
     expect(req.reportStoreId).toBe(3);
+  });
+
+  it('takes the partner\'s store from the account the sign-in check just read, without reading it again (capacity review #2)', async () => {
+    const req: Req = { user: { id: 5, role: 'partner' }, query: {} };
+    keepVerifiedStore(req, 3);
+    const g = guard({ storeId: 9 }, [3, 9]);
+    await expect(g.canActivate(ctx(req))).resolves.toBe(true);
+    expect(req.reportStoreId).toBe(3);
+    const empty: Req = { user: { id: 5, role: 'partner' }, query: {} };
+    keepVerifiedStore(empty, null);
+    expect(await fails(guard({ storeId: 9 }, [9]).canActivate(ctx(empty)))).toEqual(['NO_STORE', 403]);
   });
 
   it('refuses a partner with no store', async () => {

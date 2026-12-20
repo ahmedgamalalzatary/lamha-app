@@ -46,6 +46,16 @@ export const cartKeys = {
   store: (userId: number | undefined, storeId: number) => ['cart', userId, storeId] as const,
 };
 
+/**
+ * سلاتي's card shows the cart and "<n> أصناف" (its lines): the same cart with as many lines as
+ * before (a quantity, a note, the mode) leaves it as it was, so it is not read again (capacity review #8).
+ */
+export function cartListUnchanged(before: CartResponse | undefined, after: CartResponse): boolean {
+  const was = before?.cart;
+  const now = after.cart;
+  return !!was && !!now && was.id === now.id && was.lines.length === now.lines.length;
+}
+
 /** After a store's cart changed: "سلاتي" counts again. */
 export function cartChanged(client: QueryClient, userId: number | undefined) {
   void client.invalidateQueries({ queryKey: cartKeys.list(userId), exact: true });
@@ -78,8 +88,9 @@ export function useCart(storeId: number) {
         if (current()) {
           await client.cancelQueries({ queryKey: key, exact: true });
           if (current()) {
+            const before = client.getQueryData<CartResponse>(key);
             client.setQueryData(key, result);
-            cartChanged(client, userId);
+            if (!cartListUnchanged(before, result)) cartChanged(client, userId);
           }
         }
         return result;

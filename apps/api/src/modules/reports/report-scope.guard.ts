@@ -11,6 +11,7 @@ import {
 import { ApiException } from '../../common/api-exception.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
+import { partnerStoreId } from '../../common/guards/verified-store.js';
 import { CatalogRepository } from '../catalog/catalog.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
 
@@ -34,8 +35,8 @@ export class ReportScopeGuard implements CanActivate {
       return true;
     }
     if (req.user?.role !== 'partner') throw new ForbiddenException('Your account cannot do this');
-    const account = await this.users.findLiveById(req.user.id);
-    const store = account?.storeId ? await this.catalog.findStore(account.storeId) : undefined;
+    const storeId = await partnerStoreId(req, req.user.id, this.users);
+    const store = storeId ? await this.catalog.findStore(storeId) : undefined;
     if (!store) throw new ApiException(HttpStatus.FORBIDDEN, 'NO_STORE', 'This partner account has no store');
     req.reportStoreId = store.id;
     return true;

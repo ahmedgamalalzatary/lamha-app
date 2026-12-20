@@ -10,6 +10,7 @@ import {
 import { ApiException } from '../../../common/api-exception.js';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../../common/decorators/roles.decorator.js';
+import { partnerStoreId } from '../../../common/guards/verified-store.js';
 import { type StoreRow } from '@tawsela/db';
 import { CatalogRepository } from '../../catalog/catalog.repository.js';
 import { UsersRepository } from '../../users/users.repository.js';
@@ -29,8 +30,8 @@ export class PartnerStoreGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<PartnerRequest>();
-    const account = req.user && (await this.users.findLiveById(req.user.id));
-    const store = account?.storeId ? await this.catalog.findStore(account.storeId) : undefined;
+    const storeId = req.user && (await partnerStoreId(req, req.user.id, this.users));
+    const store = storeId ? await this.catalog.findStore(storeId) : undefined;
     if (!store) throw new ApiException(HttpStatus.FORBIDDEN, 'NO_STORE', 'This partner account has no store');
     req.store = store;
     return true;
