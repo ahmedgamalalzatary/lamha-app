@@ -28,12 +28,16 @@ function Box({ label, href, outside, children }: { label: string; href: string |
   );
 }
 
+/** The support chat with someone on the order, about it (owner's pick 2026-12-20): theirs, or a new one. */
+const chatAbout = (userId: number, o: AdminOrder) => `/customers/chats?to=${userId}&order=${o.id}`;
+
 /** العميل and المزود in the orders table: call, place on the map, support chat and the rest of the details, over the name. */
 export function PersonCell({ order: o, side, onMore }: { order: AdminOrder; side: Side; onMore: () => void }) {
   const can = useCan();
   const who = side === 'customer' ? o.customer : o.store;
   const kind = side === 'customer' ? 'العميل' : 'المتجر';
-  const chat = can('chats.customers.read') && who.chatId !== null ? `/customers/chats?chat=${who.chatId}` : null;
+  const account = side === 'customer' ? o.customer.id : o.store.partnerId;
+  const chat = can('chats.customers.read') && account !== null ? chatAbout(account, o) : null;
   return (
     <div className="mx-auto flex w-28 flex-col items-center gap-1.5">
       <div className="flex gap-1">
@@ -43,7 +47,7 @@ export function PersonCell({ order: o, side, onMore }: { order: AdminOrder; side
         <Box label={who.location ? `موقع ${kind} على الخريطة` : `موقع ${kind} مش متسجل`} href={who.location ? mapLink(who.location) : null} outside>
           <MapPin className="size-3.5" aria-hidden />
         </Box>
-        <Box label={chat ? `محادثة الدعم مع ${kind}` : `مفيش محادثة دعم مع ${kind}`} href={chat}>
+        <Box label={chat ? `محادثة مع ${kind} عن الطلب #${o.code}` : `مفيش محادثة مع ${kind}`} href={chat}>
           <Headset className="size-3.5" aria-hidden />
         </Box>
         <button type="button" aria-label={`بيانات ${kind} للطلب #${o.code}`} title={`بيانات ${kind}`} onClick={onMore} className={`${BOX} hover:bg-tw-50 hover:text-tw`}>
@@ -54,6 +58,20 @@ export function PersonCell({ order: o, side, onMore }: { order: AdminOrder; side
         {who.name}
       </span>
     </div>
+  );
+}
+
+/** الكابتن in the orders table: who carries it, with a chat with him about the order once there is one. */
+export function CaptainCell({ order: o, text }: { order: AdminOrder; text: string | null }) {
+  const can = useCan();
+  if (!o.driver) return <>{text ?? '—'}</>;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Box label={can('chats.drivers.read') ? `محادثة مع الكابتن عن الطلب #${o.code}` : 'مفيش محادثة مع الكابتن'} href={can('chats.drivers.read') ? chatAbout(o.driver.id, o) : null}>
+        <Headset className="size-3.5" aria-hidden />
+      </Box>
+      {text}
+    </span>
   );
 }
 

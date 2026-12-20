@@ -216,8 +216,8 @@ export interface PlacedOrder {
 export interface AdminOrder extends CustomerOrder {
   /** chatId: their support chat, null before they ever wrote. address and location: where this order goes. */
   customer: { id: number; name: string; phone: string; address: string | null; location: LatLng | null; chatId: number | null };
-  /** address and area: where the store is; phone and chatId: its first partner account's. */
-  store: CustomerOrder['store'] & { area: string | null; address: string | null; location: LatLng | null; phone: string | null; chatId: number | null };
+  /** address and area: where the store is; partnerId, phone and chatId: its first partner account's. */
+  store: CustomerOrder['store'] & { area: string | null; address: string | null; location: LatLng | null; partnerId: number | null; phone: string | null; chatId: number | null };
   /** المنطقة: the zone it is delivered in, or the store's for a pickup. */
   area: string | null;
   /** التسليم: when it was delivered; null until then. */

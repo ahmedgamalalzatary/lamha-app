@@ -1006,7 +1006,7 @@ export class OrdersService implements OnModuleInit {
     const etaOf = (order: OrderRow, promised: number) => this.etaOf(order, promised, now);
     return rows.map(({ order, store, storeSpot, storeArea, area, customerChat, deliveredBy, customer, driver, promised }) => ({
       ...toCustomerOrder(order, store, counts.get(order.id) ?? 0),
-      store: { ...store, area: storeArea, address: storeSpot.address, location: locationOf(storeSpot), phone: null, chatId: null, ...contacts.get(store.id) },
+      store: { ...store, area: storeArea, address: storeSpot.address, location: locationOf(storeSpot), partnerId: null, phone: null, chatId: null, ...contacts.get(store.id) },
       customer: {
         id: customer.id,
         name: `${customer.firstName} ${customer.lastName}`.trim(),
@@ -1041,12 +1041,12 @@ export class OrdersService implements OnModuleInit {
     return new Map(rows.map((r) => [r.id, r.at.toISOString()]));
   }
 
-  /** How to reach each store: its first partner account's phone and support chat. */
-  private async storeContacts(db: Db | Tx, ids: number[]): Promise<Map<number, { phone: string; chatId: number | null }>> {
-    const found = new Map<number, { phone: string; chatId: number | null }>();
+  /** How to reach each store: its first partner account, its phone and support chat. */
+  private async storeContacts(db: Db | Tx, ids: number[]): Promise<Map<number, { partnerId: number; phone: string; chatId: number | null }>> {
+    const found = new Map<number, { partnerId: number; phone: string; chatId: number | null }>();
     if (!ids.length) return found;
     const rows = await db
-      .select({ storeId: users.storeId, phone: users.phone, chatId: supportChats.id })
+      .select({ storeId: users.storeId, partnerId: users.id, phone: users.phone, chatId: supportChats.id })
       .from(users)
       .leftJoin(supportChats, eq(supportChats.customerId, users.id))
       .where(and(eq(users.role, 'partner'), inArray(users.storeId, ids), isNull(users.deletedAt), isNull(users.disabledAt)))

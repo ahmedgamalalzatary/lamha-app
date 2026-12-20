@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { type AdminChat, type AdminChatThread, type AdminFaq, CATALOG, type ChatMessage, type ChatUnread, type CustomerChat, type Faq, type UploadedImage } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, type AdminFaq, CATALOG, type ChatAbout, type ChatAboutSent, type ChatMessage, type ChatUnread, type CustomerChat, type Faq, type UploadedImage } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -9,7 +9,7 @@ import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ChatService } from './chat.service.js';
-import { ChatMessageDto, ChatPageQuery, ChatReplyDto, ChatsQuery, ChatStatusDto, FaqDto, FaqOrderDto, FaqPatchDto } from './dto/chat.dto.js';
+import { ChatAboutDto, ChatAboutQuery, ChatMessageDto, ChatPageQuery, ChatReplyDto, ChatsQuery, ChatStatusDto, FaqDto, FaqOrderDto, FaqPatchDto } from './dto/chat.dto.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** كلّم الدعم (L12 #15): the account's own thread. Customers, stores ("احصل على مساعدة") and drivers (B1). */
@@ -96,6 +96,20 @@ export class AdminChatController {
   photo(@UploadedFile() file?: { buffer: Buffer }): Promise<UploadedImage> {
     if (!file) throw new ApiException(HttpStatus.BAD_REQUEST, 'IMAGE_INVALID', 'Add a photo (JPEG, PNG or WebP) in the image field');
     return this.uploads.saveImage(file.buffer, 'requests');
+  }
+
+  @Get('about')
+  @ApiOperation({ summary: "Who and which order, before the team writes first about it: the order's customer, its store's partner or its driver, and their thread (null before any)" })
+  @Permission('chats.customers.read', 'chats.drivers.read')
+  about(@CurrentUser() me: AuthUser, @Query() query: ChatAboutQuery): Promise<ChatAbout> {
+    return this.chat.about(me, query.user, query.order);
+  }
+
+  @Post('about')
+  @ApiOperation({ summary: "The team writes first about an order, in that person's one thread (made when missing); the message carries the order and the person is pushed" })
+  @Permission('chats.customers.reply', 'chats.drivers.reply')
+  writeAbout(@CurrentUser() me: AuthUser, @Body() body: ChatAboutDto): Promise<ChatAboutSent> {
+    return this.chat.writeAbout(me, body);
   }
 
   @Get(':id')

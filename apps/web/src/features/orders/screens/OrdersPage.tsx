@@ -28,7 +28,7 @@ import { useCan } from '@/features/auth/permissions';
 import { useAdminOrders, useAssignableDrivers, useCancelOrder, useOrderStatus } from '../api/orders';
 import { OrderChatDialog } from './OrderChatDialog';
 import { OrderEditDialog } from './OrderEditDialog';
-import { PersonCell, PersonDialog, type Side } from './OrderPeople';
+import { CaptainCell, PersonCell, PersonDialog, type Side } from './OrderPeople';
 import { OrderReceiptDialog } from './OrderReceipt';
 import { cairoDate, cairoTime, deliveryText, sinceText, spanText } from '../order-text';
 
@@ -227,7 +227,7 @@ function orderColumns(rows: AdminOrder[], now: number, on: Actions): Column<Admi
     { key: 'placed', label: 'وقت الطلب', value: (o) => o.createdAt, render: (o) => <Two first={<span dir="ltr">{cairoDate(o.createdAt)}</span>} second={<span dir="ltr">{cairoTime(o.createdAt)}</span>} /> },
     { key: 'customer', label: 'العميل', value: (o) => o.customer.name, render: (o) => <PersonCell order={o} side="customer" onMore={() => on.person(o, 'customer')} /> },
     { key: 'store', label: 'المزود', value: (o) => o.store.name, render: (o) => <PersonCell order={o} side="store" onMore={() => on.person(o, 'store')} /> },
-    { key: 'captain', label: 'الكابتن', value: captainOf },
+    { key: 'captain', label: 'الكابتن', value: captainOf, render: (o) => <CaptainCell order={o} text={captainOf(o)} /> },
     {
       key: 'handed',
       label: 'التسليم',

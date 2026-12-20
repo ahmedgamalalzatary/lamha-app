@@ -45,6 +45,34 @@ export class ChatReplyDto {
   photos?: string[];
 }
 
+/** POST /v1/admin/support/chats/about: the team writes first, about an order, to someone on it. */
+export class ChatAboutDto extends ChatReplyDto {
+  @ApiProperty({ description: "The order's customer, its store's partner or its driver" })
+  @IsInt()
+  @Min(1)
+  userId: number;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  orderId: number;
+}
+
+/** GET /v1/admin/support/chats/about?user=&order= */
+export class ChatAboutQuery {
+  @ApiProperty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  user: number;
+
+  @ApiProperty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  order: number;
+}
+
 /** `before` is the last page's `next`. */
 export class ChatPageQuery {
   @ApiPropertyOptional()

@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type AdminChat, type AdminChatThread, type AdminFaq, CHAT, type ChatMessage, type ChatParty, type ChatStatus, type ChatUnread, type FaqInput } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, type AdminFaq, CHAT, type ChatAbout, type ChatAboutSent, type ChatMessage, type ChatParty, type ChatStatus, type ChatUnread, type FaqInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { uploadImage } from '@/core/api/uploads';
 
@@ -42,6 +42,27 @@ export function useReply(id: number) {
       const paths: string[] = [];
       for (const file of photos) paths.push((await uploadImage(file, '/admin/support/chats/photos')).url);
       return api.request<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text, photos: paths } });
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: CHATS }),
+  });
+}
+
+/** Who and which order, before the team writes first about it (from the orders table's headset). */
+export const useChatAbout = (about: { user: number; order: number } | null) =>
+  useQuery({
+    queryKey: [...CHATS, 'about', about?.user, about?.order],
+    queryFn: () => api.request<ChatAbout>(`/admin/support/chats/about?user=${about!.user}&order=${about!.order}`),
+    enabled: about !== null,
+  });
+
+/** A message carrying the order, in the person's thread; the first one makes the thread. */
+export function useWriteAbout(about: { user: number; order: number }) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ text, photos }: { text: string; photos: File[] }) => {
+      const paths: string[] = [];
+      for (const file of photos) paths.push((await uploadImage(file, '/admin/support/chats/photos')).url);
+      return api.request<ChatAboutSent>('/admin/support/chats/about', { method: 'POST', body: { userId: about.user, orderId: about.order, text, photos: paths } });
     },
     onSuccess: () => client.invalidateQueries({ queryKey: CHATS }),
   });

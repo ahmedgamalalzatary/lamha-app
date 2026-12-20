@@ -4,6 +4,9 @@ import {
   type AdminChatThread,
   type AdminFaq,
   CHAT,
+  type ChatAbout,
+  type ChatAboutInput,
+  type ChatAboutSent,
   CHAT_PARTY_KEYS,
   type ChatMessage,
   type ChatMessageInput,
@@ -21,7 +24,7 @@ import {
   type OrderStatus,
   type Role,
 } from '@tawsela/shared';
-import { and, asc, count, desc, eq, gt, inArray, lt, max, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
@@ -78,20 +81,11 @@ export class ChatService {
     const problem = chatMessageProblem({ text, photos });
     if (problem) throw new BadRequestException(problem === 'empty' ? 'Write a message or add a photo' : `Invalid message (${problem})`);
     if (input.orderId !== undefined) {
-      // A customer's own order; a store's, one placed at its store; a driver's, one he carries (B1).
-      const [me] = await this.db.select({ role: users.role, storeId: users.storeId }).from(users).where(eq(users.id, customer.id));
-      const owns =
-        me?.role === 'partner'
-          ? me.storeId === null
-            ? sql`false`
-            : eq(orders.storeId, me.storeId)
-          : me?.role === 'driver'
-            ? eq(orders.driverId, customer.id)
-            : eq(orders.customerId, customer.id);
+      const [me] = await this.db.select({ id: users.id, role: users.role, storeId: users.storeId }).from(users).where(eq(users.id, customer.id));
       const [order] = await this.db
         .select({ id: orders.id })
         .from(orders)
-        .where(and(eq(orders.id, input.orderId), owns));
+        .where(and(eq(orders.id, input.orderId), me ? onOrder(me) : sql`false`));
       if (!order) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'You have no order with this id');
     }
     const now = new Date();
@@ -179,20 +173,50 @@ export class ChatService {
     const problem = chatMessageProblem({ text: reply, photos });
     if (problem) throw new BadRequestException(problem === 'empty' ? 'Write a message or add a photo' : `Invalid message (${problem})`);
     const chat = await this.chatFor(me, chatId, 'reply');
+    return this.message(await this.answer(me, chat, reply, photos, null));
+  }
+
+  /**
+   * Before the team writes first about an order (owner's pick 2026-12-20): the person on it (its
+   * customer, its store's partner or its driver), their side, their thread if any, and the order.
+   */
+  async about(me: AuthUser, userId: number, orderId: number): Promise<ChatAbout> {
+    const { person, party, order } = await this.personOn(userId, orderId);
+    await this.may(me, party, 'read');
+    const [chat] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, person.id));
+    return { chatId: chat?.id ?? null, party, person: { id: person.id, name: nameOf(person), phone: person.phone, store: person.store }, order };
+  }
+
+  /** The team writes first about an order, in the person's one thread; the first message makes it. */
+  async writeAbout(me: AuthUser, input: ChatAboutInput): Promise<ChatAboutSent> {
+    const text = input.text.trim();
+    const photos = input.photos ?? [];
+    const problem = chatMessageProblem({ text, photos });
+    if (problem) throw new BadRequestException(problem === 'empty' ? 'Write a message or add a photo' : `Invalid message (${problem})`);
+    const { person, party } = await this.personOn(input.userId, input.orderId);
+    await this.may(me, party, 'reply');
+    const [had] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, person.id));
+    if (!had) await this.db.insert(supportChats).ignore().values({ customerId: person.id, party, lastMessageAt: new Date() });
+    const [chat] = await this.db.select().from(supportChats).where(eq(supportChats.customerId, person.id));
+    const messageId = await this.answer(me, chat!, text, photos, input.orderId);
+    return { chatId: chat!.id, message: await this.message(messageId) };
+  }
+
+  /** The team's message: opens a closed thread again (the person is waiting on it), told live and pushed. */
+  private async answer(me: AuthUser, chat: SupportChatRow, text: string, photos: string[], orderId: number | null): Promise<number> {
     const now = new Date();
     const messageId = await this.db.transaction(async (tx) => {
-      // Answering a closed thread opens it again: the customer is waiting on it.
       await tx
         .update(supportChats)
         .set({ status: 'open', closedAt: null, closedById: null, customerUnread: sql`${supportChats.customerUnread} + 1`, lastMessageAt: now })
-        .where(eq(supportChats.id, chatId));
-      const [res] = await tx.insert(supportMessages).values({ chatId, sender: 'admin', adminId: me.id, text: reply, photos, createdAt: now });
+        .where(eq(supportChats.id, chat.id));
+      const [res] = await tx.insert(supportMessages).values({ chatId: chat.id, sender: 'admin', adminId: me.id, text, photos, orderId, createdAt: now });
       return res.insertId;
     });
     this.live.toCustomerChat(chat.customerId);
-    this.live.toAdminsChat(chatId, chat.party);
-    this.notifications.tell([chat.customerId], (locale) => notice('support_reply', locale, { text: preview(reply, photos.length) }), { path: '/support-chat', keep: false });
-    return this.message(messageId);
+    this.live.toAdminsChat(chat.id, chat.party);
+    this.notifications.tell([chat.customerId], (locale) => notice('support_reply', locale, { text: preview(text, photos.length) }), { path: '/support-chat', keep: false });
+    return messageId;
   }
 
   async adminRead(me: AuthUser, chatId: number): Promise<void> {
@@ -266,11 +290,38 @@ export class ChatService {
   private async chatFor(me: AuthUser, chatId: number, need: 'read' | 'reply'): Promise<SupportChatRow> {
     const [chat] = await this.db.select().from(supportChats).where(eq(supportChats.id, chatId));
     if (!chat) throw noChat();
-    if (!me.owner) {
-      const keys = await this.accounts.permissionsOf(me.id);
-      if (!keys.includes(CHAT_PARTY_KEYS[chat.party][need])) throw noSide();
-    }
+    await this.may(me, chat.party, need);
     return chat;
+  }
+
+  /** 403 unless this admin may read (or answer) this side. */
+  private async may(me: AuthUser, party: ChatParty, need: 'read' | 'reply'): Promise<void> {
+    if (me.owner) return;
+    const keys = await this.accounts.permissionsOf(me.id);
+    if (!keys.includes(CHAT_PARTY_KEYS[party][need])) throw noSide();
+  }
+
+  /** The order's customer, its store's partner or its driver, and the order as a message shows it; 404 for anyone else. */
+  private async personOn(userId: number, orderId: number) {
+    const [person] = await this.db
+      .select({ ...WRITER, role: users.role, storeId: users.storeId })
+      .from(users)
+      .leftJoin(stores, storeOf())
+      .where(and(eq(users.id, userId), isNull(users.deletedAt)));
+    const [order] =
+      person && person.role !== 'admin'
+        ? await this.db
+            .select({ id: orders.id, status: orders.status, total: orders.total, store: stores.name })
+            .from(orders)
+            .innerJoin(stores, eq(stores.id, orders.storeId))
+            .where(and(eq(orders.id, orderId), onOrder(person)))
+        : [];
+    if (!person || !order) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'This account is not on this order');
+    return {
+      person,
+      party: chatPartyOf(person.role),
+      order: { id: order.id, code: codeOf(order.id), store: order.store, status: order.status, total: Number(order.total) },
+    };
   }
 
   private async faq(id: number): Promise<AdminFaq> {
@@ -356,6 +407,12 @@ function toAdminChat(chat: SupportChatRow, customer: Customer, last: SupportMess
     last: { from: last?.sender ?? 'customer', text: last?.text ?? '', photos: last?.photos.length ?? 0, at: (last?.createdAt ?? chat.lastMessageAt).toISOString() },
     unread: chat.adminUnread,
   };
+}
+
+/** A customer's own order; a store's, one placed at its store; a driver's, one he carries (B1). */
+function onOrder(who: { id: number; role: Role; storeId: number | null }) {
+  if (who.role === 'partner') return who.storeId === null ? sql`false` : eq(orders.storeId, who.storeId);
+  return who.role === 'driver' ? eq(orders.driverId, who.id) : eq(orders.customerId, who.id);
 }
 
 /** A store partner's store; a customer has none. */

@@ -83,6 +83,30 @@ export interface ChatReplyInput {
   photos?: string[];
 }
 
+/**
+ * GET /v1/admin/support/chats/about?user=&order=: the team writes first, about an order, to its customer,
+ * its store's partner or its driver (owner's pick 2026-12-20). Their one support thread, made by the first
+ * message when they never wrote (chatId null until then).
+ */
+export interface ChatAbout {
+  chatId: number | null;
+  party: ChatParty;
+  person: AdminChat['customer'];
+  order: NonNullable<ChatMessage['order']>;
+}
+
+/** POST /v1/admin/support/chats/about: a message carrying the order, in the person's thread. */
+export interface ChatAboutInput extends ChatReplyInput {
+  userId: number;
+  orderId: number;
+}
+
+/** What POST /v1/admin/support/chats/about answers: the thread (new or not) and the message. */
+export interface ChatAboutSent {
+  chatId: number;
+  message: ChatMessage;
+}
+
 /** GET /v1/admin/support/chats/unread: the threads waiting on the team, per side the account may read. */
 export type ChatUnread = Partial<Record<ChatParty, number>>;
 
