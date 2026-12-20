@@ -123,8 +123,8 @@ function AddressForm({ editId }: { editId: number | undefined }) {
   });
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
-      <TopBar title={editId === undefined ? t('address.new') : t('address.editTitle')} style={{ paddingTop: insets.top }} />
+    <KeyboardAvoidingView behavior="padding" style={[styles.screen, { paddingTop: insets.top }]}>
+      <TopBar title={editId === undefined ? t('address.new') : t('address.editTitle')} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} keyboardShouldPersistTaps="handled">
         <View style={styles.miniMap}>
           {spot && mapAvailable() ? (
@@ -209,16 +209,16 @@ function AddressForm({ editId }: { editId: number | undefined }) {
 
         <TextField label={t('address.building')} value={building} onChangeText={setBuilding} maxLength={120} />
         <View style={styles.pair}>
-          <View style={styles.flex}>
+          <View style={styles.field}>
             <TextField label={t('address.apartment')} value={apartment} onChangeText={setApartment} maxLength={60} error={errorText('apartment')} />
           </View>
-          <View style={styles.flex}>
+          <View style={styles.field}>
             <TextField label={t('address.floor')} value={floor} onChangeText={setFloor} maxLength={30} />
           </View>
         </View>
         <TextField label={t('address.street')} value={street} onChangeText={setStreet} maxLength={160} />
         <View style={styles.pair}>
-          <View style={styles.flex}>
+          <View style={styles.field}>
             <TextField
               label={t('address.phone')}
               value={phone}
@@ -262,6 +262,8 @@ const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { gap: spacing.lg, paddingHorizontal: spacing.lg },
   flex: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
+  /** A field in a pair: no alignItems, so it fills its half. */
+  field: { flex: 1 },
   miniMap: {
     height: 160,
     marginHorizontal: -spacing.lg,
