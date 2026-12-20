@@ -184,7 +184,7 @@ describe('the customer\'s orders: status, details and "اطلب تاني" (e2e, 
     await sql('INSERT INTO shifts (driver_id, starts_at, ends_at, started_at) VALUES (?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 4 HOUR, UTC_TIMESTAMP())', [driver]);
     await http().post(`/v1/partner/orders/${id}/accept`).set(partner).expect(200);
     await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: driver }).expect(204);
-    expect((await details(id).expect(200)).body).toMatchObject({ status: 'preparing', driver: { name: 'محمود صبري' } });
+    expect((await details(id).expect(200)).body).toEqual(expect.objectContaining({ status: 'preparing', driver: { name: 'محمود صبري', phone: '01011111111' } }));
   });
 
   it("tells only the order's customer, live, when its status or captain changes", async () => {

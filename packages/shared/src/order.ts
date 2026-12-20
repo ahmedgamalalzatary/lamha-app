@@ -225,8 +225,8 @@ export interface AdminOrder extends CustomerOrder {
   note: string;
   /** "بدون كابتن" until a delivery man takes it (§10). */
   hasDriver: boolean;
-  /** الكابتن: who took it, or whom the admin assigned. */
-  driver: { id: number; name: string } | null;
+  /** الكابتن: who took it, or whom the admin assigned, and his phone (owner, 2026-12-20). */
+  driver: { id: number; name: string; phone: string } | null;
   /** A store delivering with its own people never needs a captain (deliveredByOf). */
   deliveredBy: DeliveredBy;
   /** C2 وقت الوصول (orderEta): null for a pickup or an order that is over. */

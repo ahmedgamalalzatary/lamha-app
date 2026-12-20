@@ -337,6 +337,7 @@ export const ar = {
   'orders.address': 'عنوان التوصيل',
   'orders.driverInfo': 'معلومات المندوب',
   'orders.driverName': 'الاسم',
+  'orders.callDriver': 'اتصل بالمندوب {phone}',
   'orders.subtotal': 'المجموع',
   'orders.deliveryFee': 'التوصيل',
   'orders.total': 'قيمة الطلب',

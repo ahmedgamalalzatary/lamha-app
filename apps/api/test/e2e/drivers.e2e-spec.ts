@@ -517,7 +517,7 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     await startShift(off.auth).expect(200);
     await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: off.id }).expect(204);
     expect((await http().get(`/v1/driver/orders/${id}`).set(off.auth).expect(200)).body.id).toBe(id);
-    expect((await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body[0].driver).toEqual({ id: off.id, name: 'كريم سعيد' });
+    expect((await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body[0].driver).toEqual({ id: off.id, name: 'كريم سعيد', phone: '01011111111' });
     await http().post(`/v1/admin/orders/${id}/driver`).set(partner).send({ driverId: off.id }).expect(403);
 
     // Its own delivery: no offer, and the store's own steps.

@@ -1,12 +1,13 @@
 import { canCustomerCancel, canReorder, cashDue, type CustomerOrderDetails, customerStatusLabel, customerSteps, formatMoney } from '@tawsela/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, CircleCheck, Headset, IdCard, MapPin, RotateCcw, Star } from 'lucide-react-native';
+import { Check, CircleCheck, Headset, IdCard, MapPin, Phone, RotateCcw, Star } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Marked } from '@/components/Marked';
+import { PressableScale } from '@/components/PressableScale';
 import { Leader, Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
 import { Skeleton } from '@/components/Skeleton';
 import { Stamp } from '@/components/Stamp';
@@ -219,6 +220,12 @@ function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: Reac
               {o.driver.name}
             </AppText>
           </View>
+          <View style={styles.row}>
+            <AppText size={15} color={colors.ink2} style={styles.grow}>
+              {o.driver.phone}
+            </AppText>
+            <CallDriver phone={o.driver.phone} />
+          </View>
         </Block>
       ) : null}
 
@@ -343,7 +350,11 @@ function RunningParts({ order: o, help, tracked }: { order: CustomerOrderDetails
             <AppText weight="semibold" size={15}>
               {o.driver.name}
             </AppText>
+            <AppText size={13.5} color={colors.ink2}>
+              {o.driver.phone}
+            </AppText>
           </View>
+          <CallDriver phone={o.driver.phone} />
         </View>
       ) : null}
 
@@ -432,6 +443,18 @@ function Reorder({ order }: { order: CustomerOrderDetails }) {
   return <Button label={t('orders.reorder')} variant="secondary" icon={RotateCcw} loading={reorder.busy} onPress={() => void reorder.run()} style={styles.grow} />;
 }
 
+/** The driver's number, called from his card (owner, 2026-12-20). */
+function CallDriver({ phone }: { phone: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const t = useT();
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={t('orders.callDriver', { phone })} hitSlop={4} onPress={() => void Linking.openURL(`tel:${phone}`)} style={styles.round}>
+      <Phone size={20} color={colors.primaryIcon} />
+    </PressableScale>
+  );
+}
+
 const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   white: { backgroundColor: colors.bg },
@@ -451,6 +474,7 @@ const useStyles = createStyles(({ colors, shadows }) => ({
   block: { gap: spacing.sm, paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   grow: { flex: 1 },
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   rule: { height: 1, backgroundColor: colors.line, marginVertical: spacing.xs },
   actions: { gap: spacing.sm, marginTop: spacing.sm },

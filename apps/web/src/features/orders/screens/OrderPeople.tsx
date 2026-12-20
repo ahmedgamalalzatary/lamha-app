@@ -61,17 +61,27 @@ export function PersonCell({ order: o, side, onMore }: { order: AdminOrder; side
   );
 }
 
-/** الكابتن in the orders table: who carries it, with a chat with him about the order once there is one. */
+/** الكابتن in the orders table: who carries it, his phone to call and a chat with him about the order. */
 export function CaptainCell({ order: o, text }: { order: AdminOrder; text: string | null }) {
   const can = useCan();
   if (!o.driver) return <>{text ?? '—'}</>;
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <Box label={can('chats.drivers.read') ? `محادثة مع الكابتن عن الطلب #${o.code}` : 'مفيش محادثة مع الكابتن'} href={can('chats.drivers.read') ? chatAbout(o.driver.id, o) : null}>
-        <Headset className="size-3.5" aria-hidden />
-      </Box>
-      {text}
-    </span>
+    <div className="mx-auto flex w-28 flex-col items-center gap-1.5">
+      <div className="flex gap-1">
+        <Box label={`اتصال بالكابتن ${o.driver.phone}`} href={`tel:${o.driver.phone}`}>
+          <Phone className="size-3.5" aria-hidden />
+        </Box>
+        <Box label={can('chats.drivers.read') ? `محادثة مع الكابتن عن الطلب #${o.code}` : 'مفيش محادثة مع الكابتن'} href={can('chats.drivers.read') ? chatAbout(o.driver.id, o) : null}>
+          <Headset className="size-3.5" aria-hidden />
+        </Box>
+      </div>
+      <span className="max-w-full truncate" title={text ?? undefined}>
+        {text}
+      </span>
+      <span className="text-xs text-tw-ink-2" dir="ltr">
+        {o.driver.phone}
+      </span>
+    </div>
   );
 }
 

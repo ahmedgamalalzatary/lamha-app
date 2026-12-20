@@ -874,7 +874,7 @@ export class OrdersService implements OnModuleInit {
         store: { id: stores.id, name: stores.name, logo: stores.logo },
         storeLat: stores.lat,
         storeLng: stores.lng,
-        driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName },
+        driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName, phone: driverUsers.phone },
         stars: ratings.stars,
       })
       .from(orders)
@@ -889,7 +889,7 @@ export class OrdersService implements OnModuleInit {
       ...toCustomerOrder(order, store, lines.reduce((n, l) => n + l.quantity, 0)),
       chatUnread: await orderChatUnread(this.db, id, 'customer'),
       addressText: order.addressText,
-      driver: order.driverId !== null && driver ? { name: nameOf(driver) } : null,
+      driver: order.driverId !== null && driver ? { name: nameOf(driver), phone: driver.phone } : null,
       lines: lines.map(toOrderLine),
       paymentMethod: 'cash',
       rating: row.stars === null ? null : { stars: row.stars },
@@ -985,7 +985,7 @@ export class OrdersService implements OnModuleInit {
         customerChat: supportChats.id,
         deliveredBy: stores.deliveredBy,
         customer: { id: users.id, firstName: users.firstName, lastName: users.lastName, phone: users.phone },
-        driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName },
+        driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName, phone: driverUsers.phone },
         promised: stores.deliveryMinutes,
       })
       .from(orders)
@@ -1019,7 +1019,7 @@ export class OrdersService implements OnModuleInit {
       deliveredAt: deliveredAt.get(order.id) ?? null,
       note: order.note,
       hasDriver: order.driverId !== null,
-      driver: order.driverId !== null && driver ? { id: order.driverId, name: nameOf(driver) } : null,
+      driver: order.driverId !== null && driver ? { id: order.driverId, name: nameOf(driver), phone: driver.phone } : null,
       deliveredBy: deliveredByOf(order, { deliveredBy }),
       paymentMethod: 'cash',
       payoutOption: order.payoutOption,

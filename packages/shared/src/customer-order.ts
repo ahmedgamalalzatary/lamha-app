@@ -44,8 +44,8 @@ export interface CustomerOrderDetails extends CustomerOrder {
   chatUnread: number;
   /** عنوان التوصيل; null for a pickup. */
   addressText: string | null;
-  /** معلومات المندوب, once one takes it. */
-  driver: { name: string } | null;
+  /** معلومات المندوب, once one takes it: his name and his phone to call (owner, 2026-12-20). */
+  driver: { name: string; phone: string } | null;
   lines: OrderLine[];
   /** طريقة الدفع: cash only for now (§15.1 #2). */
   paymentMethod: 'cash';

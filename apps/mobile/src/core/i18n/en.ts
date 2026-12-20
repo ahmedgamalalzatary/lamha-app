@@ -339,6 +339,7 @@ export const en: Record<TranslationKey, string> = {
   'orders.address': 'Delivery address',
   'orders.driverInfo': 'Delivery man',
   'orders.driverName': 'Name',
+  'orders.callDriver': 'Call the delivery man {phone}',
   'orders.subtotal': 'Subtotal',
   'orders.deliveryFee': 'Delivery',
   'orders.total': 'Order total',
