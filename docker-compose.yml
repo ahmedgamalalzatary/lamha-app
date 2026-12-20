@@ -48,12 +48,13 @@ services:
       # On the host too, because nginx serves the photos.
       - /srv/tawsela/uploads:/app/apps/api/uploads
     mem_limit: 1g
-    # About 4 hours of a dinner peak's request lines (load test F12; the server's default keeps 30 MB).
+    # The server's journal, not the container's own file, so a deploy (a new container) does not wipe them; the
+    # journal keeps 30 days, at most 5 GB (/etc/systemd/journald.conf.d/tawsela.conf) [Owner, 2026-12-20; was 5 x 50 MB
+    # in the container]. `docker logs tawsela-api` still reads them; so does `journalctl CONTAINER_NAME=tawsela-api`.
     logging:
-      driver: json-file
+      driver: journald
       options:
-        max-size: 50m
-        max-file: '5'
+        tag: tawsela-api
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s

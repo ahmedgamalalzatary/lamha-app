@@ -9,7 +9,7 @@ import { createTestApp } from '../utils/app.js';
 import { insertStore } from '../utils/catalog.js';
 import { insertUser, resetDb, sql } from '../utils/db.js';
 
-/** The hourly sweep (review F15): expired codes (they hold a phone and an email) and expired sessions go. */
+/** The hourly sweep (review F15): expired codes (they hold a phone and an email) lose the code, then go after 30 days; expired sessions go. */
 describe('retention sweep (e2e)', () => {
   let app: INestApplication<App>;
 
@@ -23,16 +23,17 @@ describe('retention sweep (e2e)', () => {
     await app.close();
   });
 
-  it('deletes codes expired over a day ago and refresh tokens past their expiry; keeps the rest', async () => {
+  it('keeps a sign-in code record 30 days with the code blanked once it expires; deletes refresh tokens past their expiry', async () => {
     const id = await insertUser('customer', '01554459196', 'secret123', 'ahmed@gmail.com');
     const code = (phone: string, expires: string) =>
       sql(`INSERT INTO otp_codes (phone, email, purpose, code_hash, expires_at, created_at) VALUES (?, 'a@b.co', 'signup', ?, ${expires}, UTC_TIMESTAMP())`, [
         phone,
         'x'.repeat(64),
       ]);
-    await code('01000000001', 'UTC_TIMESTAMP() - INTERVAL 2 DAY');
-    await code('01000000002', 'UTC_TIMESTAMP() - INTERVAL 1 HOUR');
-    await code('01000000003', 'UTC_TIMESTAMP() + INTERVAL 5 MINUTE');
+    await code('01000000001', 'UTC_TIMESTAMP() - INTERVAL 31 DAY');
+    await code('01000000002', 'UTC_TIMESTAMP() - INTERVAL 2 DAY');
+    await code('01000000003', 'UTC_TIMESTAMP() - INTERVAL 1 HOUR');
+    await code('01000000004', 'UTC_TIMESTAMP() + INTERVAL 5 MINUTE');
     const token = (hash: string, expires: string, revoked: string) =>
       sql(`INSERT INTO refresh_tokens (user_id, token_hash, expires_at, revoked_at, created_at) VALUES (?, ?, ${expires}, ${revoked}, UTC_TIMESTAMP())`, [
         id,
@@ -45,8 +46,13 @@ describe('retention sweep (e2e)', () => {
 
     await app.get(RetentionService).sweep();
 
-    const phones = await sql<{ phone: string }[]>('SELECT phone FROM otp_codes ORDER BY phone');
-    expect(phones.map((r) => r.phone)).toEqual(['01000000002', '01000000003']);
+    // Kept for "my code did not arrive" questions (who, which email, when); the code itself only while it can still be used.
+    const codes = await sql<{ phone: string; code_hash: string }[]>('SELECT phone, code_hash FROM otp_codes ORDER BY phone');
+    expect(codes).toEqual([
+      { phone: '01000000002', code_hash: '' },
+      { phone: '01000000003', code_hash: '' },
+      { phone: '01000000004', code_hash: 'x'.repeat(64) },
+    ]);
     const hashes = await sql<{ token_hash: string }[]>('SELECT token_hash FROM refresh_tokens ORDER BY token_hash');
     expect(hashes.map((r) => r.token_hash[0])).toEqual(['b', 'c']);
   });

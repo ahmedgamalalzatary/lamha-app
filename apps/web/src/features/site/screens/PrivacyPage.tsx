@@ -81,6 +81,7 @@ export function PrivacyPage() {
             'محادثات الدعم والشكاوى والاقتراحات: سنتين.',
             'تقارير الأعطال: 90 يوم. كلمات البحث: 30 يوم.',
             'الصور اللي اترفعت ومتبعتتش في طلب أو شكوى أو محادثة: يوم واحد.',
+            'سجل رموز التحقق (رقمك وبريدك وإمتى اتبعت الرمز واتستخدم): 30 يوم، علشان نقدر نساعدك لو الرمز موصلكش. الرمز نفسه بيتمسح أول ما مدته تخلص.',
           ]}
         />
         <p>الصور الخاصة (الروشتات وصور الشكاوى والمحادثات) مش بتتفتح من لينك عام؛ بتوصل بس للي من حقه يشوفها: إنت، والصيدلية اللي طلبت منها، وفريق وصّل.</p>
@@ -159,6 +160,7 @@ export function PrivacyPage() {
             'Support chats, complaints and suggestions: 2 years.',
             'Crash reports: 90 days. Search words: 30 days.',
             'Photos uploaded but never sent with an order, a complaint or a chat: 1 day.',
+            'Verification code records (your phone and email, and when a code was sent and used): 30 days, so we can help if a code did not arrive. The code itself is erased as soon as it expires.',
           ]}
         />
         <p>

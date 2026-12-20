@@ -7,7 +7,7 @@ import { SITE_PATHS } from '@tawsela/shared';
 export const SUPPORT_EMAIL = 'applamha3@gmail.com';
 
 /** The day these texts were last changed, shown on the policy and the terms. */
-export const SITE_UPDATED = { ar: '2 ديسمبر 2026', en: '2 December 2026' } as const;
+export const SITE_UPDATED = { ar: '20 ديسمبر 2026', en: '20 December 2026' } as const;
 
 /** The paths are shared with the app, which opens these pages (SITE_PATHS). */
 export const SITE_PAGES = [

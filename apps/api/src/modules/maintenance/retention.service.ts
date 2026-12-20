@@ -9,8 +9,11 @@ import { otpCodes, refreshTokens, searchLogs, supportChats, supportMessages, cra
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
-/** Expired codes are kept a day (support can still see a "my code did not arrive" case), then go. */
-const OTP_KEEP_MS = DAY;
+/**
+ * A sign-in code's record (phone, email, when sent and used) is kept 30 days, so support can still trace a "my code
+ * did not arrive" case [Owner, 2026-12-20; was a day]. The code itself is blanked as soon as it expires.
+ */
+const OTP_KEEP_MS = RETENTION_DAYS.signInCodes * DAY;
 /** Crash reports (they name the account and the phone) go 90 days after they arrive [Owner, 2026-11-30]. */
 const CRASH_KEEP_MS = CRASH_REPORT_KEEP_DAYS * DAY;
 /** An order that ended: no more pricing or delivery needs its prescription photo. */
@@ -27,7 +30,7 @@ async function removePrivate(stored: string | null | undefined): Promise<void> {
 
 /**
  * Removes what has served its purpose (review F15): emailed codes, which hold a phone and an email,
- * a day after they expire, and refresh tokens once past their own expiry. A revoked token stays
+ * lose the code when they expire and go 30 days later, and refresh tokens once past their own expiry. A revoked token stays
  * until then, so a stolen copy still sets off the reuse alarm. And keeps each kind of data no longer
  * than the privacy policy says (store review S8 b, RETENTION_DAYS).
  */
@@ -40,6 +43,7 @@ export class RetentionService {
   @Cron(CronExpression.EVERY_HOUR)
   async sweep(): Promise<void> {
     const now = Date.now();
+    await this.db.update(otpCodes).set({ codeHash: '' }).where(and(lt(otpCodes.expiresAt, new Date(now)), ne(otpCodes.codeHash, '')));
     const [codes] = await this.db.delete(otpCodes).where(lt(otpCodes.expiresAt, ago(now, OTP_KEEP_MS)));
     const [tokens] = await this.db.delete(refreshTokens).where(lt(refreshTokens.expiresAt, new Date(now)));
     await this.db.delete(searchLogs).where(lt(searchLogs.createdAt, ago(now, RETENTION_DAYS.searches * DAY)));
