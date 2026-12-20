@@ -1,8 +1,9 @@
 import { Controller, Get, Headers, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { APP_VERSION_HEADERS, type CatalogStore, type Cuisine, type HomeScreen, type Product, readAppBuild, type SearchResult, type SearchSuggestion, type StorePage } from '@tawsela/shared';
+import { APP_VERSION_HEADERS, type AppPopup, type CatalogStore, type Cuisine, type HomeScreen, type Product, readAppBuild, type SearchResult, type SearchSuggestion, type StorePage } from '@tawsela/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { GuestAllowed } from '../../common/decorators/public.decorator.js';
+import { PopupsService } from '../popups/popups.service.js';
 import { CatalogService } from './catalog.service.js';
 import { CatalogStoresQuery, HomeQuery, SearchQuery, StorePageQuery } from './dto/catalog.dto.js';
 import { OffersQueryDto } from '../offers/dto/offers.dto.js';
@@ -13,13 +14,22 @@ import { OffersQueryDto } from '../offers/dto/offers.dto.js';
 @ApiBearerAuth()
 @Controller('catalog')
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly popups: PopupsService,
+  ) {}
 
   /** H6: with `addressId` or `zoneId`, the blocks of that zone. */
   @Get('home')
   home(@CurrentUser() me: AuthUser | undefined, @Query() query: HomeQuery, @Headers(APP_VERSION_HEADERS.build) build?: string): Promise<HomeScreen> {
     // The rails' shape depends on the app build (load test v5, problem 4).
     return this.catalog.home(me?.id, query, readAppBuild(build) ?? undefined);
+  }
+
+  /** الإعلانات المنبثقة [Owner, 2026-12-20]: the pop-ups running now for the customer's zone, newest first. The app picks one by its frequency. */
+  @Get('popups')
+  async livePopups(@CurrentUser() me: AuthUser | undefined, @Query() query: HomeQuery): Promise<AppPopup[]> {
+    return this.popups.live(await this.catalog.zoneFor(me?.id, query));
   }
 
   /** A product opened from a rail's short card, with its choices (load test v5, problem 4). */

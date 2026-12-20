@@ -37,6 +37,7 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       { label: 'ترتيب الشاشة الرئيسية', href: '/home-screen' },
       { label: 'مربعات الرئيسية', href: '/home-screen/tiles' },
       { label: 'البنرات المتحركة', href: '/home-screen/carousel' },
+      { label: 'الإعلانات المنبثقة', href: '/home-screen/popups' },
       { label: 'أقسام الرئيسية الملونة', href: '/home-screen/sections' },
       { label: 'أشرطة المنتجات', href: '/home-screen/rails' },
       { label: 'نصوص وصور الرئيسية', href: '/home-screen/texts' },

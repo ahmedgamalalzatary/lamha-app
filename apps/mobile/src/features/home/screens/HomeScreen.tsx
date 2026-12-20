@@ -23,6 +23,7 @@ import { HomeTiles, HomeTilesSkeleton } from '../components/HomeTiles';
 import { InviteCard } from '../components/InviteCard';
 import { LiveOrderStrip } from '../components/LiveOrderStrip';
 import { OfferTiles } from '../components/OfferTiles';
+import { PopupAd } from '../components/PopupAd';
 import { UseAndSave } from '../components/UseAndSave';
 import { useInviteDismissed } from '../hooks/invite-dismissed';
 
@@ -84,6 +85,8 @@ export function HomeScreen() {
       </ScrollView>
       {cartBar ? <HomeCartBar /> : null}
       <BotButton overCartBar={cartBar && carts > 0} />
+      {/* الإعلانات المنبثقة [Owner, 2026-12-20]: over the home once it has loaded. */}
+      {home.isSuccess ? <PopupAd /> : null}
     </View>
   );
 }

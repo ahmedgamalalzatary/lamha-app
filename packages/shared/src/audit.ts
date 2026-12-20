@@ -57,6 +57,9 @@ export const AUDIT_ACTIONS = [
   'banner.create',
   'banner.update',
   'banner.delete',
+  'popup.create',
+  'popup.update',
+  'popup.delete',
   'product.discount',
   'settings.send_price',
   /** A partner changed a product's price from the app or /partner (L10 #24). */
@@ -111,6 +114,7 @@ export type AuditTargetType =
   | 'campaign'
   | 'coupon'
   | 'banner'
+  | 'popup'
   | 'product'
   | 'category'
   | 'regulation'

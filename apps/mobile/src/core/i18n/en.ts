@@ -169,6 +169,7 @@ export const en: Record<TranslationKey, string> = {
   'errors.WRONG_PASSWORD': 'Wrong password',
   'home.deliverTo': 'Deliver to',
   'home.hello': 'Good morning 👋',
+  'home.popupAd': 'Ad',
   'home.helloName': 'Good morning, {name} 👋',
   'home.helloText': 'What are you craving today?',
   'home.chooseAddress': 'Set your location',

@@ -81,6 +81,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'مربعات الرئيسية', href: '/home-screen/tiles' },
       // §8.2, A14: the banners page split by place (H1).
       { label: 'البنرات المتحركة', href: '/home-screen/carousel' },
+      // [Owner, 2026-12-20, after Rabbito's]: an image over the home when the app opens.
+      { label: 'الإعلانات المنبثقة', href: '/home-screen/popups' },
       // L1 #2: the coloured store sections on the app's home [Client, 2026-11-28].
       { label: 'أقسام الرئيسية الملونة', href: '/home-screen/sections' },
       { label: 'أشرطة المنتجات', href: '/home-screen/rails' },

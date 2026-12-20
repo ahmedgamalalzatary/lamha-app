@@ -268,6 +268,10 @@ export type ApiErrorCode =
   | 'CANCEL_REASON'
   /** D0: a report's days are not real, run backwards, pass today or cover more than a year. */
   | 'REPORT_PERIOD'
+  /** A pop-up whose tap target, days or daily hours do not fit together (popupProblem). */
+  | 'POPUP_INVALID'
+  /** A pop-up's store or product is not there. */
+  | 'POPUP_TARGET'
   /** B2: another admin took the ticket, or it is closed. */
   | 'TICKET_TAKEN'
   /** B2: a ticket is closed only after an admin took it. */

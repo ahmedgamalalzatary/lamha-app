@@ -305,6 +305,7 @@ export const ADMIN_NAV_KEYS: Readonly<Record<string, readonly PermissionKey[]>> 
   '/home-screen': ['home.read'],
   '/home-screen/tiles': ['home.read'],
   '/home-screen/carousel': ['home.read'],
+  '/home-screen/popups': ['home.read'],
   '/home-screen/sections': ['home.read'],
   '/home-screen/rails': ['home.read'],
   '/home-screen/texts': ['home.read'],

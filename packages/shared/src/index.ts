@@ -63,3 +63,4 @@ export * from './store-copy.js';
 export * from './driver-documents.js';
 export * from './bot.js';
 export * from './game.js';
+export * from './popup.js';

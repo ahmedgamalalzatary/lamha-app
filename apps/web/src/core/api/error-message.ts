@@ -49,6 +49,8 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   PRESCRIPTION_CHECK: 'أكّد إنك راجعت الروشتة قبل ما تسعّرها',
   TEXT_NOT_ALLOWED: 'الكلام فيه ألفاظ مش مسموحة. عدّله وابعته تاني',
   CANCEL_REASON: 'اختار سبب من القائمة، ولو "غير ذلك" اكتب السبب',
+  POPUP_INVALID: 'راجع الإعلان: اللي بيفتحه، والتواريخ، والساعات',
+  POPUP_TARGET: 'المتجر أو المنتج ده مش موجود',
   REPORT_PERIOD: 'اختار فترة صحيحة: البداية قبل النهاية، لحد النهارده، وسنة على الأكتر',
   TICKET_TAKEN: 'زميل استلمها قبلك، أو اتقفلت',
   TICKET_NOT_TAKEN: 'استلمها الأول',

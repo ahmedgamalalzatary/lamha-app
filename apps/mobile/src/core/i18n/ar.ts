@@ -168,6 +168,7 @@ export const ar = {
   'home.deliverTo': 'التوصيل إلى',
   'home.chooseAddress': 'حدد موقعك',
   'home.hello': 'صباح الفل 👋',
+  'home.popupAd': 'إعلان',
   'home.helloName': 'صباح الفل يا {name} 👋',
   'home.helloText': 'نفسك في إيه النهارده؟',
   'home.searchFor': 'ابحث عن',

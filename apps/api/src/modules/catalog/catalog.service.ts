@@ -112,6 +112,11 @@ export class CatalogService {
    * The chosen address's zone and spot; without one, the zone picked in "نوصلك فين؟" (L8 #17), with no
    * spot; neither lists every store (§8.9). An address belongs to an account: a guest gets 401.
    */
+  /** The zone a customer's home is for: the chosen address's, or else the zone picked (H6). */
+  async zoneFor(userId: number | undefined, scope: { addressId?: number; zoneId?: number }): Promise<number | undefined> {
+    return (await this.deliverTo(userId, scope)).zoneId;
+  }
+
   private async deliverTo(userId: number | undefined, scope: { addressId?: number; zoneId?: number }): Promise<{ zoneId?: number; from?: LatLng }> {
     if (scope.addressId === undefined) return { zoneId: scope.zoneId };
     if (userId === undefined) throw new UnauthorizedException();
