@@ -67,10 +67,14 @@ describe('the public pages on wassal.team (store review S2; real API)', () => {
     }
   });
 
-  it('the privacy policy says what deletion removes and that drivers’ location is never stored', () => {
+  it('the privacy policy says what deletion removes, how the driver is followed during a delivery, and who answers for the assistant', () => {
     render(<PrivacyPage />);
-    expect(screen.getByText(/لا نحفظه/)).toBeInTheDocument();
-    expect(screen.getByText(/never stored/)).toBeInTheDocument();
+    // Live tracking runs with the screen locked and keeps only the last spot.
+    expect(screen.getByText(/الشاشة مقفولة.*آخر مكان معروف بس/)).toBeInTheDocument();
+    expect(screen.getByText(/in the background or with the screen locked.*only the last known position/)).toBeInTheDocument();
+    expect(screen.queryByText(/never in the background|ولا مرة في الخلفية/)).not.toBeInTheDocument();
+    // The AI company is named, in both halves.
+    expect(screen.getAllByText(/Xiaomi MiMo/)).toHaveLength(2);
     expect(screen.getAllByRole('link', { name: /delete-account|حذف الحساب|Delete account/ }).length).toBeGreaterThan(0);
   });
 });

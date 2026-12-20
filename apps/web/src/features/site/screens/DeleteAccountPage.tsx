@@ -33,6 +33,7 @@ export function DeleteAccountPage() {
           سجلات الطلبات اللي اتعملت (المنتجات والمبالغ والعنوان والرقم اللي اتكتبوا على كل طلب) 5 سنين للضرايب والحسابات؛ صور الروشتات والشكاوى 90 يوم؛ ومحادثات
           الدعم والشكاوى سنتين. بعد كده بتتمسح لوحدها، وطول المدة دي مش مربوطة باسمك. رقمك وبريدك بيبقوا متاحين تعمل بيهم حساب جديد.
         </p>
+        <p>المحادثة بين العميل والمندوب بتفضل مع سجل الطلب، ومالهاش ميعاد مسح تلقائي حاليًا. وللمندوب: مستنداته بتتمسح مع حسابه، وآخر مكان معروف ليه بيفضل من غير اسمه.</p>
       </Half>
       <Half lang="en">
         <H1En>Delete your account</H1En>
@@ -60,6 +61,10 @@ export function DeleteAccountPage() {
           The records of orders already placed (items, amounts, and the address and phone written on each order) for 5 years, for tax and accounting; prescription and
           complaint photos for 90 days; support chats and complaints for 2 years. Then they are deleted on their own, and meanwhile they are not linked to your name.
           Your number and email are free to sign up again.
+        </p>
+        <p>
+          The chat between customer and driver stays with the order&apos;s record and has no automatic deletion date at present. For drivers: your documents are erased with the
+          account, and your last known position stays without your name.
         </p>
       </Half>
     </SiteShell>

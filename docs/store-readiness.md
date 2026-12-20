@@ -86,7 +86,8 @@ Nothing is used for tracking or ads, and nothing is sold. No ads SDK, no analyti
 | Name, phone, email | Account, sign-in, codes by email | Required |
 | Delivery addresses and their map point | Delivery | Required to order |
 | Precise location (map picker, while in use) | Pick the delivery point | Optional |
-| Drivers' location (while الشغل is open) | The distance to each offer and the nearest first; used for that answer only, never stored ("processed ephemerally" on Play) | Asked before the driver's home |
+| Drivers' location (while الشغل is open, and during a delivery also with the screen locked) | The distance to each offer (that spot is never stored); the customer's live map, with the last known spot stored (§7) | Asked before the driver's home |
+| Messages to the assistant (مساعد وصّل) | Answered through the AI provider (Xiaomi MiMo); the server keeps only the daily count | Optional |
 | Photos (profile, pharmacy requests, complaints, support chat) | App functionality | Optional |
 | **Health info:** prescription photos and pharmacy requests | Send the request to the pharmacy | Optional (pharmacy only) |
 | Messages (support chat, complaints, suggestions) and reviews | Support, store ratings | Optional |
@@ -96,7 +97,7 @@ Nothing is used for tracking or ads, and nothing is sold. No ads SDK, no analyti
 | Device IDs: the push token | Notifications | Optional |
 | Diagnostics: crash reports (تقارير الأعطال) | Fixing crashes | Automatic |
 
-Service providers (not "sharing"): Expo's push service with Google FCM and Apple APNs, Gmail SMTP for codes, Google Maps. The stores (partners) and drivers see what an order needs: name, phone and address.
+Service providers (not "sharing"): Expo's push service with Google FCM and Apple APNs, Gmail SMTP for codes, Google Maps, Xiaomi MiMo for the assistant. The stores (partners) and drivers see what an order needs: name, phone and address.
 
 ### 4.2 Play App content
 
