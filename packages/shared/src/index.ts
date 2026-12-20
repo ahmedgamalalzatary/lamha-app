@@ -46,6 +46,7 @@ export * from './site.js';
 export * from './expense.js';
 export * from './cancel-report.js';
 export * from './peak-report.js';
+export * from './traffic.js';
 export * from './speed-report.js';
 export * from './ticket-report.js';
 export * from './customer-report.js';

@@ -6,11 +6,13 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import type { Server, ServerOptions } from 'socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { UPLOADS_DIR } from '@tawsela/shared';
+import { type Role, UPLOADS_DIR } from '@tawsela/shared';
+import type { Request, Response } from 'express';
 import helmet from 'helmet';
 import { DbErrorFilter } from './common/filters/db-error.filter.js';
 import { ApiValidationPipe } from './common/pipes/api-validation.pipe.js';
 import type { Env } from './core/config/env.js';
+import { TrafficService } from './modules/traffic/traffic.service.js';
 
 /** socket.io with the HTTP API's CORS rule. */
 class CorsIoAdapter extends IoAdapter {
@@ -36,6 +38,12 @@ export function configureApp(app: INestApplication): void {
   if (hops > 0) (app as NestExpressApplication).set('trust proxy', hops);
 
   app.use(helmet());
+  // الزيارات [Owner, 2026-12-20]: each API request (not /v1/health) is counted once answered, by then the sign-in check has named its account.
+  const traffic = app.get(TrafficService);
+  app.use((req: Request & { user?: { id: number; role: Role } }, res: Response, next: () => void) => {
+    if (req.originalUrl.startsWith('/v1/') && !req.originalUrl.startsWith('/v1/health')) res.on('finish', () => traffic.count(req.user, req.ip));
+    next();
+  });
   // JSON bodies up to 4 MB (express's default is 100 KB): a big store's whole file (item 16) is a few
   // MB. nginx keeps every other route at 1 MB and allows 4 MB only on the store file routes.
   (app as NestExpressApplication).useBodyParser('json', { limit: '4mb' });

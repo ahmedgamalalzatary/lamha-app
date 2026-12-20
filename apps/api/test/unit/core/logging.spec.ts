@@ -32,6 +32,12 @@ describe('request log (load test F12)', () => {
     expect(serializers.res(res)).toEqual({ statusCode: 200 });
   });
 
+  it('names the account that sent the request (its number, never the token), once the sign-in check has run', () => {
+    // pino-http asks at the start and again when the answer is sent; the account is known by then.
+    expect(httpLogOptions('production').customProps({ user: { id: 42 } })).toEqual({ user: 42 });
+    expect(httpLogOptions('production').customProps({})).toEqual({});
+  });
+
   it('is silent in tests and info in production', () => {
     expect(httpLogOptions('test').level).toBe('silent');
     expect(httpLogOptions('production').level).toBe('info');

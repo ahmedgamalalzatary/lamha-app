@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AppVersionsReport, CancelsReport, CourierReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport, TicketBands, TicketReport } from '@tawsela/shared';
+import type { AppVersionsReport, CancelsReport, CourierReport, HomeReport, LoyaltyReport, PeakReport, SpeedReport, ReportPeriod, RevenueReport, StoreReport, TicketBands, TicketReport, TrafficReport } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { reportSearch } from '../period';
 
@@ -37,6 +37,15 @@ export const usePeakReport = (period: ReportPeriod) =>
     queryKey: ['admin', 'reports', 'peak-hours', period.from, period.to],
     queryFn: () => api.request<PeakReport>(`/admin/reports/peak-hours?${reportSearch(period)}`),
     placeholderData: keepPreviousData,
+  });
+
+/** تقرير الزيارات [Owner, 2026-12-20]: requests and people, peak and average. The counts land once a minute. */
+export const useTrafficReport = (period: ReportPeriod) =>
+  useQuery({
+    queryKey: ['admin', 'reports', 'traffic', period.from, period.to],
+    queryFn: () => api.request<TrafficReport>(`/admin/reports/traffic?${reportSearch(period)}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
   });
 
 /** تقرير سرعة القبول والتجهيز (D10). */

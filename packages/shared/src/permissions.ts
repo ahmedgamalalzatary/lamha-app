@@ -149,6 +149,7 @@ export const PERMISSION_GROUPS = [
       { key: 'reports.loyalty', label: 'العملاء الأوفياء لكل مورد' },
       { key: 'reports.couriers', label: 'إحصائيات المندوبين' },
       { key: 'reports.app_versions', label: 'إصدارات التطبيق' },
+      { key: 'reports.traffic', label: 'تقرير الزيارات' },
     ],
   },
   {
@@ -323,6 +324,7 @@ export const ADMIN_NAV_KEYS: Readonly<Record<string, readonly PermissionKey[]>> 
   '/reports/loyal-customers': ['reports.loyalty'],
   '/reports/couriers': ['reports.couriers'],
   '/reports/app-versions': ['reports.app_versions'],
+  '/reports/traffic': ['reports.traffic'],
   '/settings/zones': ['zones.read'],
   '/settings/delivery': ['delivery.read'],
   '/settings/delivery-tiers': ['pricing.tiers.read'],

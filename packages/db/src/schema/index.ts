@@ -26,3 +26,4 @@ export * from './alerts.schema.js';
 export * from './jobs.schema.js';
 export * from './bot.schema.js';
 export * from './game.schema.js';
+export * from './traffic.schema.js';

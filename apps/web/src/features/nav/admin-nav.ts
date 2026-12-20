@@ -134,6 +134,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'إحصائيات المندوبين', href: '/reports/couriers' },
       // Contract §14 (2026-12-02): accounts per app build, before raising minBuild.
       { label: 'إصدارات التطبيق', href: '/reports/app-versions' },
+      // [Owner, 2026-12-20]: the API's requests and the people sending them, per second, minute, hour and day.
+      { label: 'تقرير الزيارات', href: '/reports/traffic' },
     ],
   },
   {

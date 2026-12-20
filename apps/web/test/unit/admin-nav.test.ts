@@ -97,6 +97,7 @@ describe('التقارير (D0: one page per report, as each arrives)', () => {
       { label: 'العملاء الأوفياء لكل مورد', href: '/reports/loyal-customers' },
       { label: 'إحصائيات المندوبين', href: '/reports/couriers' },
       { label: 'إصدارات التطبيق', href: '/reports/app-versions' },
+      { label: 'تقرير الزيارات', href: '/reports/traffic' },
     ]);
     expect(ADMIN_NAV.find((g) => g.label === 'المصاريف')?.items.map((i) => i.href)).toEqual(['/expenses', '/expenses/categories']);
   });

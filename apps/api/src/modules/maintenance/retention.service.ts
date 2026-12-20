@@ -5,7 +5,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { ADMIN_ALERT_KEEP_DAYS, CRASH_REPORT_KEEP_DAYS, ORPHAN_UPLOAD_HOURS, REQUEST_IMAGE_PATTERN, RETENTION_DAYS, UPLOADS_DIR } from '@tawsela/shared';
 import { and, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { otpCodes, refreshTokens, searchLogs, supportChats, supportMessages, crashReports, adminAlerts, driverDocuments, orderMessages, orders, tickets } from '@tawsela/db';
+import { otpCodes, refreshTokens, searchLogs, supportChats, supportMessages, crashReports, adminAlerts, driverDocuments, orderMessages, orders, tickets, trafficPeople, trafficSeconds } from '@tawsela/db';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -50,6 +50,9 @@ export class RetentionService {
     await this.db.delete(crashReports).where(lt(crashReports.receivedAt, ago(now, CRASH_KEEP_MS)));
     // The admin bell (A2) keeps a month; read marks go with their alerts.
     await this.db.delete(adminAlerts).where(lt(adminAlerts.createdAt, ago(now, ADMIN_ALERT_KEEP_DAYS * DAY)));
+    // الزيارات: who sent requests, and the per-second counts, go after 30 days; the minute, hour and day totals stay.
+    await this.db.delete(trafficPeople).where(lt(trafficPeople.at, ago(now, RETENTION_DAYS.traffic * DAY)));
+    await this.db.delete(trafficSeconds).where(lt(trafficSeconds.at, ago(now, RETENTION_DAYS.traffic * DAY)));
     await this.requestPhotos(now);
     await this.support(now);
     await this.oldOrders(now);

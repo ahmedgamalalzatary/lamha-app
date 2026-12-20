@@ -40,6 +40,7 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
 import { AlertsModule } from './modules/alerts/alerts.module.js';
 import { BotModule } from './modules/bot/bot.module.js';
 import { GameModule } from './modules/game/game.module.js';
+import { TrafficModule } from './modules/traffic/traffic.module.js';
 
 @Module({
   imports: [
@@ -95,6 +96,7 @@ import { GameModule } from './modules/game/game.module.js';
     RegulationsModule,
     ExpensesModule,
     ActivityModule,
+    TrafficModule,
   ],
   providers: [RuntimeMonitor],
 })

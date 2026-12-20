@@ -14,6 +14,8 @@ export const RETENTION_DAYS = {
   searches: 30,
   /** Sign-in code records (phone, email, when sent and used), for "my code did not arrive"; the code itself goes when it expires [Owner, 2026-12-20]. */
   signInCodes: 30,
+  /** Who sent requests in each minute, hour and day (account number, or a guest's hashed address), and the per-second counts; the per-minute, hour and day totals stay [Owner, 2026-12-20]. */
+  traffic: 30,
 } as const;
 
 /** A private photo uploaded but never attached to an order, a complaint or a chat goes after this long. */

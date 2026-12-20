@@ -59,6 +59,9 @@ export function httpLogOptions(env: NodeEnv) {
       }),
       res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
     },
+    // The account that sent it, by number [Owner, 2026-12-20], so a person's requests can be found and counted.
+    // pino-http asks again when the answer goes out, by when the sign-in check has set req.user.
+    customProps: (req: { user?: { id: number } }) => (req.user ? { user: req.user.id } : {}),
   };
 }
 
