@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type AdminChat, type AdminChatThread, CHAT, type ChatMessage, type ChatMessageInput, type ChatStatus, type CustomerChat, type Faq } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, CHAT, type ChatMessage, type ChatMessageInput, type ChatStatus, type CustomerChat, type Faq, type UploadedImage } from '@tawsela/shared';
+import { photoForm } from '@/core/api/photo-form';
 import { api } from '@/core/api/client';
 import { supportApi } from '@/features/support/api/support';
 
@@ -15,7 +16,9 @@ export const chatApi = {
   faqs: () => api<Faq[]>('/support/faqs'),
   inbox: (status: ChatStatus, offset = 0) => api<AdminChat[]>(`/admin/support/chats?status=${status}&offset=${offset}`),
   thread: (id: number, before?: number) => api<AdminChatThread>(`/admin/support/chats/${id}${before ? `?before=${before}` : ''}`),
-  reply: (id: number, text: string) => api<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text } }),
+  reply: (id: number, text: string, photos: string[] = []) => api<ChatMessage>(`/admin/support/chats/${id}/messages`, { method: 'POST', body: { text, photos } }),
+  /** A photo for an answer (B1), kept private like the customer's; its path goes in the answer's photos. */
+  adminUpload: (base64: string) => api<UploadedImage>('/admin/support/chats/photos', { method: 'POST', body: photoForm(base64, 'answer.jpg') }),
   adminRead: (id: number) => api<void>(`/admin/support/chats/${id}/read`, { method: 'POST' }),
   setStatus: (id: number, status: ChatStatus) => api<AdminChat>(`/admin/support/chats/${id}`, { method: 'PATCH', body: { status } }),
 };
@@ -67,10 +70,15 @@ export function useAdminThread(id: number) {
   });
 }
 
+/** Photos go up first, then the answer with their paths (owner, 2026-12-20: the admin app sends photos too). */
 export function useReply(id: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) => chatApi.reply(id, text),
+    mutationFn: async ({ text, photos }: { text: string; photos: string[] }) => {
+      const urls: string[] = [];
+      for (const base64 of photos) urls.push((await chatApi.adminUpload(base64)).url);
+      return chatApi.reply(id, text, urls);
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
   });
 }

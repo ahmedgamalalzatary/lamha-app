@@ -18,7 +18,8 @@ import { chatApi, INBOX_KEY, useAdminThread, useChatStatus, useReply } from '../
 import { Composer, MessageList } from '../components/ChatParts';
 
 /**
- * One customer's thread in the admin app (L12 #15): the messages live, the answer box (words only), and
+ * One customer's thread in the admin app (L12 #15): the messages live, the answer box (words and up to 3
+ * photos, like the dashboard: owner, 2026-12-20), and
  * "اقفل المحادثة" / "افتح تاني" in the top bar. Opening it marks the customer's messages read.
  */
 export function AdminChatScreen() {
@@ -88,7 +89,7 @@ export function AdminChatScreen() {
             }
           />
         )}
-        <Composer sending={reply.isPending} onSend={({ text }) => reply.mutateAsync(text, { onError: (e) => toast.show(errorMessage(e), 'error') })} />
+        <Composer photos sending={reply.isPending} onSend={(answer) => reply.mutateAsync(answer, { onError: (e) => toast.show(errorMessage(e), 'error') })} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -11,6 +11,7 @@ import { AdminInboxScreen } from '@/features/chat/screens/AdminInboxScreen';
 import { HelpScreen } from '@/features/chat/screens/HelpScreen';
 import { SupportChatScreen } from '@/features/chat/screens/SupportChatScreen';
 import { CustomerOrderScreen } from '@/features/orders/screens/CustomerOrderScreen';
+import { chatApi } from '@/features/chat/api/chat';
 import { supportApi } from '@/features/support/api/support';
 import { insertProduct, insertStore } from '../utils/catalog';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
@@ -203,5 +204,23 @@ describe('الدعم in the admin app (L12 #15; real API)', () => {
     expect(await screen.findByText('لا توجد محادثات مفتوحة')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'مغلقة' }));
     expect(await screen.findByTestId('chat-منى السيد')).toBeTruthy();
+  });
+  it('answers with a photo from the gallery, as the dashboard can (owner, 2026-12-20)', async () => {
+    jest.spyOn(ImagePicker, 'requestMediaLibraryPermissionsAsync').mockResolvedValue({ granted: true } as ImagePicker.MediaLibraryPermissionResponse);
+    jest
+      .spyOn(ImagePicker, 'launchImageLibraryAsync')
+      .mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///receipt.png', base64: 'iVBORw0KGgo=', width: 1, height: 1 }] } as ImagePicker.ImagePickerResult);
+    // The photo's bytes only send from a phone (photoForm); the answer itself goes to the real API.
+    jest.spyOn(chatApi, 'adminUpload').mockResolvedValue({ url: '/uploads/requests/7c0e2a91-4b7d-4f3e-9d58-1a2b3c4d5e6f.jpg' });
+    await renderApp(ROUTES, { initialUrl: `/admin-chat/${await chatId()}` });
+    await fireEvent.press(await screen.findByRole('button', { name: 'ضيف صورة' }));
+    expect(await screen.findByRole('button', { name: 'شيل الصورة' })).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('اكتب رسالة'), 'دي الفاتورة');
+    await press('ابعت');
+    await waitFor(async () =>
+      expect(await sql("SELECT text, photos FROM support_messages WHERE sender = 'admin'")).toEqual([
+        { text: 'دي الفاتورة', photos: ['/uploads/requests/7c0e2a91-4b7d-4f3e-9d58-1a2b3c4d5e6f.jpg'] },
+      ]),
+    );
   });
 });

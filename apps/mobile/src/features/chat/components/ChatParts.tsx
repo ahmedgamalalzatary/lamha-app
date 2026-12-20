@@ -92,7 +92,7 @@ interface ComposerProps {
   sending: boolean;
   /** The demo's ready messages over the box. */
   quick?: readonly string[];
-  /** The customer's photos (the team answers in words). */
+  /** The photo button: every side sends photos (owner, 2026-12-20). */
   photos?: boolean;
   /** "عن طلب #…" over the box until it is sent or removed. */
   attached?: { code: string; onRemove: () => void } | null;

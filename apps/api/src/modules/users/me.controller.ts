@@ -31,10 +31,11 @@ export class MeController {
 
   /**
    * The photo of a pharmacy request (contract §8.11: "التقط صورة" or "اختر من المعرض"), sent before
-   * checkout, a complaint's or a support-chat message's (drivers too since B1). [Derived] Like every upload it is served under an unguessable name.
+   * checkout, a complaint's or a support-chat message's (drivers too since B1; stores too, owner 2026-12-20:
+   * every chat takes photos both ways). [Derived] Like every upload it is served under an unguessable name.
    */
   @Post('uploads')
-  @Roles('customer', 'driver')
+  @Roles('customer', 'driver', 'partner')
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { image: { type: 'string', format: 'binary' } } } })
   @UseInterceptors(

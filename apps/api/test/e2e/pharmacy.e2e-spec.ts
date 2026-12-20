@@ -69,10 +69,11 @@ describe('pharmacy requests (e2e, contract §8.11)', () => {
     address = (await http().post('/v1/me/addresses').set(customer).send(ADDRESS).expect(201)).body.id;
   });
 
-  it('a customer uploads a photo for a request; nobody else can', async () => {
+  it('a customer uploads a photo for a request; a store may too (its chat photos, owner 2026-12-20); no one signed out', async () => {
     const { body } = await upload().expect(201);
     expect(body.url).toMatch(/^\/uploads\/requests\/[\w-]+\.jpg$/);
-    await upload(partner).expect(403);
+    await upload(partner).expect(201);
+    await http().post('/v1/me/uploads').attach('image', Buffer.from('x'), { filename: 'x.png', contentType: 'image/png' }).expect(401);
     await http().post('/v1/me/uploads').set(customer).attach('image', Buffer.from('not an image'), { filename: 'x.png', contentType: 'image/png' }).expect(400);
   });
 
