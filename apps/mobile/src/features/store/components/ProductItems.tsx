@@ -1,7 +1,8 @@
 import { formatMoney, isCustomizable, type Product, productSaving, type RailProduct } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { UtensilsCrossed } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { type ReactElement, useMemo } from 'react';
+import { FlatList, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { mediaUrl } from '@/core/api/client';
@@ -10,6 +11,7 @@ import { fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { AddButton } from './AddButton';
 import { ProductPrice } from './ProductPrice';
+import { SectionTitle } from './SectionTitle';
 
 /** What a tap does; a rail's short card (RailProduct) loads the whole product first. */
 export interface ProductActions<P extends Product | RailProduct = Product> {
@@ -159,6 +161,78 @@ export function ProductGrid({ products, actions, columns = 3 }: { products: Prod
   );
 }
 
+/** A titled group of products in a ProductGridList (a category page's sub-category). */
+export interface ProductGridSection {
+  key: string | number;
+  title?: string;
+  products: Product[];
+}
+
+type GridItem = { kind: 'title'; key: string; title: string } | { kind: 'row'; key: string; products: Product[] };
+
+/**
+ * ProductGrid for long lists: rows are drawn only as they scroll into view, so a market's category
+ * of 8,000 products opens at once instead of freezing the phone (owner, 2026-12-20). It scrolls by
+ * itself: the page's top (search, circles) goes in `header`.
+ */
+export function ProductGridList({
+  sections,
+  actions,
+  columns = 3,
+  header,
+  empty,
+  contentContainerStyle,
+}: {
+  sections: ProductGridSection[];
+  actions: ProductActions;
+  columns?: number;
+  header?: ReactElement;
+  empty?: ReactElement;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  const items = useMemo(() => {
+    const out: GridItem[] = [];
+    for (const s of sections) {
+      if (!s.products.length) continue;
+      if (s.title) out.push({ kind: 'title', key: `t${s.key}`, title: s.title });
+      for (let i = 0; i < s.products.length; i += columns) out.push({ kind: 'row', key: `r${s.key}-${s.products[i]!.id}`, products: s.products.slice(i, i + columns) });
+    }
+    return out;
+  }, [sections, columns]);
+  return (
+    <FlatList
+      data={items}
+      keyExtractor={(item) => item.key}
+      extraData={actions}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
+      contentContainerStyle={contentContainerStyle}
+      initialNumToRender={6}
+      maxToRenderPerBatch={6}
+      windowSize={7}
+      removeClippedSubviews
+      renderItem={({ item }) =>
+        item.kind === 'title' ? (
+          <View style={styles.listTitle}>
+            <SectionTitle title={item.title} bar={false} />
+          </View>
+        ) : (
+          <View style={[styles.gridRow, styles.listRow]}>
+            {item.products.map((p) => (
+              <ProductCard key={p.id} product={p} actions={actions} />
+            ))}
+            {Array.from({ length: columns - item.products.length }, (_, i) => (
+              <View key={`gap${i}`} style={styles.cell} />
+            ))}
+          </View>
+        )
+      }
+    />
+  );
+}
+
 const useStyles = createStyles(({ colors, shadows }) => ({
   picture: {
     borderRadius: radius.card,
@@ -213,4 +287,6 @@ const useStyles = createStyles(({ colors, shadows }) => ({
   },
   grid: { gap: spacing.xl, paddingHorizontal: spacing.lg },
   gridRow: { flexDirection: 'row', gap: spacing.md },
+  listRow: { paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
+  listTitle: { marginTop: spacing.md, marginBottom: spacing.sm },
 }));

@@ -1,8 +1,8 @@
 import { SEARCH_MAX_LENGTH } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Search } from 'lucide-react-native';
-import { useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
 import { AppText } from '@/components/AppText';
@@ -13,7 +13,7 @@ import { fonts, fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStorePage } from '../api/store';
 import { CartBar } from '../components/CartBar';
-import { ProductGrid } from '../components/ProductItems';
+import { ProductGridList } from '../components/ProductItems';
 import { ProductSheet } from '../components/ProductSheet';
 import { useProductTaps } from '../hooks/useProductTaps';
 
@@ -32,9 +32,11 @@ export function StoreSearchScreen() {
   const { cart, actions, sheet, setSheet } = useProductTaps(storeId);
   const [q, setQ] = useState('');
   const store = page.data;
-  const menu = store?.categories.flatMap((c) => c.products) ?? [];
-  const needle = q.trim().toLowerCase();
-  const found = needle ? menu.filter((p) => p.name.toLowerCase().includes(needle)) : [];
+  const menu = useMemo(() => store?.categories.flatMap((c) => c.products) ?? [], [store]);
+  const sections = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return [{ key: 'found', products: needle ? menu.filter((p) => p.name.toLowerCase().includes(needle)) : [] }];
+  }, [menu, q]);
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -46,30 +48,36 @@ export function StoreSearchScreen() {
         <View style={styles.side} />
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <View style={styles.search}>
-          <Search size={24} color={colors.ink} />
-          <TextInput
-            value={q}
-            onChangeText={setQ}
-            accessibilityLabel={t('store.search')}
-            placeholder={store ? t('store.searchIn', { name: store.name }) : ''}
-            maxLength={SEARCH_MAX_LENGTH}
-            placeholderTextColor={colors.ink}
-            returnKeyType="search"
-            autoFocus
-            style={[styles.input, { textAlign }]}
-          />
-        </View>
-        {page.isError ? (
-          <View style={styles.error}>
-            <AppText color={colors.dangerText}>{errorMessage(page.error)}</AppText>
-            <Button label={t('common.retry')} variant="soft" onPress={() => void page.refetch()} />
+      <ProductGridList
+        sections={sections}
+        actions={actions}
+        columns={2}
+        contentContainerStyle={styles.content}
+        empty={
+          page.isError ? (
+            <View style={styles.error}>
+              <AppText color={colors.dangerText}>{errorMessage(page.error)}</AppText>
+              <Button label={t('common.retry')} variant="soft" onPress={() => void page.refetch()} />
+            </View>
+          ) : undefined
+        }
+        header={
+          <View style={styles.search}>
+            <Search size={24} color={colors.ink} />
+            <TextInput
+              value={q}
+              onChangeText={setQ}
+              accessibilityLabel={t('store.search')}
+              placeholder={store ? t('store.searchIn', { name: store.name }) : ''}
+              maxLength={SEARCH_MAX_LENGTH}
+              placeholderTextColor={colors.ink}
+              returnKeyType="search"
+              autoFocus
+              style={[styles.input, { textAlign }]}
+            />
           </View>
-        ) : found.length ? (
-          <ProductGrid products={found} actions={actions} columns={2} />
-        ) : null}
-      </ScrollView>
+        }
+      />
 
       {store ? (
         <>

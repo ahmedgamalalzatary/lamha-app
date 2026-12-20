@@ -2,8 +2,8 @@ import type { Category, Product } from '@tawsela/shared';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { LayoutGrid, Search, SearchX } from 'lucide-react-native';
-import { type ComponentRef, useRef, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
+import { TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/BackButton';
 import { AppText } from '@/components/AppText';
@@ -19,9 +19,8 @@ import { fonts, fontSizes, radius, sizes, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStorePage } from '../api/store';
 import { CartBar } from '../components/CartBar';
-import { ProductGrid } from '../components/ProductItems';
+import { ProductGridList, type ProductGridSection } from '../components/ProductItems';
 import { ProductSheet } from '../components/ProductSheet';
-import { SectionTitle } from '../components/SectionTitle';
 import { useProductTaps } from '../hooks/useProductTaps';
 
 const matches = (q: string) => {
@@ -51,16 +50,20 @@ export function CategoryScreen() {
   const category = store?.categories.find((c) => c.id === Number(params.categoryId));
   const children = category ? store!.categories.filter((c) => c.parentId === category.id) : [];
   const title = category?.name ?? '';
-  const keep = matches(q);
+  const menu = useMemo(() => store?.categories.flatMap((c) => c.products) ?? [], [store]);
 
   // What the page lists: one grid, or (الكل with sub-categories) a section per category.
-  let sections: { key: number; title?: string; products: Product[] }[] = [];
-  if (category && sub !== null) sections = [{ key: sub, products: (children.find((c) => c.id === sub)?.products ?? []).filter(keep) }];
-  else if (category) {
-    const own = { key: category.id, title: children.length ? category.name : undefined, products: category.products.filter(keep) };
-    sections = [own, ...children.map((c) => ({ key: c.id, title: c.name, products: c.products.filter(keep) }))];
-  }
-  sections = sections.filter((s) => s.products.length > 0);
+  const sections = useMemo(() => {
+    const keep = matches(q);
+    const subs = category ? (store?.categories ?? []).filter((c) => c.parentId === category.id) : [];
+    let out: ProductGridSection[] = [];
+    if (category && sub !== null) out = [{ key: sub, products: (subs.find((c) => c.id === sub)?.products ?? []).filter(keep) }];
+    else if (category) {
+      const own = { key: category.id, title: subs.length ? category.name : undefined, products: category.products.filter(keep) };
+      out = [own, ...subs.map((c) => ({ key: c.id, title: c.name, products: c.products.filter(keep) }))];
+    }
+    return out.filter((s) => s.products.length > 0);
+  }, [store, category, sub, q]);
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -88,32 +91,30 @@ export function CategoryScreen() {
           </View>
         )
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          <View style={styles.search}>
-            <Search size={20} color={colors.ink2} />
-            <TextInput
-              ref={input}
-              value={q}
-              onChangeText={setQ}
-              accessibilityLabel={t('store.search')}
-              placeholder={t('store.search')}
-              placeholderTextColor={colors.ink2}
-              returnKeyType="search"
-              style={[styles.input, { textAlign }]}
-            />
-          </View>
-          {children.length ? <Circles parent={category!} items={children} selected={sub} onSelect={setSub} /> : null}
-          {sections.length ? (
-            sections.map((s) => (
-              <View key={s.key} style={styles.section}>
-                {s.title ? <SectionTitle title={s.title} bar={false} /> : null}
-                <ProductGrid products={s.products} actions={actions} />
+        <ProductGridList
+          sections={sections}
+          actions={actions}
+          contentContainerStyle={styles.content}
+          header={
+            <View style={styles.top}>
+              <View style={styles.search}>
+                <Search size={20} color={colors.ink2} />
+                <TextInput
+                  ref={input}
+                  value={q}
+                  onChangeText={setQ}
+                  accessibilityLabel={t('store.search')}
+                  placeholder={t('store.search')}
+                  placeholderTextColor={colors.ink2}
+                  returnKeyType="search"
+                  style={[styles.input, { textAlign }]}
+                />
               </View>
-            ))
-          ) : (
-            <EmptyState icon={SearchX} title={q.trim() ? t('store.noMatch') : t('store.empty')} />
-          )}
-        </ScrollView>
+              {children.length ? <Circles parent={category!} items={children} selected={sub} onSelect={setSub} /> : null}
+            </View>
+          }
+          empty={<EmptyState icon={SearchX} title={q.trim() ? t('store.noMatch') : t('store.empty')} />}
+        />
       )}
 
       {store ? (
@@ -122,7 +123,7 @@ export function CategoryScreen() {
           <ProductSheet
             product={sheet}
            
-            menu={store.categories.flatMap((c) => c.products)}
+            menu={menu}
             countOf={cart.countOf}
             onAdd={cart.add}
             onOpen={setSheet}
@@ -175,7 +176,8 @@ const useStyles = createStyles(({ colors }) => ({
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   round: { width: sizes.touch, height: sizes.touch, borderRadius: sizes.touch / 2, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, textAlign: 'center' },
-  content: { paddingBottom: 140, gap: spacing.md },
+  content: { paddingBottom: 140 },
+  top: { gap: spacing.md, marginBottom: spacing.md },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -201,6 +203,5 @@ const useStyles = createStyles(({ colors }) => ({
   },
   circleOn: { borderColor: colors.chosenRing },
   circleImage: { width: CIRCLE - 20, height: CIRCLE - 20, borderRadius: radius.sm },
-  section: { gap: spacing.sm },
   errorBox: { padding: spacing.lg, gap: spacing.md },
 }));

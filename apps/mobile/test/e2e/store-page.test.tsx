@@ -377,6 +377,22 @@ describe('store page and product sheet (contract §8.4, §8.5; real API)', () =>
     expect(within(bar()).getByText('20.00 ج.م')).toBeTruthy();
   });
 
+  it('a market category of thousands of products opens drawing only the first rows; its search still finds the last one (owner, 2026-12-20)', async () => {
+    const mart = await insertStore('ماركت وصّل', 'market', { layout: 'grid' });
+    const grocery = await insertCategory(mart, 'بقالة', 0);
+    const rows = Array.from({ length: 3000 }, (_, i) => [mart, grocery, `صنف ${i + 1}`, 10, i]);
+    await sql('INSERT INTO products (store_id, category_id, name, price, sort_order) VALUES ?', [rows]);
+    await renderApp(ROUTES, { initialUrl: `/store/${mart}/category/${grocery}` });
+
+    expect(await screen.findByText('صنف 1')).toBeTruthy();
+    expect(screen.queryByText('صنف 3000')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /^صنف \d+$/ }).length).toBeLessThan(100);
+
+    await fireEvent.changeText(screen.getByPlaceholderText('ابحث عن منتج'), 'صنف 3000');
+    expect(await screen.findByText('صنف 3000')).toBeTruthy();
+    expect(screen.queryByText('صنف 1')).toBeNull();
+  });
+
   it('a store closed by its hours says when it opens (capture 2026-11-26, lamha wording)', async () => {
     const later = await insertStore('Maky');
     // Opens two hours from now in Cairo, for one minute.

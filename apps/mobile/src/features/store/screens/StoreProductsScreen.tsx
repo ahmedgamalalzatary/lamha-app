@@ -1,7 +1,8 @@
 import { productSaving } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { SearchX } from 'lucide-react-native';
-import { ScrollView, View } from 'react-native';
+import { useMemo } from 'react';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BackButton } from '@/components/BackButton';
@@ -14,7 +15,7 @@ import { fontSizes, radius, sizes, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { useStorePage } from '../api/store';
 import { CartBar } from '../components/CartBar';
-import { ProductGrid } from '../components/ProductItems';
+import { ProductGridList } from '../components/ProductItems';
 import { ProductSheet } from '../components/ProductSheet';
 import { useProductTaps } from '../hooks/useProductTaps';
 
@@ -32,8 +33,11 @@ export function StoreProductsScreen() {
   const page = useStorePage(storeId);
   const { cart, actions, sheet, setSheet } = useProductTaps(storeId);
   const store = page.data;
-  const menu = store?.categories.flatMap((c) => c.products) ?? [];
-  const shown = menu.filter((p) => p.active && (params.offers !== '1' || productSaving(p) > 0));
+  const menu = useMemo(() => store?.categories.flatMap((c) => c.products) ?? [], [store]);
+  const sections = useMemo(
+    () => [{ key: 'all', products: menu.filter((p) => p.active && (params.offers !== '1' || productSaving(p) > 0)) }],
+    [menu, params.offers],
+  );
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -56,9 +60,13 @@ export function StoreProductsScreen() {
         </View>
       ) : (
         <>
-          <ScrollView contentContainerStyle={styles.content}>
-            {shown.length ? <ProductGrid products={shown} actions={actions} columns={2} /> : <EmptyState icon={SearchX} title={t('store.empty')} />}
-          </ScrollView>
+          <ProductGridList
+            sections={sections}
+            actions={actions}
+            columns={2}
+            contentContainerStyle={styles.content}
+            empty={<EmptyState icon={SearchX} title={t('store.empty')} />}
+          />
           <CartBar store={store} count={cart.count} total={cart.total} />
           <ProductSheet product={sheet} menu={menu} countOf={cart.countOf} onAdd={cart.add} onOpen={setSheet} onClose={() => setSheet(null)} />
         </>
