@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { CHAT_SOCKET_EVENTS, DRIVER_SOCKET_EVENTS, type DriverOfferEvent } from '@tawsela/shared';
+import { CHAT_SOCKET_EVENTS, DRIVER_SOCKET_EVENTS, type DriverOfferEvent, ORDER_CHAT_SOCKET_EVENT } from '@tawsela/shared';
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { create } from 'zustand';
@@ -7,6 +7,7 @@ import { api, apiOrigin } from '@/core/api/client';
 import { session, useSession } from '@/core/auth/session';
 import { liveSocketOptions, renewAndReconnect } from '@/core/api/live-reconnect';
 import { CHAT_KEY } from '@/features/chat/api/chat';
+import { orderChatChanged } from '@/features/order-chat/api/order-chat';
 import { driverKey } from '../api/driver';
 import { offerArrived, offerGone } from '../api/offers-live';
 
@@ -42,6 +43,8 @@ export function useDriverLive(): void {
     socket.on(DRIVER_SOCKET_EVENTS.order, refresh);
     // B1: the team answered his support chat.
     socket.on(CHAT_SOCKET_EVENTS.customer, () => void queries.invalidateQueries({ queryKey: CHAT_KEY }));
+    // B3: the customer wrote, or read what he wrote.
+    socket.on(ORDER_CHAT_SOCKET_EVENT, ({ orderId }: { orderId: number }) => orderChatChanged(queries, orderId));
     socket.on('disconnect', (reason) => {
       useDriverConnected.setState(false, true);
       if (reason !== 'io server disconnect') return;

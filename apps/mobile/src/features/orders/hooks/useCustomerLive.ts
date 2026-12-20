@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { CHAT_SOCKET_EVENTS, type CustomerOrderDetails, type DriverSpotEvent, ORDER_SOCKET_EVENTS } from '@tawsela/shared';
+import { CHAT_SOCKET_EVENTS, type CustomerOrderDetails, type DriverSpotEvent, ORDER_CHAT_SOCKET_EVENT, ORDER_SOCKET_EVENTS } from '@tawsela/shared';
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { apiOrigin } from '@/core/api/client';
 import { session, useSession } from '@/core/auth/session';
 import { liveSocketOptions, renewAndReconnect } from '@/core/api/live-reconnect';
 import { CHAT_KEY } from '@/features/chat/api/chat';
+import { orderChatChanged } from '@/features/order-chat/api/order-chat';
 import { customerOrderChanged, ordersApi, ordersKey } from '../api/orders';
 
 /**
@@ -42,6 +43,8 @@ export function useCustomerLive(): void {
     });
     // L12 #15: the support chat changed (an answer, a close).
     socket.on(CHAT_SOCKET_EVENTS.customer, () => void queries.invalidateQueries({ queryKey: CHAT_KEY }));
+    // B3: the driver wrote, or read what the customer wrote.
+    socket.on(ORDER_CHAT_SOCKET_EVENT, ({ orderId }: { orderId: number }) => orderChatChanged(queries, orderId));
     socket.on('disconnect', (reason) => {
       if (reason !== 'io server disconnect') return;
       cancelRetry?.();

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
+import { OrderChatLink } from '@/features/order-chat/components/OrderChatLink';
 import { Skeleton } from '@/components/Skeleton';
 import { StoreLogo } from '@/components/StoreLogo';
 import { toast } from '@/components/Toast';
@@ -169,6 +170,8 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
           <ShowLocation at={o.customer.location} />
           {o.note.trim() ? <AppText color={colors.dangerText}>{o.note}</AppText> : null}
           {o.send ? <SendPlaces send={o.send} /> : null}
+          {/* B3: the in-app chat with the customer, beside the phone's own ways above. */}
+          <OrderChatLink orderId={o.id} unread={o.chatUnread} label={t('orderChat.openDriver')} />
         </Card>
 
         <Card>

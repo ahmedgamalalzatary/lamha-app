@@ -8,6 +8,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Marked } from '@/components/Marked';
 import { PressableScale } from '@/components/PressableScale';
+import { OrderChatLink } from '@/features/order-chat/components/OrderChatLink';
 import { Leader, Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
 import { Skeleton } from '@/components/Skeleton';
 import { Stamp } from '@/components/Stamp';
@@ -226,6 +227,7 @@ function Delivered({ order: o, help }: { order: CustomerOrderDetails; help: Reac
             </AppText>
             <CallDriver phone={o.driver.phone} />
           </View>
+          <OrderChatLink orderId={o.id} unread={o.chatUnread} label={t('orderChat.open')} />
         </Block>
       ) : null}
 
@@ -357,6 +359,7 @@ function RunningParts({ order: o, help, tracked }: { order: CustomerOrderDetails
           <CallDriver phone={o.driver.phone} />
         </View>
       ) : null}
+      {o.driver ? <OrderChatLink orderId={o.id} unread={o.chatUnread} label={t('orderChat.open')} /> : null}
 
       <Receipt>
         <View style={styles.row}>
