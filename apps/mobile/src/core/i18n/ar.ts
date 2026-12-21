@@ -429,6 +429,10 @@ export const ar = {
   'partner.toastBusy': 'العملاء هيشوفوا وقت توصيل أطول',
   'partner.toastClosed': 'المحل مقفول ومش هيستقبل طلبات',
   'partner.reviews': 'آراء العملاء',
+  'partner.print': 'طباعة',
+  'partner.printFailed': 'الطباعة ما تمتش، جرب تاني',
+  'partner.autoPrint': 'طباعة الطلبات تلقائيًا',
+  'partner.autoPrintHint': 'شاشة الطباعة تفتح لوحدها مع كل طلب جديد. شغّلها على التليفون المتوصل بالطابعة بس',
   // D4: the partner's التقارير.
   'partner.reports': 'التقارير',
   'reports.orders': '{count} طلب',

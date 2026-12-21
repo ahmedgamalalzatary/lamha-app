@@ -6,17 +6,24 @@ import { AppText } from '@/components/AppText';
 import { PressableScale } from '@/components/PressableScale';
 import { NO_REASON, ReasonForm, reasonBody, reasonReady, type ReasonValue } from '@/components/ReasonForm';
 import { errorMessage } from '@/core/api/error-message';
+import { useSession } from '@/core/auth/session';
 import { useLocale, useT } from '@/core/i18n';
 import { fontSizes, radius, sizes, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
+import { usePrintNewOrders } from '../auto-print';
 import { usePartnerLive } from '../hooks/live';
+import { useNewOrderRing } from '../hooks/ring-loop';
 import { LineChoices, LineImage } from './parts';
 import { PriceField, priceReady, RequestDetails } from './RequestParts';
 
-/** Mounted once in the partner area: the live connection and the new-order popup over every tab. */
+/** Mounted once in the partner area: the live connection, the ring, the automatic print and the new-order popup over every tab. */
 export function PartnerLive() {
   usePartnerLive();
+  const waiting = usePartnerOrders('pending_review');
+  const sound = useSession((s) => s.user?.notificationSound ?? true);
+  useNewOrderRing((waiting.data?.length ?? 0) > 0, sound);
+  usePrintNewOrders(waiting.data);
   return <NewOrderPopup />;
 }
 
@@ -24,8 +31,8 @@ export function PartnerLive() {
  * The popup as soon as an order arrives (partner/partner-home-new-orders-accept-reject-popup.png):
  * "طلب رقم # 506898", the question, ملاحظات العميل in red, "المنتجات 1" in orange, each product with
  * its round photo, name, orange price and an outlined "1 عناصر" pill, then a green قبول and a red
- * رفض. [Client] It also shows how the customer pays. The print icon waits for a printer; the ring
- * (tone, buzz and notification) is ringNewOrder's. It shows the oldest new order; the back button leaves it for later.
+ * رفض. [Client] It also shows how the customer pays. A new order prints by usePrintNewOrders; the ring
+ * is useNewOrderRing's, and goes on after "later". It shows the oldest new order; the back button leaves it for later.
  * An iPhone has no back button, so there a ✕ does the same [Derived]. A pharmacy request shows its
  * photo and text instead of products, and قبول waits for its price (§8.11).
  */

@@ -1,7 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { BUSY_MINUTES, formatClock, type PartnerStore, toLatinDigits } from '@tawsela/shared';
 import { router } from 'expo-router';
-import { ChartLine, ChevronLeft, Clock, type LucideIcon, MessageSquareText, Power, ReceiptText } from 'lucide-react-native';
+import { ChartLine, ChevronLeft, Clock, type LucideIcon, MessageSquareText, Power, Printer, ReceiptText } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '@/components/AppText';
@@ -12,6 +12,7 @@ import { Photo } from '@/components/Photo';
 import { PressableScale } from '@/components/PressableScale';
 import { Rating } from '@/components/Rating';
 import { StoreLogo } from '@/components/StoreLogo';
+import { Switch } from '@/components/Switch';
 import { toast } from '@/components/Toast';
 import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
@@ -19,6 +20,7 @@ import { useLocale, useT, useTextStart } from '@/core/i18n';
 import { fonts, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { usePartnerOrderCounts, usePartnerStore, useUpdatePartnerStore } from '../api/partner';
+import { useAutoPrint } from '../auto-print';
 
 type Taking = 'open' | 'busy' | 'closed';
 const takingOf = (s: PartnerStore): Taking => (s.closedNow ? 'closed' : s.busyMinutes !== null ? 'busy' : 'open');
@@ -70,6 +72,7 @@ export function PartnerStoreCard() {
           onPress={() => setHours(true)}
         />
         <TakingRow store={s} />
+        <AutoPrintRow />
         <Row icon={MessageSquareText} label={t('partner.reviews')} onPress={() => router.push('/partner-reviews')} />
         {/* D4, demo #22. */}
         <Row icon={ChartLine} label={t('partner.reports')} onPress={() => router.push('/partner-reports')} />
@@ -114,6 +117,26 @@ function Row({ icon: Icon, label, value, badge, first, onPress }: { icon: Lucide
       ) : null}
       <DirectionalIcon icon={ChevronLeft} size={20} color={colors.ink3} />
     </PressableScale>
+  );
+}
+
+/** "طباعة الطلبات تلقائيًا": this phone's own switch, off at first. */
+function AutoPrintRow() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const t = useT();
+  const on = useAutoPrint((s) => s.on);
+  return (
+    <View style={[styles.row, styles.rowLine]}>
+      <Printer size={20} color={colors.ink2} />
+      <View style={styles.grow}>
+        <AppText size={15}>{t('partner.autoPrint')}</AppText>
+        <AppText size={12} color={colors.ink3}>
+          {t('partner.autoPrintHint')}
+        </AppText>
+      </View>
+      <Switch label={t('partner.autoPrint')} value={on} onChange={(next) => useAutoPrint.setState({ on: next })} />
+    </View>
   );
 }
 

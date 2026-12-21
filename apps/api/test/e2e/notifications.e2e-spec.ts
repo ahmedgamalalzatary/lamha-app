@@ -1,3 +1,4 @@
+import { OrdersService } from '../../src/modules/orders/orders.service.js';
 import type { INestApplication } from '@nestjs/common';
 import type { ResultSetHeader } from 'mysql2/promise';
 import request from 'supertest';
@@ -177,6 +178,61 @@ describe('notifications and push (e2e, contract §8.14, §9, §10, §11)', () =>
     await placeOrder();
     await expect.poll(() => pushedTo('ExponentPushToken[ringing]')).toHaveLength(1);
     expect(pushedTo('ExponentPushToken[ringing]')[0]).toMatchObject({ sound: null, channelId: 'silent' });
+  });
+
+  describe('a new order rings again until the store answers (owner, 2026-12-21)', () => {
+    const later = (seconds: number) => new Date(Date.now() + seconds * 1000);
+    const ringAgain = (at: Date) => app.get(OrdersService).ringAgain(at);
+    const rings = () => pushedTo('ExponentPushToken[ringing]');
+
+    beforeEach(async () => {
+      await register('ExponentPushToken[ringing]', partner, ['default', 'silent', 'orders', 'ringing']).expect(204);
+    });
+
+    it('while it waits, and stops once it is accepted', async () => {
+      const id = await placeOrder();
+      await expect.poll(rings).toHaveLength(1);
+      await ringAgain(later(30));
+      await expect.poll(rings).toHaveLength(2);
+      expect(rings()[1]).toMatchObject({ title: 'طلب جديد', data: { path: `/partner-order/${id}`, ring: true }, sound: 'new_order_ring.wav', channelId: 'ringing', ttl: 30 });
+      await ringAgain(later(60));
+      await expect.poll(rings).toHaveLength(3);
+      // الإشعارات keeps the order once.
+      expect((await list(partner)).items).toHaveLength(1);
+
+      await http().post(`/v1/partner/orders/${id}/accept`).set(partner).expect(200);
+      await ringAgain(later(90));
+      await new Promise((r) => setTimeout(r, 300));
+      expect(rings()).toHaveLength(3);
+    });
+
+    it('stops once it is rejected', async () => {
+      const id = await placeOrder();
+      await expect.poll(rings).toHaveLength(1);
+      await http().post(`/v1/partner/orders/${id}/reject`).set(partner).expect(200);
+      await ringAgain(later(30));
+      await new Promise((r) => setTimeout(r, 300));
+      expect(rings()).toHaveLength(1);
+    });
+
+    it('not on top of its first ring', async () => {
+      await placeOrder();
+      await expect.poll(rings).toHaveLength(1);
+      await ringAgain(later(5));
+      await new Promise((r) => setTimeout(r, 300));
+      expect(rings()).toHaveLength(1);
+    });
+
+    it('one ring for a store with several waiting, for the oldest', async () => {
+      const first = await placeOrder();
+      await placeOrder();
+      await expect.poll(rings).toHaveLength(2);
+      await ringAgain(later(30));
+      await expect.poll(rings).toHaveLength(3);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(rings()).toHaveLength(3);
+      expect(rings()[2]!.data.path).toBe(`/partner-order/${first}`);
+    });
   });
 
   it('a phone that never said it has the silent channel (an older build) gets "default", so the push still shows', async () => {

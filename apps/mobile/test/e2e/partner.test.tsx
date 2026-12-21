@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import { createAudioPlayer } from 'expo-audio';
 import * as Notifications from 'expo-notifications';
+import * as Print from 'expo-print';
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { Vibration } from 'react-native';
@@ -11,6 +13,7 @@ import { AccountScreen } from '@/features/account/screens/AccountScreen';
 import { SupportChatScreen } from '@/features/chat/screens/SupportChatScreen';
 import { PartnerHomeScreen } from '@/features/partner/screens/PartnerHomeScreen';
 import { PartnerLive } from '@/features/partner/components/PartnerLive';
+import { useAutoPrint } from '@/features/partner/auto-print';
 import { PartnerOrderScreen } from '@/features/partner/screens/PartnerOrderScreen';
 import { PartnerOrdersScreen } from '@/features/partner/screens/PartnerOrdersScreen';
 import { PartnerProductsScreen } from '@/features/partner/screens/PartnerProductsScreen';
@@ -87,6 +90,8 @@ const statusOf = async (id: number) => (await sql<{ status: string }[]>('SELECT 
 beforeEach(async () => {
   client = testQueryClient();
   await AsyncStorage.clear();
+  useAutoPrint.setState({ on: false, printed: [] });
+  jest.mocked(Print.printAsync).mockClear();
   await session.signOutLocally();
   toast.clear();
   await resetDb();
@@ -107,6 +112,8 @@ afterEach(async () => {
 describe('the partner app (contract §9; real API and live socket)', () => {
   it('a new order rings and pops up as it arrives; قبول starts preparing it', async () => {
     const vibrate = jest.spyOn(Vibration, 'vibrate');
+    const player = createAudioPlayer(null);
+    expect(player.playing).toBe(false);
     await renderApp(ROUTES, { initialUrl: '/partner' });
     expect(await screen.findByText('الطلبات الجديده')).toBeTruthy();
     expect(await screen.findByText('لا توجد طلبات جديدة')).toBeTruthy();
@@ -114,10 +121,11 @@ describe('the partner app (contract §9; real API and live socket)', () => {
 
     const id = await placePickup();
     expect(await screen.findByText(`طلب رقم # ${100000 + id}`, {}, { timeout: 5000 })).toBeTruthy();
-    expect(vibrate).toHaveBeenCalled();
-    // The tone and a notification too, as a push would bring with the app closed.
+    // It rings and buzzes over and over (owner, 2026-12-21), with a notification too.
+    expect(vibrate).toHaveBeenCalledWith(expect.any(Array), true);
+    expect(player).toMatchObject({ playing: true, loop: true });
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ content: expect.objectContaining({ title: 'طلب جديد', sound: 'new_order.wav', data: expect.objectContaining({ path: `/partner-order/${id}` }) }) }),
+      expect.objectContaining({ content: expect.objectContaining({ title: 'طلب جديد', data: expect.objectContaining({ path: `/partner-order/${id}` }) }) }),
     );
     expect(screen.getByText('هل تريد قبول أو رفض الطلب ?')).toBeTruthy();
     expect(screen.getAllByText('01021327197 ده رقم الاستلام').length).toBeGreaterThan(0);
@@ -131,6 +139,7 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     await waitFor(async () => expect(await statusOf(id)).toBe('preparing'));
     expect(await screen.findByText('لا توجد طلبات جديدة')).toBeTruthy();
     expect(screen.queryByText('هل تريد قبول أو رفض الطلب ?')).toBeNull();
+    expect(player.playing).toBe(false);
   });
 
   it('on an iPhone, which has no back button, ✕ leaves the popup for later (jest runs as iOS)', async () => {
@@ -138,8 +147,51 @@ describe('the partner app (contract §9; real API and live socket)', () => {
     await renderApp(ROUTES, { initialUrl: '/partner' });
     expect(await screen.findByText(`طلب رقم # ${100000 + id}`)).toBeTruthy();
     await press('لاحقاً');
+    // Later is not an answer: it keeps ringing.
+    expect(createAudioPlayer(null).playing).toBe(true);
     await waitFor(() => expect(screen.queryByText(`طلب رقم # ${100000 + id}`)).toBeNull());
     expect(await statusOf(id)).toBe('pending_review');
+  });
+
+  describe('printing orders (owner, 2026-12-21)', () => {
+    const sheets = () => jest.mocked(Print.printAsync).mock.calls.map(([o]) => o.html!.match(/# (\d{6})/)?.[1]);
+
+    it('طباعة on an accepted order prints it; one not accepted yet has no button', async () => {
+      const id = await insertOrder('preparing');
+      await renderApp(ROUTES, { initialUrl: `/partner-order/${id}` });
+      await fireEvent.press(await screen.findByRole('button', { name: 'طباعة' }));
+      await waitFor(() => expect(sheets()).toEqual([String(100000 + id)]));
+      expect(jest.mocked(Print.printAsync).mock.calls[0]![0].html).toContain('شاورما الساقية');
+    });
+
+    it('an order still waiting has no طباعة', async () => {
+      const id = await insertOrder('pending_review');
+      await renderApp(ROUTES, { initialUrl: `/partner-order/${id}` });
+      expect((await screen.findAllByRole('button', { name: 'قبول' })).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', { name: 'طباعة' })).toBeNull();
+    });
+
+    it('off at first: a new order opens no print window', async () => {
+      const id = await placePickup();
+      await renderApp(ROUTES, { initialUrl: '/partner' });
+      expect(await screen.findByText(`طلب رقم # ${100000 + id}`)).toBeTruthy();
+      expect(sheets()).toEqual([]);
+    });
+
+    it('switched on in حسابي, new orders print before any answer, one after the other, each once', async () => {
+      await renderApp(ROUTES, { initialUrl: '/partner/account' });
+      await fireEvent.press(await screen.findByRole('switch', { name: 'طباعة الطلبات تلقائيًا' }));
+      const first = await insertOrder('pending_review');
+      const second = await insertOrder('pending_review');
+      await client.invalidateQueries();
+      await waitFor(() => expect(sheets()).toEqual([String(100000 + first), String(100000 + second)]));
+      expect(await statusOf(first)).toBe('pending_review');
+      await client.invalidateQueries();
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(sheets()).toHaveLength(2);
+      // Kept on this phone.
+      expect(await AsyncStorage.getItem('tawsela.autoPrint')).toContain('"on":true');
+    });
   });
 
   it('رفض asks why, then refuses an order waiting when the app opens (D1)', async () => {

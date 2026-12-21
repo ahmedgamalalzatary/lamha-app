@@ -1,5 +1,5 @@
 import { notifications, pushTokens, users, type Db } from '@tawsela/db';
-import { NEW_ORDER_SOUND, type Locale, type Notice } from '@tawsela/shared';
+import { NEW_ORDER_RING, NEW_ORDER_SOUND, RING_AGAIN_SECONDS, type Locale, type Notice } from '@tawsela/shared';
 import { and, inArray, isNull } from 'drizzle-orm';
 import type { PushLog, PushMessage, PushTicket } from './expo-push.js';
 
@@ -14,8 +14,12 @@ export interface Send {
   path: string | null;
   /** Kept in الإشعارات too (new offers are pushed only). */
   keep: boolean;
-  /** A store's new order: its own tone and long vibration ("orders" channel), sent high priority. */
-  ring?: boolean;
+  /**
+   * A store's new order: its own tone and long vibration ("ringing" or "orders" channel), sent high
+   * priority. "again" is the repeat while it waits: only to accounts with their sound on, and gone if
+   * the phone does not get it before the next one.
+   */
+  ring?: boolean | 'again';
 }
 
 /** What the deliverer needs from Expo; ExpoPush, or a test's fake. */
@@ -60,7 +64,7 @@ export class Deliverer {
           .values(told.slice(i, i + CHUNK).map((p) => ({ userId: p.id, kind: p.notice.kind, title: p.notice.title, body: p.notice.body, path: send.path })));
       }
     }
-    const pushed = told.filter((p) => p.enabled);
+    const pushed = told.filter((p) => p.enabled && (send.ring !== 'again' || p.sound));
     if (!pushed.length) return;
     const tokens = await this.db
       .select({ userId: pushTokens.userId, token: pushTokens.token, channels: pushTokens.channels })
@@ -80,10 +84,23 @@ export class Deliverer {
       const has = t.channels.split(',');
       const message: PushMessage = { to: t.token, title: n.title, body: n.body, data: { path: send.path }, sound: sound ? 'default' : null, channelId: !sound && has.includes('silent') ? 'silent' : 'default' };
       if (!send.ring) return message;
-      // A new order rings with its tone, on a phone that made the "orders" channel; an older build
-      // keeps its usual sound. Its sound switch still wins.
-      const ring = sound && has.includes('orders');
-      return { ...message, data: { ...message.data, ring: true as const }, ...(ring ? { sound: NEW_ORDER_SOUND, channelId: 'orders' as const } : {}), priority: 'high' as const };
+      // A new order rings with its tone, the long one on a phone that made the "ringing" channel; an
+      // older build keeps its usual sound. Its sound switch still wins.
+      const tone: Partial<Pick<PushMessage, 'sound' | 'channelId'>> = !sound
+        ? {}
+        : has.includes('ringing')
+          ? { sound: NEW_ORDER_RING, channelId: 'ringing' as const }
+          : has.includes('orders')
+            ? { sound: NEW_ORDER_SOUND, channelId: 'orders' as const }
+            : {};
+      return {
+        ...message,
+        data: { ...message.data, ring: true as const },
+        ...tone,
+        priority: 'high' as const,
+        ...(send.path ? { tag: send.path } : {}),
+        ...(send.ring === 'again' ? { ttl: RING_AGAIN_SECONDS } : {}),
+      };
     });
     const tickets = await this.push.send(messages);
     const gone = messages.filter((_, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((m) => m.to);

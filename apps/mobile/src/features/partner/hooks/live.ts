@@ -16,8 +16,8 @@ import { ringNewOrder } from '../ring';
 export const useLiveConnected = create<boolean>(() => false);
 
 /**
- * The store's live orders (contract §12 S3), while a partner is signed in: a new order rings the
- * phone (buzz, tone and a notification) and goes on its list (the popup shows from it); a status change
+ * The store's live orders (contract §12 S3), while a partner is signed in: a new order shows a
+ * notification and goes on its list (the popup and the ring come from it); a status change
  * moves the order's card, with no request for the lists (orders-live.ts). Each connect reads them all,
  * and an answer in the store's support chat reads the chat. The socket sends the current access token on every (re)connect; when the server drops it (an expired token), one API call renews
  * the token and the socket connects again.
@@ -43,7 +43,7 @@ export function usePartnerLive(): void {
     });
     socket.on(ORDER_SOCKET_EVENTS.placed, (payload: { order?: PartnerOrder }) => {
       if (!payload?.order) return refresh();
-      void ringNewOrder(payload.order, currentLocale(), useSession.getState().user?.notificationSound ?? true);
+      void ringNewOrder(payload.order, currentLocale());
       orderPlaced(queries, base, payload.order);
     });
     socket.on(ORDER_SOCKET_EVENTS.status, (event: PartnerOrderStatusEvent) => orderMoved(queries, base, event));

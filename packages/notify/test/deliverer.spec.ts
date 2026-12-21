@@ -165,4 +165,22 @@ describe('Deliverer', () => {
     const left = await db.select({ token: pushTokens.token }).from(pushTokens).where(eq(pushTokens.userId, userId!));
     expect(left.map((r) => r.token)).toEqual([`ExponentPushToken[1-${userId}]`]);
   });
+
+  it('rings with the long tone on a phone that made the "ringing" channel, and names the row so a repeat replaces it', async () => {
+    const [id] = await seed(1, { channels: 'default,silent,orders,ringing' });
+    const push = new FakePush();
+    await new Deliverer(db, push, { warn: () => undefined }).deliver([id!], () => ({ kind: 'new_order', title: 'طلب جديد', body: 'طلب #1' }), { path: '/partner-order/1', keep: false, ring: true });
+
+    expect(push.calls.flat()).toMatchObject([{ sound: 'new_order_ring.wav', channelId: 'ringing', priority: 'high', tag: '/partner-order/1' }]);
+    expect(push.calls.flat()[0]).not.toHaveProperty('ttl');
+  });
+
+  it('a ring sent again is dropped by a phone that was offline, and skips an account with its sound off', async () => {
+    const loud = await seed(1, { from: 1, channels: 'default,silent,orders,ringing' });
+    const muted = await seed(1, { from: 2, sound: false, channels: 'default,silent,orders,ringing' });
+    const push = new FakePush();
+    await new Deliverer(db, push, { warn: () => undefined }).deliver([...loud, ...muted], () => ({ kind: 'new_order', title: 'طلب جديد', body: 'طلب #1' }), { path: '/partner-order/1', keep: false, ring: 'again' });
+
+    expect(push.calls.flat()).toMatchObject([{ to: `ExponentPushToken[1-${loud[0]}]`, channelId: 'ringing', ttl: 30, tag: '/partner-order/1', data: { ring: true } }]);
+  });
 });

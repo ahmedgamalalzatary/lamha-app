@@ -81,6 +81,7 @@ import {
   prescriptionCheckNeeded,
   requestComplete,
   requestPricedNotice,
+  RING_AGAIN_SECONDS,
   APPROVAL_MINUTES,
   approvalExpired,
   approveBy,
@@ -531,6 +532,33 @@ export class OrdersService implements OnModuleInit {
         return found;
       });
       if (row) this.afterCancel(row, true);
+    }
+  }
+
+  /** When each store with an order waiting last rang again. One API process runs this; two would ring twice. */
+  private readonly rangAgain = new Map<number, Date>();
+
+  /**
+   * A new order rings until the store accepts or rejects it, or it is cancelled (owner, 2026-12-21):
+   * with the app closed the phone plays one push's tone, so it is sent again every RING_AGAIN_SECONDS.
+   * One per store, for the oldest waiting. Looking every 5 seconds keeps the quiet between tones short.
+   */
+  @Cron(CronExpression.EVERY_5_SECONDS)
+  async ringAgain(at = new Date()): Promise<void> {
+    const waiting = await this.db
+      .select({ id: orders.id, storeId: orders.storeId, createdAt: orders.createdAt })
+      .from(orders)
+      .where(eq(orders.status, 'pending_review'))
+      .orderBy(asc(orders.id));
+    const oldest = new Map<number, (typeof waiting)[number]>();
+    for (const o of waiting) if (!oldest.has(o.storeId)) oldest.set(o.storeId, o);
+    for (const storeId of this.rangAgain.keys()) if (!oldest.has(storeId)) this.rangAgain.delete(storeId);
+    for (const [storeId, o] of oldest) {
+      const last = Math.max(o.createdAt.getTime(), this.rangAgain.get(storeId)?.getTime() ?? 0);
+      if (at.getTime() - last < RING_AGAIN_SECONDS * 1000) continue;
+      this.rangAgain.set(storeId, at);
+      const code = codeOf(o.id);
+      this.notices.tell(await this.notices.storePartners(storeId), (locale) => notice('new_order', locale, { code }), { path: `/partner-order/${o.id}`, keep: false, ring: 'again' });
     }
   }
 

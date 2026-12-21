@@ -217,9 +217,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ...(GOOGLE_MAPS_IOS_API_KEY ? { iosGoogleMapsApiKey: GOOGLE_MAPS_IOS_API_KEY } : {}),
       },
     ],
-    // Push (contract §15.1 #7): the small icon tint on Android, and a store's new-order tone (Android
-    // res/raw and the iOS bundle; a push names it as NEW_ORDER_SOUND).
-    ['expo-notifications', { color: IDENTITY.brandColor, sounds: ['./assets/sounds/new_order.wav'] }],
+    // Push (contract §15.1 #7): the small icon tint on Android, and a store's new-order tones (Android
+    // res/raw and the iOS bundle; a push names one as NEW_ORDER_RING, older builds' as NEW_ORDER_SOUND).
+    ['expo-notifications', { color: IDENTITY.brandColor, sounds: ['./assets/sounds/new_order.wav', './assets/sounds/new_order_ring.wav'] }],
+    // The ring of the open partner app: playing only, no microphone and no iOS background audio.
+    ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false }],
     // Google and Apple sign-in (L8 #17): hidden until the API has their keys. Google's own sign-in
     // (the phone's accounts in the app) needs, on iOS, the iOS client id reversed as a URL scheme.
     'expo-web-browser',

@@ -1,4 +1,4 @@
-import type { NEW_ORDER_SOUND, PushChannel } from '@tawsela/shared';
+import type { NEW_ORDER_RING, NEW_ORDER_SOUND, PushChannel } from '@tawsela/shared';
 
 /**
  * One push, as Expo's API takes it. `data.path` is where tapping it goes in the app; `data.ring` marks a
@@ -10,11 +10,15 @@ export interface PushMessage {
   body: string;
   data: { path: string | null; ring?: true };
   /** null when the account turned "صوت الإشعار" off (L5 #20); a store's new order plays its own tone. */
-  sound: 'default' | typeof NEW_ORDER_SOUND | null;
+  sound: 'default' | typeof NEW_ORDER_SOUND | typeof NEW_ORDER_RING | null;
   /** The Android channels the app creates (high importance, so they show on top); "silent" has no sound. */
   channelId: PushChannel;
   /** A store's new order: delivered at once, even to a phone asleep (Android's Doze). */
   priority?: 'high';
+  /** Android: a push with the same tag takes the place of the one showing. No collapseId: Google limits how often those are delivered. */
+  tag?: string;
+  /** Seconds a phone that is offline may still get it. */
+  ttl?: number;
 }
 
 /** Expo's answer for one message: "error" with DeviceNotRegistered means the app was removed or signed out. */

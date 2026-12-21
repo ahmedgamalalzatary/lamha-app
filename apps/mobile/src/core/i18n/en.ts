@@ -431,6 +431,10 @@ export const en: Record<TranslationKey, string> = {
   'partner.toastBusy': 'Customers will see a longer delivery time',
   'partner.toastClosed': 'The store is closed and takes no orders',
   'partner.reviews': 'Customer reviews',
+  'partner.print': 'Print',
+  'partner.printFailed': 'It did not print, try again',
+  'partner.autoPrint': 'Print orders automatically',
+  'partner.autoPrintHint': 'The print window opens by itself for each new order. Turn it on only on the phone connected to the printer',
   // D4: the partner's reports.
   'partner.reports': 'Reports',
   'reports.orders': '{count} orders',

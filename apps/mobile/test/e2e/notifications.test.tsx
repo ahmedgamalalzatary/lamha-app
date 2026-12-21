@@ -75,7 +75,7 @@ describe('الإشعارات and push (contract §8.14; real API)', () => {
     await sql('UPDATE users SET store_id = ? WHERE id = ?', [store, partner]);
     await session.signIn(await signInAs('01000000002'));
     await renderApp(ROUTES, { initialUrl: '/customer/account' });
-    await waitFor(async () => expect(await sql('SELECT user_id, channels FROM push_tokens')).toEqual([{ user_id: partner, channels: 'default,silent,orders' }]));
+    await waitFor(async () => expect(await sql('SELECT user_id, channels FROM push_tokens')).toEqual([{ user_id: partner, channels: 'default,silent,ringing' }]));
   });
 
   it('after a restart, before the app has asked for its token again, signing out still takes it back', async () => {

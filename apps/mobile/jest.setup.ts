@@ -102,12 +102,32 @@ jest.mock('expo-notifications', () => ({
   getExpoPushTokenAsync: jest.fn(async () => ({ type: 'expo', data: 'ExponentPushToken[jest-device]' })),
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
+  deleteNotificationChannelAsync: jest.fn(async () => undefined),
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   getLastNotificationResponseAsync: jest.fn(async () => null),
   scheduleNotificationAsync: jest.fn(async () => 'local-id'),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
+  dismissNotificationAsync: jest.fn(async () => undefined),
   AndroidImportance: { HIGH: 4, MAX: 5 },
   AndroidNotificationVisibility: { PUBLIC: 1 },
+  AndroidAudioUsage: { ALARM: 4 },
+  AndroidAudioContentType: { SONIFICATION: 4 },
 }));
+
+// expo-print has no native module under Jest: tests read the sheet it was given.
+jest.mock('expo-print', () => ({ printAsync: jest.fn(async () => undefined) }));
+
+// expo-audio has no native module under Jest: one player for all, whose `playing` says what would sound.
+jest.mock('expo-audio', () => {
+  const player = {
+    playing: false,
+    loop: false,
+    play: () => void (player.playing = true),
+    pause: () => void (player.playing = false),
+    seekTo: async () => undefined,
+  };
+  return { createAudioPlayer: () => player, setAudioModeAsync: async () => undefined };
+});
 
 // expo-secure-store has no native module under Jest: keep values in memory.
 jest.mock('expo-secure-store', () => {

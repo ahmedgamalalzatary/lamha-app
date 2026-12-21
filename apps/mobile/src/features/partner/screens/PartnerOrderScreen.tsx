@@ -1,6 +1,6 @@
-import { cashDue, formatMoney, orderStatusLabel, type PartnerAction, type PartnerOrderDetails, parseRequestPrice, STORE_REJECT_REASONS } from '@tawsela/shared';
+import { cashDue, formatMoney, type OrderStatus, orderStatusLabel, type PartnerAction, type PartnerOrderDetails, parseRequestPrice, STORE_REJECT_REASONS } from '@tawsela/shared';
 import { useLocalSearchParams } from 'expo-router';
-import { Check, IdCard, MapPin, NotebookText, Phone } from 'lucide-react-native';
+import { Check, IdCard, MapPin, NotebookText, Phone, Printer } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,21 +11,26 @@ import { PressableScale } from '@/components/PressableScale';
 import { Perforation, Receipt, ReceiptRow } from '@/components/Receipt';
 import { NO_REASON, ReasonForm, reasonBody, reasonReady, type ReasonValue } from '@/components/ReasonForm';
 import { Skeleton } from '@/components/Skeleton';
+import { toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
-import { type PartnerRejectWhy, usePartnerOrder, usePartnerStep } from '../api/partner';
+import { type PartnerRejectWhy, usePartnerOrder, usePartnerStep, usePartnerStore } from '../api/partner';
 import { LineChoices, orderDate, useWhen } from '../components/parts';
 import { PriceField, priceReady, RequestDetails } from '../components/RequestParts';
+import { printOrder, usePrinting } from '../print';
+
+/** Accepted, so there is something to make: طباعة shows. */
+const PRINTABLE: readonly OrderStatus[] = ['preparing', 'ready', 'out_for_delivery', 'delivered'];
 
 /**
  * The store's order details (contract §9, partner/partner-order-details-preparing-receive-from-driver.png
  * and partner-order-details-delivered-driver-info.png) in lamha's parts (L10): the top bar with the date,
  * white cards for the customer, where and when, the note and the products, the money as a receipt, the
  * delivery man, then "استلم من المندوب" and the step button. Tawsilty's words (lamha has no twin). No
- * service fee (owner, 2026-11-25); the print icon waits for a printer [Open].
+ * service fee (owner, 2026-11-25). طباعة shows once the order is accepted (owner, 2026-12-21).
  */
 export function PartnerOrderScreen() {
   const { colors } = useTheme();
@@ -37,7 +42,7 @@ export function PartnerOrderScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <TopBar title={order.data ? t('partner.orderTitle', { code: order.data.code }) : ''} subtitle={order.data ? orderDate(order.data.createdAt) : undefined} />
+      <TopBar title={order.data ? t('partner.orderTitle', { code: order.data.code }) : ''} subtitle={order.data ? orderDate(order.data.createdAt) : undefined} actions={order.data && PRINTABLE.includes(order.data.status) ? <PrintButton order={order.data} /> : undefined} />
       {order.isPending ? (
         <View style={styles.content}>
           <Skeleton style={styles.skeleton} />
@@ -56,6 +61,32 @@ export function PartnerOrderScreen() {
         />
       )}
     </SafeAreaView>
+  );
+}
+
+/** طباعة: the order in the phone's own print window. */
+function PrintButton({ order }: { order: PartnerOrderDetails }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const t = useT();
+  const locale = useLocale();
+  const store = usePartnerStore().data?.name;
+  const printing = usePrinting();
+  const waits = printing || store === undefined;
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={t('partner.print')}
+      accessibilityState={{ disabled: waits }}
+      disabled={waits}
+      onPress={() => void printOrder(order, store ?? '', locale).catch(() => toast.show(t('partner.printFailed'), 'error'))}
+      style={styles.print}
+    >
+      <Printer size={18} color={colors.primaryIcon} />
+      <AppText weight="semibold" size={15} color={colors.primaryText}>
+        {t('partner.print')}
+      </AppText>
+    </PressableScale>
   );
 }
 
@@ -310,6 +341,7 @@ const useStyles = createStyles(({ colors, shadows }) => ({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   skeleton: { height: 400, borderRadius: radius.card },
   grow: { flex: 1 },
+  print: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.primary50 },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
