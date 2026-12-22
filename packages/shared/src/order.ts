@@ -338,8 +338,8 @@ export interface PartnerOrderDetails extends PartnerOrder {
   payoutOption: PayoutOption;
   /** "استلم من المندوب": what the delivery man pays the store in cash. */
   storeFromDriver: number;
-  /** معلومات المندوب, once one takes the order (§10). */
-  driver: { name: string } | null;
+  /** معلومات المندوب, once one takes the order (§10); his phone since owner 2026-12-22, to call him. */
+  driver: { name: string; phone: string } | null;
   /** "store": the store sends it out and closes it itself (خارج للتوصيل, تم التوصيل). */
   deliveredBy: DeliveredBy;
 }

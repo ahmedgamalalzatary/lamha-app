@@ -2,7 +2,7 @@ import { type Category, type Product, productSaving, type StorePage } from '@taw
 import { Image } from 'expo-image';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { LayoutGrid } from 'lucide-react-native';
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, SectionList, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
@@ -185,22 +185,56 @@ function MenuList({
   const target = useRef(0);
   const topOffset = insets.top + BAR_HEIGHT + TABS_HEIGHT;
 
+  // Where each drawn category title sits in the list (owner 2026-12-22): the bar and tabs cover the list's
+  // top, so the category in view is the last whose title has gone under the tabs, not the first row
+  // the list counts as on screen (that row is often hidden behind the bar).
+  const titleYs = useRef(new Map<number, number>());
+  const titles = useRef(new Map<number, ComponentRef<typeof View>>());
+  const measureTitle = useCallback((id: number) => {
+    const title = titles.current.get(id);
+    const content = (list.current?.getScrollResponder() as { getInnerViewRef?: () => unknown } | undefined)?.getInnerViewRef?.();
+    if (!title || !content) return;
+    title.measureLayout(
+      content as Parameters<ComponentRef<typeof View>['measureLayout']>[0],
+      (_x: number, y: number) => titleYs.current.set(id, y),
+      () => undefined,
+    );
+  }, []);
+
+  const follow = (y: number) => {
+    if (jumping.current || !titleYs.current.size) return;
+    const line = y + topOffset + 1;
+    let next = sections[0]?.id;
+    let top = -Infinity;
+    for (const s of sections) {
+      const at = titleYs.current.get(s.id);
+      if (at !== undefined && at <= line && at > top) [next, top] = [s.id, at];
+    }
+    setActive(next);
+  };
+
   // Pin the tabs once they reach the bar.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     onScrollY(y);
     const nextPinned = y >= tabsY.current - insets.top - BAR_HEIGHT;
     if (nextPinned !== pinned) setPinned(nextPinned);
+    follow(y);
   };
 
-  // Follow the category in view. Rows are drawn only as they scroll in (a menu can have thousands of
-  // products, owner 2026-12-20), so the list says which one is on screen rather than measuring each.
-  // The list must keep the same function for its whole life, hence no dependencies.
-  const onViewable = useCallback(({ viewableItems }: { viewableItems: { section?: unknown }[] }) => {
-    if (jumping.current) return;
-    const first = viewableItems.find((v) => v.section);
-    if (first) setActive((first.section as MenuSection).id);
-  }, []);
+  // Rows are drawn only as they scroll in (a menu can have thousands of products, owner 2026-12-20), so
+  // the titles drawn now are measured again as rows come and go. Before any title is measured, the
+  // first category on screen is followed as before. The list must keep the same function for its whole
+  // life, hence no dependencies.
+  const onViewable = useCallback(
+    ({ viewableItems }: { viewableItems: { section?: unknown }[] }) => {
+      for (const id of titles.current.keys()) measureTitle(id);
+      if (jumping.current || titleYs.current.size) return;
+      const first = viewableItems.find((v) => v.section);
+      if (first) setActive((first.section as MenuSection).id);
+    },
+    [measureTitle],
+  );
 
   const goTo = (id: number) => {
     const sectionIndex = sections.findIndex((s) => s.id === id);
@@ -241,7 +275,18 @@ function MenuList({
             {sections.length ? <View onLayout={(e) => (tabsY.current = e.nativeEvent.layout.y)}>{tabs}</View> : <NoProducts />}
           </>
         }
-        renderSectionHeader={({ section }) => <SectionTitle title={section.name} />}
+        renderSectionHeader={({ section }) => (
+          <View
+            collapsable={false}
+            ref={(view) => {
+              if (view) titles.current.set(section.id, view);
+              else titles.current.delete(section.id);
+            }}
+            onLayout={() => measureTitle(section.id)}
+          >
+            <SectionTitle title={section.name} />
+          </View>
+        )}
         renderItem={({ item }) => <ProductRow product={item} actions={actions} />}
       />
       {renderTopBar(solid && pinned ? tabs : null)}

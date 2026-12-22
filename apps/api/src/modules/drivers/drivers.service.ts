@@ -330,6 +330,8 @@ export class DriversService {
       count: lines.reduce((n, l) => n + l.quantity, 0),
       itemsTotal: order.itemsTotal,
       deliveryFee: order.deliveryFee,
+      // As طلباتى counts it (earningSql).
+      earning: order.driverFee ?? order.deliveryFee + order.deliveryDiscount,
       storeFromDriver: order.storeFromDriver,
       walletPaid: order.walletPaid,
       pointsPaid: order.pointsPaid,

@@ -296,7 +296,9 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     await expect.poll(() => shopperHeard).toContain(ORDER_SOCKET_EVENTS.status);
     expect(shopperHeard).not.toContain(DRIVER_SOCKET_EVENTS.offer);
 
-    expect((await http().get(`/v1/partner/orders/${id}`).set(partner).expect(200)).body.driver).toEqual({ name: winner === a ? 'كريم سعيد' : 'سامح سعيد' });
+    expect((await http().get(`/v1/partner/orders/${id}`).set(partner).expect(200)).body.driver).toEqual(
+      winner === a ? { name: 'كريم سعيد', phone: '01011111111' } : { name: 'سامح سعيد', phone: '01022222222' },
+    );
     const [row] = (await http().get('/v1/admin/orders?status=preparing').set(admin).expect(200)).body;
     expect(row).toMatchObject({ hasDriver: true, driver: { id: winner.id }, deliveredBy: 'platform' });
   });
@@ -456,6 +458,10 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
       storeFromDriver: 153,
     });
     expect(details.lines).toEqual([expect.objectContaining({ name: 'شاورما فراخ', quantity: 2, unitPrice: 85 })]);
+    // His own earning (owner 2026-12-22): the customer's fee without a rule of his, else what was set when he took it.
+    expect(details.earning).toBe(details.deliveryFee);
+    await sql('UPDATE orders SET driver_fee = 22.5 WHERE id = ?', [id]);
+    expect((await http().get(`/v1/driver/orders/${id}`).set(me.auth).expect(200)).body.earning).toBe(22.5);
     await http().get(`/v1/driver/orders/${id}`).set(other.auth).expect(404);
     await http().post(`/v1/driver/orders/${id}/arrived`).set(other.auth).expect(404);
     await http().post(`/v1/driver/orders/${id}/fly`).set(me.auth).expect(404);

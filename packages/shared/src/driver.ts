@@ -282,6 +282,11 @@ export interface DriverOrderDetails extends DriverOrder {
   count: number;
   itemsTotal: number;
   deliveryFee: number;
+  /**
+   * أجرتك من التوصيل (owner 2026-12-22): what he earns for this order, set when he took it (his own fee
+   * rule or the distance table), else the customer's fee before its discount, as طلباتى counts it.
+   */
+  earning: number;
   /** C1: رسوم الخدمة he collects with the rest (it is the app's); 0 off the distance table. */
   serviceFee: number;
   storeFromDriver: number;

@@ -792,7 +792,7 @@ export class OrdersService implements OnModuleInit {
       .select({
         order: orders,
         customer: { firstName: users.firstName, lastName: users.lastName, phone: users.phone },
-        driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName },
+        driver: { firstName: driverUsers.firstName, lastName: driverUsers.lastName, phone: driverUsers.phone },
         deliveredBy: stores.deliveredBy,
       })
       .from(orders)
@@ -812,7 +812,7 @@ export class OrdersService implements OnModuleInit {
       lines: lines.map(toOrderLine),
       payoutOption: order.payoutOption,
       storeFromDriver: order.storeFromDriver,
-      driver: driver ? { name: nameOf(driver) } : null,
+      driver: driver ? { name: nameOf(driver), phone: driver.phone } : null,
       deliveredBy: deliveredByOf(order, row),
     };
   }

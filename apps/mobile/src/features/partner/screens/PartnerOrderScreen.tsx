@@ -18,7 +18,7 @@ import { useLocale, useT } from '@/core/i18n';
 import { fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerStep, usePartnerStore } from '../api/partner';
-import { LineChoices, orderDate, useWhen } from '../components/parts';
+import { LineChoices, LineImage, orderDate, useWhen } from '../components/parts';
 import { PriceField, priceReady, RequestDetails } from '../components/RequestParts';
 import { printOrder, usePrinting } from '../print';
 
@@ -229,6 +229,8 @@ function Details({
           </View>
           {o.lines.map((line, i) => (
             <View key={i} style={styles.row}>
+              {/* Owner 2026-12-22: the product's photo, so the store knows it at a glance. */}
+              <LineImage line={line} />
               <View style={styles.grow}>
                 <AppText size={fontSizes.listTitle}>{t('partner.line', { quantity: line.quantity, name: line.name })}</AppText>
                 <LineChoices line={line} />
@@ -272,6 +274,25 @@ function Details({
           <AppText weight="medium" size={fontSizes.listTitle}>
             {o.driver.name}
           </AppText>
+          {/* Owner 2026-12-22: his phone, to call him; an older API leaves it out. */}
+          {o.driver.phone ? (
+            <View style={styles.row}>
+              <AppText weight="medium" size={fontSizes.listTitle + 1} style={styles.grow}>
+                {o.driver.phone}
+              </AppText>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={t('partner.callDriver')}
+                onPress={() => void Linking.openURL(`tel:${o.driver!.phone}`)}
+                style={styles.call}
+              >
+                <Phone size={17} color={colors.successText} />
+                <AppText weight="semibold" size={15} color={colors.successText}>
+                  {t('partner.call')}
+                </AppText>
+              </PressableScale>
+            </View>
+          ) : null}
         </Card>
       ) : null}
 

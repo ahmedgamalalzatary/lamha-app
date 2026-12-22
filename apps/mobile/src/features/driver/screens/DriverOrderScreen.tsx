@@ -232,6 +232,8 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
           {o.pointsPaid > 0 ? <Line label={t('points.paid')} amount={money(o.pointsPaid)} /> : null}
           {/* The customer's tip (L3 #8): inside the cash above, and all his. */}
           {o.tip > 0 ? <Line label={t('driver.tip')} amount={money(o.tip)} color={colors.successText} /> : null}
+          {/* Owner 2026-12-22: what he earns for this delivery; an older API leaves it out. */}
+          {o.earning !== undefined ? <Line label={t('driver.earning')} amount={money(o.earning)} color={colors.successText} /> : null}
         </Card>
 
         {/* B1: the live chat with the team, this order attached to the next message. */}
