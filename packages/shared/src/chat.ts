@@ -59,11 +59,33 @@ export function chatMessageProblem(input: { text: string; photos?: string[] }): 
 export interface ChatMessage {
   id: number;
   from: ChatSender;
+  /** The team's automatic reply (owner 2026-12-22), sent from الإعدادات › الرد التلقائي, not by an admin. */
+  auto: boolean;
   text: string;
   photos: string[];
   /** The attached order, enough for the team to see what it is about. */
   order: { id: number; code: string; store: string; status: OrderStatus; total: number } | null;
   createdAt: string;
+}
+
+/**
+ * الإعدادات › الرد التلقائي (owner 2026-12-22): one text and switch per side. A side switched on answers
+ * the first message of each new conversation (the thread's first message, or the first after the team
+ * closed it) with its text, once. It is not the team's answer: the thread stays unread for the admins,
+ * nobody is pushed, and the inbox shows the person's last words.
+ */
+export interface ChatAutoReply {
+  enabled: boolean;
+  text: string;
+}
+
+/** GET and PUT /v1/admin/support/auto-replies: both sides, always. */
+export type ChatAutoReplies = Record<ChatParty, ChatAutoReply>;
+
+/** Why a side cannot be saved: switched on with no text, or a text longer than a message. */
+export function chatAutoReplyProblem(reply: ChatAutoReply): 'empty' | 'long' | null {
+  if (reply.text.length > CHAT.textMax) return 'long';
+  return reply.enabled && !reply.text.trim() ? 'empty' : null;
 }
 
 /** GET /v1/me/support/chat: the customer's thread, newest messages first. */

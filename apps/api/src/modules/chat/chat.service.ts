@@ -4,6 +4,9 @@ import {
   type AdminChatThread,
   type AdminFaq,
   CHAT,
+  CHAT_PARTIES,
+  type ChatAutoReplies,
+  chatAutoReplyProblem,
   type ChatAbout,
   type ChatAboutInput,
   type ChatAboutSent,
@@ -29,7 +32,7 @@ import { ApiException } from '../../common/api-exception.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { nameOf } from '../audit/audit.service.js';
-import { stores, orders, users, faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessageRow, supportMessages } from '@tawsela/db';
+import { stores, orders, users, chatAutoReplies, faqs, type FaqRow, type SupportChatRow, supportChats, type SupportMessageRow, supportMessages } from '@tawsela/db';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersGateway } from '../orders/orders.gateway.js';
 import { signedFiles } from '../uploads/private-files.js';
@@ -94,13 +97,20 @@ export class ChatService {
     const [had] = await this.db.select({ id: supportChats.id }).from(supportChats).where(eq(supportChats.customerId, customer.id));
     if (!had) await this.db.insert(supportChats).ignore().values({ customerId: customer.id, party: chatPartyOf(customer.role), lastMessageAt: now });
     const { chatId, messageId, wasQuiet, party } = await this.db.transaction(async (tx) => {
-      // Locked, so two messages at once count both unread.
+      // Locked, so two messages at once count both unread (and only one of them starts a conversation).
       const [chat] = await tx.select().from(supportChats).where(eq(supportChats.customerId, customer.id)).for('update');
+      // A new conversation: the thread's first message, or the first after the team closed it.
+      const starts = chat!.status === 'closed' || !(await tx.select({ id: supportMessages.id }).from(supportMessages).where(eq(supportMessages.chatId, chat!.id)).limit(1)).length;
       await tx
         .update(supportChats)
         .set({ status: 'open', closedAt: null, closedById: null, adminUnread: sql`${supportChats.adminUnread} + 1`, lastMessageAt: now })
         .where(eq(supportChats.id, chat!.id));
       const [res] = await tx.insert(supportMessages).values({ chatId: chat!.id, sender: 'customer', text, photos, orderId: input.orderId ?? null, createdAt: now });
+      if (starts) {
+        // الرد التلقائي: read where it is written, so no unread, no push; the admins still owe an answer.
+        const [auto] = await tx.select().from(chatAutoReplies).where(eq(chatAutoReplies.party, chat!.party));
+        if (auto?.enabled && auto.text.trim()) await tx.insert(supportMessages).values({ chatId: chat!.id, sender: 'admin', auto: true, text: auto.text, createdAt: now });
+      }
       return { chatId: chat!.id, messageId: res.insertId, wasQuiet: chat!.adminUnread === 0, party: chat!.party };
     });
     this.live.toAdminsChat(chatId, party);
@@ -135,9 +145,13 @@ export class ChatService {
       .select({ id: max(supportMessages.id) })
       .from(supportMessages)
       .where(
-        inArray(
-          supportMessages.chatId,
-          rows.map((r) => r.chat.id),
+        and(
+          inArray(
+            supportMessages.chatId,
+            rows.map((r) => r.chat.id),
+          ),
+          // The person's words, not الرد التلقائي that answered them.
+          eq(supportMessages.auto, false),
         ),
       )
       .groupBy(supportMessages.chatId);
@@ -235,6 +249,31 @@ export class ChatService {
     this.live.toCustomerChat(chat.customerId);
     this.live.toAdminsChat(chatId, chat.party);
     return this.adminChat(chatId);
+  }
+
+  // الرد التلقائي.
+
+  /** Both sides; a side never saved is switched off with no text. */
+  async autoReplies(): Promise<ChatAutoReplies> {
+    const rows = await this.db.select().from(chatAutoReplies);
+    const out = Object.fromEntries(CHAT_PARTIES.map((p) => [p, { enabled: false, text: '' }])) as ChatAutoReplies;
+    for (const r of rows) out[r.party] = { enabled: r.enabled, text: r.text };
+    return out;
+  }
+
+  /** Saves both sides; 400 for a side switched on with no text. */
+  async setAutoReplies(input: ChatAutoReplies): Promise<ChatAutoReplies> {
+    for (const party of CHAT_PARTIES) {
+      const problem = chatAutoReplyProblem(input[party]);
+      if (problem) throw new BadRequestException(problem === 'empty' ? `Write the ${party} side's text or switch it off` : `The ${party} side's text is too long`);
+    }
+    await this.db.transaction(async (tx) => {
+      for (const party of CHAT_PARTIES) {
+        const { enabled, text } = input[party];
+        await tx.insert(chatAutoReplies).values({ party, enabled, text: text.trim() }).onDuplicateKeyUpdate({ set: { enabled, text: text.trim() } });
+      }
+    });
+    return this.autoReplies();
   }
 
   // أسئلة بتتكرر.
@@ -338,7 +377,12 @@ export class ChatService {
       .leftJoin(stores, storeOf())
       .where(eq(supportChats.id, chatId));
     if (!row) throw noChat();
-    const [last] = await this.db.select().from(supportMessages).where(eq(supportMessages.chatId, chatId)).orderBy(desc(supportMessages.id)).limit(1);
+    const [last] = await this.db
+      .select()
+      .from(supportMessages)
+      .where(and(eq(supportMessages.chatId, chatId), eq(supportMessages.auto, false)))
+      .orderBy(desc(supportMessages.id))
+      .limit(1);
     return toAdminChat(row.chat, row.customer, last);
   }
 
@@ -390,6 +434,7 @@ function toMessage(m: SupportMessageRow, order: OrderBits, store: string | null)
   return {
     id: m.id,
     from: m.sender,
+    auto: m.auto,
     text: m.text,
     // S8 a: signed links, never the stored paths.
     photos: signedFiles(m.photos),

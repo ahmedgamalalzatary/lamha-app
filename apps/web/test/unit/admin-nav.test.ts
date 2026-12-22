@@ -53,6 +53,7 @@ describe('ADMIN_NAV (Tawsilty admin sidebar, contract §11)', () => {
       { label: 'النقاط', href: '/settings/points' },
       { label: 'أرقام التواصل', href: '/settings/support' },
       { label: 'الأسئلة المتكررة', href: '/settings/faq' },
+      { label: 'الرد التلقائي', href: '/settings/auto-reply' },
       { label: 'التنبيهات', href: '/settings/notifications' },
       { label: 'مساعد وصّل', href: '/settings/bot' },
       { label: 'وصّلها', href: '/settings/game' },

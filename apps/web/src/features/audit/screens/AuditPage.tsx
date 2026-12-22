@@ -91,6 +91,7 @@ const ACTIONS: Record<AuditAction, string> = {
   'product.discount': 'خصم منتج',
   'product.price': 'المحل غيّر سعر منتج',
   'settings.faq': 'تعديل الأسئلة المتكررة',
+  'settings.chat_auto_reply': 'تعديل الرد التلقائي',
 };
 
 /** The fields' names as the forms show them; any other field keeps its own name. */

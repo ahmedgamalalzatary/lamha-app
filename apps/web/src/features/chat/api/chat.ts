@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type AdminChat, type AdminChatThread, type AdminFaq, CHAT, type ChatAbout, type ChatAboutSent, type ChatMessage, type ChatParty, type ChatStatus, type ChatUnread, type FaqInput } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, type AdminFaq, CHAT, type ChatAutoReplies, type ChatAbout, type ChatAboutSent, type ChatMessage, type ChatParty, type ChatStatus, type ChatUnread, type FaqInput } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { uploadImage } from '@/core/api/uploads';
 
@@ -75,6 +75,19 @@ export function useChatStatus(id: number) {
   return useMutation({
     mutationFn: (status: ChatStatus) => api.request<AdminChat>(`/admin/support/chats/${id}`, { method: 'PATCH', body: { status } }),
     onSuccess: () => client.invalidateQueries({ queryKey: CHATS }),
+  });
+}
+
+const AUTO_REPLIES = ['admin', 'auto-replies'] as const;
+
+/** الإعدادات › الرد التلقائي: both sides' text and switch. */
+export const useAutoReplies = () => useQuery({ queryKey: AUTO_REPLIES, queryFn: () => api.request<ChatAutoReplies>('/admin/support/auto-replies') });
+
+export function useSaveAutoReplies() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ChatAutoReplies) => api.request<ChatAutoReplies>('/admin/support/auto-replies', { method: 'PUT', body }),
+    onSuccess: (saved) => client.setQueryData(AUTO_REPLIES, saved),
   });
 }
 

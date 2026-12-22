@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CHAT, CHAT_PARTIES, CHAT_STATUSES, type ChatParty, type ChatStatus, FAQ_LIMITS, REQUEST_IMAGE_PATTERN } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { toStoredPath } from '../../uploads/private-files.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -107,6 +107,34 @@ export class ChatStatusDto {
   @ApiProperty({ enum: CHAT_STATUSES })
   @IsIn(CHAT_STATUSES)
   status: ChatStatus;
+}
+
+/** One side of الرد التلقائي; switched on needs a text (chatAutoReplyProblem, in the service). */
+export class ChatAutoReplyDto {
+  @ApiProperty()
+  @IsBoolean()
+  enabled: boolean;
+
+  @ApiProperty({ maxLength: CHAT.textMax, description: 'May be empty while switched off' })
+  @Transform(trim)
+  @IsString()
+  @MaxLength(CHAT.textMax)
+  text: string;
+}
+
+/** PUT /v1/admin/support/auto-replies: both sides, always. */
+export class ChatAutoRepliesDto {
+  @ApiProperty({ type: ChatAutoReplyDto })
+  @ValidateNested()
+  @Type(() => ChatAutoReplyDto)
+  @IsDefined()
+  customer: ChatAutoReplyDto;
+
+  @ApiProperty({ type: ChatAutoReplyDto })
+  @ValidateNested()
+  @Type(() => ChatAutoReplyDto)
+  @IsDefined()
+  driver: ChatAutoReplyDto;
 }
 
 /** POST /v1/admin/faqs */

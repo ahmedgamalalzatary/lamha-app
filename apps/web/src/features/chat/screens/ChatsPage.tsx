@@ -472,8 +472,9 @@ function Bubble({ message: m, onOrder, onPhoto }: { message: ChatMessage; onOrde
           </div>
         ) : null}
         {m.text ? <p className="whitespace-pre-wrap">{m.text}</p> : null}
-        <p className={`mt-1 text-[11px] ${team ? 'text-white/75' : 'text-tw-ink-2'}`} dir="ltr">
-          {time(m.createdAt)}
+        <p className={`mt-1 text-[11px] ${team ? 'text-white/75' : 'text-tw-ink-2'}`}>
+          {m.auto ? 'رد تلقائي · ' : null}
+          <span dir="ltr">{time(m.createdAt)}</span>
         </p>
       </div>
     </li>

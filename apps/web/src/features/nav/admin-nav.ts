@@ -158,6 +158,8 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'أرقام التواصل', href: '/settings/support' },
       // L12 #15: أسئلة بتتكرر in the app's المساعدة [Open: name and layout ours].
       { label: 'الأسئلة المتكررة', href: '/settings/faq' },
+      // Owner 2026-12-22: the support chat's automatic reply, per side [Open: name and layout ours].
+      { label: 'الرد التلقائي', href: '/settings/auto-reply' },
       // A2 (item 6.1): when an order rings the bell as late.
       { label: 'التنبيهات', href: '/settings/notifications' },
       // E2 (item 1): مساعد وصّل's switch, daily questions and today's use.

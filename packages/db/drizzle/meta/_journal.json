@@ -540,6 +540,13 @@
       "when": 1797779531354,
       "tag": "0076_cash_collected",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "5",
+      "when": 1797968656004,
+      "tag": "0077_chat_auto_reply",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { type AdminChat, type AdminChatThread, type AdminFaq, CATALOG, type ChatAbout, type ChatAboutSent, type ChatMessage, type ChatUnread, type CustomerChat, type Faq, type UploadedImage } from '@tawsela/shared';
+import { type AdminChat, type AdminChatThread, type AdminFaq, CATALOG, type ChatAutoReplies, type ChatAbout, type ChatAboutSent, type ChatMessage, type ChatUnread, type CustomerChat, type Faq, type UploadedImage } from '@tawsela/shared';
 import { ApiException } from '../../common/api-exception.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -9,7 +9,7 @@ import { GuestAllowed } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ChatService } from './chat.service.js';
-import { ChatAboutDto, ChatAboutQuery, ChatMessageDto, ChatPageQuery, ChatReplyDto, ChatsQuery, ChatStatusDto, FaqDto, FaqOrderDto, FaqPatchDto } from './dto/chat.dto.js';
+import { ChatAboutDto, ChatAboutQuery, ChatAutoRepliesDto, ChatMessageDto, ChatPageQuery, ChatReplyDto, ChatsQuery, ChatStatusDto, FaqDto, FaqOrderDto, FaqPatchDto } from './dto/chat.dto.js';
 import { Permission } from '../../common/decorators/permission.decorator.js';
 
 /** كلّم الدعم (L12 #15): the account's own thread. Customers, stores ("احصل على مساعدة") and drivers (B1). */
@@ -137,6 +137,34 @@ export class AdminChatController {
   @Permission('chats.status')
   setStatus(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: ChatStatusDto): Promise<AdminChat> {
     return this.chat.setStatus(me, id, body.status);
+  }
+}
+
+/** الإعدادات › الرد التلقائي (owner 2026-12-22): every save is in سجل التغييرات. */
+@ApiTags('admin')
+@ApiBearerAuth()
+@Roles('admin')
+@Controller('admin/support/auto-replies')
+export class AdminChatAutoRepliesController {
+  constructor(
+    private readonly chat: ChatService,
+    private readonly audit: AuditService,
+  ) {}
+
+  @Get()
+  @Permission('chat_auto_reply.read')
+  list(): Promise<ChatAutoReplies> {
+    return this.chat.autoReplies();
+  }
+
+  @Put()
+  @ApiOperation({ summary: "Both sides' text and switch; a side switched on answers the first message of each new conversation once" })
+  @Permission('chat_auto_reply.update')
+  async save(@CurrentUser() me: AuthUser, @Body() body: ChatAutoRepliesDto): Promise<ChatAutoReplies> {
+    const before = await this.chat.autoReplies();
+    const after = await this.chat.setAutoReplies({ customer: body.customer, driver: body.driver });
+    await this.audit.record(me.id, 'settings.chat_auto_reply', { type: 'settings', id: 0, name: 'الرد التلقائي' }, { before, after });
+    return after;
   }
 }
 

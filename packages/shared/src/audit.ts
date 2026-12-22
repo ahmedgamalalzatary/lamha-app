@@ -66,6 +66,8 @@ export const AUDIT_ACTIONS = [
   'product.price',
   /** أسئلة بتتكرر added, changed, hidden or deleted (L12 #15). */
   'settings.faq',
+  /** الرد التلقائي of the support chat changed (owner 2026-12-22). */
+  'settings.chat_auto_reply',
   /** D1: the admin cancelled an order from الطلبات. */
   'order.cancel',
   /** D3: the admin set or cleared حق التطبيق on a product or a category. */

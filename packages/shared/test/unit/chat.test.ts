@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAT, CHAT_PARTIES, CHAT_PARTY_KEYS, chatMessageProblem, chatPartiesFor, chatPartyOf, DRIVER_SUPPORT_QUICK, faqProblem, FAQ_LIMITS, SUPPORT_QUICK } from '../../src/chat.js';
+import { CHAT, CHAT_PARTIES, CHAT_PARTY_KEYS, chatAutoReplyProblem, chatMessageProblem, chatPartiesFor, chatPartyOf, DRIVER_SUPPORT_QUICK, faqProblem, FAQ_LIMITS, SUPPORT_QUICK } from '../../src/chat.js';
 import { isPermissionKey } from '../../src/permissions.js';
 
 describe('the support chat (L12 #15)', () => {
@@ -56,5 +56,12 @@ describe('أسئلة بتتكرر (L12 #15)', () => {
     expect(faqProblem({ question: 'سؤال؟', answer: '' })).toBe('answer');
     expect(faqProblem({ question: 'س'.repeat(FAQ_LIMITS.question + 1), answer: 'لأ.' })).toBe('question');
     expect(faqProblem({ question: 'سؤال؟', answer: 'ج'.repeat(FAQ_LIMITS.answer + 1) })).toBe('answer');
+  });
+
+  it('الرد التلقائي: switched on needs a text; off may keep one or none; never longer than a message', () => {
+    expect(chatAutoReplyProblem({ enabled: true, text: '  ' })).toBe('empty');
+    expect(chatAutoReplyProblem({ enabled: true, text: 'وصلتنا رسالتك' })).toBeNull();
+    expect(chatAutoReplyProblem({ enabled: false, text: '' })).toBeNull();
+    expect(chatAutoReplyProblem({ enabled: false, text: 'ر'.repeat(CHAT.textMax + 1) })).toBe('long');
   });
 });

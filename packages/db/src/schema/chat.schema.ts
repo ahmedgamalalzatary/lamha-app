@@ -41,8 +41,10 @@ export const supportMessages = mysqlTable(
       .notNull()
       .references(() => supportChats.id, { onDelete: 'cascade' }),
     sender: mysqlEnum('sender', ['customer', 'admin']).notNull(),
-    /** The admin who answered (null for the customer's own messages, or once that admin is deleted). */
+    /** The admin who answered (null for the customer's own messages, the automatic reply, or once that admin is deleted). */
     adminId: id('admin_id').references(() => users.id, { onDelete: 'set null' }),
+    /** الرد التلقائي (owner 2026-12-22): sent as the team's, by no admin; not an answer (no unread, no push). */
+    auto: boolean('auto').notNull().default(false),
     text: varchar('text', { length: CHAT.textMax }).notNull().default(''),
     /** Paths from POST /v1/me/uploads. */
     photos: json('photos').$type<string[]>().notNull().default([]),
@@ -60,6 +62,17 @@ export const faqs = mysqlTable('faqs', {
   answer: varchar('answer', { length: FAQ_LIMITS.answer }).notNull(),
   active: boolean('active').notNull().default(true),
   sortOrder: smallint('sort_order', { unsigned: true }).notNull(),
+});
+
+/**
+ * الإعدادات › الرد التلقائي (owner 2026-12-22): one row per side, written by the first save; a side with
+ * no row is switched off with no text.
+ */
+export const chatAutoReplies = mysqlTable('chat_auto_replies', {
+  party: mysqlEnum('party', CHAT_PARTIES).primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  text: varchar('text', { length: CHAT.textMax }).notNull().default(''),
+  updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
 });
 
 export type SupportChatRow = typeof supportChats.$inferSelect;

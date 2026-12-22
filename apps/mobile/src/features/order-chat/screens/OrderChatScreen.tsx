@@ -28,6 +28,7 @@ const DRIVER_QUICK: readonly OrderChatQuick[] = ORDER_CHAT_QUICK;
 const asBubble = (m: OrderChatMessage, side: OrderChatSender, locale: Locale): ChatMessage => ({
   id: m.id,
   from: m.from === side ? 'customer' : 'admin',
+  auto: false,
   text: [m.quick ? quickText(m.quick, locale) : '', m.text].filter(Boolean).join('\n'),
   photos: m.photos,
   order: null,
