@@ -1,32 +1,19 @@
 'use client';
 
-import {
-  cashDue,
-  formatMoney,
-  type OrderLine,
-  type OrderStatus,
-  orderStatusLabel,
-  type PartnerAction,
-  type PartnerOrderDetails,
-  parseRequestPrice,
-  STORE_REJECT_REASONS,
-} from '@tawsela/shared';
+import { cashDue, formatMoney, type OrderStatus, orderStatusLabel, type PartnerAction, type PartnerOrderDetails, parseRequestPrice } from '@tawsela/shared';
 import { CalendarDays, ClipboardList, MapPin, NotebookText, Phone, Printer } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { mediaUrl } from '@/core/api/client';
 import { errorMessage } from '@/core/api/error-message';
-import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import { DataTable } from '@/components/DataTable';
-import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill } from '@/components/ui';
+import { Button, Dialog, EmptyState, ErrorLine, LoadState, Pill, Switch } from '@/components/ui';
 import { ORDER_TABS } from '../../orders/screens/OrdersPage';
 import { type PartnerRejectWhy, usePartnerOrder, usePartnerOrders, usePartnerStep } from '../api/partner';
-import { usePartnerLive } from '../hooks/live';
-import { useNewOrderRing } from '../hooks/ring';
-import { unseenCount } from '../ring-logic';
+import { usePartnerConnected } from '../hooks/live';
+import { printOrder, setAutoPrint, useAutoPrint, usePrintSheet } from '../print';
+import { printable } from '../print-logic';
 import { SoundControl } from '@/features/alerts/components/SoundControl';
+import { AcceptOrReject, CAIRO, LineChoices, when } from '../components/order-parts';
 import { PriceInput, priceReady, RequestBlock } from '../components/RequestBlock';
-
-const CAIRO = 'Africa/Cairo';
 
 /** "منذ 1 دقيقة", as on the partner app's order cards. */
 function ago(iso: string): string {
@@ -36,31 +23,29 @@ function ago(iso: string): string {
   return hours < 24 ? `منذ ${hours} ساعة` : new Date(iso).toLocaleDateString('en-US', { timeZone: CAIRO });
 }
 
-const when = (scheduledFor: string | null) =>
-  scheduledFor ? new Date(scheduledFor).toLocaleTimeString('en-US', { timeZone: CAIRO, hour: 'numeric', minute: '2-digit' }) : 'الآن';
-
 /**
  * /partner/orders (contract §9, §11.1): the store's orders by status in the admin table's look, live.
- * A new order opens the partner app's popup (partner/partner-home-new-orders-accept-reject-popup.png);
- * التفاصيل opens the details (partner-order-details-*.png) with the next step and the print button.
+ * The new-order popup (partner/partner-home-new-orders-accept-reject-popup.png), the ring and the
+ * printing are around every partner page (PartnerOrderAlerts); التفاصيل opens the details
+ * (partner-order-details-*.png) with the next step and the print button.
  * [Open] Tawsilty's partner web pages are not captured; the connection line is ours.
  */
 export function PartnerOrdersPage() {
-  const connected = usePartnerLive();
+  const connected = usePartnerConnected();
+  const autoPrint = useAutoPrint();
   const [tab, setTab] = useState<OrderStatus>('pending_review');
   const [open, setOpen] = useState<number>();
   const orders = usePartnerOrders(tab);
-  // A3: new orders ring until answered or seen (their popup closed or their details opened).
-  const pending = usePartnerOrders('pending_review');
-  const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
-  const see = (id: number) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)));
-  useNewOrderRing(unseenCount(pending.data, seen));
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">الطلبات</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Kept in this browser, off at first: only the computer with the printer should turn it on. */}
+          <div title="شاشة الطباعة تفتح لوحدها مع كل طلب جديد. شغّلها على الجهاز المتوصل بالطابعة بس">
+            <Switch label="طباعة الطلبات تلقائيًا" checked={autoPrint.on} onChange={setAutoPrint} />
+          </div>
           <SoundControl />
           <span className={`text-sm font-semibold ${connected ? 'text-tw-ok' : 'text-tw-ink-2'}`}>{connected ? 'متصل' : 'غير متصل'}</span>
         </div>
@@ -116,10 +101,7 @@ export function PartnerOrdersPage() {
                 <Button
                   tone="soft"
                   className="h-9 px-4"
-                  onClick={() => {
-                    see(o.id);
-                    setOpen(o.id);
-                  }}
+                  onClick={() => setOpen(o.id)}
                 >
                   التفاصيل
                 </Button>
@@ -129,93 +111,8 @@ export function PartnerOrdersPage() {
         />
       )}
 
-      <NewOrderPopup dismissed={seen} onDismiss={see} />
       {open !== undefined ? <OrderDetailsDialog id={open} onClose={() => setOpen(undefined)} /> : null}
     </div>
-  );
-}
-
-/**
- * The popup over the list as soon as an order arrives: the oldest new order not yet answered. Closing
- * it without an answer leaves the order in قيد المراجعة; the next arrival opens the popup again.
- */
-function NewOrderPopup({ dismissed, onDismiss }: { dismissed: ReadonlySet<number>; onDismiss: (id: number) => void }) {
-  const pending = usePartnerOrders('pending_review');
-  const next = pending.data?.findLast((o) => !dismissed.has(o.id));
-  const order = usePartnerOrder(next?.id);
-  const step = usePartnerStep();
-  const [typed, setTyped] = useState<{ id: number; text: string; checked: boolean }>({ id: 0, text: '', checked: false });
-  if (!next || !order.data) return null;
-  const o = order.data;
-  const mine = typed.id === o.id ? typed : { id: o.id, text: '', checked: false };
-  const needsPrice = o.request !== null && !o.request.priced;
-  const price = needsPrice ? parseRequestPrice(mine.text) : null;
-  const ready = !needsPrice || priceReady(price, o.request!.kind, mine.checked);
-  const answer = (action: PartnerAction, why?: PartnerRejectWhy) =>
-    step.mutate(
-      { id: o.id, action, price: action === 'accept' && price !== null ? price : undefined, prescriptionChecked: action === 'accept' && mine.checked ? true : undefined, why },
-      { onSuccess: () => step.reset() },
-    );
-  return (
-    <Dialog title={`طلب رقم # ${o.code}`} onClose={() => onDismiss(o.id)}>
-      <p className="font-medium">هل تريد قبول أو رفض الطلب ?</p>
-      {o.note.trim() ? (
-        <div>
-          <p className="font-bold">ملاحظات العميل</p>
-          <p className="font-semibold text-tw-danger">{o.note}</p>
-        </div>
-      ) : null}
-      {o.request ? <RequestBlock request={o.request} /> : <p className="font-bold text-tw">المنتجات {o.lines.length}</p>}
-      {needsPrice ? (
-        <PriceInput
-          value={mine.text}
-          onChange={(text) => setTyped({ ...mine, text })}
-          kind={o.request!.kind}
-          checked={mine.checked}
-          onChecked={(checked) => setTyped({ ...mine, checked })}
-        />
-      ) : null}
-      <ul className="flex flex-col gap-3">
-        {o.lines.map((line, i) => (
-          <li key={i} className="flex items-center gap-3">
-            <LineImage line={line} />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{line.name}</p>
-              <LineChoices line={line} />
-              <p className="font-semibold text-tw">{formatMoney(line.unitPrice)}</p>
-            </div>
-            <span className="rounded-full border border-tw-ink-2 px-3 py-1 text-sm font-semibold text-tw">{line.quantity} عناصر</span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex items-center justify-between rounded-xl bg-tw-input px-4 py-3 text-sm">
-        <span>طريقة الدفع</span>
-        <span className="font-semibold">الدفع عند الاستلام</span>
-        <span className="font-bold">{formatMoney(o.total)}</span>
-      </div>
-      {step.error ? <ErrorLine>{errorMessage(step.error)}</ErrorLine> : null}
-      <AcceptOrReject key={o.id} busy={step.isPending} acceptReady={ready} onAccept={() => answer('accept')} onReject={(why) => answer('reject', why)} />
-    </Dialog>
-  );
-}
-
-function LineImage({ line }: { line: OrderLine }) {
-  return (
-    <div className="size-12 shrink-0 overflow-hidden rounded-full bg-tw-input">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {line.image ? <img src={mediaUrl(line.image)} alt="" className="size-full object-cover" /> : null}
-    </div>
-  );
-}
-
-/** The chosen options and "بدون: بصل", then the customer's note on the item (L2 #6). */
-function LineChoices({ line }: { line: OrderLine }) {
-  const parts = [...line.options, ...(line.removedIngredients.length ? [`بدون: ${line.removedIngredients.join('، ')}`] : [])];
-  return (
-    <>
-      {parts.length ? <p className="text-xs text-tw-ink-2">{parts.join(' · ')}</p> : null}
-      {line.note ? <p className="text-xs font-semibold text-tw">ملاحظة: {line.note}</p> : null}
-    </>
   );
 }
 
@@ -248,50 +145,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The order details (partner/partner-order-details-preparing-receive-from-driver.png), and the store's next step. */
-/**
- * قبول and رفض. "رفض" first asks why, from the store's list (D1); "رجوع" goes back without sending.
- * Without `onAccept`, only رفض (a priced request waiting for the customer).
- */
-function AcceptOrReject({ busy, acceptReady = true, onAccept, onReject }: { busy: boolean; acceptReady?: boolean; onAccept?: () => void; onReject: (why: PartnerRejectWhy) => void }) {
-  const [why, setWhy] = useState<ReasonValue | null>(null);
-  if (why) {
-    const ready = reasonReady(STORE_REJECT_REASONS, why);
-    const note = why.note.trim();
-    return (
-      <div className="flex flex-col gap-3">
-        <CancelReasonFields reasons={STORE_REJECT_REASONS} value={why} onChange={setWhy} />
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            disabled={busy || !ready}
-            onClick={() => onReject({ reason: why.reason as PartnerRejectWhy['reason'], ...(note ? { note } : {}) })}
-            className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50"
-          >
-            رفض الطلب
-          </button>
-          <button type="button" disabled={busy} onClick={() => setWhy(null)} className="h-12 rounded-md font-semibold text-tw-ink-2">
-            رجوع
-          </button>
-        </div>
-      </div>
-    );
-  }
-  const reject = (
-    <button type="button" disabled={busy} onClick={() => setWhy(NO_REASON)} className="h-12 rounded-md bg-tw-danger font-semibold text-white disabled:opacity-50">
-      رفض
-    </button>
-  );
-  if (!onAccept) return reject;
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <button type="button" disabled={busy || !acceptReady} onClick={onAccept} className="h-12 rounded-md bg-tw-ok font-semibold text-white disabled:opacity-50">
-        قبول
-      </button>
-      {reject}
-    </div>
-  );
-}
-
 function Details({
   order: o,
   busy,
@@ -310,6 +163,7 @@ function Details({
   const price = needsPrice ? parseRequestPrice(priceText) : null;
   const ready = !needsPrice || priceReady(price, o.request!.kind, checked);
   const collects = o.mode === 'delivery' && o.deliveredBy === 'platform' && o.payoutOption !== 'nothing';
+  const printing = usePrintSheet() !== null;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
@@ -317,9 +171,12 @@ function Details({
           <CalendarDays className="size-4 text-tw" aria-hidden />
           {new Date(o.createdAt).toLocaleDateString('en-US', { timeZone: CAIRO })}
         </span>
-        <button type="button" aria-label="طباعة" onClick={() => window.print()} className="rounded-full p-2 text-tw hover:bg-tw-50">
-          <Printer className="size-5" aria-hidden />
-        </button>
+        {/* As on the partner app: an accepted order only; its own sheet, not the page. */}
+        {printable(o.status) ? (
+          <button type="button" aria-label="طباعة" disabled={printing} onClick={() => printOrder(o)} className="rounded-full p-2 text-tw hover:bg-tw-50 disabled:opacity-50">
+            <Printer className="size-5" aria-hidden />
+          </button>
+        ) : null}
       </div>
       <Pill tone={o.status === 'rejected' || o.status === 'cancelled' ? 'danger' : o.status === 'delivered' ? 'ok' : 'muted'}>{orderStatusLabel(o.status)}</Pill>
       <div className="flex items-center justify-between gap-3 border-b border-tw-line pb-3">

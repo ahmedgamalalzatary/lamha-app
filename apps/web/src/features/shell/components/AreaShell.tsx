@@ -8,6 +8,7 @@ import { AreaGate } from '@/features/auth/components/AreaGate';
 import { PermissionGate, usePermissions } from '@/features/auth/permissions';
 import { ADMIN_NAV, navFor, PARTNER_NAV } from '@/features/nav/admin-nav';
 import { Sidebar } from '@/features/nav/components/Sidebar';
+import { PartnerOrderAlerts } from '@/features/partner/components/PartnerOrderAlerts';
 
 /**
  * One area of the dashboard: its sidebar on the right and the page, for its own role only. On a
@@ -45,7 +46,7 @@ export function AreaShell({ area, children }: { area: 'admin' | 'partner'; child
         {menuOpen ? <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" aria-hidden onClick={() => setMenuOpen(false)} /> : null}
         {area === 'admin' ? <AdminSidebar open={menuOpen} onClose={() => setMenuOpen(false)} /> : <Sidebar nav={PARTNER_NAV} open={menuOpen} onClose={() => setMenuOpen(false)} />}
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{area === 'admin' ? <PermissionGate>{children}</PermissionGate> : children}</main>
-        {area === 'admin' ? <AdminAlertsLive /> : null}
+        {area === 'admin' ? <AdminAlertsLive /> : <PartnerOrderAlerts />}
       </div>
     </AreaGate>
   );

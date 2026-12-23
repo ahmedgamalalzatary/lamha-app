@@ -3,7 +3,7 @@
 import { type OrderRequest, type PharmacyRequestKind, prescriptionCheckNeeded } from '@tawsela/shared';
 import { mediaUrl } from '@/core/api/client';
 
-const KIND = { prescription: 'روشتة طبية', product: 'صورة المنتج' } as const;
+export const KIND = { prescription: 'روشتة طبية', product: 'صورة المنتج' } as const;
 
 /**
  * A pharmacy request (contract §8.11): which card it came from, its photo (opens full size in a new

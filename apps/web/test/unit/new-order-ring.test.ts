@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { loopPlays, ringTitle, unseenCount } from '@/features/partner/ring-logic';
+import { loopPlays, ringTitle, waitingCount } from '@/features/partner/ring-logic';
 
-describe('the store’s new-order ring (A3, item 7)', () => {
-  it('counts the new orders not seen yet: not answered, popup not closed, details not opened', () => {
-    const pending = [{ id: 1 }, { id: 2 }, { id: 3 }];
-    expect(unseenCount(pending, new Set())).toBe(3);
-    expect(unseenCount(pending, new Set([1, 3]))).toBe(1);
-    expect(unseenCount(pending, new Set([1, 2, 3, 9]))).toBe(0);
-    // An answered order leaves قيد المراجعة, so it no longer counts even if never seen.
-    expect(unseenCount([], new Set())).toBe(0);
-    expect(unseenCount(undefined, new Set())).toBe(0);
+describe('the store’s new-order ring (A3, item 7; owner 2026-12-23: until answered)', () => {
+  it('counts every order still in قيد المراجعة: closing its popup or opening it does not stop the ring', () => {
+    expect(waitingCount([{ id: 1 }, { id: 2 }, { id: 3 }])).toBe(3);
+    // An answered order leaves قيد المراجعة, so it no longer counts.
+    expect(waitingCount([])).toBe(0);
+    expect(waitingCount(undefined)).toBe(0);
   });
 
   it('blinks "(N) طلب جديد" in the tab title, plural from two', () => {

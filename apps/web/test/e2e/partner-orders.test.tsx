@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetSession } from '@/core/api/client';
 import { PartnerAccountPage } from '@/features/account/screens/PartnerAccountPage';
+import { PartnerOrderAlerts } from '@/features/partner/components/PartnerOrderAlerts';
 import { PartnerOrdersPage } from '@/features/partner/screens/PartnerOrdersPage';
 import { PartnerProductsPage } from '@/features/partner/screens/PartnerProductsPage';
 import { PartnerStorePage } from '@/features/partner/screens/PartnerStorePage';
@@ -19,6 +20,25 @@ let client: QueryClient;
 function renderWith(page: ReactNode) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
+}
+
+/** A partner page as the partner area shows it: the new-order popup, ring and printing sit around every page. */
+const inArea = (page: ReactNode) => (
+  <>
+    <PartnerOrderAlerts />
+    {page}
+  </>
+);
+const ordersPage = () => inArea(<PartnerOrdersPage />);
+
+/** The browser's print window: records what the page would print, then closes at once. */
+function fakePrint(): string[] {
+  const sheets: string[] = [];
+  vi.spyOn(window, 'print').mockImplementation(() => {
+    sheets.push(document.body.textContent ?? '');
+    window.dispatchEvent(new Event('afterprint'));
+  });
+  return sheets;
 }
 
 let store: number;
@@ -63,6 +83,7 @@ const statusOf = async (id: number) => (await sql<{ status: string }[]>('SELECT 
 
 beforeEach(async () => {
   forgetSession();
+  window.localStorage.clear();
   await resetDb();
   store = await insertStore({ name: 'شاورما الساقية' });
   await sql('UPDATE stores SET pickup_allowed = true WHERE id = ?', [store]);
@@ -75,11 +96,12 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+  vi.restoreAllMocks();
 });
 
 describe('/partner/orders (contract §9, §11.1; real API and live socket)', () => {
   it('a new order pops up as it arrives; قبول starts preparing it', async () => {
-    renderWith(<PartnerOrdersPage />);
+    renderWith(ordersPage());
     expect(await screen.findByText('لا توجد طلبات')).toBeInTheDocument();
     await screen.findByText('متصل');
 
@@ -99,25 +121,65 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
     expect(await screen.findByText('لا توجد طلبات')).toBeInTheDocument();
   });
 
-  it('rings while a new order is unseen: the tab title blinks until its popup is closed (A3)', async () => {
+  it('rings on any partner page until the order is answered: closing its popup does not stop it (A3; owner 2026-12-23)', async () => {
     document.title = 'وصّل';
     const id = await insertOrder('pending_review');
-    renderWith(<PartnerOrdersPage />);
-    expect(screen.getByRole('button', { name: 'تفعيل الصوت' })).toBeInTheDocument();
+    // Not the orders page: the popup and the ring come wherever the partner is.
+    renderWith(inArea(<PartnerProductsPage />));
     await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + id}` });
     await waitFor(() => expect(document.title).toBe('(1) طلب جديد'), { timeout: 3000 });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.title).toBe('وصّل');
+    // Seen, not answered: it still rings.
+    await waitFor(() => expect(document.title).toBe('(1) طلب جديد'), { timeout: 3000 });
+
+    // Answered (here from another screen): the ring stops.
+    await sql("UPDATE orders SET status = 'preparing' WHERE id = ?", [id]);
+    await client.invalidateQueries();
+    await waitFor(() => expect(document.title).toBe('وصّل'), { timeout: 3000 });
     await new Promise((r) => setTimeout(r, 1200));
     expect(document.title).toBe('وصّل');
-    // Still in قيد المراجعة: seen, not answered.
-    expect(await statusOf(id)).toBe('pending_review');
+  });
+
+  it('طباعة الطلبات تلقائيًا: off at first and kept in this browser; on, each new order opens the print window once, before any answer', async () => {
+    const sheets = fakePrint();
+    const first = await placePickup();
+    const page = renderWith(ordersPage());
+    await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + first}` });
+    const toggle = await screen.findByRole('switch', { name: 'طباعة الطلبات تلقائيًا' });
+    expect(toggle).not.toBeChecked();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(sheets).toHaveLength(0);
+
+    // On: the order already waiting prints, alone on the sheet with the store's name.
+    await userEvent.click(toggle);
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    expect(sheets[0]).toContain('شاورما الساقية');
+    expect(sheets[0]).toContain(`الطلب # ${100000 + first}`);
+    expect(sheets[0]).toContain('01021327197 ده رقم الاستلام');
+
+    // The next order prints as it arrives, still in قيد المراجعة.
+    await screen.findByText('متصل');
+    const second = await placePickup('');
+    await waitFor(() => expect(sheets).toHaveLength(2), { timeout: 5000 });
+    expect(sheets[1]).toContain(`الطلب # ${100000 + second}`);
+    expect(await statusOf(second)).toBe('pending_review');
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(sheets).toHaveLength(2);
+
+    // Opened again in this browser: still on, and nothing prints twice.
+    page.unmount();
+    renderWith(ordersPage());
+    expect(await screen.findByRole('switch', { name: 'طباعة الطلبات تلقائيًا' })).toBeChecked();
+    // Both still wait; the popup shows the oldest.
+    await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + first}` });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(sheets).toHaveLength(2);
   });
 
   it("رفض asks why, from the store's list, then refuses the order (D1)", async () => {
     const id = await placePickup();
-    renderWith(<PartnerOrdersPage />);
+    renderWith(ordersPage());
     const popup = await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + id}` });
     await userEvent.click(within(popup).getByRole('button', { name: 'رفض' }));
     const confirm = within(popup).getByRole('button', { name: 'رفض الطلب' });
@@ -142,8 +204,8 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
     const delivery = await insertOrder('preparing');
     const pickup = await insertOrder('ready', 'pickup');
     await sql("UPDATE order_lines SET note = 'من غير بصل' WHERE order_id = ?", [delivery]);
-    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
-    renderWith(<PartnerOrdersPage />);
+    const sheets = fakePrint();
+    renderWith(ordersPage());
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'قيد التجهيز' }));
     const row = (await screen.findByText(`#${100000 + delivery}`)).closest('tr')!;
@@ -160,8 +222,13 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
     expect(within(details).getByText('30.00 ج.م')).toBeInTheDocument();
     expect(within(details).getByText('استلم من المندوب')).toBeInTheDocument();
     expect(within(details).getByText('153.00 ج.م')).toBeInTheDocument();
+    // طباعة prints the order's own sheet, not the page.
     await user.click(within(details).getByRole('button', { name: 'طباعة' }));
-    expect(print).toHaveBeenCalled();
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    expect(sheets[0]).toContain('شاورما الساقية');
+    expect(sheets[0]).toContain('2 × شاورما فراخ');
+    expect(sheets[0]).toContain('ملاحظة: من غير بصل');
+    expect(sheets[0]).toContain('شارع 2، مبنى 2');
     await user.click(within(details).getByRole('button', { name: 'تم التجهيز' }));
     await waitFor(async () => expect(await statusOf(delivery)).toBe('ready'));
     // A delivery leaves with the delivery man; the store has nothing more to do.
@@ -180,7 +247,7 @@ describe('/partner/orders (contract §9, §11.1; real API and live socket)', () 
   it('a store delivering itself sends a ready order out and closes it (Phase 13)', async () => {
     await sql("UPDATE stores SET delivered_by = 'store' WHERE id = ?", [store]);
     const id = await insertOrder('ready');
-    renderWith(<PartnerOrdersPage />);
+    renderWith(ordersPage());
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'تم التجهيز' }));
     await user.click(within((await screen.findByText(`#${100000 + id}`)).closest('tr')!).getByRole('button', { name: 'التفاصيل' }));
@@ -234,7 +301,7 @@ describe('/partner/products and /partner/store (contract §11.1; real API)', () 
        VALUES (?, ?, UUID(), 'pending_review', 'delivery', 'شارع 2', '01554459196', '', 0, 30, 30, 'app_share', 10, 0, 0, 0, 'prescription', '/uploads/requests/r1.jpg', '')`,
       [customer, store],
     );
-    renderWith(<PartnerOrdersPage />);
+    renderWith(ordersPage());
     const popup = await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + res.insertId}` });
     const accept = within(popup).getByRole('button', { name: 'قبول' });
     await userEvent.type(within(popup).getByLabelText(/سعر الطلب/), '120');
@@ -252,7 +319,7 @@ describe('/partner/products and /partner/store (contract §11.1; real API)', () 
        VALUES (?, ?, UUID(), 'pending_review', 'delivery', 'شارع 2', '01554459196', '', 0, 30, 30, 'app_share', 10, 0, 0, 0, 'product', 'علبة بنادول')`,
       [customer, store],
     );
-    renderWith(<PartnerOrdersPage />);
+    renderWith(ordersPage());
     const popup = await screen.findByRole('dialog', { name: `طلب رقم # ${100000 + res.insertId}` });
     expect(within(popup).getByText('صورة المنتج')).toBeInTheDocument();
     expect(within(popup).getByText('علبة بنادول')).toBeInTheDocument();
@@ -271,6 +338,8 @@ describe('/partner/products and /partner/store (contract §11.1; real API)', () 
     await userEvent.click(within((await screen.findByText(`#${100000 + res.insertId}`)).closest('tr')!).getByRole('button', { name: 'التفاصيل' }));
     const waiting = await screen.findByRole('dialog', { name: `الطلب # ${100000 + res.insertId}` });
     expect(within(waiting).getByRole('status')).toHaveTextContent('مستني موافقة العميل على السعر (30 دقيقة)');
+    // Not accepted yet: nothing to print (as on the partner app).
+    expect(within(waiting).queryByRole('button', { name: 'طباعة' })).toBeNull();
     await userEvent.click(within(waiting).getByRole('button', { name: 'رفض' }));
     await userEvent.selectOptions(within(waiting).getByLabelText('السبب'), 'too_busy');
     await userEvent.click(within(waiting).getByRole('button', { name: 'رفض الطلب' }));
