@@ -293,6 +293,11 @@ export class AuthService {
       await this.sessions.remove(next.id);
     }
     if (await this.retryWithinGrace(row)) return this.issue(row.userId, row.sessionVersion, row.id);
+    // Ended already, by an earlier "every session ends", a new password or a disable: only refused. Ending
+    // every session again would throw out the people who signed in since, and each of their old
+    // tokens would then do the same to the next (one account on several computers, owner 2026-12-23).
+    const user = await this.users.findLiveById(row.userId);
+    if (!user || user.sessionVersion !== row.sessionVersion) throw this.sessionExpired();
     await this.users.endSessions(row.userId);
     await this.sessions.revokeAllForUser(row.userId);
     throw this.sessionExpired();

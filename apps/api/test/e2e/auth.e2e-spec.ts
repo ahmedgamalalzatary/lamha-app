@@ -214,6 +214,26 @@ describe('Accounts (e2e, contract §8.1)', () => {
       await http().get('/v1/me').set('Authorization', `Bearer ${next.body.accessToken}`).expect(401);
     });
 
+    it('a token ended by an earlier "end every session" is only refused: it does not end the sessions made since (one account on several computers, owner 2026-12-23)', async () => {
+      await insertUser('admin', '01000000001', PASSWORD);
+      const login = async () => (await http().post('/v1/auth/login').send({ phone: '01000000001', password: PASSWORD }).expect(201)).body as AuthResponse;
+      const a = await login();
+      const b = await login();
+      const aNext = (await http().post('/v1/auth/refresh').send({ refreshToken: a.refreshToken }).expect(201)).body as AuthResponse;
+
+      // A copy of a's first token: every session ends, b's too.
+      await sql('UPDATE refresh_tokens SET created_at = created_at - INTERVAL 1 MINUTE');
+      await http().post('/v1/auth/refresh').send({ refreshToken: a.refreshToken }).expect(401);
+      await http().post('/v1/auth/refresh').send({ refreshToken: b.refreshToken }).expect(401);
+
+      // b signs in again; then a's computer renews with its ended token: refused, and b stays in.
+      const bAgain = await login();
+      const refused = await http().post('/v1/auth/refresh').send({ refreshToken: aNext.refreshToken }).expect(401);
+      expect(refused.body.code).toBe('SESSION_EXPIRED');
+      await http().get('/v1/me').set('Authorization', `Bearer ${bAgain.accessToken}`).expect(200);
+      await http().post('/v1/auth/refresh').send({ refreshToken: bAgain.refreshToken }).expect(201);
+    });
+
     it(`lets a device whose refresh answer was lost retry within ${AUTH.refreshGraceSeconds} seconds, without ending other sessions (review F08)`, async () => {
       const auth = await signUp('01554459196', 'ahmed@gmail.com');
       const other = (await http().post('/v1/auth/login').send({ phone: '01554459196', password: PASSWORD }).expect(201)).body as AuthResponse;
