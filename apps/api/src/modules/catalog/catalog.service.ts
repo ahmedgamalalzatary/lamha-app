@@ -31,7 +31,7 @@ import { ApiException } from '../../common/api-exception.js';
 import { cacheKey, TtlCache } from '../../common/ttl-cache.js';
 import type { Env } from '../../core/config/env.js';
 import { AddressesService } from '../addresses/addresses.service.js';
-import { CatalogRepository } from './catalog.repository.js';
+import { CatalogRepository, SEARCH_LIMIT } from './catalog.repository.js';
 import { type StoreRow } from '@tawsela/db';
 import { SettingsService } from '../settings/settings.service.js';
 import { InvitesService } from '../invites/invites.service.js';
@@ -163,11 +163,12 @@ export class CatalogService {
     const { zoneId, from } = await this.deliverTo(userId, where);
     const found = await this.searches.get(cacheKey({ q: q.trim(), scope, zoneId }), async () => {
       // The zone limits every query before its own limit (review F31).
-      const [byName, byProduct, rows] = await Promise.all([
+      const [byName, rows] = await Promise.all([
         this.catalog.listStores({ q, zoneId, activeOnly: true }),
-        this.catalog.storeIdsWithProduct(q, scope, zoneId),
         this.catalog.searchProducts(q, scope, zoneId),
       ]);
+      // The products found name their stores; only a list cut at its limit needs the second look through every menu.
+      const byProduct = rows.length < SEARCH_LIMIT ? rows.map((r) => r.storeId) : await this.catalog.storeIdsWithProduct(q, scope, zoneId);
       const products = await this.catalog.withChoices(rows);
       const ids = new Set([...byName.map((s) => s.id), ...byProduct]);
       return { list: await this.storeList(await this.catalog.listStores({ ids: [...ids], zoneId, activeOnly: true })), products };

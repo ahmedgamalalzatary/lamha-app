@@ -8,7 +8,7 @@ import { GUEST_OK, IS_PUBLIC, SIGN_IN_OPTIONAL } from '../../../common/decorator
 import { keepVerifiedStore } from '../../../common/guards/verified-store.js';
 import { UsersRepository } from '../../users/users.repository.js';
 import { type UserRow } from '@tawsela/db';
-import type { AccessPayload } from '../auth.service.js';
+import { VerifiedTokens } from './verified-tokens.js';
 
 /**
  * Global guard: every route needs a valid access token unless it is @Public(). The account is
@@ -17,12 +17,15 @@ import type { AccessPayload } from '../auth.service.js';
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
   private readonly log = new Logger(AccessTokenGuard.name);
+  private readonly tokens: VerifiedTokens;
 
   constructor(
     private readonly reflector: Reflector,
-    private readonly jwt: JwtService,
+    jwt: JwtService,
     private readonly users: UsersRepository,
-  ) {}
+  ) {
+    this.tokens = new VerifiedTokens(jwt);
+  }
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     if (ctx.getType() !== 'http') return true;
@@ -45,7 +48,7 @@ export class AccessTokenGuard implements CanActivate {
   private async userOf(req: Request): Promise<AuthUser | undefined> {
     const [scheme, token] = req.headers.authorization?.split(' ') ?? [];
     if (scheme !== 'Bearer' || !token) return undefined;
-    const payload = await this.jwt.verifyAsync<AccessPayload>(token).catch(() => undefined);
+    const payload = await this.tokens.read(token);
     if (payload?.typ !== 'access') return undefined;
     const row = await this.users.findLiveById(payload.sub);
     if (!row || row.disabledAt) return undefined;

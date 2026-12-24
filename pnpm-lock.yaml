@@ -162,6 +162,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  drizzle-orm@0.45.4: e93b4b12d3460b0be221f4a583df0f1eaf279a4446ee3dccf11d570ba8204f9d
+
 importers:
 
   .:
@@ -243,7 +246,7 @@ importers:
         version: 18.0.10
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(mysql2@3.24.6(@types/node@24.19.2))
+        version: 0.45.4(patch_hash=e93b4b12d3460b0be221f4a583df0f1eaf279a4446ee3dccf11d570ba8204f9d)(mysql2@3.24.6(@types/node@24.19.2))
       helmet:
         specifier: ^8.3.0
         version: 8.3.0
@@ -709,7 +712,7 @@ importers:
         version: 0.15.1
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(mysql2@3.24.6(@types/node@24.19.2))
+        version: 0.45.4(patch_hash=e93b4b12d3460b0be221f4a583df0f1eaf279a4446ee3dccf11d570ba8204f9d)(mysql2@3.24.6(@types/node@24.19.2))
       mysql2:
         specifier: ^3.24.6
         version: 3.24.6(@types/node@24.19.2)
@@ -767,7 +770,7 @@ importers:
         version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(mysql2@3.24.6(@types/node@24.19.2))
+        version: 0.45.4(patch_hash=e93b4b12d3460b0be221f4a583df0f1eaf279a4446ee3dccf11d570ba8204f9d)(mysql2@3.24.6(@types/node@24.19.2))
       mysql2:
         specifier: ^3.24.6
         version: 3.24.6(@types/node@24.19.2)
@@ -807,7 +810,7 @@ importers:
         version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(mysql2@3.24.6(@types/node@24.19.2))
+        version: 0.45.4(patch_hash=e93b4b12d3460b0be221f4a583df0f1eaf279a4446ee3dccf11d570ba8204f9d)(mysql2@3.24.6(@types/node@24.19.2))
     devDependencies:
       '@tawsela/tsconfig':
         specifier: workspace:*
@@ -844,7 +847,7 @@ importers:
         version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(mysql2@3.24.6(@types/node@24.19.2))
+        version: 0.45.4(patch_hash=e93b4b12d3460b0be221f4a583df0f1eaf279a4446ee3dccf11d570ba8204f9d)(mysql2@3.24.6(@types/node@24.19.2))
     devDependencies:
       '@tawsela/tsconfig':
         specifier: workspace:*
@@ -13816,7 +13819,7 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(mysql2@3.24.6(@types/node@24.19.2)):
+  drizzle-orm@0.45.4(patch_hash=e93b4b12d3460b0be221f4a583df0f1eaf279a4446ee3dccf11d570ba8204f9d)(mysql2@3.24.6(@types/node@24.19.2)):
     optionalDependencies:
       mysql2: 3.24.6(@types/node@24.19.2)
 

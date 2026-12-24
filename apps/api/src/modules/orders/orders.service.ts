@@ -93,6 +93,7 @@ import { and, asc, count as countRows, desc, eq, inArray, isNull, like, lt, lte,
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { prepared } from '../../core/db/prepared.js';
 import { type Tx, addresses, type AddressRow, carts, supportChats, products, storeCategories, type StoreRow, stores, ratings, users, drivers, coupons, orderEvents, orderLines, type OrderLineRow, type OrderRow, orders  } from '@tawsela/db';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CartService } from '../cart/cart.service.js';
@@ -776,12 +777,17 @@ export class OrdersService implements OnModuleInit {
     return this.partnerCards(and(eq(orders.storeId, storeId), status ? eq(orders.status, status) : undefined));
   }
 
-  async partnerCounts(storeId: number): Promise<PartnerOrderCounts> {
-    const rows = await this.db
+  private readonly countsOf = prepared(() =>
+    this.db
       .select({ status: orders.status, n: countRows() })
       .from(orders)
-      .where(eq(orders.storeId, storeId))
-      .groupBy(orders.status);
+      .where(eq(orders.storeId, sql.placeholder('storeId')))
+      .groupBy(orders.status)
+      .prepare(),
+  );
+
+  async partnerCounts(storeId: number): Promise<PartnerOrderCounts> {
+    const rows = await this.countsOf().execute({ storeId });
     const counts = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0])) as PartnerOrderCounts;
     for (const { status, n } of rows) counts[status] = n;
     return counts;
@@ -931,9 +937,8 @@ export class OrdersService implements OnModuleInit {
     return rows.map(({ order, store }) => ({ ...toCustomerOrder(order, store, counts.get(order.id) ?? 0), names: names.get(order.id) ?? [] }));
   }
 
-  /** "تفاصيل الطلب" (§8.8): one of the customer's own orders. */
-  async details(userId: number, id: number): Promise<CustomerOrderDetails> {
-    const [row] = await this.db
+  private readonly mineById = prepared(() =>
+    this.db
       .select({
         order: orders,
         store: { id: stores.id, name: stores.name, logo: stores.logo },
@@ -946,9 +951,19 @@ export class OrdersService implements OnModuleInit {
       .innerJoin(stores, eq(stores.id, orders.storeId))
       .leftJoin(driverUsers, eq(driverUsers.id, orders.driverId))
       .leftJoin(ratings, eq(ratings.orderId, orders.id))
-      .where(and(eq(orders.id, id), eq(orders.customerId, userId)));
+      .where(and(eq(orders.id, sql.placeholder('id')), eq(orders.customerId, sql.placeholder('userId'))))
+      .prepare(),
+  );
+
+  private readonly linesOf = prepared(() =>
+    this.db.select().from(orderLines).where(eq(orderLines.orderId, sql.placeholder('id'))).orderBy(asc(orderLines.id)).prepare(),
+  );
+
+  /** "تفاصيل الطلب" (§8.8): one of the customer's own orders. */
+  async details(userId: number, id: number): Promise<CustomerOrderDetails> {
+    const [row] = await this.mineById().execute({ id, userId });
     if (!row) throw myOrderNotFound();
-    const lines = await this.db.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.id));
+    const lines = await this.linesOf().execute({ id });
     const { order, store, driver } = row;
     return {
       ...toCustomerOrder(order, store, lines.reduce((n, l) => n + l.quantity, 0)),

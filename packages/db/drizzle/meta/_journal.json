@@ -547,6 +547,13 @@
       "when": 1797968656004,
       "tag": "0077_chat_auto_reply",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "5",
+      "when": 1798140055106,
+      "tag": "0078_products_search_index",
+      "breakpoints": true
     }
   ]
 }

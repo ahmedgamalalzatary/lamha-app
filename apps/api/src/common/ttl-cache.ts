@@ -34,6 +34,11 @@ export class TtlCache<T> {
     if (this.entries.size > this.max) this.entries.delete(this.entries.keys().next().value!);
     return value;
   }
+
+  /** What it holds changed: the next call loads, also when a load is running now. */
+  clear(): void {
+    this.entries.clear();
+  }
 }
 
 /** A cache key from a query: the same fields in any order give the same key; unset ones are left out. */

@@ -14,9 +14,10 @@ import {
   type Product,
   unitPrice,
 } from '@tawsela/shared';
-import { and, asc, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { prepared } from '../../core/db/prepared.js';
 import { CatalogRepository } from '../catalog/catalog.repository.js';
 import { type Tx, products, stores, users, cartLines, carts } from '@tawsela/db';
 import { storeIsOpen, toProduct } from '../catalog/store-view.js';
@@ -55,16 +56,21 @@ export class CartService {
     private readonly catalog: CatalogRepository,
   ) {}
 
-  /** "سلاتي": a card per cart, newest first [Derived]. */
-  async list(userId: number): Promise<CartsResponse> {
-    const rows = await this.db
+  private readonly cartsOf = prepared(() =>
+    this.db
       .select({ id: carts.id, storeId: stores.id, name: stores.name, logo: stores.logo, items: count(cartLines.id) })
       .from(carts)
       .innerJoin(stores, eq(stores.id, carts.storeId))
       .innerJoin(cartLines, eq(cartLines.cartId, carts.id))
-      .where(eq(carts.userId, userId))
+      .where(eq(carts.userId, sql.placeholder('userId')))
       .groupBy(carts.id, stores.id)
-      .orderBy(desc(carts.id));
+      .orderBy(desc(carts.id))
+      .prepare(),
+  );
+
+  /** "سلاتي": a card per cart, newest first [Derived]. */
+  async list(userId: number): Promise<CartsResponse> {
+    const rows = await this.cartsOf().execute({ userId });
     return { carts: rows.map(({ id, storeId, name, logo, items }) => ({ id, store: { id: storeId, name, logo }, items })) };
   }
 

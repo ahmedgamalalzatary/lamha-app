@@ -9,7 +9,7 @@
 # packages (hundreds of MB) change only with pnpm-lock.yaml. This server's disk is slow at many
 # small writes, so that order is what keeps a code-change deploy short.
 
-FROM node:22-slim AS base
+FROM node:24-slim AS base
 RUN corepack enable
 WORKDIR /repo
 
@@ -17,6 +17,7 @@ WORKDIR /repo
 # comes in, so the lockfile matches; only the API's, the worker's and the dashboard's packages are installed.
 FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches patches
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
 COPY packages/notify/package.json packages/notify/
@@ -43,6 +44,7 @@ RUN pnpm --filter @tawsela/shared build && pnpm --filter @tawsela/db build \
 # re-exported only when pnpm-lock.yaml changes, not on every code change.
 FROM base AS api-prod-deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches patches
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
 COPY packages/notify/package.json packages/notify/
@@ -59,6 +61,7 @@ RUN --mount=type=cache,id=tawsela-pnpm,target=/pnpm-store \
 # The worker's production packages, the same way: no HTTP server, sockets or cron packages in it.
 FROM base AS worker-prod-deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches patches
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
 COPY packages/notify/package.json packages/notify/
@@ -101,8 +104,11 @@ RUN --mount=type=cache,id=tawsela-next,target=/repo/apps/web/.next/cache \
 # The workspace layout as pnpm made it (apps/api/node_modules and each package's node_modules link
 # into node_modules/.pnpm and to the other packages). Packages first, then the workspace packages,
 # then the API's own files.
-FROM node:22-slim AS api
+FROM node:24-slim AS api
 ENV NODE_ENV=production
+# Room for what requests throw away (V8's young generation, 16 MB by default): it is cleaned less often, for about
+# 100 MB more memory. Measured 2026-12-24, with Node 24.
+ENV NODE_OPTIONS=--max-semi-space-size=64
 WORKDIR /app
 COPY --from=api-prod-deps /repo/node_modules ./node_modules
 COPY --from=api-prod-deps /repo/apps/api/node_modules ./apps/api/node_modules
@@ -126,7 +132,7 @@ CMD ["node", "dist/main.js"]
 
 # The background worker (campaigns, outreach): the same layout as the API, without migrations or
 # HTTP. Its health check reads the heartbeat file the runner writes (/tmp/worker-heartbeat).
-FROM node:22-slim AS worker
+FROM node:24-slim AS worker
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=worker-prod-deps /repo/node_modules ./node_modules
@@ -148,7 +154,7 @@ WORKDIR /app/apps/worker
 USER node
 CMD ["node", "dist/main.js"]
 
-FROM node:22-slim AS web
+FROM node:24-slim AS web
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 # The traced packages first: the same files on most builds, so the layer is reused.

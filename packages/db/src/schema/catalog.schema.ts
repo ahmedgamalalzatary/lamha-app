@@ -135,7 +135,12 @@ export const products = mysqlTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
   },
-  (t) => [index('products_store_idx').on(t.storeId, t.categoryId, t.sortOrder), index('products_active_idx').on(t.active)],
+  (t) => [
+    index('products_store_idx').on(t.storeId, t.categoryId, t.sortOrder),
+    index('products_active_idx').on(t.active),
+    // Search looks through every active name of a store: with the name in the index it reads no product rows for that.
+    index('products_search_idx').on(t.storeId, t.active, t.name, t.categoryId, t.sortOrder),
+  ],
 );
 
 /** An option group on the product sheet (§8.5): "الوزن", مطلوب, "اختر 1". */

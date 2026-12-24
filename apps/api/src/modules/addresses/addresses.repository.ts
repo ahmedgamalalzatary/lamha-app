@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { prepared } from '../../core/db/prepared.js';
 import { type Tx, users, type AddressRow, addresses, type ZoneRow, zones } from '@tawsela/db';
 
 type AddressValues = Omit<typeof addresses.$inferInsert, 'id' | 'userId' | 'createdAt' | 'isDefault'>;
@@ -47,7 +48,16 @@ export class AddressesRepository {
     return rows.map((r) => ({ ...r.address, zoneName: r.zoneName }));
   }
 
-  async findOf(userId: number, id: number, db: Db | Tx = this.db): Promise<AddressRow | undefined> {
+  private readonly ofUser = prepared(() =>
+    this.db
+      .select()
+      .from(addresses)
+      .where(and(eq(addresses.id, sql.placeholder('id')), eq(addresses.userId, sql.placeholder('userId'))))
+      .prepare(),
+  );
+
+  async findOf(userId: number, id: number, db?: Tx): Promise<AddressRow | undefined> {
+    if (!db) return (await this.ofUser().execute({ id, userId }))[0];
     const [row] = await db
       .select()
       .from(addresses)

@@ -1,0 +1,1 @@
+CREATE INDEX `products_search_idx` ON `products` (`store_id`,`active`,`name`,`category_id`,`sort_order`);

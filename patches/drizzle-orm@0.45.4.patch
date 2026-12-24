@@ -1,0 +1,64 @@
+diff --git a/entity.js b/entity.js
+index d940b54e243fc7cc9046c5411e47781d37a2b451..12698f2d7e22a9ecc45794b43f649f63cdc9759b 100644
+--- a/entity.js
++++ b/entity.js
+@@ -1,6 +1,26 @@
+ const entityKind = Symbol.for("drizzle:entityKind");
+ const hasOwnEntityKind = Symbol.for("drizzle:hasOwnEntityKind");
++// Tawsela patch: the answer depends only on the value's class, so it is worked out once per class.
++const known = new Map();
+ function is(value, type) {
++  if (!value || typeof value !== "object") {
++    return false;
++  }
++  const proto = Object.getPrototypeOf(value);
++  if (proto === null) {
++    return slowIs(value, type);
++  }
++  let types = known.get(proto);
++  if (!types) {
++    known.set(proto, types = new Map());
++  }
++  let answer = types.get(type);
++  if (answer === undefined) {
++    types.set(type, answer = slowIs(value, type));
++  }
++  return answer;
++}
++function slowIs(value, type) {
+   if (!value || typeof value !== "object") {
+     return false;
+   }
+diff --git a/utils.js b/utils.js
+index 898bdf8dfb1a6ad54b6dffa31eb4364353545e47..18185fd7339b0ffce6fad931f602b769ee495109 100644
+--- a/utils.js
++++ b/utils.js
+@@ -4,7 +4,28 @@ import { Param, SQL, View } from "./sql/sql.js";
+ import { Subquery } from "./subquery.js";
+ import { getTableName, Table } from "./table.js";
+ import { ViewBaseConfig } from "./view-common.js";
++// Tawsela patch: a flat select's decoders are worked out once per query, not once per row.
++const PLAN = Symbol("tawsela:plan");
+ function mapResultRow(columns, row, joinsNotNullableMap) {
++  let plan = columns[PLAN];
++  if (!plan) {
++    plan = columns.map(({ path, field }) => ({
++      key: path[0],
++      decoder: is(field, Column) ? field : is(field, SQL) ? field.decoder : is(field, Subquery) ? field._.sql.decoder : field.sql.decoder
++    }));
++    plan.flat = columns.every(({ path }) => path.length === 1);
++    columns[PLAN] = plan;
++  }
++  if (!plan.flat) {
++    return slowMapResultRow(columns, row, joinsNotNullableMap);
++  }
++  const result = {};
++  for (let i = 0; i < plan.length; i++) {
++    result[plan[i].key] = row[i] === null ? null : plan[i].decoder.mapFromDriverValue(row[i]);
++  }
++  return result;
++}
++function slowMapResultRow(columns, row, joinsNotNullableMap) {
+   const nullifyMap = {};
+   const result = columns.reduce(
+     (result2, { path, field }, columnIndex) => {

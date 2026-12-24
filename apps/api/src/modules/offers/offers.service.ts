@@ -1,4 +1,5 @@
 import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   type AdminBanner,
   type AdminCoupon,
@@ -26,6 +27,8 @@ import {
 } from '@tawsela/shared';
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, gte, type SQL, sql } from 'drizzle-orm';
 import { ApiException } from '../../common/api-exception.js';
+import { TtlCache } from '../../common/ttl-cache.js';
+import type { Env } from '../../core/config/env.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { type Tx, type ProductRow, products, storeCategories, type StoreRow, stores, orders, outreachSends, users, banners, type BannerRow, couponCustomers, couponUses, type CouponRow, coupons, railPicks  } from '@tawsela/db';
 import { canNotifySql } from '../notifications/can-notify.js';
@@ -69,6 +72,9 @@ const toVoucher = (row: CouponRow): Voucher => ({
 const liveNow = (now: Date): SQL =>
   and(eq(coupons.active, true), or(isNull(coupons.startsAt), lte(coupons.startsAt, now)), or(isNull(coupons.endsAt), gte(coupons.endsAt, now)))!;
 
+/** The same, for a code already read. */
+const isLiveNow = (row: CouponRow, now: Date): boolean => row.active && (row.startsAt === null || row.startsAt <= now) && (row.endsAt === null || row.endsAt >= now);
+
 /** Only a code with a total limit needs its uses counted to be shown (capacity review #9). */
 const limitedIds = (rows: CouponRow[]): number[] => rows.filter((r) => r.totalLimit !== null).map((r) => r.id);
 
@@ -84,7 +90,15 @@ export interface AppliedCoupon {
  */
 @Injectable()
 export class OffersService {
-  constructor(@InjectDb() private readonly db: Db) {}
+  /** The switched-on codes with uses left, newest first: every store page asks for them. */
+  private readonly codes: TtlCache<CouponRow[]>;
+
+  constructor(
+    @InjectDb() private readonly db: Db,
+    config: ConfigService<Env, true>,
+  ) {
+    this.codes = new TtlCache(config.get('CATALOG_CACHE_SECONDS', { infer: true }) * 1000, 1);
+  }
 
   // Codes: the admin's side
 
@@ -132,6 +146,7 @@ export class OffersService {
       .insert(coupons)
       .values({ ...input, codeKey: normalizeCode(input.code), startsAt: toDate(input.startsAt), endsAt: toDate(input.endsAt) })
       .$returningId();
+    this.codes.clear();
     return this.coupon(made!.id);
   }
 
@@ -147,6 +162,7 @@ export class OffersService {
       ...(endsAt === undefined ? {} : { endsAt: toDate(endsAt) }),
     };
     if (Object.keys(values).length) await this.db.update(coupons).set(values).where(eq(coupons.id, id));
+    this.codes.clear();
     return this.coupon(id);
   }
 
@@ -154,6 +170,7 @@ export class OffersService {
   async deleteCoupon(id: number): Promise<AdminCoupon> {
     const current = await this.coupon(id);
     await this.db.delete(coupons).where(eq(coupons.id, id));
+    this.codes.clear();
     return current;
   }
 
@@ -282,29 +299,35 @@ export class OffersService {
    * قسائمي (§8.4): the codes that work at this store now, its own first, newest first; used-up ones
    * left out. D12: a new customers' code shows to a customer with no delivered order (and to a guest),
    * a listed one only to its customers.
+   *
+   * The codes are kept like the catalog (CATALOG_CACHE_SECONDS), so one just used up may still show
+   * that long; the checkout reads it fresh. The admin's changes show at once, and a code's dates and
+   * the customer's own part (is he new, is he linked) are looked at on every call.
    */
   async vouchersFor(storeId: number, userId?: number): Promise<Voucher[]> {
-    const isNew = userId === undefined ? true : await this.isNewCustomer(this.db, userId);
-    const listed =
-      userId === undefined
-        ? undefined
-        : and(
-            eq(coupons.audience, 'listed'),
-            sql`exists (select 1 from ${couponCustomers} where ${couponCustomers.couponId} = ${coupons.id} and ${couponCustomers.userId} = ${userId})`,
-          );
-    const rows = await this.db
-      .select()
-      .from(coupons)
-      .where(
-        and(
-          liveNow(new Date()),
-          or(eq(coupons.storeId, storeId), isNull(coupons.storeId)),
-          or(eq(coupons.audience, 'all'), isNew ? eq(coupons.audience, 'new') : undefined, listed),
-        ),
-      )
-      .orderBy(sql`${coupons.storeId} IS NULL`, desc(coupons.id));
+    const now = new Date();
+    const rows = (await this.codes.get('', () => this.codesWithUsesLeft())).filter((r) => isLiveNow(r, now) && (r.storeId === storeId || r.storeId === null));
+    const listed = rows.filter((r) => r.audience === 'listed').map((r) => r.id);
+    const [isNew, mine] = await Promise.all([
+      userId === undefined || (rows.some((r) => r.audience === 'new') && this.isNewCustomer(this.db, userId)),
+      userId === undefined ? new Set<number>() : this.linkedTo(userId, listed),
+    ]);
+    const shown = rows.filter((r) => r.audience === 'all' || (r.audience === 'new' && isNew) || mine.has(r.id));
+    // Both parts stay newest first.
+    return [...shown.filter((r) => r.storeId !== null), ...shown.filter((r) => r.storeId === null)].map(toVoucher);
+  }
+
+  private async codesWithUsesLeft(): Promise<CouponRow[]> {
+    const rows = await this.db.select().from(coupons).where(eq(coupons.active, true)).orderBy(desc(coupons.id));
     const used = await this.usesOf(limitedIds(rows));
-    return rows.filter((r) => r.totalLimit === null || (used.get(r.id) ?? 0) < r.totalLimit).map(toVoucher);
+    return rows.filter((r) => r.totalLimit === null || (used.get(r.id) ?? 0) < r.totalLimit);
+  }
+
+  /** Which of these codes the customer is linked to (D12). */
+  private async linkedTo(userId: number, ids: number[]): Promise<Set<number>> {
+    if (!ids.length) return new Set();
+    const rows = await this.db.select({ id: couponCustomers.couponId }).from(couponCustomers).where(and(eq(couponCustomers.userId, userId), inArray(couponCustomers.couponId, ids)));
+    return new Set(rows.map((r) => r.id));
   }
 
   /**

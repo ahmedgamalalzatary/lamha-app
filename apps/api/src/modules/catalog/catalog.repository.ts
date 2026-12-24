@@ -3,13 +3,14 @@ import type { Ingredient, OptionGroup, Product, ProductOptionsInput, SearchScope
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, max, min, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { prepared } from '../../core/db/prepared.js';
 import { type Tx, zones, carts, type NewUser, users, cuisines, homeLayout, homeSections, homeTexts, type HomeTextsRow, homeSectionStores, searchLogs, type HomeSectionRow, homeTiles, type HomeTileRow, type NewStore, productIngredients, productOptionGroups, productOptions, products, type ProductRow, storeCategories, storeCuisines, type StoreRow, stores } from '@tawsela/db';
 import { toProduct } from './store-view.js';
 
 type Sortable = typeof storeCategories | typeof cuisines | typeof homeTiles | typeof homeSections;
 
 /** Most products one search returns. */
-const SEARCH_LIMIT = 200;
+export const SEARCH_LIMIT = 200;
 
 /** LIKE pattern for "contains": % and _ in the text are matched as themselves. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
@@ -51,8 +52,10 @@ export class CatalogRepository {
     return this.db.select().from(stores).where(and(...where)).orderBy(asc(stores.id));
   }
 
+  private readonly storeById = prepared(() => this.db.select().from(stores).where(eq(stores.id, sql.placeholder('id'))).prepare());
+
   async findStore(id: number): Promise<StoreRow | undefined> {
-    const [row] = await this.db.select().from(stores).where(eq(stores.id, id));
+    const [row] = await this.storeById().execute({ id });
     return row;
   }
 

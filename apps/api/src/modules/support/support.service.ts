@@ -20,6 +20,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, sql } from 'dr
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { prepared } from '../../core/db/prepared.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { nameOf } from '../audit/audit.service.js';
 import { stores, orderLines, orders, users, ratings, reviewBlocks, reviewReports, supportPhones, type TicketRow, tickets } from '@tawsela/db';
@@ -129,19 +130,30 @@ export class SupportService {
     };
   }
 
-  /** The popup when the app opens: the newest delivered order of the last days, not rated or closed. */
-  async prompt(userId: number): Promise<RatePrompt | null> {
-    const since = new Date(Date.now() - PROMPT_DAYS * 24 * 3600_000);
-    const [row] = await this.db
+  private readonly unrated = prepared(() =>
+    this.db
       .select({ id: orders.id, store: { name: stores.name, logo: stores.logo } })
       .from(orders)
       .innerJoin(stores, eq(stores.id, orders.storeId))
       .leftJoin(ratings, eq(ratings.orderId, orders.id))
       .where(
-        and(eq(orders.customerId, userId), eq(orders.status, 'delivered'), gte(orders.createdAt, since), isNull(orders.ratingSkippedAt), isNull(ratings.id)),
+        and(
+          eq(orders.customerId, sql.placeholder('userId')),
+          eq(orders.status, 'delivered'),
+          gte(orders.createdAt, sql.placeholder('since')),
+          isNull(orders.ratingSkippedAt),
+          isNull(ratings.id),
+        ),
       )
       .orderBy(desc(orders.id))
-      .limit(1);
+      .limit(1)
+      .prepare(),
+  );
+
+  /** The popup when the app opens: the newest delivered order of the last days, not rated or closed. */
+  async prompt(userId: number): Promise<RatePrompt | null> {
+    const since = orders.createdAt.mapToDriverValue(new Date(Date.now() - PROMPT_DAYS * 24 * 3600_000));
+    const [row] = await this.unrated().execute({ userId, since });
     return row ? { id: row.id, code: codeOf(row.id), store: row.store } : null;
   }
 

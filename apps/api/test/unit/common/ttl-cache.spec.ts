@@ -18,6 +18,17 @@ describe('TtlCache (load test F2)', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it('loads again after clear, and does not keep a load that was running then', async () => {
+    const cache = new TtlCache<string>(30_000, 100, clock);
+    let finish!: (s: string) => void;
+    const old = cache.get('k', () => new Promise<string>((resolve) => (finish = resolve)));
+    cache.clear();
+    expect(await cache.get('k', async () => 'new')).toBe('new');
+    finish('old');
+    expect(await old).toBe('old');
+    expect(await cache.get('k', async () => 'other')).toBe('new');
+  });
+
   it('keeps each key apart', async () => {
     const cache = new TtlCache<string>(30_000, 100, clock);
     expect(await cache.get('a', async () => 'A')).toBe('A');

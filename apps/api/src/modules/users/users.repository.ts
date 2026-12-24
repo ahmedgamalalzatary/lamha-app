@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type AppPlatform, allows, emailKey, type PermissionKey, type Role, type SocialProvider } from '@tawsela/shared';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { prepared } from '../../core/db/prepared.js';
 import { addresses, otpCodes, refreshTokens, carts, favoriteStores, notifications, pushTokens, ratings, adminPermissions, type NewUser, type UserRow, users } from '@tawsela/db';
 
 /** Any write that sets the email sets its inbox key too (item 18), so the two never part. */
@@ -14,8 +15,17 @@ function keyed<T extends Partial<NewUser>>(values: T): T {
 export class UsersRepository {
   constructor(@InjectDb() private readonly db: Db) {}
 
+  /** Asked on every signed-in request (the access token guard). */
+  private readonly liveById = prepared(() =>
+    this.db
+      .select()
+      .from(users)
+      .where(and(eq(users.id, sql.placeholder('id')), isNull(users.deletedAt)))
+      .prepare(),
+  );
+
   async findLiveById(id: number): Promise<UserRow | undefined> {
-    const [row] = await this.db.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt)));
+    const [row] = await this.liveById().execute({ id });
     return row;
   }
 

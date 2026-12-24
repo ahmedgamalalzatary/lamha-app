@@ -19,11 +19,18 @@ import { type CategoryRow, type CuisineRow, type HomeTileRow, type ProductRow, t
 
 const cairoClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
+/** The last answer: a store list asks twice per store, always about the same minute. */
+let lastAsked = { minute: NaN, cairo: 0 };
+
 /** Minutes after midnight in Cairo (contract §7: times are Africa/Cairo). */
 export function cairoMinuteOfDay(now: Date): number {
-  const parts = cairoClock.formatToParts(now);
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return part('hour') * 60 + part('minute');
+  const minute = Math.floor(now.getTime() / 60_000);
+  if (minute !== lastAsked.minute) {
+    const parts = cairoClock.formatToParts(now);
+    const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    lastAsked = { minute, cairo: part('hour') * 60 + part('minute') };
+  }
+  return lastAsked.cairo;
 }
 
 /** MySQL TIME comes back as "10:00:00"; the apps use "10:00". */
