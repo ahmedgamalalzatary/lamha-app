@@ -6,13 +6,16 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import type { Server, ServerOptions } from 'socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { type Role, UPLOADS_DIR } from '@tawsela/shared';
+import { type Role, STORE_FILE_BODY_MAX, UPLOADS_DIR } from '@tawsela/shared';
 import type { Request, Response } from 'express';
 import helmet from 'helmet';
 import { DbErrorFilter } from './common/filters/db-error.filter.js';
 import { ApiValidationPipe } from './common/pipes/api-validation.pipe.js';
 import type { Env } from './core/config/env.js';
 import { TrafficService } from './modules/traffic/traffic.service.js';
+
+/** The store file's preview and save, the only routes that take a body over 4 MB. */
+const STORE_FILE_ROUTE = /^\/v1\/admin\/stores\/\d+\/import(\/preview)?(\?|$)/;
 
 /** socket.io with the HTTP API's CORS rule. */
 class CorsIoAdapter extends IoAdapter {
@@ -44,8 +47,12 @@ export function configureApp(app: INestApplication): void {
     if (req.originalUrl.startsWith('/v1/') && !req.originalUrl.startsWith('/v1/health')) res.on('finish', () => traffic.count(req.user, req.ip));
     next();
   });
-  // JSON bodies up to 4 MB (express's default is 100 KB): a big store's whole file (item 16) is a few
-  // MB. nginx keeps every other route at 1 MB and allows 4 MB only on the store file routes.
+  // A store's whole file (item 16) is JSON of several MB (a market's was 7.7 MB): up to 20 MB on its two
+  // routes only, as in nginx. Every other JSON body: 4 MB here, 1 MB in nginx.
+  (app as NestExpressApplication).useBodyParser('json', {
+    limit: STORE_FILE_BODY_MAX,
+    type: (req) => STORE_FILE_ROUTE.test((req as Request).originalUrl) && !!(req as Request).is('application/json'),
+  });
   (app as NestExpressApplication).useBodyParser('json', { limit: '4mb' });
   // The phone app needs no CORS. Browsers get the listed origins; with none listed,
   // any origin is allowed outside production, and none in production.

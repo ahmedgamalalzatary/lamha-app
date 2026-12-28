@@ -304,8 +304,8 @@ describe('how big a store file may be (item 16)', () => {
     expect(storeSnapshotProblems(s)).toContainEqual({ sheet: 'المنتجات', row: null, message: `الملف فيه ${STORE_FILE_PRODUCTS_MAX + 1} منتج، والحد ${STORE_FILE_PRODUCTS_MAX}` });
   });
 
-  it('measures the upload in bytes as it is sent (Arabic letters are 2 bytes), against the 4 MB the server takes', () => {
-    expect(STORE_FILE_BODY_MAX).toBe(4 * 1024 * 1024);
+  it('measures the upload in bytes as it is sent (Arabic letters are 2 bytes), against the 20 MB the server takes', () => {
+    expect(STORE_FILE_BODY_MAX).toBe(20 * 1024 * 1024);
     const s = copy();
     const text = JSON.stringify({ snapshot: s });
     const twoByte = text.match(/[\u0080-\u07ff]/g)?.length ?? 0;

@@ -75,7 +75,7 @@ export function StoreFileButtons({ storeId, storeName, canImport }: { storeId: n
         setStep({ kind: 'problems', problems });
         return;
       }
-      // The server takes 4 MB: say so here instead of sending a file it refuses.
+      // The server takes 20 MB: say so here instead of sending a file it refuses.
       const bytes = storeFileBodyBytes(snapshot);
       if (bytes > STORE_FILE_BODY_MAX) {
         const mb = (n: number) => (n / 1024 / 1024).toLocaleString('ar-EG', { maximumFractionDigits: 1 });

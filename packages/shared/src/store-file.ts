@@ -499,7 +499,7 @@ const NAME_MAX = 120;
 /** Products one file may hold; a market's whole catalog is several thousand. */
 export const STORE_FILE_PRODUCTS_MAX = 20_000;
 /** The biggest upload the API and nginx take (preview and save send the whole file as JSON). */
-export const STORE_FILE_BODY_MAX = 4 * 1024 * 1024;
+export const STORE_FILE_BODY_MAX = 20 * 1024 * 1024;
 /** The upload's size as sent: UTF-8 bytes, so an Arabic letter counts 2. */
 export function storeFileBodyBytes(snapshot: StoreSnapshot): number {
   // Counted by hand: this package builds without DOM or Node types, so no TextEncoder or Buffer.
@@ -735,7 +735,7 @@ function shapeProblem(value: unknown, shape: Shape, path: string): string | null
     return typeof value === type && (type !== 'number' || Number.isFinite(value)) ? null : path;
   }
   if ('list' in shape && Object.keys(shape).length === 1) {
-    // Only a guard against a malformed request: the real limits (STORE_FILE_PRODUCTS_MAX, the 4 MB
+    // Only a guard against a malformed request: the real limits (STORE_FILE_PRODUCTS_MAX, the 20 MB
     // body) come back as problems the dashboard shows.
     if (!Array.isArray(value) || value.length > 100_000) return path;
     for (const [i, item] of value.entries()) {

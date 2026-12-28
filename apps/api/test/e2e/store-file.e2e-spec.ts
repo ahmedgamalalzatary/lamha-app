@@ -251,12 +251,12 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       return { big, bytes: Buffer.byteLength(JSON.stringify({ snapshot: big })) };
     };
 
-    it("takes a big store's whole file up to 4 MB (a real one was 2.8 MB)", async () => {
-      const { big, bytes } = await bigFile(3000);
-      expect(bytes).toBeGreaterThan(3_000_000);
-      expect(bytes).toBeLessThan(4 * 1024 * 1024);
+    it("takes a big market's whole file up to 20 MB (a real one was 7.7 MB)", async () => {
+      const { big, bytes } = await bigFile(10_000);
+      expect(bytes).toBeGreaterThan(8 * 1024 * 1024);
+      expect(bytes).toBeLessThan(20 * 1024 * 1024);
       const { body } = await preview(big).expect(200);
-      expect(body.diff.products.adds).toHaveLength(3000);
+      expect(body.diff.products.adds).toHaveLength(10_000);
     });
 
     it("previews a market's file of more than 5,000 products (the real one was refused as malformed)", async () => {
@@ -287,9 +287,13 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       expect((await snapshot()).products.map((p) => p.name)).toEqual(['كفتة', 'كولا']);
     }, 180_000);
 
-    it('refuses a file over 4 MB (413)', async () => {
-      const { big, bytes } = await bigFile(4500);
-      expect(bytes).toBeGreaterThan(4 * 1024 * 1024);
+    it('keeps every other route at 4 MB (413)', async () => {
+      await http().post(`/v1/admin/stores/${store}/copy`).set(admin).send({ name: 'x'.repeat(5 * 1024 * 1024) }).expect(413);
+    });
+
+    it('refuses a file over 20 MB (413)', async () => {
+      const { big, bytes } = await bigFile(25_000);
+      expect(bytes).toBeGreaterThan(20 * 1024 * 1024);
       await preview(big).expect(413);
     });
   });
