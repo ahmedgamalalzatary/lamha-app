@@ -1,8 +1,10 @@
+import { readdir, rm } from 'node:fs/promises';
+import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
-import type { StoreSnapshot } from '@tawsela/shared';
+import { type StoreImportStatus, type StoreSnapshot, UPLOADS_DIR } from '@tawsela/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { createTestApp } from '../utils/app.js';
+import { createTestApp, imageLinks } from '../utils/app.js';
 import { insertCategory, insertProduct, insertStore } from '../utils/catalog.js';
 import { insertUser, resetDb, setPermissions, sql } from '../utils/db.js';
 
@@ -22,6 +24,9 @@ describe('store file: the snapshot (e2e, item 16)', () => {
     app = await createTestApp();
   });
   beforeEach(async () => {
+    imageLinks.reset();
+    // Store numbers start over with the database: no photo of an earlier test's store.
+    await rm(path.resolve(UPLOADS_DIR, 'imports'), { recursive: true, force: true });
     await resetDb();
     await insertUser('admin', '01000000001', PASSWORD);
     admin = await signIn('01000000001');
@@ -124,6 +129,22 @@ describe('store file: the snapshot (e2e, item 16)', () => {
     const snapshot = async (): Promise<StoreSnapshot> => (await http().get(`/v1/admin/stores/${store}/snapshot`).set(admin).expect(200)).body;
     const preview = (snap: StoreSnapshot, as = admin) => http().post(`/v1/admin/stores/${store}/import/preview`).set(as).send({ snapshot: snap });
     const apply = (snap: StoreSnapshot, hash: string, as = admin) => http().post(`/v1/admin/stores/${store}/import`).set(as).send({ snapshot: snap, hash });
+    const status = async (id = store): Promise<StoreImportStatus> => (await http().get(`/v1/admin/stores/${id}/import`).set(admin).expect(200)).body;
+    /** The import's end: the save runs after the answer, so the dashboard asks until it is over. */
+    const finished = async (id = store): Promise<StoreImportStatus> => {
+      for (;;) {
+        const s = await status(id);
+        if (s.state === 'saved' || s.state === 'failed') return s;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    };
+    /** Previews and starts the file, then waits for its end. */
+    const importFile = async (snap: StoreSnapshot): Promise<StoreImportStatus> => {
+      const { body } = await preview(snap).expect(200);
+      await apply(snap, body.hash).expect(202);
+      return finished();
+    };
+    const catalogFiles = async () => (await readdir(path.resolve(UPLOADS_DIR, 'catalog')).catch(() => [] as string[])).length;
     const groupIds = async (product: number) => (await sql<{ id: number }[]>('SELECT id FROM product_option_groups WHERE product_id = ? ORDER BY id', [product])).map((r) => r.id);
 
     it('previews what the file changes, then applies it all in one go; unchanged choices keep their ids', async () => {
@@ -153,7 +174,8 @@ describe('store file: the snapshot (e2e, item 16)', () => {
         hash: expect.any(String),
       });
 
-      await apply(next, body.hash).expect(200);
+      await apply(next, body.hash).expect(202);
+      expect(await finished()).toMatchObject({ state: 'saved', diff: { adds: 3, changes: 4, deletes: 1 }, skipped: [] });
       const after = await snapshot();
       expect(after.store).toMatchObject({ minimumOrder: 80, zone: 'الزمالك' });
       expect(after.cuisines).toEqual(['مشويات']);
@@ -185,7 +207,8 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       };
       const { body } = await http().post(`/v1/admin/stores/${empty}/import/preview`).set(admin).send({ snapshot: fresh }).expect(200);
       expect(body.diff).toMatchObject({ adds: 3, deletes: 0, problems: [] });
-      await http().post(`/v1/admin/stores/${empty}/import`).set(admin).send({ snapshot: fresh, hash: body.hash }).expect(200);
+      await http().post(`/v1/admin/stores/${empty}/import`).set(admin).send({ snapshot: fresh, hash: body.hash }).expect(202);
+      expect((await finished(empty)).state).toBe('saved');
       const filled: StoreSnapshot = (await http().get(`/v1/admin/stores/${empty}/snapshot`).set(admin).expect(200)).body;
       expect(filled.products.map((p) => p.name)).toEqual(['كفتة', 'كولا']);
       expect(filled.products[0]!.optionGroups).toEqual(source.products[0]!.optionGroups);
@@ -218,21 +241,80 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       expect((await snapshot()).products[0]!.price).toBe(71);
     });
 
-    it('downloads a new image link through the upload pipeline; a link that fails names its row and saves nothing', async () => {
+    it('downloads new image links through the upload pipeline, a link used twice once', async () => {
       const next = await snapshot();
       next.products[0]!.images = ['https://img.test/kofta.png'];
+      next.products[1]!.images = ['https://img.test/kofta.png'];
       next.store.logo = 'https://img.test/logo.png';
-      const { body } = await preview(next).expect(200);
-      await apply(next, body.hash).expect(200);
+      expect(await importFile(next)).toMatchObject({ state: 'saved', photosDone: 2, photosTotal: 2, skipped: [] });
       const after = await snapshot();
       expect(after.products[0]!.images).toEqual([expect.stringMatching(/^\/uploads\/catalog\/[\w-]+\.jpg$/)]);
       expect(after.store.logo).toMatch(/^\/uploads\/catalog\//);
+      await http().get(after.products[0]!.images[0]!).expect(200);
+      expect(imageLinks.asked).toHaveLength(2);
+    });
 
-      after.products[1]!.images = ['https://img.test/broken.png'];
-      const second = await preview(after).expect(200);
-      const res = await apply(after, second.body.hash).expect(422);
-      expect(res.body).toMatchObject({ code: 'STORE_FILE_INVALID', problems: [{ sheet: 'المنتجات', row: 3, message: expect.stringContaining('https://img.test/broken.png') }] });
-      expect((await snapshot()).products[1]!.images).toEqual([]);
+    it('skips a dead link, lists every row it was on, and saves the rest; a row with no other photo keeps the one it had', async () => {
+      await sql("UPDATE products SET image = '/uploads/old.jpg', images = '[\"/uploads/old.jpg\"]' WHERE id = ?", [cola]);
+      const next = await snapshot();
+      next.products[0]!.images = ['https://img.test/broken.png', 'https://img.test/kofta.png'];
+      next.products[1]!.images = ['https://img.test/broken.png'];
+      next.products.push({ ...next.products[1]!, key: null, name: 'بيبسي' });
+      const end = await importFile(next);
+      expect(end.state).toBe('saved');
+      expect(end.skipped).toEqual([2, 3, 4].map((row) => ({ sheet: 'المنتجات', row, message: expect.stringContaining('https://img.test/broken.png') })));
+      const after = await snapshot();
+      expect(after.products.map((p) => p.images)).toEqual([[expect.stringMatching(/^\/uploads\/catalog\//)], ['/uploads/old.jpg'], []]);
+    });
+
+    it('asks once more for a link whose site did not answer', async () => {
+      const next = await snapshot();
+      next.products[0]!.images = ['https://img.test/flaky.png'];
+      expect(await importFile(next)).toMatchObject({ state: 'saved', skipped: [] });
+      expect(imageLinks.asked).toHaveLength(2);
+    });
+
+    it('saves nothing when most links are dead (the network is down, not the links)', async () => {
+      const next = await snapshot();
+      next.products = Array.from({ length: 30 }, (_, i) => ({ ...next.products[1]!, key: null, name: `منتج ${i}`, images: [`https://img.test/${i < 25 ? 'broken' : 'ok'}-${i}.png`] }));
+      const files = await catalogFiles();
+      const end = await importFile(next);
+      expect(end).toMatchObject({ state: 'failed', code: 'STORE_FILE_INVALID' });
+      expect(end.problems).toHaveLength(26);
+      expect((await snapshot()).products.map((p) => p.name)).toEqual(['كفتة', 'كولا']);
+      expect(await catalogFiles()).toBe(files);
+    });
+
+    it('answers at once and shows its progress; a second upload to the store waits its turn', async () => {
+      let open = () => {};
+      imageLinks.gate = new Promise((r) => (open = r));
+      const next = await snapshot();
+      next.products[0]!.images = ['https://img.test/a.png'];
+      const { body } = await preview(next).expect(200);
+      expect((await status(99_999)).state).toBe('none');
+      expect((await apply(next, body.hash).expect(202)).body).toMatchObject({ state: 'photos', photosDone: 0, photosTotal: 1 });
+      expect(await status()).toMatchObject({ state: 'photos', photosDone: 0, photosTotal: 1 });
+      expect((await apply(next, body.hash).expect(409)).body.code).toBe('STORE_IMPORT_RUNNING');
+      open();
+      expect(await finished()).toMatchObject({ state: 'saved', photosDone: 1 });
+    });
+
+    it('a try that fails after the photos keeps them for the next one, and leaves none in the catalog', async () => {
+      let open = () => {};
+      imageLinks.gate = new Promise((r) => (open = r));
+      const files = await catalogFiles();
+      const next = await snapshot();
+      next.products[0]!.images = ['https://img.test/keep-1.png', 'https://img.test/keep-2.png'];
+      const { body } = await preview(next).expect(200);
+      await apply(next, body.hash).expect(202);
+      await sql('UPDATE products SET price = 16 WHERE id = ?', [cola]);
+      open();
+      expect(await finished()).toMatchObject({ state: 'failed', code: 'STORE_FILE_CHANGED' });
+      expect(await catalogFiles()).toBe(files);
+
+      expect(await importFile(next)).toMatchObject({ state: 'saved', photosDone: 2, photosTotal: 2 });
+      expect(imageLinks.asked).toHaveLength(2);
+      expect(await catalogFiles()).toBe(files + 2);
     });
 
     it('needs stores.import (and its keys); a malformed body is 400', async () => {
@@ -240,6 +322,7 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       await setPermissions(staff, ['stores.read', 'products.read', 'stores.export']);
       const as = await signIn('01000000002');
       await preview(await snapshot(), as).expect(403);
+      await http().get(`/v1/admin/stores/${store}/import`).set(as).expect(403);
       await http().post(`/v1/admin/stores/${store}/import/preview`).set(admin).send({ snapshot: { store: 1 } }).expect(400);
     });
 
@@ -279,7 +362,8 @@ describe('store file: the snapshot (e2e, item 16)', () => {
       };
       const { body } = await http().post(`/v1/admin/stores/${empty}/import/preview`).set(admin).send({ snapshot: next }).expect(200);
       expect(body.problems).toEqual([]);
-      await http().post(`/v1/admin/stores/${empty}/import`).set(admin).send({ snapshot: next, hash: body.hash }).expect(200);
+      await http().post(`/v1/admin/stores/${empty}/import`).set(admin).send({ snapshot: next, hash: body.hash }).expect(202);
+      expect((await finished(empty)).state).toBe('saved');
       const rows = await sql<{ name: string; category: string }[]>('SELECT p.name, c.name category FROM products p JOIN store_categories c ON c.id = p.category_id WHERE p.store_id = ? ORDER BY p.sort_order', [empty]);
       expect(rows).toHaveLength(8200);
       expect(rows[0]).toMatchObject({ name: 'منتج 1', category: 'قسم 1' });

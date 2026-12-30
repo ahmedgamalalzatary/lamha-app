@@ -24,6 +24,7 @@ import { UploadsService } from '../../uploads/uploads.service.js';
 import { CatalogRepository } from '../catalog.repository.js';
 import { StoreDeliverySwitch } from '../store-delivery.js';
 import { ImageFetcher, ImageFetchError } from './image-fetcher.js';
+import { StagedImages } from './staged-images.js';
 
 /** "09:00:00" → "09:00". */
 const hhmm = (time: string) => time.slice(0, 5);
@@ -41,6 +42,31 @@ export interface Names {
   cuisineIds: number[];
 }
 
+/** Photo downloads run together: most of each one is waiting for the other site. */
+const DOWNLOADS_AT_ONCE = 8;
+/** Up to this many dead links never stop a file, however few it has. */
+const DEAD_LINKS_ALLOWED = 20;
+
+/** Each new image link of a file, with the rows it is on. */
+type ImageLinks = Map<string, { sheet: string; row: number }[]>;
+
+/** A checked file, ready for `apply`. */
+export interface PreparedFile {
+  next: StoreSnapshot;
+  current: StoreSnapshot;
+  diff: StoreFileDiff;
+  names: Names;
+  hash: string;
+  links: ImageLinks;
+}
+
+export interface ImportProgress {
+  /** Called after each link, downloaded or dead, with how many are done. */
+  photo: (done: number) => void;
+  /** The photos are done; the store is being written. */
+  saving: () => void;
+}
+
 /**
  * تحميل ورفع بيانات المتجر (item 16): the whole store as one snapshot (the dashboard's .xlsx/.csv),
  * and a file back: a preview of what it adds, changes and deletes, then all of it in one save. Rows
@@ -52,6 +78,7 @@ export class StoreFileService {
     @InjectDb() private readonly db: Db,
     private readonly catalog: CatalogRepository,
     private readonly uploads: UploadsService,
+    private readonly staged: StagedImages,
     private readonly images: ImageFetcher,
     private readonly audit: AuditService,
     private readonly delivery: StoreDeliverySwitch,
@@ -154,28 +181,41 @@ export class StoreFileService {
   }
 
   /**
-   * Saves the file: refused when the store changed since the preview (409 STORE_FILE_CHANGED) or the
-   * file has problems (422 STORE_FILE_INVALID with them). New image links are fetched first; then the
-   * store, its cuisines, categories, products and their choices change in one save, or nothing does.
+   * The file ready to save: refused when the store changed since the preview (409 STORE_FILE_CHANGED)
+   * or the file has problems (422 STORE_FILE_INVALID with them).
    */
-  async apply(adminId: number, storeId: number, body: unknown, hash: string): Promise<{ diff: StoreFileDiff }> {
+  async prepare(storeId: number, body: unknown, hash: string): Promise<PreparedFile> {
     const next = this.assertShape(body);
     const current = await this.snapshot(storeId);
     if (hashOf(current, next) !== hash) throw changed();
     const { diff, problems, names } = await this.check(current, next);
     if (problems.length) throw invalid(problems);
+    return { next, current, diff, names, hash, links: newLinks(next) };
+  }
 
-    const fetched = await this.fetchImages(next);
+  /**
+   * Saves a prepared file. New image links are downloaded first; then the store, its cuisines,
+   * categories, products and their choices change in one save, or nothing does. Gives the links that
+   * did not work, one per row: their rows are saved without them.
+   */
+  async apply(adminId: number, storeId: number, file: PreparedFile, progress: ImportProgress): Promise<StoreFileProblem[]> {
+    const { next, current, diff, names, hash, links } = file;
+    const dead = await this.downloadImages(storeId, links, progress);
+    progress.saving();
+    const published = new Map<string, string>();
     try {
+      for (const link of links.keys()) if (!dead.has(link)) published.set(link, await this.staged.publish(storeId, link));
       await this.catalog.withStoreLocked(storeId, async (tx) => {
         // Another save between the check and the lock is a changed store too.
         if (hashOf(await this.snapshot(storeId, tx), next) !== hash) throw changed();
-        await this.save(tx, storeId, current, withImages(next, fetched), names);
+        await this.save(tx, storeId, current, withImages(current, next, published, dead), names);
       });
     } catch (err) {
-      await Promise.all([...fetched.values()].map((path) => this.uploads.remove(path)));
+      await Promise.all([...published.values()].map((path) => this.uploads.remove(path)));
       throw err;
     }
+    // Saved already: photos left behind here only wait for the hourly sweep.
+    await this.staged.clear(storeId).catch(() => undefined);
     await this.delivery.changed(storeId, current.store.deliveredBy, next.store.deliveredBy);
     await this.audit.record(adminId, 'store.import', { type: 'store', id: storeId, name: next.store.name }, {
       adds: diff.adds,
@@ -185,7 +225,7 @@ export class StoreFileService {
       categories: diff.categories,
       products: diff.products,
     });
-    return { diff };
+    return deadRows(links, dead);
   }
 
   private assertShape(body: unknown): StoreSnapshot {
@@ -215,31 +255,55 @@ export class StoreFileService {
     return { diff, problems: sortStoreFileProblems(problems), names: { zoneId, cuisineIds } };
   }
 
-  /** Every new image link of the file, fetched and saved as an upload; a failure names its sheet and row. */
-  private async fetchImages(next: StoreSnapshot): Promise<Map<string, string>> {
-    const places = new Map<string, StoreFileProblem>();
-    const note = (link: string | null, sheet: string, row: number) => {
-      if (link && LINK.test(link) && !places.has(link)) places.set(link, { sheet, row, message: '' });
-    };
-    for (const key of ['logo', 'cover'] as const) note(next.store[key], S.store.name, STORE_FILE_FIELDS.findIndex((f) => f.key === key) + 2);
-    next.categories.forEach((c, i) => note(c.image, S.categories.name, i + 2));
-    next.products.forEach((p, i) => p.images.forEach((link) => note(link, S.products.name, i + 2)));
-
-    const saved = new Map<string, string>();
-    const problems: StoreFileProblem[] = [];
-    for (const [link, place] of places) {
-      try {
-        saved.set(link, (await this.uploads.saveImage(await this.images.fetch(link))).url);
-      } catch (err) {
-        const why = err instanceof ImageFetchError ? err.message : 'الملف مش صورة نقدر نقراها';
-        problems.push({ ...place, message: `الصورة ${link}: ${why}` });
+  /**
+   * Downloads the links not downloaded by an earlier try, several at a time. Gives each dead link with
+   * why; when most of them are dead the fault is hardly the links', and nothing is saved.
+   */
+  private async downloadImages(storeId: number, links: ImageLinks, progress: ImportProgress): Promise<Map<string, string>> {
+    const dead = new Map<string, string>();
+    const queue = [...links.keys()];
+    let done = 0;
+    const worker = async () => {
+      for (let link = queue.shift(); link !== undefined; link = queue.shift()) {
+        if (!(await this.staged.has(storeId, link))) {
+          const why = await this.download(storeId, link);
+          if (why !== null) dead.set(link, why);
+        }
+        progress.photo(++done);
       }
+    };
+    try {
+      await Promise.all(Array.from({ length: DOWNLOADS_AT_ONCE }, worker));
+    } catch (err) {
+      queue.length = 0; // The others stop after the link in hand.
+      throw err;
     }
-    if (problems.length) {
-      await Promise.all([...saved.values()].map((path) => this.uploads.remove(path)));
-      throw invalid(sortStoreFileProblems(problems));
+    if (dead.size > DEAD_LINKS_ALLOWED && dead.size * 2 > links.size) {
+      const message = `${dead.size} صورة من ${links.size} متحملتش، فمتحفظش حاجة. جرّب تاني بعد شوية، أو صلّح الروابط`;
+      throw invalid([{ sheet: S.products.name, row: null, message }, ...deadRows(links, dead)]);
     }
-    return saved;
+    return dead;
+  }
+
+  /** One link into the store's staged photos: null, or why it is dead. */
+  private async download(storeId: number, link: string): Promise<string | null> {
+    let image: Buffer;
+    try {
+      image = await this.images.fetch(link).catch((err: unknown) => {
+        if (err instanceof ImageFetchError && !err.temporary) throw err;
+        return this.images.fetch(link);
+      });
+    } catch (err) {
+      return err instanceof ImageFetchError ? err.message : 'الموقع مردّش';
+    }
+    try {
+      await this.staged.put(storeId, link, image);
+      return null;
+    } catch (err) {
+      // Not a photo is the link's fault; a full disk is not.
+      if (err instanceof ApiException) return 'الملف مش صورة نقدر نقراها';
+      throw err;
+    }
   }
 
   /**
@@ -330,14 +394,37 @@ const invalid = (problems: StoreFileProblem[]) => new ApiException(HttpStatus.UN
 /** The store as it was previewed and the file sent: the save goes ahead only for the same two. */
 const hashOf = (current: StoreSnapshot, next: StoreSnapshot) => createHash('sha256').update(JSON.stringify(current)).update('\n').update(JSON.stringify(next)).digest('hex');
 
-/** The file with each fetched link replaced by its saved upload. */
-function withImages(next: StoreSnapshot, fetched: Map<string, string>): StoreSnapshot {
-  const swap = (v: string | null) => (v !== null && fetched.has(v) ? fetched.get(v)! : v);
+/** Every new image link of the file, with each row it is on. */
+function newLinks(next: StoreSnapshot): ImageLinks {
+  const links: ImageLinks = new Map();
+  const note = (link: string | null, sheet: string, row: number) => {
+    if (!link || !LINK.test(link)) return;
+    const rows = links.get(link);
+    if (rows) rows.push({ sheet, row });
+    else links.set(link, [{ sheet, row }]);
+  };
+  for (const key of ['logo', 'cover'] as const) note(next.store[key], S.store.name, STORE_FILE_FIELDS.findIndex((f) => f.key === key) + 2);
+  next.categories.forEach((c, i) => note(c.image, S.categories.name, i + 2));
+  next.products.forEach((p, i) => p.images.forEach((link) => note(link, S.products.name, i + 2)));
+  return links;
+}
+
+const deadRows = (links: ImageLinks, dead: Map<string, string>): StoreFileProblem[] =>
+  sortStoreFileProblems([...dead].flatMap(([link, why]) => links.get(link)!.map((place) => ({ ...place, message: `الصورة ${link}: ${why}` }))));
+
+/** The file with each link replaced by its saved upload; a row left with no photo by dead links keeps the store's own. */
+function withImages(current: StoreSnapshot, next: StoreSnapshot, published: Map<string, string>, dead: Map<string, string>): StoreSnapshot {
+  const swap = (v: string | null, own: string | null | undefined) => (v === null ? null : dead.has(v) ? (own ?? null) : (published.get(v) ?? v));
+  const categoryImages = new Map(current.categories.map((c) => [c.key, c.image]));
+  const productImages = new Map(current.products.map((p) => [p.key, p.images]));
   return {
     ...next,
-    store: { ...next.store, logo: swap(next.store.logo), cover: swap(next.store.cover) },
-    categories: next.categories.map((c) => ({ ...c, image: swap(c.image) })),
-    products: next.products.map((p) => ({ ...p, images: p.images.map((v) => swap(v)!) })),
+    store: { ...next.store, logo: swap(next.store.logo, current.store.logo), cover: swap(next.store.cover, current.store.cover) },
+    categories: next.categories.map((c) => ({ ...c, image: swap(c.image, categoryImages.get(c.key)) })),
+    products: next.products.map((p) => {
+      const images = p.images.filter((v) => !dead.has(v)).map((v) => published.get(v) ?? v);
+      return { ...p, images: images.length || !p.images.length ? images : (productImages.get(p.key) ?? []) };
+    }),
   };
 }
 

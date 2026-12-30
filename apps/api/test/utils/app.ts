@@ -59,9 +59,25 @@ class FakeSocialVerifier {
   }
 }
 
-/** Item 16's image links, without the network: any https://img.test/ link is a small PNG, except one with "broken" in it. */
+/** What the fake image fetcher was asked for, in order; `gate` holds every download until it resolves. */
+export const imageLinks = {
+  asked: [] as string[],
+  gate: null as Promise<void> | null,
+  reset() {
+    this.asked = [];
+    this.gate = null;
+  },
+};
+
+/**
+ * Item 16's image links, without the network: any https://img.test/ link is a small PNG, except one
+ * with "broken" in it; one with "flaky" does not answer the first time.
+ */
 class FakeImageFetcher {
   async fetch(link: string): Promise<Buffer> {
+    imageLinks.asked.push(link);
+    await imageLinks.gate;
+    if (link.includes('flaky') && imageLinks.asked.filter((l) => l === link).length === 1) throw new ImageFetchError('الموقع مردّش', true);
     if (!link.startsWith('https://img.test/') || link.includes('broken')) throw new ImageFetchError('الموقع رجّع 404');
     return sharp({ create: { width: 8, height: 8, channels: 3, background: '#f60' } }).png().toBuffer();
   }

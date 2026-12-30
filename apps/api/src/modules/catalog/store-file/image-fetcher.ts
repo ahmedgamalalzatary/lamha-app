@@ -34,7 +34,15 @@ function isPrivate(address: string): boolean {
 }
 
 /** Why a link failed, in the words the upload's problem list shows. */
-export class ImageFetchError extends Error {}
+export class ImageFetchError extends Error {
+  constructor(
+    message: string,
+    /** The site did not answer, or was too busy: worth asking once more. */
+    readonly temporary = false,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * A new image link from a store file (item 16): fetched by the API, only from a public address
@@ -54,17 +62,17 @@ export class ImageFetcher {
       if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new ImageFetchError('الرابط لازم يبدأ بـ http أو https');
       const host = url.hostname.replace(/^\[|\]$/g, '');
       const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
-      if (!addresses.length) throw new ImageFetchError('الموقع مش موجود');
+      if (!addresses.length) throw new ImageFetchError('الموقع مش موجود', true);
       if (addresses.some(isPrivate)) throw new ImageFetchError('الرابط لعنوان داخلي، مش مسموح');
       const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) }).catch(() => {
-        throw new ImageFetchError('الموقع مردّش');
+        throw new ImageFetchError('الموقع مردّش', true);
       });
       const location = res.headers.get('location');
       if (res.status >= 300 && res.status < 400 && location) {
         url = new URL(location, url);
         continue;
       }
-      if (!res.ok) throw new ImageFetchError(`الموقع رجّع ${res.status}`);
+      if (!res.ok) throw new ImageFetchError(`الموقع رجّع ${res.status}`, res.status >= 500 || res.status === 429);
       if (!(res.headers.get('content-type') ?? '').startsWith('image/')) throw new ImageFetchError('الرابط مش صورة');
       return readCapped(res, CATALOG.uploadMaxBytes);
     }

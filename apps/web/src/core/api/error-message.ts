@@ -24,6 +24,7 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   CATEGORY_DEPTH: 'القسم الفرعي لا يحتوي على أقسام فرعية',
   STORE_FILE_INVALID: 'الملف فيه أخطاء، ومتحفظش حاجة',
   STORE_FILE_CHANGED: 'المتجر اتغير بعد المعاينة؛ ارفع الملف تاني',
+  STORE_IMPORT_RUNNING: 'فيه ملف بيتحفظ للمتجر ده دلوقتي، استنى لما يخلص',
   OPTION_GROUP: 'أقصى عدد اختيارات أكبر من عدد اختيارات المجموعة',
   NO_STORE: 'هذا الحساب غير مربوط بمتجر، تواصل مع الإدارة',
   IMAGE_INVALID: 'تعذر قراءة الصورة، اختر صورة JPEG أو PNG',

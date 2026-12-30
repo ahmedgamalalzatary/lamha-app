@@ -1,4 +1,4 @@
-import { mkdir, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { UPLOADS_DIR } from '@tawsela/shared';
@@ -171,5 +171,17 @@ describe('retention sweep (e2e)', () => {
     expect(await exists('chat-photo.jpg')).toBe(true);
     expect(await exists('driver-id.jpg')).toBe(true);
     expect(await exists('orphan.jpg')).toBe(false);
+  });
+
+  it("drops the photos of a store file that was never saved after a day, not a newer try's", async () => {
+    const dir = path.resolve(UPLOADS_DIR, 'imports', '987654');
+    await mkdir(dir, { recursive: true });
+    for (const name of ['old.jpg', 'new.jpg']) await writeFile(path.join(dir, name), 'jpg');
+    const old = new Date(Date.now() - 25 * 3600_000);
+    await utimes(path.join(dir, 'old.jpg'), old, old);
+    await app.get(RetentionService).sweep();
+    const exists = (name: string) => stat(path.join(dir, name)).then(() => true, () => false);
+    expect([await exists('old.jpg'), await exists('new.jpg')]).toEqual([false, true]);
+    await rm(dir, { recursive: true });
   });
 });

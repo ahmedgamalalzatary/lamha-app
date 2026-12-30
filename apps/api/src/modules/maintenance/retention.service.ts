@@ -5,6 +5,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { ADMIN_ALERT_KEEP_DAYS, CRASH_REPORT_KEEP_DAYS, ORPHAN_UPLOAD_HOURS, REQUEST_IMAGE_PATTERN, RETENTION_DAYS, UPLOADS_DIR } from '@tawsela/shared';
 import { and, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
+import { sweepStagedImages } from '../catalog/store-file/staged-images.js';
 import { otpCodes, refreshTokens, searchLogs, supportChats, supportMessages, crashReports, adminAlerts, driverDocuments, orderMessages, orders, tickets, trafficPeople, trafficSeconds } from '@tawsela/db';
 
 const HOUR = 3600_000;
@@ -57,6 +58,7 @@ export class RetentionService {
     await this.support(now);
     await this.oldOrders(now);
     await this.orphans(now);
+    await sweepStagedImages(now);
     if (codes.affectedRows || tokens.affectedRows) {
       this.log.log(`Removed ${codes.affectedRows} expired codes and ${tokens.affectedRows} expired sessions`);
     }

@@ -13,9 +13,9 @@ import { ApiException } from '../../common/api-exception.js';
  */
 @Injectable()
 export class UploadsService {
-  /** Turned upright, made at most 1600 px on the longest side and stored as JPEG (the camera's metadata is dropped). */
-  async saveImage(buffer: Buffer, folder: 'catalog' | 'avatars' | 'requests' = 'catalog'): Promise<UploadedImage> {
-    const jpeg = await sharp(buffer)
+  /** Turned upright, made at most 1600 px on the longest side, as JPEG (the camera's metadata is dropped). */
+  toJpeg(buffer: Buffer): Promise<Buffer> {
+    return sharp(buffer)
       .rotate()
       .resize(CATALOG.imagePx, CATALOG.imagePx, { fit: 'inside', withoutEnlargement: true })
       .flatten({ background: '#FFFFFF' })
@@ -24,6 +24,10 @@ export class UploadsService {
       .catch(() => {
         throw new ApiException(HttpStatus.BAD_REQUEST, 'IMAGE_INVALID', 'That file is not an image we can read');
       });
+  }
+
+  async saveImage(buffer: Buffer, folder: 'catalog' | 'avatars' | 'requests' = 'catalog'): Promise<UploadedImage> {
+    const jpeg = await this.toJpeg(buffer);
     const dir = path.resolve(UPLOADS_DIR, folder);
     await mkdir(dir, { recursive: true });
     const name = `${randomUUID()}.jpg`;

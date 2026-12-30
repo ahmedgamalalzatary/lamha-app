@@ -1,5 +1,6 @@
 // تحميل بيانات المتجر (item 16): a store's whole data as a file the admin can edit and upload again.
 import { CATALOG, DELIVERED_BY, type DeliveredBy, PRODUCT_IMAGES_MAX, STORE_LAYOUTS, type StoreLayout } from './catalog.js';
+import type { ApiErrorCode } from './auth.js';
 import { type Vertical, VERTICALS } from './enums.js';
 import { PAID_BY, type PaidBy } from './offers.js';
 import { PAYOUT_OPTIONS, type PayoutOption } from './order.js';
@@ -766,4 +767,22 @@ export interface StoreFilePreview {
   diff: StoreFileDiff;
   problems: StoreFileProblem[];
   hash: string;
+}
+
+/**
+ * GET (and the answer of POST) /v1/admin/stores/:id/import: the store's last upload. `photos`: its new
+ * links are being downloaded; `saving`: the store is being written; `none`: no upload since the API
+ * started, so one the dashboard was following was cut off and saved nothing.
+ */
+export interface StoreImportStatus {
+  state: 'none' | 'photos' | 'saving' | 'saved' | 'failed';
+  photosDone: number;
+  photosTotal: number;
+  /** What a saved file changed. */
+  diff: StoreFileDiff | null;
+  /** The links that did not work, on every row they were: the file was saved without them. */
+  skipped: StoreFileProblem[];
+  /** Why it failed; null for an error with no code. */
+  code: ApiErrorCode | null;
+  problems: StoreFileProblem[];
 }

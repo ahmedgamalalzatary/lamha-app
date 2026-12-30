@@ -266,6 +266,8 @@ export type ApiErrorCode =
   | 'STORE_FILE_INVALID'
   /** Item 16: the store changed after the file's preview; preview it again. */
   | 'STORE_FILE_CHANGED'
+  /** Item 16: another file is being saved to the store now. */
+  | 'STORE_IMPORT_RUNNING'
   /** A partner account with no store (contract §2). */
   | 'NO_STORE'
   /** D1: a cancel or reject reason not on its list, or "غير ذلك" without what it was. */

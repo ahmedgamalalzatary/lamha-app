@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { CATALOG, type StoreCopied, type StoreFileDiff, type StoreFilePreview, type StoreSnapshot } from '@tawsela/shared';
+import { CATALOG, type StoreCopied, type StoreFilePreview, type StoreImportStatus, type StoreSnapshot } from '@tawsela/shared';
 import { Transform, Type } from 'class-transformer';
 import { IsHexadecimal, IsNotEmpty, IsObject, IsString, Length, MaxLength, ValidateNested } from 'class-validator';
 import { StorePartnerDto } from '../dto/catalog.dto.js';
@@ -9,6 +9,7 @@ import { type AuthUser, CurrentUser } from '../../../common/decorators/current-u
 import { Permission } from '../../../common/decorators/permission.decorator.js';
 import { Roles } from '../../../common/decorators/roles.decorator.js';
 import { StoreFileService } from './store-file.service.js';
+import { StoreImportService } from './store-import.service.js';
 
 /** The file read in the browser (item 16); its fields are checked by the service, with the sheet and row of each problem. */
 export class StoreFilePreviewDto {
@@ -47,6 +48,7 @@ export class StoreCopyDto {
 export class AdminStoreFileController {
   constructor(
     private readonly files: StoreFileService,
+    private readonly imports: StoreImportService,
     private readonly copies: StoreCopyService,
   ) {}
 
@@ -65,12 +67,19 @@ export class AdminStoreFileController {
     return this.files.preview(id, body.snapshot);
   }
 
-  @Post(':id/import')
-  @HttpCode(200)
+  @Get(':id/import')
   @Permission('stores.import')
-  @ApiOperation({ summary: 'Replaces the store with the previewed file in one save (409 STORE_FILE_CHANGED, 422 STORE_FILE_INVALID)' })
-  apply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: StoreFileImportDto): Promise<{ diff: StoreFileDiff }> {
-    return this.files.apply(me.id, id, body.snapshot, body.hash);
+  @ApiOperation({ summary: "The store's last upload: its photos so far, saved (with the links left out) or why it failed" })
+  importStatus(@Param('id', ParseIntPipe) id: number): StoreImportStatus {
+    return this.imports.status(id);
+  }
+
+  @Post(':id/import')
+  @HttpCode(202)
+  @Permission('stores.import')
+  @ApiOperation({ summary: 'Starts replacing the store with the previewed file, in one save; GET follows it (409 STORE_FILE_CHANGED or STORE_IMPORT_RUNNING, 422 STORE_FILE_INVALID)' })
+  apply(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() body: StoreFileImportDto): Promise<StoreImportStatus> {
+    return this.imports.start(me.id, id, body.snapshot, body.hash);
   }
 
   @Post(':id/copy')
