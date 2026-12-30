@@ -6,6 +6,8 @@ import { ORPHAN_UPLOAD_HOURS, UPLOADS_DIR } from '@tawsela/shared';
 import { UploadsService } from '../../uploads/uploads.service.js';
 
 const ROOT = () => path.resolve(UPLOADS_DIR, 'imports');
+/** JPEGs made at once: each takes one of Node's 4 worker threads, which sign-ins (password hashes) share. */
+const JPEGS_AT_ONCE = 2;
 const exists = (file: string) => stat(file).then(() => true, () => false);
 
 /**
@@ -15,6 +17,9 @@ const exists = (file: string) => stat(file).then(() => true, () => false);
  */
 @Injectable()
 export class StagedImages {
+  private making = 0;
+  private readonly waiting: (() => void)[] = [];
+
   constructor(private readonly uploads: UploadsService) {}
 
   has(storeId: number, link: string): Promise<boolean> {
@@ -24,7 +29,7 @@ export class StagedImages {
   /** Turned into the JPEG the catalog keeps; written under another name first, so a cut write is never taken for a photo. */
   async put(storeId: number, link: string, image: Buffer): Promise<void> {
     const file = this.file(storeId, link);
-    const jpeg = await this.uploads.toJpeg(image);
+    const jpeg = await this.toJpeg(image);
     await mkdir(path.dirname(file), { recursive: true });
     const part = `${file}.${randomUUID()}.part`;
     await writeFile(part, jpeg);
@@ -42,6 +47,19 @@ export class StagedImages {
 
   async clear(storeId: number): Promise<void> {
     await rm(path.join(ROOT(), String(storeId)), { recursive: true, force: true });
+  }
+
+  private async toJpeg(image: Buffer): Promise<Buffer> {
+    // A photo that ends hands its place straight to the next one waiting.
+    if (this.making >= JPEGS_AT_ONCE) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    else this.making++;
+    try {
+      return await this.uploads.toJpeg(image);
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.making--;
+    }
   }
 
   private file(storeId: number, link: string): string {
