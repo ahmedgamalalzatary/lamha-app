@@ -1,5 +1,5 @@
 import { formatMoney } from '@tawsela/shared';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import {
   Bell,
   BellRing,
@@ -10,7 +10,6 @@ import {
   Heart,
   Languages,
   LifeBuoy,
-  Lightbulb,
   LogOut,
   MapPin,
   ReceiptText,
@@ -48,7 +47,7 @@ import { AddressesSheet } from '@/features/addresses/components/AddressesSheet';
 import { meApi } from '../api/me';
 import { AccountRow } from '../components/AccountRow';
 import { PartnerStoreCard } from '@/features/partner/components/PartnerStoreCard';
-import { ComplaintTypeMenu, SupportRows } from '@/features/support/components/SupportRows';
+import { SupportRows } from '@/features/support/components/SupportRows';
 import { useNotifications } from '@/features/notifications/api/notifications';
 import { useWallet } from '@/features/wallet/api/wallet';
 import { usePoints } from '@/features/points/api/points';
@@ -109,18 +108,11 @@ function DriverTiles() {
 
 /**
  * العمل and الدعم والمساعدة of the delivery man, as in the photos (and lamha r05's "الخصومات والغرامات"
- * row with their count, L9): no "التواصل معنا"; تقديم شكوى asks
- * "نوع الشكوى" first, and طلب سابق opens his طلباتى, whose cards each have تقديم شكوى.
+ * row with their count, L9). His support is one row, مركز المساعدة (owner, 2026-12-31).
  */
 function DriverRows() {
   const t = useT();
   const money = useDriverMoney();
-  const [menu, setMenu] = useState(false);
-  const ticket = (type: 'complaint' | 'suggestion') => router.push({ pathname: '/driver-support/[type]', params: { type } });
-  const go = (to: () => void) => {
-    setMenu(false);
-    to();
-  };
   return (
     <>
       <GroupTitle label={t('driver.groupWork')} />
@@ -133,16 +125,7 @@ function DriverRows() {
         onPress={() => router.push('/driver-money')}
       />
       <GroupTitle label={t('support.group')} />
-      {/* B1: the live chat with the team, like the customer's كلّم الدعم. */}
-      <AccountRow icon={Headset} label={t('driver.supportChat')} onPress={() => router.push('/support-chat')} />
-      <AccountRow icon={Lightbulb} label={t('support.suggest')} onPress={() => ticket('suggestion')} />
-      <AccountRow icon={TriangleAlert} label={t('support.complain')} onPress={() => setMenu(true)} />
-      <ComplaintTypeMenu
-        visible={menu}
-        onClose={() => setMenu(false)}
-        onPastOrder={() => go(() => router.push('/driver-history'))}
-        onGeneral={() => go(() => ticket('complaint'))}
-      />
+      <AccountRow icon={Headset} label={t('driverHelp.title')} onPress={() => router.push('/driver-help' as Href)} />
     </>
   );
 }

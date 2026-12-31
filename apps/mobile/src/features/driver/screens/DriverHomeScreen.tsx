@@ -1,6 +1,6 @@
 import { type DriverShiftState, formatMoney } from '@tawsela/shared';
 import { CalendarClock, Flame, Headset, LocateFixed, Power, RotateCw, Satellite, TimerReset } from 'lucide-react-native';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, useWindowDimensions, View } from 'react-native';
 import type MapView from 'react-native-maps';
@@ -88,7 +88,7 @@ export function DriverHomeScreen() {
             <RotateCw size={22} color={busy ? colors.ink3 : colors.ink} />
           </MapButton>
           {shift.data ? <StatusCard state={shift.data} offers={list.length} /> : <View style={styles.grow} />}
-          <MapButton label={t('driver.help')} onPress={() => router.push('/support-chat')}>
+          <MapButton label={t('driver.help')} onPress={() => router.push('/driver-help' as Href)}>
             <Headset size={22} color={colors.ink} />
           </MapButton>
         </View>

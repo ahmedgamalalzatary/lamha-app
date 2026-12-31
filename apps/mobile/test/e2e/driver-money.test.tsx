@@ -3,10 +3,12 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import type { ResultSetHeader } from 'mysql2/promise';
+import { Linking } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
 import { session } from '@/core/auth/session';
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
 import { DriverEarningsScreen } from '@/features/driver/screens/DriverEarningsScreen';
+import { DriverHelpScreen } from '@/features/driver/screens/DriverHelpScreen';
 import { DriverHistoryScreen } from '@/features/driver/screens/DriverHistoryScreen';
 import { DriverMoneyScreen } from '@/features/driver/screens/DriverMoneyScreen';
 import { DriverOrderScreen } from '@/features/driver/screens/DriverOrderScreen';
@@ -31,6 +33,7 @@ const ROUTES = {
   'driver/account': AccountScreen,
   'driver/earnings': DriverEarningsScreen,
   'driver-history': DriverHistoryScreen,
+  'driver-help': DriverHelpScreen,
   'driver-money': DriverMoneyScreen,
   'driver-points': DriverPointsScreen,
   'driver-support/[type]': TicketScreen,
@@ -131,8 +134,9 @@ describe("the delivery man's money (contract §10; real API)", () => {
     expect(await screen.findByRole('button', { name: 'فواتيري - 7.00 ج.م' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'نقاطي 4' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'نوبات عملي' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'تقديم مقترح' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'التواصل معنا' })).toBeNull();
+    // Support is one row (owner, 2026-12-31).
+    expect(screen.getByRole('button', { name: 'مركز المساعدة' })).toBeTruthy();
+    for (const name of ['تقديم مقترح', 'تقديم شكوى', 'محادثة الدعم', 'التواصل معنا']) expect(screen.queryByRole('button', { name })).toBeNull();
 
     await press('فواتيري - 7.00 ج.م');
     expect(await screen.findByLabelText('هتدفع للتطبيق 7.00 ج.م')).toBeTruthy();
@@ -150,13 +154,13 @@ describe("the delivery man's money (contract §10; real API)", () => {
   });
 
   it('تقديم شكوى asks "نوع الشكوى": عامة opens the form, طلب سابق opens طلباتى', async () => {
-    await renderApp(ROUTES, { initialUrl: '/driver/account' });
+    await renderApp(ROUTES, { initialUrl: '/driver-help' });
     await fireEvent.press(await screen.findByRole('button', { name: 'تقديم شكوى' }));
     expect(await screen.findByText('نوع الشكوى')).toBeTruthy();
     await press('عامة');
     expect(await screen.findByText('احكيلنا حصل إيه')).toBeTruthy();
 
-    await renderApp(ROUTES, { initialUrl: '/driver/account' });
+    await renderApp(ROUTES, { initialUrl: '/driver-help' });
     await fireEvent.press(await screen.findByRole('button', { name: 'تقديم شكوى' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'طلب سابق' }));
     expect(await screen.findByRole('button', { name: 'بحث' })).toBeTruthy();
@@ -263,9 +267,66 @@ describe("the delivery man's money (contract §10; real API)", () => {
   });
 });
 
+describe('مركز المساعدة (owner, 2026-12-31; real API)', () => {
+  const TOPICS = ['حادث', 'الإسعاف', 'هل أنت في حاجة للمساعدة بخصوص الطلب؟', 'تحويل الطلب', 'استفسارات ومشاكل لا تتعلق بالطلبات', 'مشاكل في التطبيق', 'استفسارات متعلقة بمناوبات العمل', 'طلب استراحة', 'طقس سيئ'];
+
+  it('lists the topics, and the search finds them by other words too', async () => {
+    await renderApp(ROUTES, { initialUrl: '/driver-help' });
+    expect(await screen.findByText('كيف يمكننا المساعدة؟')).toBeTruthy();
+    for (const name of TOPICS) expect(screen.getByRole('button', { name })).toBeTruthy();
+    const search = async (words: string) => {
+      await fireEvent.changeText(screen.getByLabelText('ابحث عن مشكلتك'), words);
+      return TOPICS.filter((name) => screen.queryByRole('button', { name }));
+    };
+    expect(await search('اسعاف')).toEqual(['الإسعاف']);
+    expect(await search('مطر')).toEqual(['طقس سيئ']);
+    expect(await search('شيفت')).toEqual(['استفسارات متعلقة بمناوبات العمل']);
+    expect(await search('فففف')).toEqual([]);
+    expect(screen.getByText('مفيش نتيجة بالكلمة دي')).toBeTruthy();
+    await press('محادثة الدعم');
+    expect(await screen.findByText('أهلاً بيك في دعم وصّل')).toBeTruthy();
+  });
+
+  it('الإسعاف calls 123', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    try {
+      await renderApp(ROUTES, { initialUrl: '/driver-help' });
+      await fireEvent.press(await screen.findByRole('button', { name: 'الإسعاف' }));
+      expect(open).toHaveBeenCalledWith('tel:123');
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it('a topic opens the chat with its words ready to send, on the order he carries when it is about one', async () => {
+    const id = await insertOrder('out_for_delivery');
+    await renderApp(ROUTES, { initialUrl: '/driver-help' });
+    // His order is known before he taps.
+    await waitFor(() => expect(client.getQueryData(['driver', driver, 'orders'])).toHaveLength(1));
+    await fireEvent.press(await screen.findByRole('button', { name: 'تحويل الطلب' }));
+    expect(await screen.findByDisplayValue('محتاج أحوّل الطلب لمندوب تاني. السبب: ')).toBeTruthy();
+    expect(screen.getByText(`عن طلب #${code(id)}`)).toBeTruthy();
+    // Nothing is sent until he does.
+    expect(await sql('SELECT id FROM support_messages')).toEqual([]);
+    await fireEvent.changeText(screen.getByLabelText('اكتب رسالة'), 'محتاج أحوّل الطلب لمندوب تاني. السبب: العجلة عطلت');
+    await press('ابعت');
+    await waitFor(async () => expect(await sql('SELECT text, order_id FROM support_messages')).toEqual([{ text: 'محتاج أحوّل الطلب لمندوب تاني. السبب: العجلة عطلت', order_id: id }]));
+  });
+
+  it('a topic about no order attaches none', async () => {
+    await insertOrder('out_for_delivery');
+    await renderApp(ROUTES, { initialUrl: '/driver-help' });
+    await waitFor(() => expect(client.getQueryData(['driver', driver, 'orders'])).toHaveLength(1));
+    await fireEvent.press(await screen.findByRole('button', { name: 'طلب استراحة' }));
+    expect(await screen.findByDisplayValue('محتاج استراحة لمدة: ')).toBeTruthy();
+    expect(screen.queryByText(/^عن طلب #/)).toBeNull();
+  });
+});
+
 describe("the delivery man's live chat with the team (B1, items 10 and 11; real API)", () => {
-  it('محادثة الدعم in his help rows opens the chat with his own ready messages; the team answers', async () => {
+  it('محادثة الدعم in his help center opens the chat with his own ready messages; the team answers', async () => {
     await renderApp(ROUTES, { initialUrl: '/driver/account' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'مركز المساعدة' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'محادثة الدعم' }));
     expect(await screen.findByText('أهلاً بيك في دعم وصّل')).toBeTruthy();
 

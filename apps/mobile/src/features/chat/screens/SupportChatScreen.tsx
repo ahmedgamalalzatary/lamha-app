@@ -22,7 +22,7 @@ import { Composer, MessageList } from '../components/ChatParts';
 /**
  * كلّم الدعم (L12 #15, lamha's chat sheet as a page): the customer's one thread with the Wassal team,
  * live. The ready messages, photos (up to 3) and, from an order's page, that order attached to the next
- * message. A store has the same chat, from an order card, with its own ready messages; so does a driver (B1), from his help rows or his order. Opening it marks the team's answers read. A closed thread says so; writing opens it again.
+ * message. A store has the same chat, from an order card, with its own ready messages; so does a driver (B1), from his help center (a topic's words ready in the box) or his order. Opening it marks the team's answers read. A closed thread says so; writing opens it again.
  */
 export function SupportChatScreen() {
   const { colors } = useTheme();
@@ -31,7 +31,7 @@ export function SupportChatScreen() {
   const locale = useLocale();
   const client = useQueryClient();
   const role = useSession((s) => s.user?.role);
-  const params = useLocalSearchParams<{ orderId?: string; code?: string }>();
+  const params = useLocalSearchParams<{ orderId?: string; code?: string; text?: string }>();
   const fromOrder = params.orderId && params.code ? { id: Number(params.orderId), code: params.code } : null;
   const [attached, setAttached] = useState(fromOrder);
   const chat = useMyChat();
@@ -76,6 +76,7 @@ export function SupportChatScreen() {
         <Composer
           quick={(role === 'partner' ? STORE_SUPPORT_QUICK : role === 'driver' ? DRIVER_SUPPORT_QUICK : SUPPORT_QUICK)[locale]}
           photos
+          initialText={params.text}
           sending={send.isPending}
           attached={attached ? { code: attached.code, onRemove: () => setAttached(null) } : null}
           onSend={({ text, photos }) =>

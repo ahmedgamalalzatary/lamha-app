@@ -74,7 +74,7 @@ const ROUTES = {
   'driver/account': AccountScreen,
   'driver-order/[id]': DriverOrderScreen,
   'driver-shifts': DriverShiftsScreen,
-  'support-chat': () => null,
+  'driver-help': () => null,
 };
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -277,7 +277,7 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     await press('كبّر البطاقة');
     expect(screen.getByText('بندوّرلك على مشوار قريب')).toBeTruthy();
     await press('مساعدة');
-    await waitFor(() => expect(screen).toHavePathname('/support-chat'));
+    await waitFor(() => expect(screen).toHavePathname('/driver-help'));
   });
 
   it('off shift the app never reads where he is; on shift it does (S8 d)', async () => {

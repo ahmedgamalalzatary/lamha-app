@@ -88,6 +88,8 @@ function Bubble({ message: m, mine }: { message: ChatMessage; mine: boolean }) {
 }
 
 interface ComposerProps {
+  /** Words to start from, his to finish and send (a help topic's). */
+  initialText?: string;
   onSend: (message: { text: string; photos: string[] }) => Promise<unknown>;
   sending: boolean;
   /** The demo's ready messages over the box. */
@@ -101,12 +103,12 @@ interface ComposerProps {
 }
 
 /** The box at the bottom: ready messages, the attached order, picked photos, the text and "ابعت". */
-export function Composer({ onSend, sending, quick, photos: withPhotos, attached, placeholder }: ComposerProps) {
+export function Composer({ onSend, sending, quick, photos: withPhotos, attached, placeholder, initialText = '' }: ComposerProps) {
   const { colors } = useTheme();
   const styles = useStyles();
   const t = useT();
   const textAlign = useTextStart();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [photos, setPhotos] = useState<{ uri: string; base64: string }[]>([]);
   const ready = (text.trim() !== '' || photos.length > 0) && !sending;
 
