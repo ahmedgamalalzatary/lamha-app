@@ -500,22 +500,37 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     expect(await screen.findByRole('button', { name: `تفاصيل الطلب #${code(id)}` })).toBeTruthy();
   });
 
-  it('حسابي › نوبات عملي: the week\'s days with today chosen, and each day\'s shift', async () => {
+  it('حسابي › نوبات عملي: the month, the week with a dot on each day with a shift, and the day\'s hours and length (owner, 2026-12-31)', async () => {
     const today = cairoDay(0);
-    // The strip runs Saturday to Friday: take a day of the same week.
-    const other = cairoDay(today.index === 6 ? 1 : -1);
+    // The strip runs Sunday to Saturday: take days of the same week.
+    const step = today.index >= 5 ? -1 : 1;
+    const [late, off] = [cairoDay(step), cairoDay(step * 2)];
     const week: unknown[] = Array.from({ length: 7 }, () => null);
-    week[today.index] = { start: clock(-10), end: clock(230) };
+    week[today.index] = { start: '10:00', end: '18:00' };
+    week[late.index] = { start: '20:30', end: '00:00' };
     await sql('UPDATE driver_settings SET schedule = ? WHERE id = 1', [JSON.stringify(week)]);
 
     await renderApp(ROUTES, { initialUrl: '/driver/account' });
     await fireEvent.press(await screen.findByRole('button', { name: 'نوبات عملي' }));
-    expect(await screen.findByText('نوبات العمل المتوفرة')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'نوبات العمل' })).toBeTruthy();
+    const month = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', month: 'long', year: 'numeric' }).format(new Date());
+    expect(screen.getByText(month)).toBeTruthy();
+    const days = screen.getAllByRole('button', { name: /^(الأحد|الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت) \d+$/ });
+    expect(days.map((d) => (d.props.accessibilityLabel as string).split(' ')[0])).toEqual(DAY_NAMES);
     expect(screen.getByRole('button', { name: today.label }).props.accessibilityState).toMatchObject({ selected: true });
-    expect(await screen.findAllByText(/^\d{1,2}:\d{2} (AM|PM) - \d{1,2}:\d{2} (AM|PM)$/)).toHaveLength(1);
+    expect(await screen.findByText('10:00 AM - 6:00 PM (8س)')).toBeTruthy();
+    expect(screen.getAllByTestId('shift-dot')).toHaveLength(2);
 
-    await press(other.label);
-    expect(screen.getByText('لا توجد نوبات اليوم')).toBeTruthy();
-    expect(screen.queryAllByText(/^\d{1,2}:\d{2} (AM|PM) - /)).toHaveLength(0);
+    await press(late.label);
+    expect(screen.getByText('8:30 PM - 12:00 AM (3س 30د)')).toBeTruthy();
+    await press(off.label);
+    expect(screen.getByText('مفيش نوبة في اليوم ده')).toBeTruthy();
+    // Back to today, and the admin's change comes with the reload.
+    await press('اليوم');
+    expect(screen.getByText('10:00 AM - 6:00 PM (8س)')).toBeTruthy();
+    week[today.index] = { start: '09:00', end: '09:00' };
+    await sql('UPDATE driver_settings SET schedule = ? WHERE id = 1', [JSON.stringify(week)]);
+    await press('حدّث');
+    expect(await screen.findByText('9:00 AM - 9:00 AM (24س)')).toBeTruthy();
   });
 });
