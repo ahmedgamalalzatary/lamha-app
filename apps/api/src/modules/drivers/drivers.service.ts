@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   type AcceptanceRate,
   acceptanceRate,
@@ -13,6 +14,9 @@ import {
   cashExtra,
   collectedProblem,
   formatMoney,
+  HEAT_MINUTES,
+  heatZones,
+  type HeatZone,
   type CreatedAccount,
   deliveredByOf,
   type DeliveryFeeRule,
@@ -41,9 +45,11 @@ import {
   startWindow,
   type WeekSchedule,
 } from '@tawsela/shared';
-import { and, asc, count, desc, eq, gt, inArray, isNull, like, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, like, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
+import { TtlCache } from '../../common/ttl-cache.js';
+import type { Env } from '../../core/config/env.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { type Tx, addresses, zones, stores, orderEvents, orderLines, type OrderRow, orders, type UserRow, users, driverAnswers, driverDocuments, type DriverRow, drivers, orderSkips, type ShiftRow, shifts  } from '@tawsela/db';
 import { nameOf } from '../audit/audit.service.js';
@@ -90,6 +96,8 @@ const isOffer = (order: Pick<OrderRow, 'status' | 'mode' | 'driverId'>, delivere
 @Injectable()
 export class DriversService {
   private readonly log = new Logger(DriversService.name);
+  /** The red zones are the same for every man, and each phone asks once a minute. */
+  private readonly heats: TtlCache<HeatZone[]>;
 
   constructor(
     @InjectDb() private readonly db: Db,
@@ -101,7 +109,35 @@ export class DriversService {
     private readonly orders: OrdersService,
     private readonly tracking: TrackingService,
     private readonly wallet: WalletService,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.heats = new TtlCache(config.get('CATALOG_CACHE_SECONDS', { infer: true }) * 1000, 1);
+  }
+
+  /**
+   * المناطق الزحمة (owner, 2026-12-31): the last hour's deliveries for the app's captains, by where their
+   * stores are. "ابعت أي حاجة" has no pickup spot, so it is not on the map.
+   */
+  heat(): Promise<HeatZone[]> {
+    return this.heats.get('', async () => {
+      const rows = await this.db
+        .select({ lat: stores.lat, lng: stores.lng })
+        .from(orders)
+        .innerJoin(stores, eq(stores.id, orders.storeId))
+        .where(
+          and(
+            gt(orders.createdAt, minutesAfter(new Date(), -HEAT_MINUTES)),
+            notInArray(orders.status, ['cancelled', 'rejected']),
+            eq(orders.mode, 'delivery'),
+            isNull(orders.sendWhat),
+            eq(stores.deliveredBy, 'platform'),
+            isNotNull(stores.lat),
+            isNotNull(stores.lng),
+          ),
+        );
+      return heatZones(rows.map((r) => ({ lat: r.lat!, lng: r.lng! })));
+    });
+  }
 
   // Shifts.
 

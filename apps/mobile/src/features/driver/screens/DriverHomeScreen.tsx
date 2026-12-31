@@ -1,7 +1,9 @@
 import { type DriverShiftState, formatMoney } from '@tawsela/shared';
-import { CalendarClock, Power, TimerReset } from 'lucide-react-native';
-import { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { CalendarClock, Flame, Headset, LocateFixed, Power, RotateCw, Satellite, TimerReset } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { FlatList, useWindowDimensions, View } from 'react-native';
+import type MapView from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { AppText } from '@/components/AppText';
@@ -14,9 +16,10 @@ import { errorMessage } from '@/core/api/error-message';
 import { useLocale, useT } from '@/core/i18n';
 import { fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
-import { useDriverEarnings, useDriverOffers, useDriverShift, useShiftAction } from '../api/driver';
+import { useDriverEarnings, useDriverOffers, useDriverShift, useHeat, useShiftAction } from '../api/driver';
+import { phoneSpot } from '../api/spot';
+import { DriverMap, flyTo } from '../components/DriverMap';
 import { LocationGate, useLocationOn } from '../components/LocationGate';
-import { NoOrdersNow } from '../components/NoOrdersNow';
 import { PauseCard } from '../components/PauseCard';
 import { cairoTime, OfferCard, useNow } from '../components/parts';
 
@@ -25,7 +28,8 @@ import { cairoTime, OfferCard, useNow } from '../components/parts';
  * lamha's status card (a dot, "لا يعمل" / "متاح، بندوّرلك على طلب" / "عندك عرض مشوار" / "إيقاف مؤقت",
  * and "النوبة لحد … • النهارده: … • N مشوار" from أرباحي), the shift card ("نوبة عمل محجوزة" with the
  * black "بدء نوبة العمل", or "بندوّرلك على مشوار قريب" with مد النوبة), and the offers as cards.
- * [Owner, 2026-11-29] No map behind the cards: the order screen links to the map.
+ * [Owner, 2026-12-31] Over a map with the red zones, in place of the plain page of 2026-11-29: the status
+ * and round buttons on top, the map's own buttons at its side, and the cards in a panel that folds away.
  */
 export function DriverHomeScreen() {
   const { colors } = useTheme();
@@ -34,10 +38,25 @@ export function DriverHomeScreen() {
   const shift = useDriverShift();
   const offers = useDriverOffers();
   const t = useT();
+  const { height } = useWindowDimensions();
+  const map = useRef<MapView>(null);
+  const [zones, setZones] = useState(true);
+  const [satellite, setSatellite] = useState(false);
+  const [folded, setFolded] = useState(false);
+  /** How tall the panel is, for the map under it. */
+  const [panel, setPanel] = useState(0);
+  const heat = useHeat(zones && location.on === true);
   const reload = () => {
     void shift.refetch();
     void offers.refetch();
+    if (zones) void heat.refetch();
   };
+  // Where he is is read only while he works: on shift and not paused (store review S8 d).
+  const working = location.on === true && shift.data?.status === 'on' && !shift.data.blockedUntil;
+  const toHim = useCallback(() => void phoneSpot().then((spot) => spot && flyTo(map, spot)), []);
+  useEffect(() => {
+    if (working) toHim();
+  }, [working, toHim]);
 
   if (location.on === null) {
     return (
@@ -59,39 +78,110 @@ export function DriverHomeScreen() {
   const on = shift.data?.status === 'on';
   const blocked = !!shift.data?.blockedUntil;
   const list = on && !blocked ? (offers.data ?? []) : [];
+  const busy = shift.isRefetching || offers.isRefetching;
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      {shift.isPending ? (
-        <View style={styles.list}>
-          <Skeleton style={styles.skeleton} />
+    <View style={styles.screen}>
+      <DriverMap ref={map} zones={zones ? (heat.data ?? []) : []} satellite={satellite} me={working} under={panel} />
+      <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.over}>
+        <View pointerEvents="box-none" style={styles.bar}>
+          <MapButton label={t('driver.reload')} onPress={reload}>
+            <RotateCw size={22} color={busy ? colors.ink3 : colors.ink} />
+          </MapButton>
+          {shift.data ? <StatusCard state={shift.data} offers={list.length} /> : <View style={styles.grow} />}
+          <MapButton label={t('driver.help')} onPress={() => router.push('/support-chat')}>
+            <Headset size={22} color={colors.ink} />
+          </MapButton>
         </View>
-      ) : shift.isError ? (
-        <View style={styles.center}>
-          <AppText color={colors.dangerText}>{errorMessage(shift.error)}</AppText>
-          <Button label={t('common.retry')} variant="secondary" onPress={() => void shift.refetch()} />
+        {zones && heat.data?.length === 0 ? (
+          <View style={styles.chip}>
+            <AppText size={12.5} color={colors.ink2}>
+              {t('driver.redZonesNone')}
+            </AppText>
+          </View>
+        ) : null}
+        <View pointerEvents="box-none" style={styles.side}>
+          <MapButton label={t('driver.redZones')} on={zones} onPress={() => setZones((v) => !v)}>
+            <Flame size={22} color={zones ? colors.danger : colors.ink3} fill={zones ? colors.danger : 'transparent'} />
+          </MapButton>
+          <MapButton label={t('driver.satellite')} on={satellite} onPress={() => setSatellite((v) => !v)}>
+            <Satellite size={22} color={satellite ? colors.primaryIcon : colors.ink} />
+          </MapButton>
+          {working ? (
+            <MapButton label={t('driver.myLocation')} onPress={toHim}>
+              <LocateFixed size={22} color={colors.ink} />
+            </MapButton>
+          ) : null}
         </View>
-      ) : (
-        <FlatList
-          data={list}
-          keyExtractor={(o) => String(o.id)}
-          contentContainerStyle={styles.list}
-          refreshControl={<PullToRefresh refreshing={shift.isRefetching || offers.isRefetching} onRefresh={reload} />}
-          ListHeaderComponent={
-            <View style={styles.top}>
-              <StatusCard state={shift.data} offers={list.length} />
-              {shift.data.blockedUntil ? <PauseCard key={shift.data.blockedUntil} until={shift.data.blockedUntil} onEnd={reload} /> : null}
-              <ShiftCard state={shift.data} />
+        <View onLayout={(e) => setPanel(e.nativeEvent.layout.height)} style={[styles.panel, { maxHeight: height * 0.5 }]}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t(folded ? 'driver.cardUnfold' : 'driver.cardFold')}
+            accessibilityState={{ expanded: !folded }}
+            onPress={() => setFolded((v) => !v)}
+            style={styles.handle}
+          >
+            <View style={styles.handleBar} />
+          </PressableScale>
+          {folded ? null : shift.isPending ? (
+            <View style={styles.list}>
+              <Skeleton style={styles.skeleton} />
             </View>
-          }
-          ListEmptyComponent={<NoOrdersNow busy={shift.isRefetching || offers.isRefetching} onReload={reload} note={on ? undefined : t('driver.offShiftNote')} />}
-          renderItem={({ item }) => <OfferCard offer={item} />}
-        />
-      )}
-    </SafeAreaView>
+          ) : shift.isError ? (
+            <View style={styles.center}>
+              <AppText color={colors.dangerText}>{errorMessage(shift.error)}</AppText>
+              <Button label={t('common.retry')} variant="secondary" onPress={() => void shift.refetch()} />
+            </View>
+          ) : (
+            <FlatList
+              data={list}
+              keyExtractor={(o) => String(o.id)}
+              style={styles.cards}
+              contentContainerStyle={styles.list}
+              refreshControl={<PullToRefresh refreshing={busy} onRefresh={reload} />}
+              ListHeaderComponent={
+                <View style={styles.top}>
+                  {shift.data.blockedUntil ? <PauseCard key={shift.data.blockedUntil} until={shift.data.blockedUntil} onEnd={reload} /> : null}
+                  <ShiftCard state={shift.data} />
+                </View>
+              }
+              ListEmptyComponent={
+                <View style={styles.none}>
+                  <AppText weight="semibold" color={colors.ink2}>
+                    {t('driver.noOffers')}
+                  </AppText>
+                  {on ? null : (
+                    <AppText size={13} color={colors.ink3}>
+                      {t('driver.offShiftNote')}
+                    </AppText>
+                  )}
+                </View>
+              }
+              renderItem={({ item }) => <OfferCard offer={item} />}
+            />
+          )}
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }
 
-/** lamha's top status card: the dot, the state in words, and the shift's end with today's money. */
+/** A round white button over the map; with `on` it is a switch. */
+function MapButton({ label, on, onPress, children }: { label: string; on?: boolean; onPress: () => void; children: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <PressableScale
+      accessibilityRole={on === undefined ? 'button' : 'switch'}
+      accessibilityLabel={label}
+      accessibilityState={on === undefined ? undefined : { checked: on }}
+      onPress={onPress}
+      style={styles.round}
+    >
+      {children}
+    </PressableScale>
+  );
+}
+
+/** lamha's status card, between the round buttons on the map: the dot, the state in words, and the shift's end with today's money. */
 function StatusCard({ state, offers }: { state: DriverShiftState; offers: number }) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -247,11 +337,21 @@ function ShiftCard({ state }: { state: DriverShiftState }) {
 
 const useStyles = createStyles(({ colors, shadows }) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
-  list: { padding: spacing.md, gap: spacing.md, flexGrow: 1 },
+  over: { flex: 1 },
+  bar: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md },
+  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', ...shadows.lift },
+  chip: { alignSelf: 'center', backgroundColor: colors.sheet, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 6, ...shadows.sheet },
+  side: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', gap: spacing.sm, padding: spacing.md },
+  panel: { backgroundColor: colors.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, ...shadows.lift },
+  handle: { alignSelf: 'stretch', height: 28, alignItems: 'center', justifyContent: 'center' },
+  handleBar: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.line },
+  cards: { flexGrow: 0 },
+  none: { alignItems: 'center', gap: 2, paddingVertical: spacing.sm },
+  list: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.md },
   top: { gap: spacing.md },
   skeleton: { height: 180, borderRadius: radius.card },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
-  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheet, borderRadius: radius.lg, padding: spacing.md, ...shadows.lift },
+  center: { alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
+  status: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheet, borderRadius: radius.lg, padding: spacing.md, ...shadows.lift },
   dot: { width: 12, height: 12, borderRadius: 6 },
   card: { backgroundColor: colors.sheet, borderRadius: radius.sheet, padding: 20, gap: spacing.md, ...shadows.lift },
   inner: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs },

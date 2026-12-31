@@ -74,6 +74,7 @@ const ROUTES = {
   'driver/account': AccountScreen,
   'driver-order/[id]': DriverOrderScreen,
   'driver-shifts': DriverShiftsScreen,
+  'support-chat': () => null,
 };
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -245,6 +246,38 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     // The cards, nearest first, then the popup over them, which shows the nearest too.
     await waitFor(() => expect(screen.getAllByText(/كم منك$/).map((n) => n.props.children)).toEqual(['على بعد 0.1 كم منك', 'على بعد 2.8 كم منك', 'على بعد 0.1 كم منك']));
     expect(screen.getAllByText(/^مشوار جديد #/).map((n) => n.props.children)).toEqual([`مشوار جديد #${code(close)}`, `مشوار جديد #${code(far)}`, `مشوار جديد #${code(close)}`]);
+  });
+
+  it('الشغل is a map with the red zones, shown and hidden by the flame; its buttons (owner, 2026-12-31)', async () => {
+    await sql('UPDATE stores SET lat = 29.3, lng = 30.82 WHERE id = ?', [store]);
+    await insertOrder('delivered');
+    await renderApp(ROUTES, { initialUrl: '/driver' });
+    expect(await screen.findByTestId('red-zone')).toBeTruthy();
+    expect(screen.queryByText('مفيش مناطق زحمة دلوقتي')).toBeNull();
+    const flame = () => screen.getByRole('switch', { name: 'المناطق الزحمة' });
+    expect(flame()).toBeChecked();
+    await fireEvent.press(flame());
+    expect(screen.queryByTestId('red-zone')).toBeNull();
+    expect(flame()).not.toBeChecked();
+
+    await sql('DELETE FROM orders');
+    await fireEvent.press(flame());
+    await press('حدّث');
+    expect(await screen.findByText('مفيش مناطق زحمة دلوقتي')).toBeTruthy();
+
+    // Where he is shows only while he works (S8 d), so the button does too.
+    expect(screen.queryByRole('button', { name: 'موقعي' })).toBeNull();
+    await press('بدء نوبة العمل');
+    expect(await screen.findByRole('button', { name: 'موقعي' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'صور القمر الصناعي' })).not.toBeChecked();
+
+    // The card folds away to leave the map.
+    await press('صغّر البطاقة');
+    expect(screen.queryByText('بندوّرلك على مشوار قريب')).toBeNull();
+    await press('كبّر البطاقة');
+    expect(screen.getByText('بندوّرلك على مشوار قريب')).toBeTruthy();
+    await press('مساعدة');
+    await waitFor(() => expect(screen).toHavePathname('/support-chat'));
   });
 
   it('off shift the app never reads where he is; on shift it does (S8 d)', async () => {

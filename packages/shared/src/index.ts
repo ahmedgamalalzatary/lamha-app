@@ -8,6 +8,7 @@ export * from './store-list.js';
 export * from './product.js';
 export * from './cart.js';
 export * from './address.js';
+export * from './heat.js';
 export * from './audit.js';
 export * from './order.js';
 export * from './delivery-tiers.js';

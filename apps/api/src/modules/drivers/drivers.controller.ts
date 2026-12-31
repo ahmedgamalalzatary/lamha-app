@@ -8,6 +8,7 @@ import {
   type AssignableDriver,
   type CreatedAccount,
   type DriverEarnings,
+  type HeatZone,
   type DriverHistory,
   type DriverMoney,
   type DriverPoints,
@@ -79,6 +80,12 @@ export class DriverController {
   @HttpCode(HttpStatus.OK)
   end(@CurrentUser() me: AuthUser): Promise<DriverShiftState> {
     return this.drivers.end(me.id);
+  }
+
+  @Get('heat')
+  @ApiOperation({ summary: 'The red zones: hexagons where the last hour of orders come from, darker with more; no order is named or counted' })
+  heat(): Promise<HeatZone[]> {
+    return this.drivers.heat();
   }
 
   @Get('offers')

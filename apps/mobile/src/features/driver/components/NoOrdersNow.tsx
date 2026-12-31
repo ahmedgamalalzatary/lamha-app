@@ -7,10 +7,10 @@ import { fontSizes, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 
 /**
- * "مفيش طلبات دلوقتي" with "حدّث", the same on الشغل and الطلبات الحالية, in lamha's empty-state look
+ * "مفيش طلبات دلوقتي" with "حدّث" on الطلبات الحالية, in lamha's empty-state look
  * (the pale pen tile, the title, a grey line).
  */
-export function NoOrdersNow({ onReload, busy, note }: { onReload: () => void; busy: boolean; note?: string }) {
+export function NoOrdersNow({ onReload, busy }: { onReload: () => void; busy: boolean }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const t = useT();
@@ -22,11 +22,6 @@ export function NoOrdersNow({ onReload, busy, note }: { onReload: () => void; bu
       <AppText weight="semibold" size={fontSizes.listTitle + 1} style={styles.centred}>
         {t('driver.noOffers')}
       </AppText>
-      {note ? (
-        <AppText color={colors.ink2} style={styles.centred}>
-          {note}
-        </AppText>
-      ) : null}
       <Button label={t('driver.reload')} variant="outline" size="sm" icon={RotateCw} loading={busy} onPress={onReload} style={styles.reload} />
     </View>
   );

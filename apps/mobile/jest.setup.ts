@@ -89,7 +89,8 @@ jest.mock('react-native-maps', () => {
   type MockProps = { children?: import('react').ReactNode; accessibilityLabel?: string };
   const MapView = forwardRef(({ children }: MockProps, _ref) => createElement(View, null, children));
   const Marker = ({ children, accessibilityLabel }: MockProps) => createElement(View, { accessibilityLabel }, children);
-  return { __esModule: true, default: MapView, Marker, Polyline: () => null, PROVIDER_GOOGLE: 'google' };
+  const Polygon = ({ testID }: { testID?: string }) => createElement(View, { testID });
+  return { __esModule: true, default: MapView, Marker, Polygon, Polyline: () => null, PROVIDER_GOOGLE: 'google' };
 });
 
 // expo-task-manager has no native module under Jest: the live tracking task is only defined.

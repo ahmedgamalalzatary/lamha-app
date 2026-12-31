@@ -15,6 +15,10 @@ export function Marker() {
   return null;
 }
 
+export function Polygon() {
+  return null;
+}
+
 export function Polyline() {
   return null;
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DriverAction, DriverEarnings, DriverHistory, DriverMoney, DriverOffer, DriverOrder, DriverOrderDetails, DriverPoints, DriverShiftState, SkipResult } from '@tawsela/shared';
+import type { DriverAction, DriverEarnings, DriverHistory, DriverMoney, DriverOffer, DriverOrder, DriverOrderDetails, DriverPoints, DriverShiftState, HeatZone, SkipResult } from '@tawsela/shared';
 import { api } from '@/core/api/client';
 import { pollEvery, readLive } from '@/core/api/live-lists';
 import { useSession } from '@/core/auth/session';
@@ -20,6 +20,12 @@ export function useDriverShift() {
     enabled: id !== undefined,
     refetchInterval: 60_000,
   });
+}
+
+/** المناطق الزحمة on his map (owner, 2026-12-31): asked only while they show. */
+export function useHeat(on: boolean) {
+  const id = useDriverId();
+  return useQuery({ queryKey: [...driverKey, id, 'heat'], queryFn: () => api<HeatZone[]>('/driver/heat'), enabled: on && id !== undefined, refetchInterval: 60_000 });
 }
 
 /** بدء نوبة العمل, تمديد, إنهاء: the answer is the new state; offers change with it. */

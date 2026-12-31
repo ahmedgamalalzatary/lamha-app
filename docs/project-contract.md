@@ -323,6 +323,8 @@ Partners manage hours, current availability, product prices and stock. Busy mode
 
 Dispatch begins at store acceptance, customer approval for a pharmacy quote, or placement for Send Anything. Authorized admins can assign an eligible order manually, including a hand-over while it is out for delivery. The new driver must be on shift (`409 DRIVER_OFF_SHIFT`). The new driver gets a ringing push, and the previous driver is told and their tracking ends. Earnings are recalculated for the new driver. The driver offer separates cash to pay the store from cash to collect. On the active order, show item photos, quantities, directions and customer contact actions. Remove access to the customer's phone when the delivery ends.
 
+**Red zones.** The driver's home is a map with hexagons where the last hour's platform deliveries come from, placed by store and darker with more orders. `GET /driver/heat` never says how many orders or whose. The map shows the driver's own position only on shift and not suspended.
+
 **Location has two purposes.**
 
 | Use | Collection and visibility |

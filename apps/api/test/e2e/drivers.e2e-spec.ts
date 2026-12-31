@@ -550,6 +550,30 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     });
   });
 
+  it('red zones: the last hour of orders by where their stores are, with nothing about them (owner, 2026-12-31)', async () => {
+    const { auth } = await newDriver('01011111111');
+    const heat = async () => (await http().get('/v1/driver/heat').set(auth).expect(200)).body;
+    expect(await heat()).toEqual([]);
+    await http().get('/v1/driver/heat').set(customer).expect(403);
+
+    const id = await acceptedOrder();
+    const zones = await heat();
+    expect(zones).toEqual([{ level: 1, corners: expect.any(Array) }]);
+    expect(zones[0].corners).toHaveLength(6);
+    await acceptedOrder();
+    await acceptedOrder();
+    expect((await heat()).map((z: { level: number }) => z.level)).toEqual([2]);
+
+    // Cancelled, picked up by the customer, brought by the store itself, or older than an hour: not work for him.
+    for (const change of ["status = 'cancelled'", "mode = 'pickup'", 'created_at = UTC_TIMESTAMP() - INTERVAL 1 DAY']) {
+      await sql(`UPDATE orders SET ${change} WHERE id = ?`, [id]);
+      expect((await heat()).map((z: { level: number }) => z.level)).toEqual([1]);
+      await sql("UPDATE orders SET status = 'preparing', mode = 'delivery', created_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
+    }
+    await sql("UPDATE stores SET delivered_by = 'store' WHERE id = ?", [store]);
+    expect(await heat()).toEqual([]);
+  });
+
   it('his steps: at the store, out once ready, delivered; only his own order', async () => {
     await setWeek(everyDay(10));
     const me = await newDriver('01011111111');
