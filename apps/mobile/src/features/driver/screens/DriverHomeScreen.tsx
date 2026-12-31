@@ -1,5 +1,5 @@
 import { type DriverShiftState, formatMoney } from '@tawsela/shared';
-import { CalendarClock, Flame, Headset, LocateFixed, Power, RotateCw, Satellite, TimerReset } from 'lucide-react-native';
+import { CalendarClock, Flame, Headset, LocateFixed, Layers, Power, RotateCw, TimerReset } from 'lucide-react-native';
 import { type Href, router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, useWindowDimensions, View } from 'react-native';
@@ -104,7 +104,7 @@ export function DriverHomeScreen() {
             <Flame size={22} color={zones ? colors.danger : colors.ink3} fill={zones ? colors.danger : 'transparent'} />
           </MapButton>
           <MapButton label={t('driver.satellite')} on={satellite} onPress={() => setSatellite((v) => !v)}>
-            <Satellite size={22} color={satellite ? colors.primaryIcon : colors.ink} />
+            <Layers size={22} color={satellite ? colors.primaryIcon : colors.ink} />
           </MapButton>
           {working ? (
             <MapButton label={t('driver.myLocation')} onPress={toHim}>
@@ -181,7 +181,7 @@ function MapButton({ label, on, onPress, children }: { label: string; on?: boole
   );
 }
 
-/** lamha's status card, between the round buttons on the map: the dot, the state in words, and the shift's end with today's money. */
+/** lamha's status card, between the round buttons on the map: the dot, the state in words, today's money and his acceptance rate (the shift's end is on its card). */
 function StatusCard({ state, offers }: { state: DriverShiftState; offers: number }) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -192,8 +192,7 @@ function StatusCard({ state, offers }: { state: DriverShiftState; offers: number
   const blocked = !!state.blockedUntil;
   const word = blocked ? t('driver.statusBlocked') : !on ? t('driver.notWorking') : offers > 0 ? t('driver.statusOffer') : t('driver.working');
   const dot = blocked ? colors.danger : on ? colors.success : colors.ink3;
-  const today = earnings.data ? t('driver.today', { amount: formatMoney(earnings.data.total, locale), count: earnings.data.trips }) : '';
-  const line = [on && state.endsAt ? t('driver.endsAt', { time: cairoTime(state.endsAt) }) : null, today || null].filter(Boolean).join(' • ');
+  const line = earnings.data ? t('driver.today', { amount: formatMoney(earnings.data.total, locale), count: earnings.data.trips }) : '';
   return (
     <View style={styles.status}>
       <View style={[styles.dot, { backgroundColor: dot }]} />

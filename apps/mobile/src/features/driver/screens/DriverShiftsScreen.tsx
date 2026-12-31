@@ -136,10 +136,10 @@ export function DriverShiftsScreen() {
               </View>
               <View style={styles.grow}>
                 <AppText weight="bold" size={fontSizes.listTitle + 1}>
-                  {`${t('driver.range', { from: twelveHour(range.start), to: twelveHour(range.end) })} (${length(range)})`}
+                  {t('driver.range', { from: twelveHour(range.start), to: twelveHour(range.end) })}
                 </AppText>
                 <AppText size={13.5} color={colors.ink2}>
-                  {`${t(DAYS[chosen]!)} ${days[chosen]!.date}`}
+                  {`${t(DAYS[chosen]!)} ${days[chosen]!.date} • ${length(range)}`}
                 </AppText>
               </View>
             </View>

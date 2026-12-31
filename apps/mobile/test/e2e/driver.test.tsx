@@ -518,19 +518,22 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     const days = screen.getAllByRole('button', { name: /^(الأحد|الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت) \d+$/ });
     expect(days.map((d) => (d.props.accessibilityLabel as string).split(' ')[0])).toEqual(DAY_NAMES);
     expect(screen.getByRole('button', { name: today.label }).props.accessibilityState).toMatchObject({ selected: true });
-    expect(await screen.findByText('10:00 AM - 6:00 PM (8س)')).toBeTruthy();
+    expect(await screen.findByText('10:00 AM - 6:00 PM')).toBeTruthy();
+    expect(screen.getByText(`${today.label} • 8س`)).toBeTruthy();
     expect(screen.getAllByTestId('shift-dot')).toHaveLength(2);
 
     await press(late.label);
-    expect(screen.getByText('8:30 PM - 12:00 AM (3س 30د)')).toBeTruthy();
+    expect(screen.getByText('8:30 PM - 12:00 AM')).toBeTruthy();
+    expect(screen.getByText(`${late.label} • 3س 30د`)).toBeTruthy();
     await press(off.label);
     expect(screen.getByText('مفيش نوبة في اليوم ده')).toBeTruthy();
     // Back to today, and the admin's change comes with the reload.
     await press('اليوم');
-    expect(screen.getByText('10:00 AM - 6:00 PM (8س)')).toBeTruthy();
+    expect(screen.getByText('10:00 AM - 6:00 PM')).toBeTruthy();
     week[today.index] = { start: '09:00', end: '09:00' };
     await sql('UPDATE driver_settings SET schedule = ? WHERE id = 1', [JSON.stringify(week)]);
     await press('حدّث');
-    expect(await screen.findByText('9:00 AM - 9:00 AM (24س)')).toBeTruthy();
+    expect(await screen.findByText('9:00 AM - 9:00 AM')).toBeTruthy();
+    expect(screen.getByText(`${today.label} • 24س`)).toBeTruthy();
   });
 });

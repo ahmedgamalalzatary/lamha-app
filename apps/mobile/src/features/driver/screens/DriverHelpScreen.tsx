@@ -159,7 +159,7 @@ const useStyles = createStyles(({ colors }) => ({
   content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
   ask: { marginTop: spacing.sm, marginBottom: spacing.lg },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 52, paddingHorizontal: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.paper },
-  input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg + 2, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   grow: { flex: 1 },
   none: { textAlign: 'center', paddingVertical: spacing.xxl },
