@@ -415,7 +415,7 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect(plain.map((o) => o.id)).not.toContain(near);
   });
 
-  it('skips in a row: a warning after 2, a 15-minute block after 3; an accept starts the count again', async () => {
+  it('skips in a row: a warning after 2, a 15-minute block after 3; a delivery starts the count again, an accept does not', async () => {
     await setWeek(everyDay(10));
     const { auth } = await newDriver('01011111111');
     await startShift(auth).expect(200);
@@ -425,7 +425,11 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect((await skip(ids[0]!)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
     expect((await skip(ids[0]!)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
     expect((await offers(auth)).map((o) => o.id)).toEqual(ids.slice(1));
+    // Accepting alone keeps the count, or accepting and giving back would never bring a pause (owner, 2026-12-31).
     await http().post(`/v1/driver/offers/${ids[1]}/accept`).set(auth).expect(200);
+    expect((await http().get('/v1/driver/shift').set(auth).expect(200)).body.skipsInRow).toBe(1);
+    for (const step of ['arrived', 'out', 'delivered']) await http().post(`/v1/driver/orders/${ids[1]}/${step}`).set(auth).expect(200);
+    expect((await http().get('/v1/driver/shift').set(auth).expect(200)).body.skipsInRow).toBe(0);
     expect((await skip(ids[2]!)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
     expect((await skip(ids[3]!)).body).toMatchObject({ outcome: 'warn', skipsInRow: 2 });
     const blocked = (await skip(ids[4]!)).body;
@@ -436,6 +440,114 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     expect(await offers(auth)).toEqual([]);
     await http().post(`/v1/driver/offers/${another}/accept`).set(auth).expect(409, /DRIVER_BLOCKED/);
     expect((await http().get('/v1/driver/shift').set(auth).expect(200)).body.blockedUntil).toBe(blocked.blockedUntil);
+  });
+
+  describe('refusals and the acceptance rate (owner, 2026-12-31)', () => {
+    const state = async (auth: { Authorization: string }) => (await http().get('/v1/driver/shift').set(auth).expect(200)).body;
+    const ignore = (auth: { Authorization: string }, id: number) => http().post(`/v1/driver/offers/${id}/ignore`).set(auth);
+    const accept = (auth: { Authorization: string }, id: number) => http().post(`/v1/driver/offers/${id}/accept`).set(auth).expect(200);
+    const giveBack = (auth: { Authorization: string }, id: number) => http().post(`/v1/driver/orders/${id}/give-back`).set(auth);
+    async function working(phone: string, name?: string) {
+      const who = await newDriver(phone, name);
+      await startShift(who.auth).expect(200);
+      return who;
+    }
+
+    it('an ignored offer counts once and stays open to him; one someone took never counts', async () => {
+      await setWeek(everyDay(10));
+      const me = await working('01011111111');
+      const other = await working('01022222222', 'سامح');
+      const [a, b] = [await acceptedOrder(), await acceptedOrder()];
+      expect((await state(me.auth)).acceptance).toEqual({ accepted: 0, refused: 0, rate: null });
+
+      expect((await ignore(me.auth, a).expect(200)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
+      expect((await ignore(me.auth, a).expect(200)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
+      expect((await offers(me.auth)).map((o) => o.id)).toEqual([a, b]);
+      expect((await state(me.auth)).acceptance).toEqual({ accepted: 0, refused: 1, rate: 0 });
+
+      await accept(other.auth, b);
+      expect((await ignore(me.auth, b).expect(200)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
+      // Skipping what he ignored hides it, and is the same refusal.
+      expect((await http().post(`/v1/driver/offers/${a}/skip`).set(me.auth).expect(200)).body).toMatchObject({ skipsInRow: 1 });
+      expect(await offers(me.auth)).toEqual([]);
+      expect((await state(me.auth)).acceptance).toEqual({ accepted: 0, refused: 1, rate: 0 });
+    });
+
+    it('ignoring never counts off shift or while he carries an order; accepting later turns it into an accept', async () => {
+      await setWeek(everyDay(10));
+      const me = await working('01011111111');
+      const off = await newDriver('01022222222', 'سامح');
+      const [a, b] = [await acceptedOrder(), await acceptedOrder()];
+      expect((await ignore(off.auth, a).expect(200)).body).toMatchObject({ outcome: null, skipsInRow: 0 });
+      await ignore(me.auth, a).expect(200);
+      await accept(me.auth, a);
+      expect((await state(me.auth)).acceptance).toEqual({ accepted: 1, refused: 0, rate: 100 });
+      expect((await ignore(me.auth, b).expect(200)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
+      expect((await state(me.auth)).acceptance).toEqual({ accepted: 1, refused: 0, rate: 100 });
+    });
+
+    it('three refusals of any kind in a row pause him', async () => {
+      await setWeek(everyDay(10));
+      const me = await working('01011111111');
+      const ids = [await acceptedOrder(), await acceptedOrder(), await acceptedOrder()];
+      await ignore(me.auth, ids[0]!).expect(200);
+      expect((await http().post(`/v1/driver/offers/${ids[1]}/skip`).set(me.auth).expect(200)).body).toMatchObject({ outcome: 'warn', skipsInRow: 2 });
+      await accept(me.auth, ids[2]!);
+      const back = (await giveBack(me.auth, ids[2]!).expect(200)).body;
+      expect(back).toMatchObject({ outcome: 'block', skipsInRow: 0, blockedUntil: expect.any(String) });
+      expect(await state(me.auth)).toMatchObject({ blockedUntil: back.blockedUntil, acceptance: { accepted: 0, refused: 3, rate: 0 } });
+    });
+
+    it('gives back an order before he leaves with it: the others are offered it again, he is not', async () => {
+      await setWeek(everyDay(10));
+      const me = await working('01011111111');
+      const other = await working('01022222222', 'سامح');
+      const id = await acceptedOrder();
+      await accept(me.auth, id);
+      await http().post(`/v1/driver/orders/${id}/arrived`).set(me.auth).expect(200);
+      expect((await http().get(`/v1/driver/orders/${id}`).set(me.auth).expect(200)).body.canGiveBack).toBe(true);
+      await giveBack(other.auth, id).expect(404);
+
+      const socket = await connect(other.auth);
+      const heard = new Promise((resolve) => socket.once(DRIVER_SOCKET_EVENTS.offer, resolve));
+      expect((await giveBack(me.auth, id).expect(200)).body).toMatchObject({ outcome: null, skipsInRow: 1 });
+      expect(await heard).toMatchObject({ id });
+      expect(await sql('SELECT status, driver_id, taken_at, driver_fee, at_store_at FROM orders WHERE id = ?', [id])).toEqual([
+        { status: 'preparing', driver_id: null, taken_at: null, driver_fee: null, at_store_at: null },
+      ]);
+      expect(await offers(me.auth)).toEqual([]);
+      expect((await offers(other.auth)).map((o) => o.id)).toEqual([id]);
+      await http().get(`/v1/driver/orders/${id}`).set(me.auth).expect(404);
+      await giveBack(me.auth, id).expect(404);
+
+      await accept(other.auth, id);
+      for (const step of ['arrived', 'out']) await http().post(`/v1/driver/orders/${id}/${step}`).set(other.auth).expect(200);
+      expect((await http().get(`/v1/driver/orders/${id}`).set(other.auth).expect(200)).body.canGiveBack).toBe(false);
+      await giveBack(other.auth, id).expect(409, /ORDER_STATUS/);
+    });
+
+    it('an order the admin gave him does not count, and only the admin moves it', async () => {
+      await setWeek(everyDay(10));
+      const me = await working('01011111111');
+      const id = await acceptedOrder();
+      await http().post(`/v1/admin/orders/${id}/driver`).set(admin).send({ driverId: me.id }).expect(204);
+      expect((await http().get(`/v1/driver/orders/${id}`).set(me.auth).expect(200)).body.canGiveBack).toBe(false);
+      await giveBack(me.auth, id).expect(409, /ORDER_ASSIGNED/);
+      expect((await state(me.auth)).acceptance).toEqual({ accepted: 0, refused: 0, rate: null });
+      const [row] = (await http().get('/v1/admin/drivers').set(admin).expect(200)).body as DriverAccount[];
+      expect(row!.acceptance).toEqual({ accepted: 0, refused: 0, rate: null });
+    });
+
+    it('the admin sees each man\'s rate', async () => {
+      await setWeek(everyDay(10));
+      const me = await working('01011111111');
+      const ids = [await acceptedOrder(), await acceptedOrder(), await acceptedOrder()];
+      await http().post(`/v1/driver/offers/${ids[0]}/skip`).set(me.auth).expect(200);
+      await accept(me.auth, ids[1]!);
+      await accept(me.auth, ids[2]!);
+      const [row] = (await http().get('/v1/admin/drivers').set(admin).expect(200)).body as DriverAccount[];
+      expect(row!.acceptance).toEqual({ accepted: 2, refused: 1, rate: 67 });
+    });
   });
 
   it('his steps: at the store, out once ready, delivered; only his own order', async () => {
@@ -582,7 +694,7 @@ describe('delivery men: accounts, shifts, offers and steps (e2e, contract §10, 
     const snapshot = (await http().get(`/v1/admin/stores/${store}/snapshot`).set(admin).expect(200)).body;
     snapshot.store.deliveredBy = 'store';
     const { hash } = (await http().post(`/v1/admin/stores/${store}/import/preview`).set(admin).send({ snapshot }).expect(200)).body;
-    await http().post(`/v1/admin/stores/${store}/import`).set(admin).send({ snapshot, hash }).expect(200);
+    await http().post(`/v1/admin/stores/${store}/import`).set(admin).send({ snapshot, hash }).expect(202);
     expect(await gone).toEqual({ id: waiting });
   });
 

@@ -6,10 +6,11 @@ import { AppText } from '@/components/AppText';
 import { useT } from '@/core/i18n';
 import { fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
-import { useDriverOffers, useDriverShift } from '../api/driver';
+import { useDriverOffers, useDriverShift, useIgnoreOffer } from '../api/driver';
+import { useIgnoredOffers } from '../hooks/ignored';
 import { useDriverLive } from '../hooks/live';
 import { useDeliveryTracking } from '../tracking';
-import { OfferButtons, OfferFacts, useAnswerOffer, useNow } from './parts';
+import { OfferButtons, OfferFacts, useAnswerOffer, useNow, useRefusalSaid } from './parts';
 
 /** A ring for an offer: vibration only for now; the sound comes with notifications (Phase 16). */
 const RING = [0, 500, 250, 500];
@@ -24,8 +25,8 @@ export function DriverLive() {
 /**
  * A new order pops up for every working delivery man at once [Owner, 2026-11-25]; the first to
  * accept takes it. It counts down the offer time (60 s); when nobody took it, it rings and shows
- * again, and ignoring it is never a skip. Closing it (back button) leaves it on الرئيسية until the
- * next round. In lamha's offer card (r01b) at the bottom, with the countdown ring.
+ * again; a whole countdown with no answer is a refusal (owner, 2026-12-31, useIgnoredOffers). Closing it
+ * (back button) leaves it on الرئيسية until the next round. In lamha's offer card (r01b) at the bottom, with the countdown ring.
  */
 function OfferPopup() {
   const { colors } = useTheme();
@@ -43,6 +44,10 @@ function OfferPopup() {
   const offer = list.find((o) => closed.get(o.id) !== roundOf(o));
   const round = offer ? roundOf(offer) : -1;
   const shown = offer ? `${offer.id}:${round}` : null;
+  const ignore = useIgnoreOffer();
+  const said = useRefusalSaid();
+  // A request that failed is dropped: the offer comes back and may count then.
+  const seen = useIgnoredOffers({ offer, round, seconds, open: list, onIgnored: (id) => void ignore.mutateAsync(id).then(said, () => undefined) });
 
   // Rings when an offer shows, and again each time it comes back.
   useEffect(() => {
@@ -51,7 +56,10 @@ function OfferPopup() {
 
   if (!offer) return null;
   const left = Math.ceil(seconds - ((now - Date.parse(offer.offeredAt)) / 1000 - round * seconds));
-  const close = () => setClosed((m) => new Map(m).set(offer.id, round));
+  const close = () => {
+    seen.closed(offer.id);
+    setClosed((m) => new Map(m).set(offer.id, round));
+  };
 
   const shownLeft = Math.max(1, left);
   return (
@@ -73,9 +81,13 @@ function OfferPopup() {
           <OfferButtons
             offer={offer}
             busy={answer.busy}
-            onAccept={() => answer.accept(offer.id)}
+            onAccept={() => {
+              seen.dropped(offer.id);
+              answer.accept(offer.id);
+            }}
             onSkip={() => {
               close();
+              seen.dropped(offer.id);
               answer.skip(offer.id);
             }}
           />

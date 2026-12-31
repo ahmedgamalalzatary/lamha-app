@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
+  type AcceptanceRate,
+  acceptanceRate,
   type AdminDriverPin,
   DRIVER_DOCUMENT_KINDS,
   type AssignableDriver,
@@ -19,6 +21,7 @@ import {
   speedPoints,
   type DriverAccount,
   type DriverAction,
+  type DriverAnswer,
   type DriverOffer,
   type DriverOrder,
   type DriverOrderDetails,
@@ -42,7 +45,7 @@ import { and, asc, count, desc, eq, gt, inArray, isNull, like, or, type SQL, sql
 import { alias } from 'drizzle-orm/mysql-core';
 import { ApiException } from '../../common/api-exception.js';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
-import { type Tx, addresses, zones, stores, orderEvents, orderLines, type OrderRow, orders, type UserRow, users, driverDocuments, type DriverRow, drivers, orderSkips, type ShiftRow, shifts  } from '@tawsela/db';
+import { type Tx, addresses, zones, stores, orderEvents, orderLines, type OrderRow, orders, type UserRow, users, driverAnswers, driverDocuments, type DriverRow, drivers, orderSkips, type ShiftRow, shifts  } from '@tawsela/db';
 import { nameOf } from '../audit/audit.service.js';
 import { hashPassword } from '../auth/password.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
@@ -70,7 +73,7 @@ const codeOf = (id: number) => String(100000 + id);
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 const minutesAfter = (d: Date, minutes: number) => new Date(d.getTime() + minutes * 60_000);
 
-const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRIVER_BLOCKED' | 'EXTEND_LIMIT' | 'ORDER_STATUS' | 'DRIVER_HAS_ORDERS' | 'DRIVER_OFF_SHIFT', message: string) =>
+const conflict = (code: 'OFFER_TAKEN' | 'SHIFT_NOT_OPEN' | 'NOT_ON_SHIFT' | 'DRIVER_BLOCKED' | 'ORDER_ASSIGNED' | 'EXTEND_LIMIT' | 'ORDER_STATUS' | 'DRIVER_HAS_ORDERS' | 'DRIVER_OFF_SHIFT', message: string) =>
   new ApiException(HttpStatus.CONFLICT, code, message);
 const orderNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No order of yours has this id');
 const driverNotFound = () => new ApiException(HttpStatus.NOT_FOUND, 'ACCOUNT_NOT_FOUND', 'No delivery man has this id');
@@ -111,6 +114,7 @@ export class DriversService {
     const common = {
       blockedUntil: iso(blockedUntil),
       skipsInRow: me.skipsInRow,
+      acceptance: (await this.acceptance([driverId])).get(driverId) ?? acceptanceRate(0, 0),
       offerSeconds: rules.offerSeconds,
       extendMinutes: rules.extendMinutes,
       week: me.schedule ?? rules.schedule,
@@ -205,7 +209,7 @@ export class DriversService {
 
   /**
    * "قبول": the order row is locked, so of several men tapping at once one takes it and the rest get
-   * OFFER_TAKEN. Taking an order starts his skips in a row again.
+   * OFFER_TAKEN. His refusals in a row stay until he delivers one (owner, 2026-12-31).
    */
   async accept(driverId: number, orderId: number): Promise<DriverOrderDetails> {
     const order = await this.db.transaction(async (tx) => {
@@ -220,7 +224,8 @@ export class DriversService {
       if (!still || still.disabledAt || still.deletedAt) throw conflict('NOT_ON_SHIFT', 'Offers need a shift running now');
       // What he earns on it is fixed now, by his own fee rule if he has one (§8.7).
       await tx.update(orders).set({ driverId, takenAt: now, driverFee: driverEarning(earningOf(order), feeRuleOf(me)) }).where(eq(orders.id, orderId));
-      await tx.update(drivers).set({ skipsInRow: 0 }).where(eq(drivers.userId, driverId));
+      // He may have let its countdown run out before: taking it after all is an accept.
+      await tx.insert(driverAnswers).values({ driverId, orderId, answer: 'accepted' }).onDuplicateKeyUpdate({ set: { answer: 'accepted' } });
       return order;
     });
     this.live.toDrivers(DRIVER_SOCKET_EVENTS.offerGone, { id: orderId });
@@ -228,7 +233,7 @@ export class DriversService {
     return this.details(driverId, orderId);
   }
 
-  /** "تخطي": he does not see it again. Skips in a row bring a warning, then a block that starts the count again. */
+  /** "تخطي": he does not see it again. Refusals in a row bring a warning, then a block that starts the count again. */
   async skip(driverId: number, orderId: number): Promise<SkipResult> {
     const result = await this.db.transaction(async (tx) => {
       const me = await this.driverRow(tx, driverId, true);
@@ -237,24 +242,94 @@ export class DriversService {
         .select({ at: orderSkips.at })
         .from(orderSkips)
         .where(and(eq(orderSkips.orderId, orderId), eq(orderSkips.driverId, driverId)));
-      const now = new Date();
-      const blocked = me.blockedUntil && me.blockedUntil > now ? me.blockedUntil : null;
-      if (already) return { outcome: null, skipsInRow: me.skipsInRow, blockedUntil: iso(blocked) };
+      if (already) return uncounted(me);
       await tx.insert(orderSkips).values({ orderId, driverId });
-      const rules = await this.settings.get(tx);
-      const skipsInRow = me.skipsInRow + 1;
-      const outcome = skipOutcome(skipsInRow, rules);
-      if (outcome === 'block') {
-        // Whole seconds, as the column keeps it.
-        const until = minutesAfter(now, rules.blockMinutes);
-        until.setMilliseconds(0);
-        await tx.update(drivers).set({ skipsInRow: 0, blockedUntil: until }).where(eq(drivers.userId, driverId));
-        return { outcome, skipsInRow: 0, blockedUntil: until.toISOString() };
-      }
-      await tx.update(drivers).set({ skipsInRow }).where(eq(drivers.userId, driverId));
-      return { outcome, skipsInRow, blockedUntil: iso(blocked) };
+      // One he ignored before was counted then.
+      return (await this.answered(tx, driverId, orderId)) ? uncounted(me) : this.refuse(tx, me, orderId, 'skipped');
     });
-    // The warning and the block also come by push [Owner, 2026-11-25].
+    this.tellRefusal(driverId, result);
+    return result;
+  }
+
+  /**
+   * Its countdown ended on his screen with no answer (owner, 2026-12-31): a refusal, once an order, and the
+   * offer stays open to him. Nothing counts when someone took it meanwhile, off shift, while blocked or
+   * while he carries an order; the phone is then simply answered with where he stands.
+   */
+  async ignore(driverId: number, orderId: number): Promise<SkipResult> {
+    const result = await this.db.transaction(async (tx) => {
+      const me = await this.driverRow(tx, driverId, true);
+      const now = new Date();
+      if (me.blockedUntil && me.blockedUntil > now) return uncounted(me);
+      if (!(await this.activeShift(tx, driverId, now)) || (await this.answered(tx, driverId, orderId))) return uncounted(me);
+      const [carrying] = await tx
+        .select({ id: orders.id })
+        .from(orders)
+        .where(and(eq(orders.driverId, driverId), inArray(orders.status, CURRENT_STATUSES)))
+        .limit(1);
+      if (carrying || !(await this.openOffer(tx, orderId))) return uncounted(me);
+      return this.refuse(tx, me, orderId, 'ignored');
+    });
+    this.tellRefusal(driverId, result);
+    return result;
+  }
+
+  /**
+   * He gives back an order he took (owner, 2026-12-31), until he leaves the store with it: a refusal, he
+   * does not see it again, and the other men are offered it. One the admin gave him is the admin's to move.
+   */
+  async giveBack(driverId: number, orderId: number): Promise<SkipResult> {
+    const { row, result } = await this.db.transaction(async (tx) => {
+      const me = await this.driverRow(tx, driverId, true);
+      const [row] = await tx
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.driverId, driverId)))
+        .for('update');
+      if (!row) throw orderNotFound();
+      if (!OFFER_STATUSES.includes(row.status)) throw conflict('ORDER_STATUS', `The order is ${row.status}; it cannot be given back now`);
+      if ((await this.answered(tx, driverId, orderId)) !== 'accepted') throw conflict('ORDER_ASSIGNED', 'The admin gave him this order; only the admin moves it');
+      // The admins' "no captain" alert may come again for it.
+      await tx.update(orders).set({ driverId: null, takenAt: null, driverFee: null, atStoreAt: null, noDriverAlertedAt: null }).where(eq(orders.id, orderId));
+      await tx.insert(orderSkips).values({ orderId, driverId }).onDuplicateKeyUpdate({ set: { driverId } });
+      return { row, result: await this.refuse(tx, me, orderId, 'given_back') };
+    });
+    this.live.orderChanged(row, { id: orderId });
+    void this.orders.offerToDrivers(orderId).catch((err: unknown) => this.log.warn(`Order ${orderId} given back, not offered live: ${String(err)}`));
+    this.tellRefusal(driverId, result);
+    return result;
+  }
+
+  /** What he already answered this offer with. */
+  private async answered(tx: Db | Tx, driverId: number, orderId: number): Promise<DriverAnswer | undefined> {
+    const [row] = await tx
+      .select({ answer: driverAnswers.answer })
+      .from(driverAnswers)
+      .where(and(eq(driverAnswers.driverId, driverId), eq(driverAnswers.orderId, orderId)));
+    return row?.answer;
+  }
+
+  /** Counts a refusal on his locked row, with the warning or the block it brings. */
+  private async refuse(tx: Tx, me: DriverRow, orderId: number, answer: Exclude<DriverAnswer, 'accepted'>): Promise<SkipResult> {
+    const driverId = me.userId;
+    const now = new Date();
+    await tx.insert(driverAnswers).values({ driverId, orderId, answer }).onDuplicateKeyUpdate({ set: { answer } });
+    const rules = await this.settings.get(tx);
+    const skipsInRow = me.skipsInRow + 1;
+    const outcome = skipOutcome(skipsInRow, rules);
+    if (outcome === 'block') {
+      // Whole seconds, as the column keeps it.
+      const until = minutesAfter(now, rules.blockMinutes);
+      until.setMilliseconds(0);
+      await tx.update(drivers).set({ skipsInRow: 0, blockedUntil: until }).where(eq(drivers.userId, driverId));
+      return { outcome, skipsInRow: 0, blockedUntil: until.toISOString() };
+    }
+    await tx.update(drivers).set({ skipsInRow }).where(eq(drivers.userId, driverId));
+    return { ...uncounted(me), outcome, skipsInRow };
+  }
+
+  /** The warning and the block also come by push [Owner, 2026-11-25]. */
+  private tellRefusal(driverId: number, result: SkipResult): void {
     if (result.outcome === 'warn') {
       const count = String(result.skipsInRow);
       this.notices.tell([driverId], (locale) => notice('skip_warning', locale, { count }), { path: '/driver', keep: true });
@@ -263,7 +338,17 @@ export class DriversService {
       const time = new Date(result.blockedUntil).toLocaleTimeString('en-US', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' });
       this.notices.tell([driverId], (locale) => notice('skip_block', locale, { time }), { path: '/driver', keep: true });
     }
-    return result;
+  }
+
+  /** نسبة القبول of each of these men. */
+  private async acceptance(ids: number[]): Promise<Map<number, AcceptanceRate>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: driverAnswers.driverId, accepted: sql<number>`sum(${driverAnswers.answer} = 'accepted')`, all: count() })
+      .from(driverAnswers)
+      .where(inArray(driverAnswers.driverId, ids))
+      .groupBy(driverAnswers.driverId);
+    return new Map(rows.map((r) => [r.id, acceptanceRate(Number(r.accepted), r.all - Number(r.accepted))]));
   }
 
   // His orders.
@@ -336,6 +421,7 @@ export class DriversService {
       walletPaid: order.walletPaid,
       pointsPaid: order.pointsPaid,
       tip: order.tip,
+      canGiveBack: OFFER_STATUSES.includes(order.status) && (await this.answered(this.db, driverId, orderId)) === 'accepted',
       asksCollected: asksCollected({ mode: order.mode, sendWhat: order.sendWhat, due: cashDue(order) }),
     };
   }
@@ -348,6 +434,8 @@ export class DriversService {
    */
   async step(driverId: number, orderId: number, action: DriverAction, collected?: number): Promise<DriverOrderDetails> {
     const { row, status, moved, extra } = await this.db.transaction(async (tx) => {
+      // His own row first, as accepting and giving back lock it.
+      if (action === 'delivered') await this.driverRow(tx, driverId, true);
       const [row] = await tx
         .select()
         .from(orders)
@@ -373,6 +461,7 @@ export class DriversService {
       if (change.status === 'delivered') {
         await this.orders.delivered(tx, row);
         await this.speedPointsFor(tx, row);
+        await tx.update(drivers).set({ skipsInRow: 0 }).where(eq(drivers.userId, driverId));
         if (taking) {
           await tx.update(orders).set({ cashCollected: collected }).where(eq(orders.id, orderId));
           await this.wallet.change(tx, row.customerId, orderId, cashExtra(collected, due));
@@ -444,8 +533,8 @@ export class DriversService {
     }
     const rows = await this.db.select({ user: users, driver: drivers }).from(users).leftJoin(drivers, eq(drivers.userId, users.id)).where(and(...where)).orderBy(asc(users.id));
     const ids = rows.map((r) => r.user.id);
-    const [working, missing] = await Promise.all([this.workingIds(ids), this.documentsMissing(ids)]);
-    return rows.map((r) => toDriverAccount(r.user, r.driver, working.has(r.user.id), meId, missing.get(r.user.id) ?? DRIVER_DOCUMENT_KINDS.length));
+    const [working, missing, rates] = await Promise.all([this.workingIds(ids), this.documentsMissing(ids), this.acceptance(ids)]);
+    return rows.map((r) => toDriverAccount(r.user, r.driver, working.has(r.user.id), meId, missing.get(r.user.id) ?? DRIVER_DOCUMENT_KINDS.length, rates.get(r.user.id)));
   }
 
   async create(meId: number, body: CreateAdminDto): Promise<CreatedAccount> {
@@ -616,8 +705,8 @@ export class DriversService {
       .leftJoin(drivers, eq(drivers.userId, users.id))
       .where(and(eq(users.id, id), eq(users.role, 'driver'), isNull(users.deletedAt)));
     if (!row) throw driverNotFound();
-    const [working, missing] = await Promise.all([this.workingIds([id]), this.documentsMissing([id])]);
-    return toDriverAccount(row.user, row.driver, working.has(id), meId, missing.get(id) ?? DRIVER_DOCUMENT_KINDS.length);
+    const [working, missing, rates] = await Promise.all([this.workingIds([id]), this.documentsMissing([id]), this.acceptance([id])]);
+    return toDriverAccount(row.user, row.driver, working.has(id), meId, missing.get(id) ?? DRIVER_DOCUMENT_KINDS.length, rates.get(id));
   }
 
   /** Item 14: how many of the four documents each delivery man still lacks. */
@@ -687,14 +776,19 @@ export class DriversService {
 
   /** The order locked, when it is still an offer. */
   private async lockOffer(tx: Tx, orderId: number): Promise<OrderRow> {
+    const order = await this.openOffer(tx, orderId);
+    if (!order) throw conflict('OFFER_TAKEN', 'This offer is no longer open');
+    return order;
+  }
+
+  private async openOffer(tx: Tx, orderId: number): Promise<OrderRow | undefined> {
     const [row] = await tx
       .select({ order: orders, deliveredBy: stores.deliveredBy })
       .from(orders)
       .innerJoin(stores, eq(stores.id, orders.storeId))
       .where(eq(orders.id, orderId))
       .for('update');
-    if (!row || !isOffer(row.order, row.deliveredBy)) throw conflict('OFFER_TAKEN', 'This offer is no longer open');
-    return row.order;
+    return row && isOffer(row.order, row.deliveredBy) ? row.order : undefined;
   }
 }
 
@@ -712,7 +806,7 @@ function toDriverOrder(order: OrderRow, store: { name: string }, area: string | 
   };
 }
 
-function toDriverAccount(user: UserRow, driver: DriverRow | null, onShift: boolean, meId: number, documentsMissing: number): DriverAccount {
+function toDriverAccount(user: UserRow, driver: DriverRow | null, onShift: boolean, meId: number, documentsMissing: number, acceptance = acceptanceRate(0, 0)): DriverAccount {
   const now = new Date();
   return {
     ...toStaffAccount(user, meId),
@@ -721,8 +815,12 @@ function toDriverAccount(user: UserRow, driver: DriverRow | null, onShift: boole
     schedule: driver?.schedule ?? null,
     fee: driver ? feeRuleOf(driver) : null,
     documentsMissing,
+    acceptance,
   };
 }
+
+/** Where he stands, with nothing counted. */
+const uncounted = (me: DriverRow): SkipResult => ({ outcome: null, skipsInRow: me.skipsInRow, blockedUntil: iso(me.blockedUntil && me.blockedUntil > new Date() ? me.blockedUntil : null) });
 
 /** His own fee rule, when the admin set all three. */
 /** C1: an order priced by the distance table pays its row's captain amount. */

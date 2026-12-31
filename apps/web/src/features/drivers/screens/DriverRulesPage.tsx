@@ -15,8 +15,8 @@ const FIELDS: { key: keyof DriverRules; label: string; min: number; max: number 
   { key: 'extendMinutes', label: 'مدة التمديد (دقيقة)', min: 5, max: 480 },
   { key: 'extendMax', label: 'أقصى عدد للتمديد', min: 0, max: 10 },
   { key: 'offerSeconds', label: 'مدة عرض الطلب (ثانية)', min: 10, max: 600 },
-  { key: 'skipWarn', label: 'تحذير بعد تخطي (طلب متتالي)', min: 1, max: 20 },
-  { key: 'skipBlock', label: 'إيقاف بعد تخطي (طلب متتالي)', min: 1, max: 20 },
+  { key: 'skipWarn', label: 'تحذير بعد رفض (طلب متتالي)', min: 1, max: 20 },
+  { key: 'skipBlock', label: 'إيقاف بعد رفض (طلب متتالي)', min: 1, max: 20 },
   { key: 'blockMinutes', label: 'مدة الإيقاف (دقيقة)', min: 1, max: 1440 },
 ];
 
@@ -98,7 +98,7 @@ function RulesForm({ initial }: { initial: DriverSettings }) {
             />
           ))}
         </div>
-        <p className="text-xs text-tw-ink-2">يظهر الطلب الجديد لكل المندوبين في الشفت، وإذا لم يقبله أحد يظهر مرة أخرى. لا يُحسب تخطي إلا عند الضغط على «تخطي».</p>
+        <p className="text-xs text-tw-ink-2">يظهر الطلب الجديد لكل المندوبين في الشفت، وإذا لم يقبله أحد يظهر مرة أخرى. يُحسب رفض عند الضغط على «تخطي»، أو ترك الطلب حتى ينتهي وقته وهو ظاهر أمامه وليس معه طلب آخر، أو إرجاع طلب قبله. يبدأ العد من جديد بعد توصيل طلب أو انتهاء الإيقاف.</p>
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-tw-line p-4 sm:p-5">

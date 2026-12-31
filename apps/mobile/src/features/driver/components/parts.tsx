@@ -1,4 +1,4 @@
-import { type DriverOffer, formatMoney } from '@tawsela/shared';
+import { type DriverOffer, formatMoney, type SkipResult } from '@tawsela/shared';
 import { router } from 'expo-router';
 import { Banknote, MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -29,6 +29,15 @@ export function useNow(on: boolean, everyMs = 1000): number {
   return now;
 }
 
+/** Says the warning or the pause a refusal brought (§10); push brings it too. */
+export function useRefusalSaid() {
+  const t = useT();
+  return (r: SkipResult) => {
+    if (r.outcome === 'warn') toast.show(t('driver.skipWarning', { count: r.skipsInRow }), 'error');
+    if (r.outcome === 'block' && r.blockedUntil) toast.show(t('driver.blocked', { time: cairoTime(r.blockedUntil) }), 'error');
+  };
+}
+
 /**
  * قبول and تخطي, from the popup or a card. Accepting opens the order; a skip may bring the warning
  * or the block (§10), shown at once (push comes with Phase 16). The answer is followed through
@@ -36,7 +45,7 @@ export function useNow(on: boolean, everyMs = 1000): number {
  * would run.
  */
 export function useAnswerOffer() {
-  const t = useT();
+  const said = useRefusalSaid();
   const accept = useAcceptOffer();
   const skip = useSkipOffer();
   const failed = (e: unknown) => toast.show(errorMessage(e), 'error');
@@ -50,10 +59,7 @@ export function useAnswerOffer() {
     skip: (id: number) =>
       void skip
         .mutateAsync(id)
-        .then((r) => {
-          if (r.outcome === 'warn') toast.show(t('driver.skipWarning', { count: r.skipsInRow }), 'error');
-          if (r.outcome === 'block' && r.blockedUntil) toast.show(t('driver.blocked', { time: cairoTime(r.blockedUntil) }), 'error');
-        })
+        .then(said)
         .catch(failed),
   };
 }

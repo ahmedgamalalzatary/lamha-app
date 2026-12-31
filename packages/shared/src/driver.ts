@@ -54,11 +54,11 @@ export interface DriverRules {
   extendMinutes: number;
   /** …at most this many times a shift. */
   extendMax: number;
-  /** An offer counts down this long, then shows again to everyone (no skip counted) [Owner, 2026-11-25]. */
+  /** An offer counts down this long, then shows again to everyone; a whole one with no answer is a refusal [Owner, 2026-12-31]. */
   offerSeconds: number;
-  /** Skips in a row that bring a warning… */
+  /** Refusals in a row that bring a warning… */
   skipWarn: number;
-  /** …and a block of blockMinutes. A block or an accepted order starts the count again. */
+  /** …and a block of blockMinutes. A block or a delivered order starts the count again [Owner, 2026-12-31]. */
   skipBlock: number;
   blockMinutes: number;
 }
@@ -160,7 +160,26 @@ export function canStartShift(shift: ShiftTime, now: Date, rules: DriverRules): 
   return now >= from && now <= to;
 }
 
-/** What a skip brings, from the skips in a row it makes. */
+/**
+ * What a delivery man may answer an offer with (owner, 2026-12-31). Everything but accepted is a refusal:
+ * تخطي, a countdown that ended on his screen with no answer, and an order he took and gave back.
+ */
+export const DRIVER_ANSWERS = ['accepted', 'skipped', 'ignored', 'given_back'] as const;
+export type DriverAnswer = (typeof DRIVER_ANSWERS)[number];
+
+/** نسبة القبول: the whole percent he accepted of what he answered; null before his first answer. */
+export interface AcceptanceRate {
+  accepted: number;
+  refused: number;
+  rate: number | null;
+}
+
+export function acceptanceRate(accepted: number, refused: number): AcceptanceRate {
+  const all = accepted + refused;
+  return { accepted, refused, rate: all ? Math.round((accepted / all) * 100) : null };
+}
+
+/** What a refusal brings, from the refusals in a row it makes. */
 export function skipOutcome(skipsInRow: number, rules: DriverRules): 'warn' | 'block' | null {
   if (skipsInRow >= rules.skipBlock) return 'block';
   if (skipsInRow >= rules.skipWarn) return 'warn';
@@ -198,9 +217,11 @@ export interface DriverShiftState {
   endsAt: string | null;
   extensionsLeft: number;
   extendMinutes: number;
-  /** A block for skipping, until this time. */
+  /** A block for refusing offers, until this time. */
   blockedUntil: string | null;
+  /** Refusals in a row: skipped, ignored or given back. */
   skipsInRow: number;
+  acceptance: AcceptanceRate;
   offerSeconds: number;
   /** نوبات عملي: the week he follows (his own, or the global one). */
   week: WeekSchedule;
@@ -246,7 +267,7 @@ export interface DriverOfferEvent {
   pickup: LatLng | null;
 }
 
-/** What a skip brought. */
+/** What a refusal brought. */
 export interface SkipResult {
   outcome: 'warn' | 'block' | null;
   skipsInRow: number;
@@ -299,6 +320,8 @@ export interface DriverOrderDetails extends DriverOrder {
   pointsPaid: number;
   /** The customer's tip (L3 #8): in the cash he collects, and all his. */
   tip: number;
+  /** He may give it back (owner, 2026-12-31): he took it himself and has not left the store with it. */
+  canGiveBack: boolean;
   /** "تم التوصيل" asks what he took: the exact cash or more (asksCollected, owner 2026-12-20). */
   asksCollected: boolean;
 }
@@ -314,6 +337,8 @@ export interface DriverAccount extends StaffAccount {
   fee: DeliveryFeeRule | null;
   /** Item 14: how many of the four documents are not uploaded yet ("مستندات ناقصة"); not required to work. */
   documentsMissing: number;
+  /** نسبة القبول (owner, 2026-12-31). */
+  acceptance: AcceptanceRate;
 }
 
 /** Socket events to delivery men (§12 S3). */

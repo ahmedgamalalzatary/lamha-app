@@ -6,6 +6,7 @@ import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PressableScale } from '@/components/PressableScale';
 import { OrderChatLink } from '@/features/order-chat/components/OrderChatLink';
 import { CollectedSheet } from '../components/CollectedSheet';
@@ -19,7 +20,8 @@ import { fontSizes, radius, spacing } from '@/core/theme';
 import { createStyles, useTheme } from '@/core/theme-mode';
 import { LineChoices, LineImage } from '@/features/partner/components/parts';
 import { SendPlaces } from '@/features/send/components/SendPlaces';
-import { useDriverOrder, useDriverStep } from '../api/driver';
+import { useDriverOrder, useDriverStep, useGiveBack } from '../api/driver';
+import { useRefusalSaid } from '../components/parts';
 
 const mapLink = (p: { lat: number; lng: number }) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 /** 01xxxxxxxxx → 201xxxxxxxxx for wa.me. */
@@ -243,6 +245,7 @@ function Details({ order: o, busy, onStep }: { order: DriverOrderDetails; busy: 
           icon={Headset}
           onPress={() => router.push({ pathname: '/support-chat', params: { orderId: String(o.id), code: o.code } })}
         />
+        {o.canGiveBack ? <GiveBack orderId={o.id} /> : null}
       </ScrollView>
       <StepButton order={o} busy={busy} onStep={onStep} />
     </>
@@ -261,6 +264,36 @@ function Line({ label, amount, color }: { label: string; amount: string; color?:
         {amount}
       </AppText>
     </View>
+  );
+}
+
+/** "مش هقدر أوصّله" (owner, 2026-12-31): an order he took goes back to the others, until he leaves with it. */
+function GiveBack({ orderId }: { orderId: number }) {
+  const t = useT();
+  const giveBack = useGiveBack();
+  const said = useRefusalSaid();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button label={t('driver.giveBack')} variant="ghost" loading={giveBack.isPending} onPress={() => setAsking(true)} />
+      <ConfirmDialog
+        visible={asking}
+        title={t('driver.giveBack')}
+        message={t('driver.giveBackBody')}
+        confirmLabel={t('driver.giveBackConfirm')}
+        onConfirm={() => {
+          setAsking(false);
+          giveBack
+            .mutateAsync(orderId)
+            .then((r) => {
+              router.back();
+              said(r);
+            })
+            .catch((e: unknown) => toast.show(errorMessage(e), 'error'));
+        }}
+        onCancel={() => setAsking(false)}
+      />
+    </>
   );
 }
 

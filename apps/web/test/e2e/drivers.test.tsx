@@ -58,6 +58,26 @@ describe('المندوبين (contract §10, §11; real API)', () => {
     expect(driver!.role).toBe('driver');
   });
 
+  it('shows each man\'s acceptance rate, and a dash before his first answer (owner, 2026-12-31)', async () => {
+    const id = await insertUser('driver', '01011111111', 'كريم', 'سعيد');
+    await insertUser('driver', '01022222222', 'سامح', 'علي');
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    for (const answer of ['accepted', 'accepted', 'ignored']) {
+      const order = await sql<ResultSetHeader>(
+        `INSERT INTO orders (customer_id, store_id, request_id, status, mode, phone, note, items_total, delivery_fee, total, payout_option, app_percent, app_share, store_gets, store_from_driver)
+         VALUES (?, ?, UUID(), 'preparing', 'delivery', '01554459196', '', 170, 30, 200, 'app_share', 10, 17, 153, 153)`,
+        [customer, store],
+      );
+      await sql('INSERT INTO driver_answers (driver_id, order_id, answer) VALUES (?, ?, ?)', [id, order.insertId, answer]);
+    }
+    renderWith(<DriversPage />);
+    const row = (await screen.findByText('كريم سعيد')).closest('tr')!;
+    expect(within(row).getByRole('cell', { name: '67% قبل 2 ورفض 1' })).toBeInTheDocument();
+    const none = screen.getByText('سامح علي').closest('tr')!;
+    expect(within(none).getByRole('cell', { name: '—' })).toBeInTheDocument();
+  });
+
   it('gives one delivery man his own week, and starts his shift after his window closed', async () => {
     await everyDay(-60);
     const id = await insertUser('driver', '01011111111', 'كريم', 'سعيد');
@@ -126,9 +146,9 @@ describe('نوبات العمل والقواعد (contract §15.1 #5; real API)'
     fireEvent.change(screen.getByLabelText('الأحد من'), { target: { value: '10:00' } });
     fireEvent.change(screen.getByLabelText('الأحد إلى'), { target: { value: '01:00' } });
     expect(screen.getByText('ينتهي في اليوم التالي')).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('إيقاف بعد تخطي (طلب متتالي)'));
+    await user.clear(screen.getByLabelText('إيقاف بعد رفض (طلب متتالي)'));
     expect(screen.getByRole('button', { name: 'حفظ' })).toBeDisabled();
-    await user.type(screen.getByLabelText('إيقاف بعد تخطي (طلب متتالي)'), '4');
+    await user.type(screen.getByLabelText('إيقاف بعد رفض (طلب متتالي)'), '4');
     await user.click(screen.getByRole('button', { name: 'حفظ' }));
 
     expect(await screen.findByText('تم حفظ التغييرات')).toBeInTheDocument();

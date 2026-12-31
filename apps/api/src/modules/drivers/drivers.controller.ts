@@ -97,9 +97,16 @@ export class DriverController {
 
   @Post('offers/:id/skip')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Counts a skip in a row: a warning after 2, a 15 min block after 3' })
+  @ApiOperation({ summary: 'A refusal; in a row they bring a warning after 2, a 15 min block after 3' })
   skip(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<SkipResult> {
     return this.drivers.skip(me.id, id);
+  }
+
+  @Post('offers/:id/ignore')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Its countdown ended on his screen with no answer: a refusal, once an order; nothing when it was taken, or he carries one' })
+  ignore(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<SkipResult> {
+    return this.drivers.ignore(me.id, id);
   }
 
   @Post('position')
@@ -140,6 +147,14 @@ export class DriverController {
   @HttpCode(HttpStatus.NO_CONTENT)
   readChat(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.orderChat.read('driver', me.id, id);
+  }
+
+  // Declared before orders/:id/:action too.
+  @Post('orders/:id/give-back')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Gives back an order he took, until he leaves with it: a refusal, and the others are offered it (409 ORDER_STATUS, ORDER_ASSIGNED)' })
+  giveBack(@CurrentUser() me: AuthUser, @Param('id', ParseIntPipe) id: number): Promise<SkipResult> {
+    return this.drivers.giveBack(me.id, id);
   }
 
   @Post('orders/:id/:action')

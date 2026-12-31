@@ -1,5 +1,5 @@
 import { type DriverShiftState, formatMoney } from '@tawsela/shared';
-import { Ban, CalendarClock, Power, TimerReset } from 'lucide-react-native';
+import { CalendarClock, Power, TimerReset } from 'lucide-react-native';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { createStyles, useTheme } from '@/core/theme-mode';
 import { useDriverEarnings, useDriverOffers, useDriverShift, useShiftAction } from '../api/driver';
 import { LocationGate, useLocationOn } from '../components/LocationGate';
 import { NoOrdersNow } from '../components/NoOrdersNow';
+import { PauseCard } from '../components/PauseCard';
 import { cairoTime, OfferCard, useNow } from '../components/parts';
 
 /**
@@ -78,14 +79,7 @@ export function DriverHomeScreen() {
           ListHeaderComponent={
             <View style={styles.top}>
               <StatusCard state={shift.data} offers={list.length} />
-              {shift.data.blockedUntil ? (
-                <View accessibilityRole="alert" style={styles.blocked}>
-                  <Ban size={20} color={colors.onColor} />
-                  <AppText size={13.5} color={colors.onColor} style={styles.grow}>
-                    {t('driver.blocked', { time: cairoTime(shift.data.blockedUntil) })}
-                  </AppText>
-                </View>
-              ) : null}
+              {shift.data.blockedUntil ? <PauseCard key={shift.data.blockedUntil} until={shift.data.blockedUntil} onEnd={reload} /> : null}
               <ShiftCard state={shift.data} />
             </View>
           }
@@ -120,6 +114,12 @@ function StatusCard({ state, offers }: { state: DriverShiftState; offers: number
         {line ? (
           <AppText size={12.5} color={colors.ink3} numberOfLines={1}>
             {line}
+          </AppText>
+        ) : null}
+        {/* Owner, 2026-12-31; none before his first answer, or from an older API. */}
+        {state.acceptance?.rate != null ? (
+          <AppText size={12.5} color={colors.ink3}>
+            {t('driver.acceptance', { rate: state.acceptance.rate })}
           </AppText>
         ) : null}
       </View>
@@ -268,7 +268,6 @@ const useStyles = createStyles(({ colors, shadows }) => ({
     borderRadius: radius.md,
     backgroundColor: colors.danger50,
   },
-  blocked: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.danger, borderRadius: radius.lg, padding: spacing.md, ...shadows.lift },
   centred: { textAlign: 'center' },
   grow: { flex: 1 },
 }));

@@ -1,4 +1,4 @@
-import { DRIVER_DOCUMENT_KINDS, type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
+import { DRIVER_ANSWERS, DRIVER_DOCUMENT_KINDS, type SpeedLevel, type WeekSchedule } from '@tawsela/shared';
 import { datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/mysql-core';
 import { degrees } from './addresses.schema.js';
 import { orders } from './orders.schema.js';
@@ -84,6 +84,26 @@ export const orderSkips = mysqlTable(
     at: timestamp('at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.orderId, t.driverId] })],
+);
+
+/**
+ * What he answered an offer with, one row per order (owner, 2026-12-31): his acceptance rate counts them.
+ * Ignoring becomes an accept when he takes it after all; an accept he gives back becomes a refusal. An
+ * order the admin gave him has none.
+ */
+export const driverAnswers = mysqlTable(
+  'driver_answers',
+  {
+    driverId: id('driver_id')
+      .notNull()
+      .references(() => users.id),
+    orderId: id('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    answer: mysqlEnum('answer', DRIVER_ANSWERS).notNull(),
+    at: timestamp('at').notNull().defaultNow().onUpdateNow(),
+  },
+  (t) => [primaryKey({ columns: [t.driverId, t.orderId] })],
 );
 
 /** "تم الصرف": speed points the admin paid him in cash, at that day's point value. */

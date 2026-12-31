@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
-import { fireEvent, screen, waitFor } from 'expo-router/testing-library';
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { Vibration } from 'react-native';
 import { ToastHost, toast } from '@/components/Toast';
@@ -318,14 +318,65 @@ describe('the delivery man\'s app (contract §10; real API and live socket)', ()
     await pressFirst(`تخطّي #${code(ids[0]!)}`);
     await screen.findAllByText(`مشوار جديد #${code(ids[1]!)}`);
     await pressFirst(`تخطّي #${code(ids[1]!)}`);
-    expect(await screen.findByText('تخطيت 2 طلب ورا بعض، لو تخطيت تاني هيتوقف استقبالك للطلبات مؤقتاً')).toBeTruthy();
+    expect(await screen.findByText('رفضت أو سيبت 2 طلب ورا بعض، مرة كمان وهيتوقف استقبالك للطلبات مؤقتاً')).toBeTruthy();
     await screen.findAllByText(`مشوار جديد #${code(ids[2]!)}`);
     await pressFirst(`تخطّي #${code(ids[2]!)}`);
 
-    expect((await screen.findAllByText(/^إيقاف مؤقت بسبب تخطي الطلبات، هترجع تستقبل طلبات الساعة /)).length).toBeGreaterThan(0);
+    expect(await screen.findByText('تم إيقاف استقبال الطلبات مؤقتاً')).toBeTruthy();
+    expect(screen.getByText(/^يُستأنف الاستقبال خلال 1[45]:\d\d$/)).toBeTruthy();
     expect(await screen.findByText('مفيش طلبات دلوقتي')).toBeTruthy();
     const [me] = await sql<{ blocked_until: Date | null }[]>('SELECT blocked_until FROM drivers WHERE user_id = ?', [driver]);
     expect(me!.blocked_until).toEqual(expect.any(Date));
+  });
+
+  it('a pause counts down, and work comes back by itself when it ends (owner, 2026-12-31)', async () => {
+    await call('/driver/shift/start', driverToken);
+    await renderApp(ROUTES, { initialUrl: '/driver' });
+    // Paused once the screen is up: a countdown started while it renders would run on the fake timers.
+    await screen.findByText('مفيش طلبات دلوقتي');
+    await sql('INSERT INTO drivers (user_id, blocked_until) VALUES (?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 6 SECOND)) ON DUPLICATE KEY UPDATE blocked_until = VALUES(blocked_until)', [driver]);
+    const id = await insertOrder('preparing');
+    await press('حدّث');
+    expect(await screen.findByText(/^يُستأنف الاستقبال خلال 00:0\d$/)).toBeTruthy();
+    expect(screen.queryByText(`مشوار جديد #${code(id)}`)).toBeNull();
+    expect((await screen.findAllByText(`مشوار جديد #${code(id)}`, {}, { timeout: 12_000 })).length).toBeGreaterThan(0);
+    expect(screen.queryByText('تم إيقاف استقبال الطلبات مؤقتاً')).toBeNull();
+  }, 25_000);
+
+  it('an offer left to run out on the screen is a refusal, once, and he can still take it (owner, 2026-12-31)', async () => {
+    await sql('UPDATE driver_settings SET offer_seconds = 9');
+    await call('/driver/shift/start', driverToken);
+    const id = await insertOrder('preparing');
+    await renderApp(ROUTES, { initialUrl: '/driver' });
+    await screen.findAllByText(`مشوار جديد #${code(id)}`);
+    const answers = () => sql<{ answer: string }[]>('SELECT answer FROM driver_answers');
+    expect(await answers()).toEqual([]);
+    await waitFor(async () => expect(await answers()).toEqual([{ answer: 'ignored' }]), { timeout: 22_000, interval: 500 });
+    expect(await screen.findByText('نسبة القبول 0%')).toBeTruthy();
+    await pressFirst(`اقبل المشوار #${code(id)}`);
+    expect(await screen.findByText(`تفاصيل الطلب #${code(id)}`)).toBeTruthy();
+    expect(await answers()).toEqual([{ answer: 'accepted' }]);
+  }, 40_000);
+
+  it('gives back an order he took, after a question; one the admin gave him has no such button (owner, 2026-12-31)', async () => {
+    await call('/driver/shift/start', driverToken);
+    const id = await insertOrder('preparing');
+    const given = await insertOrder('preparing', driver);
+    await call(`/driver/offers/${id}/accept`, driverToken);
+    await renderApp(ROUTES, { initialUrl: '/driver/current' });
+    await fireEvent.press(await screen.findByRole('button', { name: `تفاصيل الطلب #${code(given)}` }));
+    expect(await screen.findByText('روح استلم من')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'مش هقدر أوصّله' })).toBeNull();
+    await act(async () => router.back());
+
+    await fireEvent.press(await screen.findByRole('button', { name: `تفاصيل الطلب #${code(id)}` }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'مش هقدر أوصّله' }));
+    expect(screen.getByText('الطلب هيتعرض على مناديب تانيين ومش هيظهرلك تاني، وهيتحسب عليك رفض.')).toBeTruthy();
+    await press('رجّع الطلب');
+    await waitFor(() => expect(screen).toHavePathname('/driver/current'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: `تفاصيل الطلب #${code(id)}` })).toBeNull());
+    expect(await sql('SELECT driver_id FROM orders WHERE id = ?', [id])).toEqual([{ driver_id: null }]);
+    expect(await sql('SELECT answer FROM driver_answers')).toEqual([{ answer: 'given_back' }]);
   });
 
   it('his order: at the store, out for delivery, delivered', async () => {

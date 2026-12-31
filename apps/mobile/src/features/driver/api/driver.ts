@@ -80,6 +80,26 @@ export function useSkipOffer() {
   });
 }
 
+/** An offer whose whole countdown ran on his screen with no answer (owner, 2026-12-31); the answer is as a skip's. */
+export function useIgnoreOffer() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: number) => api<SkipResult>(`/driver/offers/${orderId}/ignore`, { method: 'POST' }),
+    onSettled: () => queries.invalidateQueries({ queryKey: driverKey }),
+  });
+}
+
+/** He gives back an order he took: it is no longer his to read. */
+export function useGiveBack() {
+  const queries = useQueryClient();
+  const id = useDriverId();
+  return useMutation({
+    mutationFn: (orderId: number) => api<SkipResult>(`/driver/orders/${orderId}/give-back`, { method: 'POST' }),
+    onSuccess: (_, orderId) => queries.invalidateQueries({ queryKey: driverKey, predicate: (q) => !(q.queryKey[1] === id && q.queryKey[2] === 'order' && q.queryKey[3] === orderId) }),
+    onError: () => queries.invalidateQueries({ queryKey: driverKey }),
+  });
+}
+
 /** الطلبات الحالية. */
 export function useDriverOrders() {
   const id = useDriverId();

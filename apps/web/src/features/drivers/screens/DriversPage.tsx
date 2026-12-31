@@ -117,6 +117,20 @@ export function DriversPage() {
             { key: 'phone', label: 'رقم الهاتف', value: (d) => d.phone, render: (d) => <span dir="ltr">{d.phone}</span> },
             { key: 'account', label: 'الحساب', value: (d) => (d.disabled ? 'موقوف' : 'نشط'), render: (d) => (d.disabled ? <Pill tone="danger">موقوف</Pill> : <Pill tone="ok">نشط</Pill>) },
             { key: 'shift', label: 'الشفت', value: (d) => (d.blockedUntil ? 2 : d.onShift ? 0 : 1), render: (d) => <ShiftPill driver={d} /> },
+            {
+              key: 'acceptance',
+              label: 'نسبة القبول',
+              value: (d) => d.acceptance.rate,
+              // Accepted ÷ (accepted + skipped, ignored or given back) (owner, 2026-12-31).
+              render: ({ acceptance: a }) =>
+                a.rate === null ? (
+                  '—'
+                ) : (
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-semibold">{a.rate}%</span> <span className="text-xs text-tw-ink-2">{`قبل ${a.accepted} ورفض ${a.refused}`}</span>
+                  </span>
+                ),
+            },
             { key: 'week', label: 'النوبات', value: (d) => (d.schedule ? 'جدول خاص' : 'الجدول العام') },
             { key: 'fee', label: 'الرسوم', value: (d) => (d.fee ? 'رسوم خاصة' : 'رسوم العميل') },
             {

@@ -72,7 +72,7 @@ const TEXTS: Texts = {
   order_picked_up: { ar: { title: 'تم استلام طلبك', body: 'بالهنا والشفا! كيف كان طلبك #{code}؟' }, en: { title: 'Order picked up', body: 'Enjoy! How was order #{code}?' } },
   new_order: { ar: { title: 'طلب جديد', body: 'وصلك طلب جديد #{code}' }, en: { title: 'New order', body: 'You have a new order #{code}' } },
   offer: { ar: { title: 'طلب جديد متاح', body: 'طلب #{code} من {store} متاح الآن' }, en: { title: 'New order available', body: 'Order #{code} from {store} is available' } },
-  skip_warning: { ar: { title: 'تنبيه', body: 'تخطيت {count} طلبات متتالية. التخطي مرة أخرى يوقف حسابك مؤقتاً' }, en: { title: 'Warning', body: 'You skipped {count} orders in a row. One more pauses your account' } },
+  skip_warning: { ar: { title: 'تنبيه', body: 'لم تقبل {count} طلبات متتالية. مرة أخرى ويتوقف استقبالك للطلبات مؤقتاً' }, en: { title: 'Warning', body: 'You turned down {count} orders in a row. One more pauses new orders for a while' } },
   skip_block: { ar: { title: 'تم إيقافك مؤقتاً', body: 'لن تصلك طلبات حتى {time}' }, en: { title: 'Paused', body: 'No offers until {time}' } },
   driver_fine: { ar: { title: 'خصم جديد', body: 'تم خصم {amount}: {reason}' }, en: { title: 'New deduction', body: '{amount} deducted: {reason}' } },
   // Filled by requestPricedNotice; kept here so every kind has words.

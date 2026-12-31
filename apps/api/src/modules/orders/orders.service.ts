@@ -754,7 +754,7 @@ export class OrdersService implements OnModuleInit {
    * Every working delivery man is offered the order at once (§10). The live event carries the offer,
    * and only to them, so no phone has to ask for it (load test 11).
    */
-  private async offerToDrivers(id: number): Promise<void> {
+  async offerToDrivers(id: number): Promise<void> {
     const event = await offerEvent(this.db, id);
     // Taken or cancelled meanwhile: nothing to offer.
     if (!event) return;
