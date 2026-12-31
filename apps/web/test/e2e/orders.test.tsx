@@ -92,16 +92,14 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
     expect(within(row).getByText('قيد المراجعة')).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'الحالة: الكل' }));
-    const statuses = screen.getByRole('group', { name: 'الحالات' });
-    // Each status with its count.
-    expect(within(statuses).getByRole('checkbox', { name: 'قيد المراجعة 2' })).toBeInTheDocument();
-    await user.click(within(statuses).getByRole('checkbox', { name: 'تم التوصيل 1' }));
+    // The tabs (owner, 2026-12-31), each with its count; الكل at first.
+    const tabs = screen.getByRole('tablist', { name: 'حالات الطلبات' });
+    expect(within(tabs).getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['الكل 3', 'قيد المراجعة 2', 'قيد التجهيز 0', 'جارية التوصيل 0', 'تم التسليم 1', 'ملغاة 0']);
+    expect(within(tabs).getByRole('tab', { name: 'الكل 3' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(within(tabs).getByRole('tab', { name: 'تم التسليم 1' }));
     await waitFor(() => expect(screen.queryByText('200.00 ج.م')).toBeNull());
     expect(screen.getByText('300.00 ج.م')).toBeInTheDocument();
-    await user.click(within(statuses).getByRole('checkbox', { name: 'ملغي 0' }));
-    expect(screen.getByRole('button', { name: 'الحالة: 2 حالات' })).toBeInTheDocument();
-    await user.click(within(statuses).getByRole('checkbox', { name: 'الكل 3' }));
+    await user.click(within(tabs).getByRole('tab', { name: 'الكل 3' }));
     expect(await screen.findByText('200.00 ج.م')).toBeInTheDocument();
 
     // The search narrows the rows while typing, by the code among the rest.
@@ -154,10 +152,47 @@ describe('الطلبات: the orders table (contract §11; real API)', () => {
       renderWith(<OrdersRoute />);
       expect(await screen.findByText('410.00 ج.م')).toBeInTheDocument();
       expect(screen.queryByText('275.00 ج.م')).toBeNull();
-      expect(screen.getByRole('button', { name: 'الحالة: قيد التجهيز' })).toBeInTheDocument();
+      expect(await screen.findByRole('tab', { name: 'قيد التجهيز 1' })).toHaveAttribute('aria-selected', 'true');
     } finally {
       window.history.pushState({}, '', '/');
     }
+  });
+
+  it('a tab holds every status that belongs to it: waiting for approval, ready and rejected are never lost', async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const totals = { pending_review: 101, awaiting_approval: 102, preparing: 103, ready: 104, out_for_delivery: 105, delivered: 106, rejected: 107, cancelled: 108 };
+    for (const [status, total] of Object.entries(totals)) await insertOrder({ storeId: store, customerId: customer, status, total });
+    renderWith(<OrdersPage />);
+    const user = userEvent.setup();
+    const shown = () => Object.values(totals).filter((n) => screen.queryByText(`${n}.00 ج.م`));
+    await screen.findByText('101.00 ج.م');
+    for (const [name, rows] of [
+      ['قيد المراجعة 2', [101, 102]],
+      ['قيد التجهيز 2', [103, 104]],
+      ['جارية التوصيل 1', [105]],
+      ['تم التسليم 1', [106]],
+      ['ملغاة 2', [107, 108]],
+      ['الكل 8', Object.values(totals)],
+    ] as const) {
+      await user.click(await screen.findByRole('tab', { name }));
+      await waitFor(() => expect(shown()).toEqual(rows));
+    }
+  });
+
+  it('shows when an order was handed over and how long it took', async () => {
+    const store = await insertStore({ name: 'شاورما الساقية' });
+    const customer = await insertUser('customer', '01554459196', 'منى', 'علي');
+    const id = await insertOrder({ storeId: store, customerId: customer, status: 'delivered' });
+    await sql("UPDATE orders SET created_at = FROM_UNIXTIME(?) WHERE id = ?", [Date.parse('2026-12-01T14:27:00Z') / 1000, id]);
+    await sql("INSERT INTO order_events (order_id, status, at) VALUES (?, 'delivered', FROM_UNIXTIME(?))", [id, Date.parse('2026-12-01T15:19:00Z') / 1000]);
+    renderWith(<OrdersPage />);
+    const row = (await screen.findByText(`#${100000 + id}`)).closest('tr')!;
+    expect(within(row).getByText('5:19 PM')).toBeInTheDocument();
+    expect(within(row).getByText('52 د')).toBeInTheDocument();
+    // التوصيل comes before الموعد.
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads.findIndex((h) => h?.includes('التوصيل'))).toBeLessThan(heads.findIndex((h) => h?.includes('الموعد')));
   });
 
   it('sets any status with a note; a refused step shows why in Arabic (C2)', async () => {

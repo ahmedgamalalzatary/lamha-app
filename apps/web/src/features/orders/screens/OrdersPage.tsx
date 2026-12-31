@@ -18,10 +18,10 @@ import {
   type StatusStep,
   statusJump,
 } from '@tawsela/shared';
-import { Ban, Bike, Check, ChevronDown, ClipboardList, MessagesSquare, Pencil, ReceiptText, Search, Shuffle } from 'lucide-react';
+import { Ban, Bike, ClipboardList, MessagesSquare, Pencil, ReceiptText, Search, Shuffle } from 'lucide-react';
 import { CancelReasonFields, NO_REASON, reasonReady, type ReasonValue } from '@/components/CancelReasonFields';
 import Link from 'next/link';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ApiRequestError } from '@/core/api/create-api';
 import { errorMessage } from '@/core/api/error-message';
 import { type Column, DataTable } from '@/components/DataTable';
@@ -35,8 +35,25 @@ import { CaptainCell, PersonCell, PersonDialog, type Side } from './OrderPeople'
 import { OrderReceiptDialog } from './OrderReceipt';
 import { cairoDate, cairoTime, deliveryText, sinceText, spanText } from '../order-text';
 
-/** The statuses in the order flow, as the filter lists them; "بانتظار موافقة العميل" holds priced pharmacy requests (L7 #19). */
+/** The statuses in the order flow; the store's own orders page lists them as its tabs. */
 export const ORDER_TABS: OrderStatus[] = ['pending_review', 'awaiting_approval', 'preparing', 'out_for_delivery', 'ready', 'delivered', 'rejected', 'cancelled'];
+
+/**
+ * The tabs over the table (owner, 2026-12-31, Tawsilty's five after الكل). Every status is on one of them:
+ * a priced pharmacy request waiting for its customer is still in review, a ready order still at the store,
+ * and a rejected one ended like a cancelled one. The الحالة column tells them apart.
+ */
+const STATUS_TABS: { label: string; statuses: OrderStatus[] }[] = [
+  { label: 'الكل', statuses: [] },
+  { label: 'قيد المراجعة', statuses: ['pending_review', 'awaiting_approval'] },
+  { label: 'قيد التجهيز', statuses: ['preparing', 'ready'] },
+  { label: 'جارية التوصيل', statuses: ['out_for_delivery'] },
+  { label: 'تم التسليم', statuses: ['delivered'] },
+  { label: 'ملغاة', statuses: ['rejected', 'cancelled'] },
+];
+
+/** The tab a link's statuses open: the one holding the first of them, else الكل. */
+export const tabOf = (statuses: string[]) => Math.max(0, STATUS_TABS.findIndex((t) => (t.statuses as string[]).includes(statuses[0] ?? '')));
 
 /** The time now, moving every half minute: منذ stays right while the page is open. */
 function useNow(): number {
@@ -59,19 +76,20 @@ function useSettled<T>(value: T, ms: number): T {
 }
 
 /**
- * الطلبات (contract §11), one table (owner, 2026-12-20): a search that narrows the rows while typing and
- * the status filter beside it (several at once, each with its count), then Tawsilty's table as the owner
- * sent it (2026-12-18): the code with its flags and a red bar, its status, the actions, how long ago, when
- * it is wanted, who delivers, the zone, the time, the customer and the store with their buttons, the
+ * الطلبات (contract §11), a search that narrows the rows while typing (owner, 2026-12-20), the
+ * status tabs with their counts (owner, 2026-12-31), then Tawsilty's table as the owner
+ * sent it (2026-12-18): the code with its flags and a red bar, its status, the actions, how long ago, who
+ * delivers, when it is wanted, the zone, the time, the customer and the store with their buttons, the
  * captain, the handing over and the money. What an order's notes, wallet, points or cancel add comes
- * after, only when a row has it. 50 at a time, newest first. The search and the statuses stay in the
+ * after, only when a row has it. 50 at a time, newest first. The search and the tab stay in the
  * address. 🛵 gives an accepted delivery to a delivery man (Phase 13); 🧾 opens the receipt of any order.
  */
-export function OrdersPage({ initialStatus = [], initialQ = '', customerId, orderId }: { initialStatus?: OrderStatus[]; initialQ?: string; customerId?: number; orderId?: number }) {
-  const [statuses, setStatuses] = useState<OrderStatus[]>(initialStatus);
+export function OrdersPage({ initialTab = 0, initialQ = '', customerId, orderId }: { initialTab?: number; initialQ?: string; customerId?: number; orderId?: number }) {
+  const [tab, setTab] = useState(initialTab);
+  const { statuses } = STATUS_TABS[tab]!;
   const [text, setText] = useState(initialQ);
   const q = useSettled(text.trim(), 300);
-  // A2: the bell's link shows its one order, whatever its status, until the search or filter is used.
+  // A2: the bell's link shows its one order, whatever its status, until the search or a tab is used.
   const [single, setSingle] = useState(orderId);
   const orders = useAdminOrders({ status: single === undefined ? statuses : [], q: single === undefined ? q : '', customerId, orderId: single });
   const counts = useAdminOrderCounts(q, customerId);
@@ -87,7 +105,7 @@ export function OrdersPage({ initialStatus = [], initialQ = '', customerId, orde
   const can = useCan();
   const now = useNow();
 
-  // The search and the statuses stay in the address (a refresh or a shared link shows the same rows),
+  // The search and the tab stay in the address (a refresh or a shared link shows the same rows),
   // written without a navigation so the box keeps its focus.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -134,15 +152,15 @@ export function OrdersPage({ initialStatus = [], initialQ = '', customerId, orde
           />
           {orders.isFetching && !orders.isFetchingNextPage ? <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-tw/30 border-t-tw" aria-hidden /> : null}
         </div>
-        <StatusFilter
-          picked={statuses}
-          counts={counts.data}
-          onChange={(next) => {
-            setStatuses(next);
-            setSingle(undefined);
-          }}
-        />
       </div>
+      <StatusTabs
+        picked={single === undefined ? tab : null}
+        counts={counts.data}
+        onPick={(next) => {
+          setTab(next);
+          setSingle(undefined);
+        }}
+      />
 
       {orders.isPending || orders.isError ? (
         <LoadState error={orders.isError ? errorMessage(orders.error) : undefined} onRetry={() => void orders.refetch()} />
@@ -184,61 +202,29 @@ export function OrdersPage({ initialStatus = [], initialQ = '', customerId, orde
   );
 }
 
-/** الحالة beside the search: any statuses (none ticked = all), each with its count for the search shown. */
-function StatusFilter({ picked, counts, onChange }: { picked: OrderStatus[]; counts: AdminOrderCounts | undefined; onChange: (next: OrderStatus[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  // A click outside, or Escape, closes it.
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-  const total = counts ? ORDER_TABS.reduce((n, s) => n + counts[s], 0) : null;
-  const shown = picked.length === 0 ? 'الكل' : picked.length === 1 ? orderStatusLabel(picked[0]!) : `${picked.length} حالات`;
-  const toggle = (s: OrderStatus) => onChange(picked.includes(s) ? picked.filter((p) => p !== s) : ORDER_TABS.filter((t) => t === s || picked.includes(t)));
+/** Each tab with its orders for the search shown; none is picked while the bell's one order is. */
+function StatusTabs({ picked, counts, onPick }: { picked: number | null; counts: AdminOrderCounts | undefined; onPick: (tab: number) => void }) {
   return (
-    <div ref={box} className="relative">
-      <button
-        type="button"
-        aria-haspopup="true"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={`inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold ${picked.length ? 'bg-tw text-white' : 'bg-tw-50 text-tw-700 hover:bg-tw-100'}`}
-      >
-        {`الحالة: ${shown}`}
-        <ChevronDown className="size-4" aria-hidden />
-      </button>
-      {open ? (
-        <div role="group" aria-label="الحالات" className="absolute start-0 top-12 z-20 flex w-64 flex-col gap-0.5 rounded-xl border border-tw-line bg-white p-2 shadow-lg">
-          <FilterRow label="الكل" count={total} ticked={picked.length === 0} onClick={() => onChange([])} />
-          <div className="my-1 border-t border-tw-line" />
-          {ORDER_TABS.map((s) => (
-            <FilterRow key={s} label={orderStatusLabel(s)} count={counts?.[s] ?? null} ticked={picked.includes(s)} onClick={() => toggle(s)} />
-          ))}
-        </div>
-      ) : null}
+    <div role="tablist" aria-label="حالات الطلبات" className="flex gap-6 overflow-x-auto border-b border-tw-line">
+      {STATUS_TABS.map((t, i) => {
+        const on = picked === i;
+        const count = counts ? (t.statuses.length ? t.statuses : ORDER_TABS).reduce((n, s) => n + counts[s], 0) : null;
+        return (
+          <button
+            key={t.label}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            aria-label={count === null ? t.label : `${t.label} ${count}`}
+            onClick={() => onPick(i)}
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-1 pb-3 text-sm font-semibold whitespace-nowrap ${on ? 'border-tw text-tw-700' : 'border-transparent text-tw-ink-2 hover:text-tw-700'}`}
+          >
+            {t.label}
+            {count !== null ? <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs font-bold ${on ? 'bg-tw-50 text-tw-700' : 'bg-tw-input text-tw-ink-2'}`}>{count}</span> : null}
+          </button>
+        );
+      })}
     </div>
-  );
-}
-
-function FilterRow({ label, count, ticked, onClick }: { label: string; count: number | null; ticked: boolean; onClick: () => void }) {
-  return (
-    <button type="button" role="checkbox" aria-checked={ticked} aria-label={count === null ? label : `${label} ${count}`} onClick={onClick} className="flex items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-tw-surface">
-      <span className={`grid size-4 shrink-0 place-items-center rounded border ${ticked ? 'border-tw bg-tw text-white' : 'border-tw-line'}`}>{ticked ? <Check className="size-3" aria-hidden /> : null}</span>
-      <span className="flex-1 font-semibold">{label}</span>
-      {count !== null ? <span className="min-w-6 rounded-full bg-tw-input px-1.5 text-center text-xs font-bold text-tw-ink-2">{count}</span> : null}
-    </button>
   );
 }
 
@@ -335,13 +321,13 @@ function orderColumns(rows: AdminOrder[], now: number, on: Actions): Column<Admi
     },
     { key: 'actions', label: 'العمليات', render: (o) => <RowActions order={o} on={on} /> },
     { key: 'since', label: 'منذ', value: (o) => new Date(o.createdAt).getTime(), render: (o) => sinceText(o.createdAt, now) },
+    { key: 'delivery', label: 'التوصيل', value: deliveryText, render: (o) => <Dotted tone={deliveryText(o) === 'التطبيق' ? 'orange' : 'ink'}>{deliveryText(o)}</Dotted> },
     {
       key: 'when',
       label: 'الموعد',
       value: (o) => o.scheduledFor ?? '',
       render: (o) => (o.scheduledFor ? <Two first={<Dotted tone="orange">{cairoTime(o.scheduledFor)}</Dotted>} second={cairoDate(o.scheduledFor)} /> : <Dotted tone="ok">الآن</Dotted>),
     },
-    { key: 'delivery', label: 'التوصيل', value: deliveryText, render: (o) => <Dotted tone={deliveryText(o) === 'التطبيق' ? 'orange' : 'ink'}>{deliveryText(o)}</Dotted> },
     { key: 'area', label: 'المنطقة', value: (o) => o.area, render: (o) => (o.area ? <span className="rounded-md bg-fuchsia-700 px-2 py-1 font-semibold text-white">{o.area}</span> : '—') },
     { key: 'placed', label: 'وقت الطلب', value: (o) => o.createdAt, render: (o) => <Two first={<span dir="ltr">{cairoDate(o.createdAt)}</span>} second={<span dir="ltr">{cairoTime(o.createdAt)}</span>} /> },
     { key: 'customer', label: 'العميل', value: (o) => o.customer.name, render: (o) => <PersonCell order={o} side="customer" onMore={() => on.person(o, 'customer')} /> },
@@ -353,7 +339,15 @@ function orderColumns(rows: AdminOrder[], now: number, on: Actions): Column<Admi
       value: (o) => o.deliveredAt ?? o.eta,
       render: (o) =>
         o.deliveredAt ? (
-          <Two first="تم التسليم" second={<span dir="ltr">{cairoTime(o.deliveredAt)}</span>} />
+          <Two
+            first={<span dir="ltr">{cairoDate(o.deliveredAt)}</span>}
+            second={
+              <span className="flex flex-col items-center gap-0.5">
+                <span dir="ltr">{cairoTime(o.deliveredAt)}</span>
+                <span>{spanText((new Date(o.deliveredAt).getTime() - new Date(o.createdAt).getTime()) / 60_000)}</span>
+              </span>
+            }
+          />
         ) : (
           <Two first="لم يتم التسليم" second={o.eta ? <span className={o.late ? 'font-semibold text-tw-danger' : ''}>{`متوقع ${cairoTime(o.eta)}`}</span> : null} />
         ),
