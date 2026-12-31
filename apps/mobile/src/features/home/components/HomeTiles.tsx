@@ -16,7 +16,8 @@ const GAP = spacing.md;
 
 /**
  * Where a tile goes: its vertical's store list (Phase 6) or its pinned store's page (Phase 7). The
- * "اطلب دليفري" type opens the "ابعت أي حاجة" form (L7 #18).
+ * "اطلب دليفري" type opens the "ابعت أي حاجة" form (L7 #18). A tile limited to some stores names itself, so
+ * the list shows only those (owner, 2026-12-31).
  */
 const hrefOf = (tile: HomeTile): Href | null =>
   tile.targetStoreId !== null
@@ -24,7 +25,7 @@ const hrefOf = (tile: HomeTile): Href | null =>
     : tile.targetVertical === 'courier'
       ? ('/send' as Href)
       : tile.targetVertical
-        ? (`/stores/${tile.targetVertical}?title=${encodeURIComponent(tile.label)}` as Href)
+        ? (`/stores/${tile.targetVertical}?title=${encodeURIComponent(tile.label)}${tile.storeIds?.length ? `&tile=${tile.id}` : ''}` as Href)
         : null;
 
 /** A tile's width: four across the screen, as in Tawsilty's first row. */

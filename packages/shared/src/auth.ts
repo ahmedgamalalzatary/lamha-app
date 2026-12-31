@@ -306,6 +306,8 @@ export type ApiErrorCode =
   | 'IMAGE_INVALID'
   /** A home tile must open exactly one vertical or one store. */
   | 'TILE_TARGET'
+  /** A home tile's picked stores must all be of the type it opens. */
+  | 'TILE_STORES'
   /** H2: a home layout must list every block exactly once (someone added or deleted one meanwhile). */
   | 'LAYOUT_BLOCKS'
   /** The address's spot is in no delivery zone (§8.9). */

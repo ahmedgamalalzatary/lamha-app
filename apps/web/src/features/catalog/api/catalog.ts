@@ -174,7 +174,7 @@ export const useOrderCuisines = () => useCatalogMutation((ids: number[]) => api.
 
 export const useHomeTiles = () => useQuery({ queryKey: key('tiles'), queryFn: () => api.request<HomeTile[]>('/admin/home-tiles') });
 
-export type TileFields = Pick<HomeTile, 'label' | 'image' | 'badge' | 'row' | 'targetVertical' | 'targetStoreId'>;
+export type TileFields = Pick<HomeTile, 'label' | 'image' | 'badge' | 'row' | 'targetVertical' | 'targetStoreId' | 'storeIds'>;
 
 export const useSaveHomeTile = () =>
   useCatalogMutation(({ id, ...body }: TileFields & { id?: number }) =>

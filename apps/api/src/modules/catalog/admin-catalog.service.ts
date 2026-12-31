@@ -302,18 +302,22 @@ export class AdminCatalogService {
   // Home tiles
 
   async listHomeTiles(): Promise<HomeTile[]> {
-    return (await this.catalog.listHomeTiles()).map(toHomeTile);
+    const rows = await this.catalog.listHomeTiles();
+    const storeIds = await this.catalog.homeTileStoreIds(rows.map((r) => r.id));
+    return rows.map((r) => toHomeTile(r, storeIds.get(r.id) ?? []));
   }
 
   async createHomeTile(body: HomeTileDto): Promise<HomeTile> {
     const target = await this.tileTarget(body.targetVertical ?? null, body.targetStoreId ?? null);
-    const id = await this.catalog.createHomeTile({ label: body.label, image: body.image ?? null, badge: body.badge ?? null, row: body.row, ...target });
-    return toHomeTile((await this.catalog.findHomeTile(id))!);
+    const storeIds = body.storeIds ?? [];
+    await this.tileStoresOrThrow(target.targetVertical, storeIds);
+    const id = await this.catalog.createHomeTile({ label: body.label, image: body.image ?? null, badge: body.badge ?? null, row: body.row, ...target }, storeIds);
+    return this.tileView(id);
   }
 
   async updateHomeTile(id: number, body: UpdateHomeTileDto): Promise<HomeTile> {
     const row = await this.tileOrThrow(id);
-    const { targetVertical, targetStoreId, ...rest } = body;
+    const { targetVertical, targetStoreId, storeIds: picked, ...rest } = body;
     const values: Partial<HomeTileRow> = { ...rest };
     if (targetVertical !== undefined || targetStoreId !== undefined) {
       Object.assign(
@@ -324,8 +328,12 @@ export class AdminCatalogService {
         ),
       );
     }
-    await this.catalog.updateHomeTile(id, values);
-    return toHomeTile((await this.catalog.findHomeTile(id))!);
+    const vertical = values.targetVertical === undefined ? row.targetVertical : values.targetVertical;
+    // Picks belong to the type they were made for: another target without new ones starts with none.
+    const storeIds = picked ?? (vertical === row.targetVertical ? undefined : []);
+    if (storeIds) await this.tileStoresOrThrow(vertical, storeIds);
+    await this.catalog.updateHomeTile(id, values, storeIds);
+    return this.tileView(id);
   }
 
   async deleteHomeTile(id: number): Promise<void> {
@@ -403,6 +411,21 @@ export class AdminCatalogService {
     }
     if (targetStoreId !== null) await this.storeOrThrow(targetStoreId);
     return { targetVertical, targetStoreId };
+  }
+
+  /** A tile's picked stores exist and are all of the type it opens; one store, or "اطلب دليفري", has none. */
+  private async tileStoresOrThrow(vertical: Vertical | null, storeIds: number[]): Promise<void> {
+    if (!storeIds.length) return;
+    const found = await this.catalog.listStores({ ids: storeIds });
+    if (found.length !== storeIds.length) throw notFound('store');
+    if (vertical === null || vertical === 'courier' || found.some((s) => s.vertical !== vertical)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, 'TILE_STORES', 'The picked stores must be of the type the tile opens');
+    }
+  }
+
+  private async tileView(id: number): Promise<HomeTile> {
+    const row = await this.tileOrThrow(id);
+    return toHomeTile(row, (await this.catalog.homeTileStoreIds([id])).get(id) ?? []);
   }
 
   private async tileOrThrow(id: number): Promise<HomeTileRow> {

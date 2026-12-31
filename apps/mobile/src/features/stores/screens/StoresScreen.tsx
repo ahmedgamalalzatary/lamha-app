@@ -46,8 +46,9 @@ export function StoresScreen() {
   const textAlign = useTextStart();
   const locale = useLocale();
   const t = useT();
-  const params = useLocalSearchParams<{ vertical: string; title?: string }>();
+  const params = useLocalSearchParams<{ vertical: string; title?: string; tile?: string }>();
   const vertical: Vertical = VERTICALS.includes(params.vertical as Vertical) ? (params.vertical as Vertical) : 'restaurant';
+  const tileId = Number(params.tile) || undefined;
   const title = params.title || verticalLabel(vertical, locale);
 
   const [text, setText] = useState('');
@@ -56,7 +57,7 @@ export function StoresScreen() {
   const [filter, setFilter] = useState<StoreFilter>({});
   const [sheet, setSheet] = useState<'sort' | 'rating' | null>(null);
 
-  const stores = useStores({ vertical, cuisineId, q, ...filter });
+  const stores = useStores({ vertical, tileId, cuisineId, q, ...filter });
   const scope = useDeliveryScope();
   const cuisines = useCuisines(vertical === 'restaurant');
   const count = stores.data?.length ?? 0;

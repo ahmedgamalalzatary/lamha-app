@@ -6,6 +6,7 @@ import { Text } from 'react-native';
 import { session } from '@/core/auth/session';
 import { cartApi } from '@/features/cart/api/cart';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
+import { StoresScreen } from '@/features/stores/screens/StoresScreen';
 import { insertCategory, insertMenuItem, insertStore, insertTile } from '../utils/catalog';
 import { insertUser, resetDb, signInAs, sql } from '../utils/db';
 import { renderApp, testQueryClient } from '../utils/render';
@@ -50,6 +51,16 @@ describe('customer home (contract §8.2; real API)', () => {
     expect(labels(scroll)).toEqual(['ماكي - Maky', 'صيدليات']);
     expect(within(fixed).getByText('سريع')).toBeTruthy();
     expect(within(scroll).getByText('الماكيز')).toBeTruthy();
+  });
+
+  it('a tile with picked stores opens a list of only those (owner, 2026-12-31)', async () => {
+    await insertStore('شاورما الساقية');
+    const tile = await insertTile('حلويات', { row: 'fixed', sortOrder: 2, vertical: 'restaurant' });
+    await sql('INSERT INTO home_tile_stores (tile_id, store_id, sort_order) VALUES (?, ?, 0)', [tile, maky]);
+    await renderApp({ ...ROUTES, 'stores/[vertical]': StoresScreen }, { initialUrl: '/customer' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'حلويات' }));
+    expect(await screen.findByText('Maky', {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByText('شاورما الساقية')).toBeNull();
   });
 
   it('greets the customer by first name under the delivery row (owner, 2026-12-04)', async () => {

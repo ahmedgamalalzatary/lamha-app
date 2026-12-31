@@ -110,6 +110,46 @@ describe('مربعات الرئيسية: home tiles (contract §8.2, §1.1 A12; 
   });
 });
 
+describe('a tile that opens only some stores (owner, 2026-12-31; real API)', () => {
+  it('picks stores of the type under يفتح, says how many, and keeps them for the next edit', async () => {
+    const [a, b] = [await insertStore({ name: 'قويدر' }), await insertStore({ name: 'شاورما الساقية' })];
+    const pharmacy = await insertStore({ name: 'صيدلية النور' });
+    await sql("UPDATE stores SET vertical = 'pharmacy' WHERE id = ?", [pharmacy]);
+    await sql("INSERT INTO home_tiles (label, tile_row, sort_order, target_vertical) VALUES ('حلويات', 'fixed', 0, 'restaurant')");
+    renderWith(<HomeTilesPage />);
+    const user = userEvent.setup();
+    const edit = async () => {
+      await user.click(within(await itemOf('الصف الأول (ثابت)', 'حلويات')).getByRole('button', { name: 'تعديل' }));
+      return screen.findByRole('dialog', { name: 'تعديل مربع' });
+    };
+
+    let dialog = await edit();
+    let picks = await within(dialog).findByRole('group', { name: 'المتاجر اللي تظهر' });
+    expect(within(dialog).getByText('الكل: لم تختر متاجر')).toBeInTheDocument();
+    // Only the stores of the type it opens.
+    expect(within(picks).queryByRole('checkbox', { name: 'صيدلية النور' })).toBeNull();
+    await user.type(within(dialog).getByRole('searchbox', { name: 'ابحث عن متجر' }), 'قوي');
+    expect(within(picks).queryByRole('checkbox', { name: 'شاورما الساقية' })).toBeNull();
+    await user.click(within(picks).getByRole('checkbox', { name: 'قويدر' }));
+    expect(within(dialog).getByText('1 متجر مختار')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+
+    expect(await within(await itemOf('الصف الأول (ثابت)', 'حلويات')).findByText('يفتح: المطاعم (1 متجر مختار)')).toBeInTheDocument();
+    expect(await sql('SELECT store_id FROM home_tile_stores')).toEqual([{ store_id: a }]);
+
+    dialog = await edit();
+    picks = await within(dialog).findByRole('group', { name: 'المتاجر اللي تظهر' });
+    expect(within(picks).getByRole('checkbox', { name: 'قويدر' })).toBeChecked();
+    expect(within(picks).getByRole('checkbox', { name: 'شاورما الساقية' })).not.toBeChecked();
+    // Another type starts with no picks; "اطلب دليفري" and one store have none.
+    await user.selectOptions(within(dialog).getByLabelText('يفتح'), 'pharmacy');
+    expect(within(dialog).getByRole('checkbox', { name: 'صيدلية النور' })).not.toBeChecked();
+    await user.selectOptions(within(dialog).getByLabelText('يفتح'), 'courier');
+    expect(within(dialog).queryByRole('group', { name: 'المتاجر اللي تظهر' })).toBeNull();
+    expect(b).toBeGreaterThan(0);
+  });
+});
+
 describe('أقسام الرئيسية الملونة: coloured home sections (L1 #2; real API)', () => {
   it('lists the sections in order with their stores', async () => {
     const [a, b] = [await insertStore({ name: 'شاورما الساقية' }), await insertStore({ name: 'كشري الحادقة' })];

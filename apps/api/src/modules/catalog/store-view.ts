@@ -143,7 +143,7 @@ export const toProduct = (row: ProductRow, choices: Choices = NO_CHOICES): Produ
 
 export const toCuisine = (row: CuisineRow): Cuisine => ({ id: row.id, name: row.name, image: row.image, sortOrder: row.sortOrder });
 
-export const toHomeTile = (row: HomeTileRow): HomeTile => ({
+export const toHomeTile = (row: HomeTileRow, storeIds: number[]): HomeTile => ({
   id: row.id,
   label: row.label,
   image: row.image,
@@ -152,4 +152,5 @@ export const toHomeTile = (row: HomeTileRow): HomeTile => ({
   sortOrder: row.sortOrder,
   targetVertical: row.targetVertical,
   targetStoreId: row.targetStoreId,
+  storeIds,
 });

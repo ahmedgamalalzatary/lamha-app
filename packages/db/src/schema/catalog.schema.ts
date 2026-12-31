@@ -200,6 +200,21 @@ export const homeTiles = mysqlTable('home_tiles', {
   targetStoreId: int('target_store_id', { unsigned: true }).references(() => stores.id, { onDelete: 'cascade' }),
 });
 
+/** The stores a tile opening a type is limited to, as picked (owner, 2026-12-31); a tile with none lists the whole type. */
+export const homeTileStores = mysqlTable(
+  'home_tile_stores',
+  {
+    tileId: int('tile_id', { unsigned: true })
+      .notNull()
+      .references(() => homeTiles.id, { onDelete: 'cascade' }),
+    storeId: int('store_id', { unsigned: true })
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    sortOrder: int('sort_order').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.tileId, t.storeId] }), index('home_tile_stores_store_idx').on(t.storeId)],
+);
+
 /** Coloured store sections on home ("الأكثر طلباً 🔥", L1 #2), in the admin's order. */
 export const homeSections = mysqlTable('home_sections', {
   id: int('id', { unsigned: true }).autoincrement().primaryKey(),

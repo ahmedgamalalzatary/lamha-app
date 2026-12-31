@@ -78,6 +78,54 @@ describe('cuisines, home tiles and uploads (e2e, contract §8.2, §8.3, §1.1 A1
     });
   });
 
+  describe('a tile that opens only some stores (owner, 2026-12-31)', () => {
+    const tile = (body: object) => http().post('/v1/admin/home-tiles').set(auth()).send({ label: 'حلويات', row: 'scroll', targetVertical: 'restaurant', ...body });
+    const opened = async (query: string): Promise<number[]> => (await http().get(`/v1/catalog/stores?${query}`).expect(200)).body.map((s: { id: number }) => s.id).sort();
+
+    it('lists the picked stores only, in the app too; none picked lists every one of the type', async () => {
+      const [a, b, c] = [await insertStore({ name: 'قويدر' }), await insertStore({ name: 'شاورما' }), await insertStore({ name: 'العبد' })];
+      const all = (await tile({}).expect(201)).body;
+      expect(all.storeIds).toEqual([]);
+      const some = (await tile({ storeIds: [c, a] }).expect(201)).body;
+      expect(some.storeIds).toEqual([c, a]);
+
+      const list = (await http().get('/v1/admin/home-tiles').set(auth()).expect(200)).body;
+      expect(list.map((t: { storeIds: number[] }) => t.storeIds)).toEqual([[], [c, a]]);
+      expect((await http().get('/v1/catalog/home').expect(200)).body.tiles.map((t: { storeIds: number[] }) => t.storeIds)).toEqual([[], [c, a]]);
+
+      expect(await opened(`vertical=restaurant&tileId=${some.id}`)).toEqual([a, c]);
+      expect(await opened(`vertical=restaurant&tileId=${some.id}&q=قويدر`)).toEqual([a]);
+      expect(await opened(`vertical=restaurant&tileId=${all.id}`)).toEqual([a, b, c]);
+      // A tile deleted while the app still shows it opens the whole type.
+      expect(await opened('vertical=restaurant&tileId=9999')).toEqual([a, b, c]);
+
+      // A hidden store leaves the list, the others stay.
+      await sql('UPDATE stores SET active = 0 WHERE id = ?', [c]);
+      expect(await opened(`vertical=restaurant&tileId=${some.id}`)).toEqual([a]);
+    });
+
+    it('changes and clears the picks; another field leaves them; another target drops them', async () => {
+      const [a, b] = [await insertStore({ name: 'قويدر' }), await insertStore({ name: 'شاورما' })];
+      const { id } = (await tile({ storeIds: [a] }).expect(201)).body;
+      const patch = async (body: object) => (await http().patch(`/v1/admin/home-tiles/${id}`).set(auth()).send(body).expect(200)).body;
+      expect((await patch({ badge: 'جديد' })).storeIds).toEqual([a]);
+      expect((await patch({ storeIds: [b, a] })).storeIds).toEqual([b, a]);
+      expect((await patch({ storeIds: [] })).storeIds).toEqual([]);
+      await patch({ storeIds: [a] });
+      expect(await patch({ targetVertical: null, targetStoreId: b })).toMatchObject({ targetStoreId: b, storeIds: [] });
+    });
+
+    it("refuses a store of another type, a missing one, one twice, and picks on a one-store tile", async () => {
+      const [a, pharmacy] = [await insertStore({ name: 'قويدر' }), await insertStore({ name: 'صيدلية' })];
+      await sql("UPDATE stores SET vertical = 'pharmacy' WHERE id = ?", [pharmacy]);
+      expect((await tile({ storeIds: [a, pharmacy] }).expect(400)).body.code).toBe('TILE_STORES');
+      await tile({ storeIds: [9999] }).expect(404);
+      await tile({ storeIds: [a, a] }).expect(400);
+      expect((await tile({ targetVertical: null, targetStoreId: a, storeIds: [a] }).expect(400)).body.code).toBe('TILE_STORES');
+      expect(await sql<unknown[]>('SELECT id FROM home_tiles')).toHaveLength(0);
+    });
+  });
+
   describe('/v1/admin/home-sections (L1 #2, coloured store sections)', () => {
     const section = (storeIds: number[], extra: Record<string, unknown> = {}) => ({
       title: 'الأكثر طلباً 🔥',

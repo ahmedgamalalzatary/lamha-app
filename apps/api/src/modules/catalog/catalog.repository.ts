@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, like, max, min, ne, or
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
 import { type Db, InjectDb } from '../../core/db/db.module.js';
 import { prepared } from '../../core/db/prepared.js';
-import { type Tx, zones, carts, type NewUser, users, cuisines, homeLayout, homeSections, homeTexts, type HomeTextsRow, homeSectionStores, searchLogs, type HomeSectionRow, homeTiles, type HomeTileRow, type NewStore, productIngredients, productOptionGroups, productOptions, products, type ProductRow, storeCategories, storeCuisines, type StoreRow, stores } from '@tawsela/db';
+import { type Tx, zones, carts, type NewUser, users, cuisines, homeLayout, homeSections, homeTexts, type HomeTextsRow, homeSectionStores, searchLogs, type HomeSectionRow, homeTiles, type HomeTileRow, homeTileStores, type NewStore, productIngredients, productOptionGroups, productOptions, products, type ProductRow, storeCategories, storeCuisines, type StoreRow, stores } from '@tawsela/db';
 import { toProduct } from './store-view.js';
 
 type Sortable = typeof storeCategories | typeof cuisines | typeof homeTiles | typeof homeSections;
@@ -407,17 +407,40 @@ export class CatalogRepository {
     return row;
   }
 
-  async createHomeTile(values: Omit<typeof homeTiles.$inferInsert, 'sortOrder'>): Promise<number> {
-    const sortOrder = await this.nextSortOrder(homeTiles, eq(homeTiles.row, values.row));
-    const [row] = await this.db
-      .insert(homeTiles)
-      .values({ ...values, sortOrder })
-      .$returningId();
-    return row!.id;
+  /** The stores picked for each tile, in order; none is the whole type. */
+  async homeTileStoreIds(tileIds: number[]): Promise<Map<number, number[]>> {
+    const out = new Map<number, number[]>(tileIds.map((id) => [id, []]));
+    if (!tileIds.length) return out;
+    const rows = await this.db.select().from(homeTileStores).where(inArray(homeTileStores.tileId, tileIds)).orderBy(asc(homeTileStores.sortOrder));
+    for (const r of rows) out.get(r.tileId)?.push(r.storeId);
+    return out;
   }
 
-  async updateHomeTile(id: number, values: Partial<typeof homeTiles.$inferInsert>): Promise<void> {
-    if (Object.keys(values).length) await this.db.update(homeTiles).set(values).where(eq(homeTiles.id, id));
+  async createHomeTile(values: Omit<typeof homeTiles.$inferInsert, 'sortOrder'>, storeIds: number[]): Promise<number> {
+    return this.db.transaction(async (tx) => {
+      const sortOrder = await this.nextSortOrder(homeTiles, eq(homeTiles.row, values.row), tx);
+      const [row] = await tx
+        .insert(homeTiles)
+        .values({ ...values, sortOrder })
+        .$returningId();
+      await this.writeTileStores(tx, row!.id, storeIds);
+      return row!.id;
+    });
+  }
+
+  /** `storeIds` replaces the tile's picked stores when given. */
+  async updateHomeTile(id: number, values: Partial<typeof homeTiles.$inferInsert>, storeIds?: number[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      if (Object.keys(values).length) await tx.update(homeTiles).set(values).where(eq(homeTiles.id, id));
+      if (storeIds) {
+        await tx.delete(homeTileStores).where(eq(homeTileStores.tileId, id));
+        await this.writeTileStores(tx, id, storeIds);
+      }
+    });
+  }
+
+  private async writeTileStores(tx: Tx, tileId: number, storeIds: number[]): Promise<void> {
+    if (storeIds.length) await tx.insert(homeTileStores).values(storeIds.map((storeId, sortOrder) => ({ tileId, storeId, sortOrder })));
   }
 
   async deleteHomeTile(id: number): Promise<void> {

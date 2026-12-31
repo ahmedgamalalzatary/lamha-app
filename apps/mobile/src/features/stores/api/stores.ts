@@ -5,6 +5,8 @@ import { useDeliveryScope } from '@/features/addresses/hooks/chosen-address';
 
 export interface StoresQuery extends StoreFilter {
   vertical: Vertical;
+  /** The home tile it was opened from, when that tile lists only some stores. */
+  tileId?: number;
   cuisineId?: number;
   q?: string;
 }

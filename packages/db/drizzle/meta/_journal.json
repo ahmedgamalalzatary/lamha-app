@@ -554,6 +554,13 @@
       "when": 1798140055106,
       "tag": "0078_products_search_index",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "5",
+      "when": 1798740576318,
+      "tag": "0079_home_tile_stores",
+      "breakpoints": true
     }
   ]
 }

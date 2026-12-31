@@ -232,6 +232,12 @@ export class CatalogStoresQuery extends StoreListQuery {
   @ZoneId()
   zoneId?: number;
 
+  @ApiPropertyOptional({ description: 'The home tile it was opened from: only the stores picked for it, all when none are' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  tileId?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)
@@ -568,6 +574,14 @@ export class HomeTileDto {
   @IsOptional()
   @IsInt()
   targetStoreId?: number | null;
+
+  @ApiPropertyOptional({ type: [Number], description: 'The only stores it lists, all of targetVertical; empty lists the whole type' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(CATALOG.tileMaxStores)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  storeIds?: number[];
 }
 
 export class UpdateHomeTileDto extends PartialType(HomeTileDto, { skipNullProperties: false }) {}

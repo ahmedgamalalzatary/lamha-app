@@ -86,6 +86,7 @@ export const searchTerm = (q: string) => q.trim().replace(/\s+/g, ' ').toLowerCa
 export class CatalogService {
   private readonly homes: TtlCache<HomeScreen>;
   private readonly lists: TtlCache<StoreList>;
+  private readonly tileStores: TtlCache<number[]>;
   private readonly searches: TtlCache<{ list: StoreList; products: Product[] }>;
   private readonly pages: TtlCache<PageBase | null>;
   private readonly trends: TtlCache<string[]>;
@@ -103,6 +104,7 @@ export class CatalogService {
     const ms = config.get('CATALOG_CACHE_SECONDS', { infer: true }) * 1000;
     this.homes = new TtlCache(ms, 200);
     this.lists = new TtlCache(ms, 500);
+    this.tileStores = new TtlCache(ms, 200);
     this.searches = new TtlCache(ms, 1000);
     this.pages = new TtlCache(ms, 2000);
     this.trends = new TtlCache(ms, 1);
@@ -127,11 +129,13 @@ export class CatalogService {
   /** A store list (§8.3): its type, cuisine and search box, then the sort sheet, rating sheet and chips. */
   async stores(
     userId: number | undefined,
-    query: { vertical?: Vertical; cuisineId?: number; q?: string; addressId?: number; zoneId?: number } & StoreFilter,
+    query: { vertical?: Vertical; tileId?: number; cuisineId?: number; q?: string; addressId?: number; zoneId?: number } & StoreFilter,
   ): Promise<CatalogStore[]> {
-    const { sort, minRating, fast, pickup, discounts, freeDelivery, addressId, zoneId: picked, ...where } = query;
+    const { sort, minRating, fast, pickup, discounts, freeDelivery, addressId, zoneId: picked, tileId, ...where } = query;
     const { zoneId, from } = await this.deliverTo(userId, { addressId, zoneId: picked });
-    const list = await this.listed({ ...where, zoneId, activeOnly: true });
+    // Opened from a home tile limited to some stores (owner, 2026-12-31): only those.
+    const ids = tileId === undefined ? [] : await this.tileStores.get(String(tileId), async () => (await this.catalog.homeTileStoreIds([tileId])).get(tileId) ?? []);
+    const list = await this.listed({ ...where, ...(ids.length ? { ids } : {}), zoneId, activeOnly: true });
     const stores = applyStoreFilter(this.toStores(list, from), { sort, minRating, fast, pickup, discounts, freeDelivery }, from);
     // Stable sort keeps the selected order within each availability group.
     if (where.vertical === 'restaurant') stores.sort((a, b) => Number(b.isOpen) - Number(a.isOpen));
@@ -301,7 +305,8 @@ export class CatalogService {
       this.invites.rewards(),
       this.layout.texts(),
     ]);
-    const tiles = tileRows.map(toHomeTile);
+    const tileStores = await this.catalog.homeTileStoreIds(tileRows.map((t) => t.id));
+    const tiles = tileRows.map((t) => toHomeTile(t, tileStores.get(t.id) ?? []));
     const picks = await this.offers.homeRailPicks(rows.filter((r) => r.banner.place === 'rail').map((r) => r.banner.id));
     const banners = await Promise.all(
       rows.map(async ({ banner, store: { logo, ...store } }) => {

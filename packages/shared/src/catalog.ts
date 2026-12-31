@@ -63,6 +63,8 @@ export const CATALOG = {
   badgeMaxLength: 30,
   /** Stores in one coloured home section (L1 #2). */
   sectionMaxStores: 30,
+  /** Stores a home tile may be limited to. */
+  tileMaxStores: 200,
   /** Uploaded images keep at most this many pixels on the longest side. */
   imagePx: 1600,
   /** Before resizing. */
@@ -379,6 +381,8 @@ export interface HomeTile {
   sortOrder: number;
   targetVertical: Vertical | null;
   targetStoreId: number | null;
+  /** The only stores a tile opening a type lists (owner, 2026-12-31); empty lists the whole type. */
+  storeIds: number[];
 }
 
 /** D18: photos a product may have, and the most calories it may say. */

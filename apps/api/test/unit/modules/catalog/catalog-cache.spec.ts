@@ -31,6 +31,7 @@ function setup(seconds = 30) {
     withChoices: vi.fn(async (rows: unknown[]) => rows),
     zoneName: vi.fn(async () => 'الفيوم'),
     listVisibleHomeTiles: vi.fn(async () => []),
+    homeTileStoreIds: vi.fn(async () => new Map()),
     listHomeSections: vi.fn(async () => []),
     homeSectionStoreIds: vi.fn(async () => new Map()),
     storeIdsWithProduct: vi.fn(async () => [2]),
