@@ -10,26 +10,28 @@ import {
   WALLET_NOTE_LIMIT,
   type WalletKind,
 } from '@tawsela/shared';
-import { Bell, BellOff, Star, Users, Wallet } from 'lucide-react';
+import { Ban, Bell, BellOff, CircleCheck, Star, Users, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '@/core/api/error-message';
 import { DataTable } from '@/components/DataTable';
-import { Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, TextField } from '@/components/ui';
+import { ConfirmDialog, Dialog, DialogActions, EmptyState, ErrorLine, IconButton, LoadState, Pill, TextField } from '@/components/ui';
 import { useCan } from '@/features/auth/permissions';
-import { useAdjustPoints, useAdjustWallet, useCustomers } from '../api/customers';
+import { useAdjustPoints, useAdjustWallet, useCustomers, useSetCustomerDisabled } from '../api/customers';
 
 const DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /**
  * العملاء (contract §11 A3, A5): the customers in the orders-table look with their wallet balance; the
- * wallet button adds or deducts with a reason, never below 0 [Owner, 2026-11-26]. [Open] Tawsilty's
- * page is not captured; profile, orders and block come later.
+ * wallet button adds or deducts with a reason, never below 0 [Owner, 2026-11-26]. إيقاف bans a customer and تفعيل lets
+ * them back in (owner, 2026-12-31). [Open] Tawsilty's page is not captured; the profile comes later.
  */
 export function CustomersPage() {
   const [query, setQuery] = useState('');
   const customers = useCustomers(query);
   const [adjusting, setAdjusting] = useState<CustomerAccount | null>(null);
   const [pointing, setPointing] = useState<CustomerAccount | null>(null);
+  const [banning, setBanning] = useState<CustomerAccount | null>(null);
+  const ban = useSetCustomerDisabled();
   const can = useCan();
 
   return (
@@ -43,6 +45,7 @@ export function CustomersPage() {
         className="h-11 w-full rounded-xl sm:max-w-sm bg-tw-input px-4 text-sm outline-none focus:ring-2 focus:ring-tw/40"
       />
 
+      {ban.isError ? <ErrorLine>{errorMessage(ban.error)}</ErrorLine> : null}
       {customers.isPending || customers.isError ? (
         <LoadState error={customers.isError ? errorMessage(customers.error) : undefined} onRetry={() => void customers.refetch()} />
       ) : customers.data.length === 0 ? (
@@ -70,6 +73,7 @@ export function CustomersPage() {
             { key: 'email', label: 'البريد الإلكتروني', value: (c) => c.email, render: (c) => (c.email ? <span dir="ltr">{c.email}</span> : '—') },
             { key: 'wallet', label: 'رصيد المحفظة', kind: 'money', value: (c) => c.walletBalance, render: (c) => <span className="font-semibold">{formatMoney(c.walletBalance)}</span> },
             { key: 'points', label: 'النقاط', kind: 'number', value: (c) => c.pointsBalance, render: (c) => <span className="font-semibold">{c.pointsBalance} نقطة</span> },
+            { key: 'account', label: 'الحساب', value: (c) => (c.disabled ? 'موقوف' : 'نشط'), render: (c) => (c.disabled ? <Pill tone="danger">موقوف</Pill> : <Pill tone="ok">نشط</Pill>) },
             { key: 'joined', label: 'تاريخ التسجيل', value: (c) => c.createdAt, render: (c) => DATE.format(new Date(c.createdAt)) },
             {
               key: 'actions',
@@ -86,6 +90,11 @@ export function CustomersPage() {
                       <Star className="size-4" aria-hidden />
                     </IconButton>
                   ) : null}
+                  {can('customers.disable') ? (
+                    <IconButton label={`${c.disabled ? 'تفعيل' : 'إيقاف'} حساب ${c.name}`} onClick={() => setBanning(c)}>
+                      {c.disabled ? <CircleCheck className="size-4" aria-hidden /> : <Ban className="size-4" aria-hidden />}
+                    </IconButton>
+                  ) : null}
                 </div>
               ),
             },
@@ -95,6 +104,19 @@ export function CustomersPage() {
 
       {adjusting ? <AdjustWallet customer={adjusting} onClose={() => setAdjusting(null)} /> : null}
       {pointing ? <AdjustPoints customer={pointing} onClose={() => setPointing(null)} /> : null}
+      {banning ? (
+        <ConfirmDialog
+          title={banning.disabled ? 'تفعيل الحساب' : 'إيقاف الحساب'}
+          message={
+            banning.disabled
+              ? `سيستطيع ${banning.name} الدخول والطلب مرة أخرى.`
+              : `سيخرج ${banning.name} من التطبيق فوراً ولن يستطيع الدخول. رصيده ونقاطه وطلباته تفضل كما هي، والطلب الشغال يكمل.`
+          }
+          busy={ban.isPending}
+          onConfirm={() => ban.mutate({ id: banning.id, disabled: !banning.disabled }, { onSettled: () => setBanning(null) })}
+          onClose={() => setBanning(null)}
+        />
+      ) : null}
     </div>
   );
 }

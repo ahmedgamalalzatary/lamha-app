@@ -85,4 +85,6 @@ export interface CustomerAccount {
   createdAt: string;
   /** 🔔 (D1): a phone to push to, notifications on, the account enabled. */
   canNotify: boolean;
+  /** Banned by an admin (owner, 2026-12-31): signed out, and cannot sign in until allowed again. */
+  disabled: boolean;
 }

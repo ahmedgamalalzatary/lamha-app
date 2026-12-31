@@ -45,6 +45,9 @@ export const AUDIT_ACTIONS = [
   'settings.ticket_bands',
   'settings.support',
   'campaign.send',
+  /** An admin banned a customer, or let them back in (owner, 2026-12-31). */
+  'customer.disable',
+  'customer.enable',
   'customer.wallet',
   'customer.points',
   'settings.points',

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetSession } from '@/core/api/client';
 import { CustomersPage } from '@/features/customers/screens/CustomersPage';
-import { insertUser, resetDb, signInAs, sql } from '../utils/db';
+import { insertUser, resetDb, setPermissions, signInAs, sql } from '../utils/db';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/customers' }));
 
@@ -49,6 +49,32 @@ describe('العملاء and their wallets (contract §11 A3, A5; real API)', ()
     expect(within(row).getByRole('img', { name: 'يوصله إشعارات' })).toBeInTheDocument();
     const other = screen.getByText('كريم سعيد').closest('tr')!;
     expect(within(other).getByRole('img', { name: 'لا يوصله إشعارات' })).toBeInTheDocument();
+  });
+
+  it('bans a customer after a question and lets them back in (owner, 2026-12-31)', async () => {
+    renderWith(<CustomersPage />);
+    const user = userEvent.setup();
+    const row = () => screen.getByText('منى علي').closest('tr')!;
+    await user.click(await screen.findByRole('button', { name: 'إيقاف حساب منى علي' }));
+    const question = screen.getByRole('dialog', { name: 'إيقاف الحساب' });
+    await user.click(within(question).getByRole('button', { name: 'تأكيد' }));
+    expect(await within(row()).findByText('موقوف')).toBeInTheDocument();
+    expect(await sql('SELECT disabled_at IS NOT NULL AS off FROM users WHERE id = ?', [mona])).toEqual([{ off: 1 }]);
+
+    await user.click(within(row()).getByRole('button', { name: 'تفعيل حساب منى علي' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'تفعيل الحساب' })).getByRole('button', { name: 'تأكيد' }));
+    await waitFor(() => expect(within(row()).queryByText('موقوف')).toBeNull());
+    expect(within(row()).getByText('نشط')).toBeInTheDocument();
+  });
+
+  it('hides the ban from staff without its permission', async () => {
+    const staff = await insertUser('admin', '01000000005', 'سارة');
+    await setPermissions(staff, ['customers.read']);
+    forgetSession();
+    await signInAs('01000000005');
+    renderWith(<CustomersPage />);
+    expect(await screen.findByText('منى علي')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'إيقاف حساب منى علي' })).toBeNull();
   });
 
   it('adds to a wallet and deducts from it with a reason; never below 0 [Owner, 2026-11-26]', async () => {

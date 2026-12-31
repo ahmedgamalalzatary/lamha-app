@@ -72,6 +72,8 @@ const ACTIONS: Record<AuditAction, string> = {
   'settings.ticket_bands': 'تعديل نطاقات أداء الشكاوى',
   'settings.support': 'تعديل أرقام التواصل',
   'campaign.send': 'إرسال إشعار تفاعلي',
+  'customer.disable': 'إيقاف عميل',
+  'customer.enable': 'تفعيل عميل',
   'customer.wallet': 'تعديل رصيد محفظة عميل',
   'customer.points': 'تعديل نقاط عميل',
   'settings.points': 'تعديل إعدادات النقاط',

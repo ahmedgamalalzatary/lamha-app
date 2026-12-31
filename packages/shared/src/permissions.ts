@@ -34,6 +34,7 @@ export const PERMISSION_GROUPS = [
     label: 'العملاء',
     items: [
       { key: 'customers.read', label: 'عرض العملاء' },
+      { key: 'customers.disable', label: 'إيقاف وتفعيل عميل' },
       { key: 'wallets.adjust', label: 'إضافة وخصم رصيد المحفظة' },
       { key: 'points.adjust', label: 'إضافة وخصم النقاط' },
       { key: 'tickets.read', label: 'عرض الشكاوى والاقتراحات' },
@@ -202,6 +203,7 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, readonly Per
   'orders.chat.read': ['orders.read'],
   'orders.update': ['orders.read'],
   'orders.status': ['orders.read'],
+  'customers.disable': ['customers.read'],
   'wallets.adjust': ['customers.read'],
   'points.adjust': ['customers.read'],
   'tickets.done': ['tickets.read'],

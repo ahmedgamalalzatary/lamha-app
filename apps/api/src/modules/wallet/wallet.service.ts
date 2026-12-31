@@ -253,16 +253,27 @@ export class WalletService {
 
   /** العملاء: customers matching the name, phone or email, newest first. */
   async customers(q?: string): Promise<CustomerAccount[]> {
-    const where: (SQL | undefined)[] = [eq(users.role, 'customer'), isNull(users.deletedAt)];
+    const where: (SQL | undefined)[] = [];
     const query = q?.trim();
     if (query) {
       const pattern = contains(query);
       where.push(or(like(sql`concat(${users.firstName}, ' ', ${users.lastName})`, pattern), like(users.phone, pattern), like(users.email, pattern)));
     }
+    return this.accounts(where);
+  }
+
+  /** One customer as العملاء lists them. */
+  async customer(id: number): Promise<CustomerAccount> {
+    const [account] = await this.accounts([eq(users.id, id)]);
+    if (!account) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'No customer has this id');
+    return account;
+  }
+
+  private async accounts(where: (SQL | undefined)[]): Promise<CustomerAccount[]> {
     const rows = await this.db
       .select({ user: users, canNotify: canNotifySql })
       .from(users)
-      .where(and(...where))
+      .where(and(eq(users.role, 'customer'), isNull(users.deletedAt), ...where))
       .orderBy(desc(users.id))
       .limit(50);
     return rows.map(({ user: u, canNotify }) => ({
@@ -274,6 +285,7 @@ export class WalletService {
       pointsBalance: u.pointsBalance,
       createdAt: u.createdAt.toISOString(),
       canNotify,
+      disabled: u.disabledAt !== null,
     }));
   }
 

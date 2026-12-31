@@ -13,6 +13,15 @@ export const useCustomers = (q = '') =>
     queryFn: () => api.request<CustomerAccount[]>(q.trim() ? `/admin/customers?q=${encodeURIComponent(q.trim())}` : '/admin/customers'),
   });
 
+/** Bans a customer, or lets them back in. */
+export function useSetCustomerDisabled() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, disabled }: { id: number; disabled: boolean }) => api.request<CustomerAccount>(`/admin/customers/${id}`, { method: 'PATCH', body: { disabled } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 /** Points: إضافة or خصم with a reason; the list shows the new balance afterwards. */
 export function useAdjustPoints() {
   const client = useQueryClient();
